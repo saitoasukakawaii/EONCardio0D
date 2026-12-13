@@ -92,12 +92,14 @@ Request load(const fs::path& file){
         if((backend!="hybrid_bdf"&&backend!="hybrid_feedback_be"&&backend!="hybrid_feedback_bdf")||
            cfg["duration_s"]||cfg["sample_hz"])
             throw std::invalid_argument("Periodic requests require fixed-HR Hybrid and no transient duration/sample rate");
-        const auto p=cfg["periodic"];fields(p,{"samples_per_cycle","max_cycles","min_cycles","stable_cycles","relative","absolute"});
+        const auto p=cfg["periodic"];fields(p,{"samples_per_cycle","max_cycles","min_cycles","stable_cycles","relative","absolute","event_phase"});
         api::PeriodicControls a;
         a.samples_per_cycle=integer(p["samples_per_cycle"],4096);a.max_cycles=integer(p["max_cycles"],1000);
         if(p["min_cycles"])a.min_cycles=integer(p["min_cycles"],1000);
         if(p["stable_cycles"])a.stable_cycles=integer(p["stable_cycles"],1000);
-        a.relative=val(p,"relative",a.relative);a.absolute=val(p,"absolute",a.absolute);periodic=a;
+        a.relative=val(p,"relative",a.relative);a.absolute=val(p,"absolute",a.absolute);
+        if(p["event_phase"])a.event_phase=flag(p["event_phase"]);
+        periodic=a;
     }else{hz=integer(cfg["sample_hz"],2048);duration=num(cfg["duration_s"]);}
     const auto m=cfg["model"];const auto ctl=cfg["controls"];
     if(backend=="hybrid_bdf"){
@@ -197,6 +199,11 @@ void metadata(std::ostream& f,const api::Session& s,const std::optional<api::Per
     if(p&&p->feedback_checked)f<<",\"feedback_history_match\":"<<(p->feedback_history_match?"true":"false")
         <<",\"feedback_scaled_error\":"<<p->feedback_scaled_error
         <<",\"events_match\":"<<(p->events_match?"true":"false");
+    if(p&&p->event_phase)f<<",\"event_phase\":true,\"clock_match\":"<<(p->clock_match?"true":"false")
+        <<",\"controller_ticks_match\":"<<(p->controller_ticks_match?"true":"false")
+        <<",\"beat_period_s\":"<<p->beat_period_s<<",\"period_change_s\":"<<p->period_change_s
+        <<",\"clock_scaled_error\":"<<p->clock_scaled_error
+        <<",\"controller_ticks_per_cycle\":"<<p->controller_ticks_per_cycle;
     f<<",\"time_basis\":\"absolute_seconds\",\"initial_sample_included\":true"
      <<",\"duration_s\":"<<s.sample().time_s<<",\"initial_inventory_ml\":"<<a.initial_inventory_ml
      <<",\"final_inventory_ml\":"<<a.inventory_ml<<",\"external_net_ml\":"<<a.external_net_ml
@@ -232,9 +239,10 @@ int run_cli(int argc,fs::path::value_type** argv){
     };
     std::optional<api::PeriodicResult> periodic;
     if(request.periodic){
-        if(auto* h=dynamic_cast<api::HybridFeedbackSession*>(&s))
-            periodic=api::run_periodic(*h,*request.periodic,sink);
-        else periodic=api::run_periodic(dynamic_cast<api::HybridSession&>(s),*request.periodic,sink);
+        if(auto* h=dynamic_cast<api::HybridFeedbackSession*>(&s)){
+            if(request.periodic->event_phase)periodic=api::run_event_periodic(*h,*request.periodic,sink);
+            else periodic=api::run_periodic(*h,*request.periodic,sink);
+        }else periodic=api::run_periodic(dynamic_cast<api::HybridSession&>(s),*request.periodic,sink);
     }else api::run(s,request.duration,request.hz,sink);
     ev<<std::setprecision(17)<<"time_s,subject,kind\n";
     for(const auto& e:s.events()){ev<<e.time_s<<',';csv(ev,e.subject);ev<<',';csv(ev,e.kind);ev<<'\n';}

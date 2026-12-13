@@ -23,7 +23,12 @@ def main():
         assert m["status"]=="completed_periodic"
         with (out/"waveform.csv").open(newline="") as f:rows=list(csv.DictReader(f))
         assert len(rows)==1+16*m["cycles"]
-        assert all(abs(float(r["time_s"])-i/16)<1e-12 for i,r in enumerate(rows))
+        if m.get("event_phase"):
+            assert all(float(a["time_s"])<float(b["time_s"]) for a,b in zip(rows,rows[1:]))
+            assert all(abs(float(r["cardiac_phase"])-(i%16)/16)<1e-10 for i,r in enumerate(rows))
+            assert all(int(float(r["beat_count"]))==i//16 for i,r in enumerate(rows))
+        else:
+            assert all(abs(float(r["time_s"])-i/16)<1e-12 for i,r in enumerate(rows))
         assert all(math.isfinite(float(v)) for r in rows for v in r.values())
         assert m["max_balance_error_ml"]<1e-7
         return m,rows
@@ -64,7 +69,54 @@ def main():
     x=feedback();x["controls"]["control_dt"]=.2;run("missing_tick_samples",x,False)
     x=feedback();x["model"]["bindings"][0].update(kind="heart_rate",target="heart_rate",lower=40,upper=120)
     run("variable_hr_unsupported",x,False)
-    report={"feedback_steady_cycles":f["cycles"],"feedback_adaptive_cycles":q["cycles"],
+    def event_rate(hr=60,gain=0.,delay=.25,cycles=4,adaptive=False):
+        x=feedback(delay=delay,adaptive=adaptive)
+        x["model"]["network"]["hr"]=hr
+        x["model"]["bindings"][0].update(kind="heart_rate",target="heart_rate",gain=gain,lower=40,upper=120)
+        x["periodic"].update(event_phase=True,max_cycles=cycles)
+        return x
+    srate,srows=run("event_rate_steady",event_rate())
+    assert srate["converged"] and srate["cycles"]==4 and srate["clock_match"]
+    assert srate["controller_ticks_match"] and srate["controller_ticks_per_cycle"]==8
+    assert abs(srate["beat_period_s"]-1.)<1e-12
+    drift,drows=run("event_rate_incommensurate",event_rate(hr=75,cycles=6))
+    assert not drift["converged"] and not drift["clock_match"]
+    assert abs(drift["beat_period_s"]-.8)<1e-10
+    assert all(abs(float(row["HR_signal"])-75)<1e-12 for row in drows)
+    assert all(abs(float(row["V_A"])-20)<1e-8 for row in drows)
+    # A changing HR approaches a rate of 80 bpm (six controller
+    # intervals per beat) from below. Verify each phase sample in actual
+    # seconds against independently integrated left-held analytic HR.
+    changing=event_rate(gain=10.,cycles=24,adaptive=True)
+    v,vr=run("event_rate_changing",changing)
+    assert v["converged"] and v["clock_match"] and v["controller_ticks_match"]
+    assert v["feedback_history_match"] and v["events_match"] and v["controller_ticks_per_cycle"]==6
+    assert abs(v["beat_period_s"]-.75)<1e-5
+    def hr_at_tick(k):
+        return 60.+20.*(-math.expm1(-max(0.,k*.125-.375)/.2))
+    def phase_at(t):
+        k=int(math.floor((t+1e-12)/.125))
+        return sum(hr_at_tick(j)*.125/60 for j in range(k)) + hr_at_tick(k)*(t-k*.125)/60
+    phase_error=max(abs(phase_at(float(row["time_s"]))-i/16) for i,row in enumerate(vr))
+    assert phase_error<1e-10,phase_error
+    assert max(abs(float(row["HR_signal"])-hr_at_tick(int(float(row["control_tick_count"])))) for row in vr)<1e-10
+    # Check event CSV contains exactly the beat-reset timestamps, including
+    # irregular intervals during the transient.
+    with (a.out/"event_rate_changing"/"events.csv").open(newline="") as f0:
+        ev=list(csv.DictReader(f0))
+    resets=[float(e["time_s"]) for e in ev if e["kind"]=="phase_reset"]
+    assert len(resets)==v["cycles"]
+    assert all(abs(t-float(vr[16*(i+1)]["time_s"]))<1e-12 for i,t in enumerate(resets))
+    assert abs(resets[0]-1.)>.01
+    cold,_=run("event_rate_prehistory",event_rate(delay=8.,gain=10.))
+    assert not cold["converged"] and not cold["feedback_history_match"]
+    x=feedback();x["periodic"]["event_phase"]=True;run("event_requires_hr",x,False)
+    x=case(20);x["periodic"]["event_phase"]=True;run("event_requires_feedback",x,False)
+    x=event_rate(cycles=81);run("event_time_budget",x,False)
+    report={"event_rate_steady_cycles":srate["cycles"],"event_rate_changing_cycles":v["cycles"],
+      "event_rate_rr_s":v["beat_period_s"],"event_rate_phase_error":phase_error,
+      "event_rate_incommensurate_converged":drift["converged"],"event_rate_clock_error":v["clock_scaled_error"],
+      "feedback_steady_cycles":f["cycles"],"feedback_adaptive_cycles":q["cycles"],
       "feedback_adaptive_scaled_error":q["scaled_periodic_error"],"prehistory_converged":slow["converged"],
       "scope":"fixed-HR hybrid and sampled-feedback periodic convergence and nonconvergence","steady":steady["cycles"],
       "unsteady":unsteady["cycles"],"unsteady_scaled_error":unsteady["scaled_periodic_error"]}
