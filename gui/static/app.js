@@ -1,5 +1,5 @@
 import {groups,labels,badge,icon,esc,card} from './icons.js';
-import {fromConfig,toConfig,issues} from './model.js';
+import {fromConfig,toConfig,issues,updateNode} from './model.js';
 import {layout} from './layout.js';
 import {addModule,byId,clone,empty,restore,serialize} from './project.js';
 import {createCanvas} from './canvas.js';
@@ -140,7 +140,7 @@ function inspect(reset=true) {
       if (JSON.stringify(before)===JSON.stringify(next)) return;
       checkpoint();
       if (editSettings) graph.settings = next;
-      else active.data = next;
+      else updateNode(graph,active,next);
       invalidate();
       status();
       // Preserve the clicked node and the next field's focus during blur.

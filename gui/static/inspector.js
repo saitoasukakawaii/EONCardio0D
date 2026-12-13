@@ -1,5 +1,5 @@
 import {slots,slotName} from './channels.js';
-import {badge, nameOf, esc} from './icons.js';
+import {badge, nameOf, esc, icon} from './icons.js';
 
 // Optional values use the same defaults as Config, Node and Branch in cardio.hpp.
 const solverDefaults = {
@@ -22,6 +22,11 @@ const fields = {
   Amax:['最大面积','cm²'], Amin:['最小面积','cm²'], length:['有效长度','cm'], rho:['血液密度','g/cm³'],
   Kvo:['开放系数','CGS'], Kvc:['关闭系数','CGS'], zeta0:['初始开度'],
   R0:['参考阻力',resistance], Ptm0:['参考跨壁压','mmHg'], Pzf:['零流量压','mmHg'],
+  depth:['相对深度'], alpha:['挤压系数','mL'],
+  C1:['动脉顺应性','mL/mmHg'], C2:['静脉顺应性','mL/mmHg'],
+  V1:['动脉容积','mL'], V2:['静脉容积','mL'],
+  R1:['入口阻力',resistance], Rm:['中间阻力',resistance], R2:['出口阻力',resistance],
+  Ptm1:['动脉跨壁压','mmHg'], Ptm2:['静脉跨壁压','mmHg'],
   CQ:['流量系数','mL/(s·√mmHg)'], Kp:['压差系数','1/(mmHg·s²)'],
   Kf:['阻尼系数','1/s'], Kb:['流动系数','1/(mL·s)'], Kv:['涡流系数','1/(mL·s)'],
   max_deg:['最大开角','°'], ref_deg:['参考开角','°'],
@@ -29,6 +34,7 @@ const fields = {
   Ksta:['心房耦合','N·mL/mmHg'], Kstv:['心室耦合','N·mL/mmHg']
 };
 const choices = {
+  wall:['灌注区域', {LV:'左室游离壁', RV:'右室游离壁', septum:'室间隔'}],
   activation:['激活函数', {liang_atrium:'Liang 心房', liang_ventricle:'Liang 心室', cosine:'余弦脉冲', mynard:'Mynard 双 Hill'}],
   integrator:['积分器', {backward_euler:'后向欧拉', rk4:'四阶 Runge–Kutta'}],
   cycle_norm:['周期误差', {peak:'最大归一化误差', relative_l2:'相对 L₂ 误差'}],
@@ -123,6 +129,13 @@ export function renderInspector(el, graph, id, onChange) {
   }
   function field(key) {
     const raw = current(key);
+    if (key==='heart') {
+      const hearts = graph.nodes.filter(n=>n.data.type==='MynardHeart').map(n=>n.data.name);
+      const options = [...new Set([raw,...hearts])].map(name=>
+        `<option value="${esc(name)}" ${name===raw?'selected':''}>${esc(name)}${hearts.includes(name)?'':'（未连接）'}</option>`).join('');
+      return `<label class="in-row"><span>${icon('pulse',13)} 关联心脏</span>
+        <select class="in-select" name="heart">${options}</select></label>`;
+    }
     if (choices[key]) {
       const [label, list] = choices[key];
       const options = Object.entries(list).map(([k,name]) =>
@@ -189,6 +202,12 @@ export function renderInspector(el, graph, id, onChange) {
       section('有效瓣口', ['Amax','Amin','length','rho']);
       section('开启与关闭', ['Kvo','Kvc','zeta0','Qinit'],
         note('系数使用 CGS 单位。初始开度为 0 至 1，初始有效面积为零时流量应为零。'));
+    } else if (t === 'CoronaryLayer') {
+      section('心肌外压', ['heart','wall','depth','alpha'],
+        note('按名称关联四腔耦合模块，无需额外力学连线。相对深度取 0 至 1。'));
+      section('血流阻力', ['R1','Rm','R2']);
+      section('动脉侧', ['C1','V1','Ptm1']);
+      section('静脉侧', ['C2','V2','Ptm2']);
     } else if (t === 'Bed') {
       section('微循环', ['R0','Ptm0','Pzf','Pext'],
         note('参考跨壁压须大于零流量压。微血管床由入口、出口压力共同驱动。'));

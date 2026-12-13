@@ -54,7 +54,7 @@ MAX_POINTS = 3000
 # The editor accepts the same flat scalar fields as src/config.cpp. Actual
 # constitutive laws and topology checks remain the responsibility of the CLI.
 SETTINGS = set("title hr integrator steps_per_cycle min_cycles max_cycles tol cycle_norm leaflet_contact".split())
-TEXT = set("title type name activation from to atrium ventricle la lv ra rv integrator cycle_norm leaflet_contact".split())
+TEXT = set("title type name activation from to atrium ventricle la lv ra rv heart wall integrator cycle_norm leaflet_contact".split())
 COUNTS = {"steps_per_cycle", "min_cycles", "max_cycles"}
 STORAGE = "Vinit V0 Pext"
 FIELD_SPEC = {
@@ -67,6 +67,7 @@ FIELD_SPEC = {
     "MynardHeart": "la lv ra rv Kpc Vpc0 Phi Vextra",
     "MynardValve": "from to Amax Amin length Kvo Kvc rho zeta0 Qinit",
     "Bed": "from to R0 Ptm0 Pzf Pext",
+    "CoronaryLayer": "from to heart wall depth alpha C1 C2 V1 V2 R1 Rm R2 Ptm1 Ptm2",
     "Diaphragm": "atrium ventricle mass area Ke Kf Ksta Kstv"
 }
 FIELD_SPEC["RLC"] = FIELD_SPEC["RCL"]

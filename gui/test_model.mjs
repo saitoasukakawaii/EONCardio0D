@@ -1,7 +1,7 @@
 // Node.js 22.7+   node gui/test_model.mjs
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {fromConfig, toConfig, issues, connectionError, makeModule, isStorage, portCount} from './static/model.js';
+import {fromConfig, toConfig, issues, connectionError, makeModule, isStorage, portCount, updateNode} from './static/model.js';
 
 const example = name => JSON.parse(readFileSync(new URL('../examples/'+name+'.json', import.meta.url), 'utf8'));
 for (const name of ['mixed','mixed_r','ks_simple','ks_full','sharma','liang_biv','liang_fontan']) {
@@ -72,6 +72,28 @@ const renamed = fromConfig(mc);
 renamed.nodes[3].data.name = 'NewRV';
 assert.equal(toConfig(renamed).modules[4].rv,'NewRV');
 assert.throws(()=>fromConfig({...mc,modules:mc.modules.map((v,i)=>i===4?{...v,rv:v.lv}:v)}));
+// Tap an RC inlet without overwriting its original hydraulic outlet.
+const coronary = fromConfig({...mc,modules:[...mc.modules,
+  {type:'RC',name:'SAout',from:'SA',to:'SV',Vinit:120,C:1,R:1},
+  {type:'C',name:'SV',Vinit:50,C:10},
+  {type:'R',name:'return',from:'SV',to:mc.modules[0].name,R:0.01},
+  {...makeModule('CoronaryLayer',m),from:'SA',to:'SV'}
+]});
+coronary.edges.reverse();
+updateNode(coronary,coronary.nodes[4],{...coronary.nodes[4].data,name:'Pump'});
+const linked=toConfig(coronary);
+assert.equal(linked.modules.at(-1).heart,'Pump');
+assert.equal(linked.modules.at(-1).from,'SA');
+assert.equal(linked.modules.at(-4).to,'SV');
+assert.deepEqual(toConfig(fromConfig(linked)),linked);
+const layer=coronary.nodes.at(-1);
+assert.ok(connectionError(coronary,layer.id,1));
+layer.data.depth=1.1;
+reject(coronary,/depth/);
+layer.data.depth=.5;
+layer.data.heart='unknown';
+reject(coronary,/四腔耦合/);
+
 m.nodes[3].data.muAV=.05;
 reject(m,/muAV/);
 m.nodes[3].data.muAV=0;
