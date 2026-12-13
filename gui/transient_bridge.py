@@ -41,7 +41,7 @@ def flag(x):
     if not isinstance(x,bool):raise ValueError("布尔配置须为 true/false")
     return x
 
-def checked_case(case,check_network):
+def checked_case(case,check_network,*,enforce_budget=True):
     obj(case,("schema_version","backend","duration_s","sample_hz","controls","model"),
         ("schema_version","backend","duration_s","sample_hz","controls","model"))
     if type(case["schema_version"]) is not int or case["schema_version"]!=1:
@@ -80,7 +80,7 @@ def checked_case(case,check_network):
     for k,x in ctl.items():
         if k not in ("adaptive","control_hz"):
             number(x,1e-14,120 if k.endswith("_dt") else 1.)
-    if (n+1)*columns>MAX_CELLS:
+    if enforce_budget and (n+1)*columns>MAX_CELLS:
         raise ValueError("瞬态输出过大，请降低输出频率、计算时长或使用命令行")
     return case,n+1
 

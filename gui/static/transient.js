@@ -12,8 +12,17 @@ function num(id){
 function mode(){
   const cv=$("backend").value==="cvsim21_events";
   $("cv").hidden=!cv;$("hybrid").hidden=cv;
+  for(const el of document.querySelectorAll(".controls input,.controls select,.controls textarea,.controls button"))el.disabled=running;
+  $("backend").querySelector('[value="cvsim21_events"]').disabled=!profile;
   $("run").disabled=running||!available||(cv&&!profile);
 }
+function invalidate(){
+  if(running||!result)return;
+  result=null;view=null;$("output").hidden=true;$("empty").hidden=false;
+  msg("配置已修改，请重新运行。");
+}
+document.querySelector(".controls").addEventListener("input",invalidate);
+document.querySelector(".controls").addEventListener("change",invalidate);
 $("backend").onchange=mode;
 function request(){
   const backend=$("backend").value,relative=num("relative"),duration_s=num("duration"),sample_hz=num("sample");
@@ -33,7 +42,7 @@ function download(obj,name){
   a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 $("export").onclick=()=>{try{download(request(),"eon-transient.json");}catch(e){msg(e.message);}};
-$("load-example").onclick=async()=>{try{$("network").value=JSON.stringify((await api("examples/mixed")).config,null,2);}catch(e){msg(e.message);}};
+$("load-example").onclick=async()=>{try{$("network").value=JSON.stringify((await api("examples/mixed")).config,null,2);invalidate();}catch(e){msg(e.message);}};
 function metric(label,value){
   const d=document.createElement("div");d.className="metric";
   const a=document.createElement("small"),b=document.createElement("strong");a.textContent=label;b.textContent=value;d.append(a,b);return d;
@@ -101,6 +110,8 @@ $("run").onclick=async()=>{
 };
 async function start(){
   try{const draft=sessionStorage.getItem("eon-transient-draft-v1");sessionStorage.removeItem("eon-transient-draft-v1");
+    const warning=sessionStorage.getItem("eon-transient-draft-warning");sessionStorage.removeItem("eon-transient-draft-warning");
+    if(warning)msg(warning);
     if(draft)$("network").value=JSON.stringify(JSON.parse(draft),null,2);
   }catch(e){msg("无法读取画布快照："+e.message);}
   try{

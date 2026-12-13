@@ -20,10 +20,15 @@ import webbrowser
 
 import yaml
 
-if __package__:
-    from . import transient_bridge
-else:
-    import transient_bridge
+# The packaged launcher uses isolated Python (-I); it deliberately does
+# not add the script directory to sys.path. Load this one trusted sibling
+# explicitly rather than importing from the launch working directory.
+import importlib.util
+_bridge_spec=importlib.util.spec_from_file_location("eon_transient_bridge",Path(__file__).resolve().with_name("transient_bridge.py"))
+if _bridge_spec is None or _bridge_spec.loader is None:
+    raise RuntimeError("Cannot load bundled transient bridge")
+transient_bridge=importlib.util.module_from_spec(_bridge_spec)
+_bridge_spec.loader.exec_module(transient_bridge)
 
 
 def locate_solver(root, launcher, windows):
@@ -376,7 +381,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({"error":"未找到 CVSim-21 配置"},404)
             try:
                 case=json.loads(transient_bridge.read_bounded(profile,MAX_REQUEST),object_pairs_hook=unique)
-                transient_bridge.checked_case(case,checked)
+                # Presets can be larger than the interactive output budget.
+                # Enforce that budget only when the user submits a run.
+                transient_bridge.checked_case(case,checked,enforce_budget=False)
                 return self.reply({"case":case})
             except (ValueError,RuntimeError,OSError) as e:
                 return self.reply({"error":str(e)[:2000]},500)

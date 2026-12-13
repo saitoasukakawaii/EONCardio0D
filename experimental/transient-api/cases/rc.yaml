@@ -1,0 +1,16 @@
+schema_version: 1
+backend: hybrid_bdf
+duration_s: 1
+sample_hz: 128
+controls:
+  adaptive: true
+  relative: 0.000001
+  absolute_factor: 0.00000001
+  initial_dt: 0.001
+  max_dt: 0.01
+model:
+  hr: 60
+  modules:
+    - {type: Pressure, name: S, P: 10}
+    - {type: C, name: A, C: 2, Vinit: 1}
+    - {type: R, name: feed, from: S, to: A, R: 3}

@@ -19,29 +19,29 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      # Pin the actual candidate API; independent of PR merge order.
-      - uses: actions/checkout@v6
-        with:
-          ref: 4190f5d267f48984b0b26060e59692bd308c9bdb
-          path: transient-source
-          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: python -m pip install PyYAML
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
-      - run: cmake -S transient-source/experimental/transient-api -B build-gui-transient -DCMAKE_BUILD_TYPE=Release
+      - run: cmake -S experimental/transient-api -B build-gui-transient -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build-gui-transient --config Release --target eon-transient --parallel 2
       - if: runner.os == 'Linux'
         run: |
-          EON_TRANSIENT_EXE="$PWD/build-gui-transient/eon-transient" EON_TRANSIENT_PROFILE="$PWD/transient-source/experimental/transient-api/cases/cvsim21.json" python -B gui/test_transient.py
+          EON_TRANSIENT_EXE="$PWD/build-gui-transient/eon-transient" EON_TRANSIENT_PROFILE="$PWD/experimental/transient-api/cases/cvsim21.json" python -B gui/test_transient.py
           python -B gui/test_server.py
+      - name: Chromium editor handoff and native transient result checks
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+          EON_TRANSIENT_EXE="$PWD/build-gui-transient/eon-transient" EON_TRANSIENT_PROFILE="$PWD/experimental/transient-api/cases/cvsim21.json" python -B gui/test_transient_browser.py
       - if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $env:EON_TRANSIENT_EXE="$pwd/build-gui-transient/Release/eon-transient.exe"
-          $env:EON_TRANSIENT_PROFILE="$pwd/transient-source/experimental/transient-api/cases/cvsim21.json"
+          $env:EON_TRANSIENT_PROFILE="$pwd/experimental/transient-api/cases/cvsim21.json"
           python -B gui/test_transient.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B gui/test_server.py

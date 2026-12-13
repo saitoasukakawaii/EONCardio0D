@@ -1,0 +1,63 @@
+"""Chromium test of the actual native transient GUI, no periodic long replay."""
+import csv
+import io
+import json
+import os
+from threading import Thread
+import unittest
+from playwright.sync_api import sync_playwright
+import server as bridge
+
+class BrowserTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server=bridge.ModelServer(0,bridge.DEFAULT_EON,os.environ["EON_TRANSIENT_EXE"],os.environ["EON_TRANSIENT_PROFILE"])
+        cls.thread=Thread(target=cls.server.serve_forever,daemon=True);cls.thread.start()
+        cls.pw=sync_playwright().start();cls.browser=cls.pw.chromium.launch()
+        cls.url=f"http://127.0.0.1:{cls.server.server_port}/"
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close();cls.pw.stop();cls.server.shutdown();cls.thread.join();cls.server.server_close()
+    def test_editor_to_transient_and_native_runs(self):
+        page=self.browser.new_page(viewport={"width":1440,"height":900},accept_downloads=True)
+        self.addCleanup(page.close);errors=[]
+        page.on("pageerror",lambda e:errors.append(str(e)))
+        page.set_default_timeout(20000);page.goto(self.url)
+        page.wait_for_selector('[data-example="mixed"]',state="attached")
+        page.click("#examples");page.click('[data-example="mixed"]')
+        page.wait_for_function("document.querySelector('#title').textContent.includes('混合血管闭环')")
+        page.click("#transient");page.wait_for_url("**/transient.html")
+        page.wait_for_function("document.querySelector('#availability').textContent.includes('就绪')")
+        model=json.loads(page.input_value("#network"))
+        expected=bridge.parse_model(bridge.EXAMPLES["mixed"].read_text(encoding="utf-8"))
+        self.assertEqual(model,expected)
+        # A short RC analytic network exercises the actual UI launch; the
+        # imported mixed snapshot is not modified in the original editor.
+        rc={"hr":60,"modules":[{"type":"Pressure","name":"S","P":10},
+            {"type":"C","name":"A","C":2,"Vinit":1},{"type":"R","name":"feed","from":"S","to":"A","R":3}]}
+        page.fill("#network",json.dumps(rc));page.fill("#duration","0.25")
+        page.fill("#relative","0.000001");page.click("#run")
+        page.wait_for_selector("#output",state="visible",timeout=100000)
+        self.assertIn("瞬态完成",page.inner_text("#metrics"))
+        page.select_option("#signal","V_A")
+        self.assertGreater(page.locator("#plot polyline").count(),0)
+        with page.expect_download() as d:page.click("#wave")
+        rows=list(csv.DictReader(io.StringIO(d.value.path().read_text(encoding="utf-8"))))
+        self.assertEqual(len(rows),33);self.assertEqual(float(rows[0]["time_s"]),0)
+        self.assertEqual(float(rows[-1]["time_s"]),.25)
+        # Changing the selected model must invalidate the old result.
+        page.select_option("#backend","cvsim21_events")
+        self.assertTrue(page.is_hidden("#output"))
+        page.fill("#duration","1");page.click("#run")
+        page.wait_for_selector("#output",state="visible",timeout=100000)
+        self.assertIn("ventricles",page.inner_text("#event-rows"))
+        page.select_option("#signal","HR_signal")
+        self.assertIn("bpm",page.inner_text("#plot"))
+        with page.expect_download() as d:page.click("#events")
+        self.assertIn("ventricles",d.value.path().read_text(encoding="utf-8"))
+        page.fill("#duration","2")
+        self.assertTrue(page.is_hidden("#output"))
+        page.locator('header a').click();page.wait_for_url(self.url)
+        page.wait_for_function("document.querySelector('#title').textContent.includes('混合血管闭环')")
+        self.assertEqual(errors,[])
+if __name__=="__main__":unittest.main()

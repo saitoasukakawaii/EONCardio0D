@@ -1,0 +1,167 @@
+#include <eoncardio0d/experimental/transient_session.hpp>
+#include <yaml-cpp/yaml.h>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iomanip>
+#include <sstream>
+#include <charconv>
+namespace api=eon::cardio::experimental::transient;
+namespace ex=eon::cardio::experimental;
+namespace cv=ex::cvsim21;
+namespace fs=std::filesystem;
+
+void fields(const YAML::Node& n,std::initializer_list<const char*> allowed){
+    if(!n.IsMap())throw std::invalid_argument("Expected mapping");
+    std::set<std::string> seen;
+    for(const auto& kv:n){
+        if(!kv.first.IsScalar())throw std::invalid_argument("Non-scalar key");
+        auto k=kv.first.Scalar();
+        if(!seen.insert(k).second||std::find(allowed.begin(),allowed.end(),k)==allowed.end())
+            throw std::invalid_argument("Duplicate or unknown field: "+k);
+    }
+}
+// Bound expanded YAML structure as well as raw bytes. In particular a
+// cyclic alias or repeated alias expansion must not reach YAML::Dump.
+void check_tree(const YAML::Node& n,unsigned depth,std::size_t& count){
+    if(depth>32||++count>50000)throw std::invalid_argument("Case tree exceeds structural limits");
+    if(n.IsMap()){
+        std::set<std::string> seen;
+        for(const auto& kv:n){
+            if(!kv.first.IsScalar()||!seen.insert(kv.first.Scalar()).second)
+                throw std::invalid_argument("Non-scalar or duplicate mapping key");
+            check_tree(kv.second,depth+1,count);
+        }
+    }else if(n.IsSequence()){
+        for(const auto& v:n)check_tree(v,depth+1,count);
+    }else if(!n.IsScalar()&&!n.IsNull()){
+        throw std::invalid_argument("Unsupported YAML node");
+    }
+}
+std::string str(const YAML::Node& n){
+    if(!n.IsScalar()||n.Scalar().empty())throw std::invalid_argument("Required scalar");
+    return n.Scalar();
+}
+double num(const YAML::Node& n){
+    auto s=str(n);std::size_t pos=0;double x=std::stod(s,&pos);
+    if(pos!=s.size()||!std::isfinite(x))throw std::invalid_argument("Expected finite number");
+    return x;
+}
+double val(const YAML::Node& n,const char* k,double fallback){return n[k]?num(n[k]):fallback;}
+unsigned integer(const YAML::Node& n,unsigned max){
+    auto s=str(n);unsigned x=0;auto z=std::from_chars(s.data(),s.data()+s.size(),x);
+    if(z.ec!=std::errc{}||z.ptr!=s.data()+s.size()||x==0||x>max)
+        throw std::invalid_argument("Expected positive integer within limit");
+    return x;
+}
+bool flag(const YAML::Node& n){
+    auto s=str(n);if(s=="true")return true;if(s=="false")return false;
+    throw std::invalid_argument("Expected true/false");
+}
+template<std::size_t N>std::array<double,N> array(const YAML::Node& n){
+    if(!n.IsSequence()||n.size()!=N)throw std::invalid_argument("Wrong parameter vector length");
+    std::array<double,N> x{};
+    for(std::size_t i=0;i<N;++i)x[i]=num(n[i]);
+    return x;
+}
+struct Request{std::unique_ptr<api::Session> session;double duration;unsigned hz;};
+Request load(const fs::path& file){
+    // Native paths and bounded read; no external references or file fetches.
+    std::ifstream in(file,std::ios::binary);if(!in)throw std::runtime_error("Cannot open case");
+    std::string s;char buf[8192];
+    while(in){in.read(buf,sizeof buf);s.append(buf,static_cast<std::size_t>(in.gcount()));
+        if(s.size()>1024*1024)throw std::invalid_argument("Case exceeds 1 MiB");}
+    if(!in.eof())throw std::runtime_error("Cannot read case");
+    const auto docs=YAML::LoadAll(s);if(docs.size()!=1)throw std::invalid_argument("Expected exactly one document");
+    const auto cfg=docs.front();std::size_t count=0;check_tree(cfg,0,count);fields(cfg,{"schema_version","backend","duration_s","sample_hz","controls","model"});
+    if(integer(cfg["schema_version"],1)!=1)throw std::invalid_argument("Unsupported schema");
+    const auto backend=str(cfg["backend"]);const auto hz=integer(cfg["sample_hz"],2048);const auto duration=num(cfg["duration_s"]);
+    const auto m=cfg["model"];const auto ctl=cfg["controls"];
+    if(backend=="hybrid_bdf"){
+        fields(ctl,{"adaptive","relative","absolute_factor","initial_dt","min_dt","max_dt"});
+        ex::TimeControls c;c.adaptive=ctl["adaptive"]?flag(ctl["adaptive"]):true;
+        c.relative=val(ctl,"relative",c.relative);c.absolute_factor=val(ctl,"absolute_factor",c.absolute_factor);
+        c.initial_dt=val(ctl,"initial_dt",c.initial_dt);c.min_dt=val(ctl,"min_dt",c.min_dt);c.max_dt=val(ctl,"max_dt",c.max_dt);
+        if(!m.IsMap())throw std::invalid_argument("Hybrid model requires standard EON network mapping");
+        return {std::make_unique<api::HybridSession>(eon::cardio::parse_yaml(YAML::Dump(m)),c),duration,hz};
+    }
+    if(backend=="cvsim21_events"){
+        fields(ctl,{"relative","volume_atol","pressure_atol","control_hz","max_dt","min_dt"});
+        fields(m,{"parameters","initial_pressure_mmHg","feedback","tilt"});
+        const auto p=array<153>(m["parameters"]);const auto x=array<21>(m["initial_pressure_mmHg"]);
+        cv::EventControls c;c.relative=val(ctl,"relative",c.relative);
+        c.volume_atol=val(ctl,"volume_atol",c.relative*.05);c.pressure_atol=val(ctl,"pressure_atol",c.relative*.5);
+        const auto control_hz=ctl["control_hz"]?integer(ctl["control_hz"],2048):256u;
+        if((control_hz&(control_hz-1))||control_hz<16||hz>control_hz||control_hz%hz)
+            throw std::invalid_argument("CVSim requires power-of-two control_hz >=16 and sample_hz dividing control_hz");
+        c.control_dt=1./control_hz;c.max_dt=val(ctl,"max_dt",c.max_dt);c.min_dt=val(ctl,"min_dt",c.min_dt);
+        const auto t=m["tilt"];fields(t,{"enabled","start_s","ramp_s","hold_s","angle_deg"});
+        cv::TiltSchedule tilt;tilt.enabled=flag(t["enabled"]);tilt.start=val(t,"start_s",tilt.start);
+        tilt.ramp=val(t,"ramp_s",tilt.ramp);tilt.hold=val(t,"hold_s",tilt.hold);tilt.angle_deg=val(t,"angle_deg",tilt.angle_deg);
+        return {std::make_unique<api::CVSimSession>(p,x,tilt,flag(m["feedback"]),c),duration,hz};
+    }
+    throw std::invalid_argument("Unsupported backend "+backend);
+}
+void quote(std::ostream& f,const std::string& s){
+    static constexpr char hex[]="0123456789abcdef";
+    f<<'"';for(unsigned char x:s){
+        if(x=='"'||x=='\\')f<<'\\'<<static_cast<char>(x);
+        else if(x<32)f<<"\\u00"<<hex[x>>4]<<hex[x&15];
+        else f<<static_cast<char>(x);
+    }f<<'"';
+}
+void csv(std::ostream& f,const std::string& s){
+    f<<'"';for(char c:s){if(c=='"')f<<'"';f<<c;}f<<'"';
+}
+void metadata(std::ostream& f,const api::Session& s){
+    const auto a=s.statistics();
+    f<<std::setprecision(17)<<"{\"schema_version\":1,\"backend\":";quote(f,s.backend());
+    f<<",\"status\":\"completed_transient\",\"time_basis\":\"absolute_seconds\",\"initial_sample_included\":true"
+     <<",\"duration_s\":"<<s.sample().time_s<<",\"initial_inventory_ml\":"<<a.initial_inventory_ml
+     <<",\"final_inventory_ml\":"<<a.inventory_ml<<",\"external_net_ml\":"<<a.external_net_ml
+     <<",\"max_balance_error_ml\":"<<a.max_balance_error_ml<<",\"accepted_steps\":"<<a.accepted
+     <<",\"rejected_steps\":"<<a.rejected<<",\"event_count\":"<<a.events<<",\"nodes\":[";
+    for(std::size_t i=0;i<s.nodes().size();++i){if(i)f<<',';const auto& n=s.nodes()[i];
+        f<<"{\"name\":";quote(f,n.name);f<<",\"kind\":";quote(f,n.kind);f<<'}';}
+    f<<"],\"branches\":[";
+    for(std::size_t i=0;i<s.branches().size();++i){if(i)f<<',';const auto& b=s.branches()[i];
+        f<<"{\"name\":";quote(f,b.name);f<<",\"from\":";quote(f,b.from);f<<",\"to\":";quote(f,b.to);f<<'}';}
+    f<<"],\"channels\":[{\"name\":\"time_s\",\"unit\":\"s\"}";
+    for(const auto& c:s.channels()){f<<",{\"name\":";quote(f,c.name);f<<",\"unit\":";quote(f,c.unit);f<<'}';}
+    f<<"]}\n";
+}
+std::string arg(const fs::path::value_type* x){return fs::path(x).u8string();}
+int run_cli(int argc,fs::path::value_type** argv){
+    if(argc<4||arg(argv[2])!="--out"||(argc!=4&&argc!=6))
+        throw std::invalid_argument("Usage: eon-transient CASE.yaml|json --out NEW_DIR [--duration SECONDS]");
+    auto request=load(fs::path(argv[1]));
+    if(argc==6){
+        if(arg(argv[4])!="--duration")throw std::invalid_argument("Unknown option");
+        request.duration=num(YAML::Node(arg(argv[5])));
+    }
+    auto& s=*request.session;const fs::path out=argv[3];
+    if(!fs::create_directory(out))throw std::invalid_argument("Output must be a new directory");
+    // The directory is ours. Publish completion metadata only after all
+    // outputs close successfully; failed runs cannot masquerade as results.
+    std::ofstream f(out/"waveform.csv"),ev(out/"events.csv");
+    if(!f||!ev)throw std::runtime_error("Cannot open outputs");
+    f<<std::setprecision(17)<<"time_s";for(const auto& c:s.channels()){f<<',';csv(f,c.name);}f<<'\n';
+    api::run(s,request.duration,request.hz,[&](const api::Snapshot& x){
+        f<<x.time_s;for(double a:x.values)f<<','<<a;f<<'\n';if(!f)throw std::runtime_error("Waveform write failed");
+    });
+    ev<<std::setprecision(17)<<"time_s,subject,kind\n";
+    for(const auto& e:s.events()){ev<<e.time_s<<',';csv(ev,e.subject);ev<<',';csv(ev,e.kind);ev<<'\n';}
+    f.close();ev.close();if(!f||!ev)throw std::runtime_error("Output write failed");
+    const auto st=s.statistics();if(st.max_balance_error_ml>1e-7)throw std::runtime_error("Conservation audit");
+    std::ofstream meta(out/"summary.tmp");metadata(meta,s);meta.close();
+    if(!meta)throw std::runtime_error("Summary write failed");
+    fs::rename(out/"summary.tmp",out/"summary.json");metadata(std::cout,s);
+    return 0;
+}
+#ifdef _WIN32
+int wmain(int argc,wchar_t** argv){
+#else
+int main(int argc,char** argv){
+#endif
+    try{return run_cli(argc,argv);}catch(const std::exception& e){std::cerr<<"eon-transient: "<<e.what()<<'\n';return 1;}
+}
