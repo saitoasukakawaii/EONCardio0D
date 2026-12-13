@@ -1,0 +1,147 @@
+{
+  "title": "Four-chamber closed loop for cross-solver comparison",
+  "hr": 60,
+  "steps_per_cycle": 10000,
+  "max_cycles": 37,
+  "tol": 1e-08,
+  "modules": [
+    {
+      "type": "Chamber",
+      "name": "LA",
+      "activation": "cosine",
+      "Ep": 0.15,
+      "Ea": 0.1,
+      "V0": 4,
+      "Vinit": 70,
+      "start": 0.92,
+      "rise": 0.045,
+      "fall": 0.045
+    },
+    {
+      "type": "Chamber",
+      "name": "LV",
+      "activation": "cosine",
+      "Ep": 0.1,
+      "Ea": 2.4,
+      "V0": 5,
+      "Vinit": 125,
+      "start": 0,
+      "rise": 0.3,
+      "fall": 0.15
+    },
+    {
+      "type": "Chamber",
+      "name": "RA",
+      "activation": "cosine",
+      "Ep": 0.15,
+      "Ea": 0.1,
+      "V0": 4,
+      "Vinit": 65,
+      "start": 0.92,
+      "rise": 0.045,
+      "fall": 0.045
+    },
+    {
+      "type": "Chamber",
+      "name": "RV",
+      "activation": "cosine",
+      "Ep": 0.1,
+      "Ea": 1.05,
+      "V0": 10,
+      "Vinit": 125,
+      "start": 0,
+      "rise": 0.3,
+      "fall": 0.15
+    },
+    {
+      "type": "Valve",
+      "name": "MV",
+      "from": "LA",
+      "to": "LV",
+      "R": 0.005
+    },
+    {
+      "type": "Valve",
+      "name": "AV",
+      "from": "LV",
+      "to": "AO",
+      "R": 0.005
+    },
+    {
+      "type": "Valve",
+      "name": "TV",
+      "from": "RA",
+      "to": "RV",
+      "R": 0.005
+    },
+    {
+      "type": "Valve",
+      "name": "PValve",
+      "from": "RV",
+      "to": "PA",
+      "R": 0.005
+    },
+    {
+      "type": "RCL",
+      "name": "Q_AO",
+      "from": "AO",
+      "to": "SA",
+      "C": 0.08,
+      "R": 0.003,
+      "Vinit": 6.4,
+      "L": 6.2e-05,
+      "Qinit": 0.0
+    },
+    {
+      "type": "RCL",
+      "name": "Q_SA",
+      "from": "SA",
+      "to": "SV",
+      "C": 1.6,
+      "R": 1.07,
+      "Vinit": 128.0,
+      "L": 0.0017,
+      "Qinit": 0.0
+    },
+    {
+      "type": "RC",
+      "name": "Q_SV",
+      "from": "SV",
+      "to": "RA",
+      "C": 20.5,
+      "R": 0.075,
+      "Vinit": 246.0
+    },
+    {
+      "type": "RCL",
+      "name": "Q_PA",
+      "from": "PA",
+      "to": "PAT",
+      "C": 0.18,
+      "R": 0.002,
+      "Vinit": 3.5999999999999996,
+      "L": 5.2e-05,
+      "Qinit": 0.0
+    },
+    {
+      "type": "RCL",
+      "name": "Q_PAT",
+      "from": "PAT",
+      "to": "PV",
+      "C": 3.8,
+      "R": 0.31,
+      "Vinit": 76.0,
+      "L": 0.0017,
+      "Qinit": 0.0
+    },
+    {
+      "type": "RC",
+      "name": "Q_PV",
+      "from": "PV",
+      "to": "LA",
+      "C": 20.5,
+      "R": 0.006,
+      "Vinit": 246.0
+    }
+  ]
+}
