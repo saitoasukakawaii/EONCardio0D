@@ -84,4 +84,34 @@ modules:
     require(a.stats.bdf2==0&&a.stats.zero_area_be==a.stats.be&&a.stats.be>0,"zero area silently promoted to BDF2");
     require(a.state.value.x[n.dof("zeta_D")]>0,"zero area reopening");
 }
-int main(){convergence();diode();leaf();zero();}
+void variable_and_rollback(){
+    HybridNetwork net(rc());TimeControls c;c.initial_dt=.2;c.max_dt=.2;
+    HybridTimeIntegrator time(net,net.initial(),c);
+    double last_t=0,old_h=0,v=0,older_v=0,flux=0,max_error=0;
+    const std::vector<double> grid{.08,.18,.25,.36,.46,.59,.68,.8,.96,1.04};
+    for(double t:grid){
+        const double h=t-last_t;
+        double next;
+        if(old_h==0)next=(v+h*10/3)/(1+h/6);
+        else{
+            const double ratio=h/old_h,a=(1+2*ratio)/(1+ratio),b=ratio*ratio/(1+ratio);
+            next=(a*v-b*(older_v-v)+h*10/3)/(a+h/6);
+        }
+        const auto result=time.advance(t);
+        flux+=result.net_ml[0];
+        const double got=result.state.value.x[net.dof("V_C")];
+        max_error=std::max(max_error,std::abs(got-next));
+        require(std::abs(got-next)<1e-8&&std::abs(got-flux)<1e-8,"variable BDF2 recurrence");
+        older_v=v;v=next;last_t=t;old_h=h;
+    }
+    require(time.stats().bdf2==grid.size()-1,"unexpected variable-order fallback");
+    TimeControls bad;bad.adaptive=true;bad.initial_dt=.2;bad.min_dt=.2;bad.max_dt=.2;
+    bad.relative=1e-12;bad.absolute_factor=1e-14;
+    HybridTimeIntegrator fail(net,net.initial(),bad);
+    bool rejected=false;
+    try{(void)fail.advance(.2);}catch(const SolveFailure&){rejected=true;}
+    require(rejected&&fail.state().value.time_s==0&&fail.state().value.x[net.dof("V_C")]==0&&
+        fail.stats().be==0&&fail.stats().bdf2==0&&!fail.has_history(),"rejected step mutated accepted state");
+    std::cout<<"variable BDF2 recurrence max error "<<max_error<<"; rejected startup rollback passed\n";
+}
+int main(){convergence();variable_and_rollback();diode();leaf();zero();}

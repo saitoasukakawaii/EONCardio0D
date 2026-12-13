@@ -66,6 +66,38 @@ class HybridTimeIntegrator {
         }
         return key;
     }
+    // A known activation knot is another history break, even if the
+    // pressure and flow signs do not change. We do not smooth the waveform.
+    bool clock_knot(double t0,double t1)const{
+        const double T=60/net_.cfg_.hr;
+        const auto crosses=[&](double offset){
+            const auto index=[&](double t){return std::floor((t-offset)/T+1e-12);};
+            return index(t0)!=index(t1);
+        };
+        for(const auto& n:net_.cfg_.nodes){
+            if(n.ea==0&&n.pactive==0)continue;
+            switch(n.activation){
+                case Activation::cosine:
+                    if(crosses(n.start)||crosses(n.start+n.rise)||crosses(n.start+n.rise+n.fall))return true;
+                    break;
+                case Activation::two_hill:case Activation::mynard:
+                    if(crosses(n.start))return true;
+                    break;
+                case Activation::atrium:{
+                    const double tv=.714*(-.33*T*T+.69*T+.029),ta=.6*tv;
+                    if(crosses(T-ta-.05)||crosses(T+ta-.05))return true;
+                    break;
+                }
+                case Activation::ventricle:{
+                    const double tv=.714*(-.33*T*T+.69*T+.029);
+                    if(crosses(0)||crosses(tv))return true;
+                    break;
+                }
+                default:break;
+            }
+        }
+        return false;
+    }
     bool feasible(const State& s)const{
         const auto& x=s.value.x;
         for(const auto& z:net_.diodes_)if(x[z.q]<-1e-8)return false;
@@ -151,9 +183,11 @@ class HybridTimeIntegrator {
         return e;
     }
     bool clean(const State& from,const Advance& z)const{
-        return z.substeps==1&&z.events.empty()&&signature(from)==signature(z.state);
+        return z.substeps==1&&z.events.empty()&&signature(from)==signature(z.state)&&
+            !clock_knot(from.value.time_s,z.state.value.time_s);
     }
-    void add(const Advance& z,const State& before,bool second_order){
+    struct Audit {double h,local,drift;};
+    Audit inspect(const Advance& z,const State& before)const{
         const double h=z.state.value.time_s-before.value.time_s;
         if(!(h>0)||!feasible(z.state))throw SolveFailure("Unacceptable time state");
         double local=0;
@@ -179,12 +213,15 @@ class HybridTimeIntegrator {
                std::abs(z.forward_ml[i]-z.reverse_ml[i]-z.net_ml[i])>1e-8)
                 throw SolveFailure("Signed transport mismatch");
         }
+        return {h,local,drift};
+    }
+    void add(const Advance& z,const Audit& audit,bool second_order){
         for(std::size_t i=0;i<z.net_ml.size();++i){
             total_net_[i]+=z.net_ml[i];total_forward_[i]+=z.forward_ml[i];total_reverse_[i]+=z.reverse_ml[i];
         }
-        stats_.max_local_balance=std::max(stats_.max_local_balance,local);
-        stats_.max_inventory_drift=std::max(stats_.max_inventory_drift,drift);
-        stats_.min_dt=std::min(stats_.min_dt,h);stats_.max_dt=std::max(stats_.max_dt,h);
+        stats_.max_local_balance=std::max(stats_.max_local_balance,audit.local);
+        stats_.max_inventory_drift=std::max(stats_.max_inventory_drift,audit.drift);
+        stats_.min_dt=std::min(stats_.min_dt,audit.h);stats_.max_dt=std::max(stats_.max_dt,audit.h);
         stats_.event_count+=z.events.size();
         if(second_order)++stats_.bdf2;
         else {stats_.be+=z.substeps;if(zero_area_)stats_.zero_area_be+=z.substeps;}
@@ -201,6 +238,8 @@ public:
            !c.max_attempts||c.max_halvings>20)
             throw std::invalid_argument("Invalid time controls");
         for(const auto& m:net_.mynard_)if(m.e.dynamic_valve->amin==0)zero_area_=true;
+        implicit_detail::state_dimensions(net_.model_,initial.value);
+        if(initial.modes.size()!=net_.leaves_.size())throw std::invalid_argument("Invalid mode state");
         if(!feasible(initial))throw std::invalid_argument("Inadmissible initial state");
         const auto n=net_.cfg_.branches.size();
         total_net_.assign(n,0);total_forward_=total_reverse_=total_net_;
@@ -215,8 +254,10 @@ public:
         while(current_.value.time_s<end){
             if(++stats_.attempts>c_.max_attempts)throw SolveFailure("Time attempt budget exceeded");
             const auto before=current_;
-            const double h=std::min(proposed_,end-before.value.time_s);
-            const double t=h==end-before.value.time_s?end:before.value.time_s+h;
+            const double remaining=end-before.value.time_s;
+            const double t=remaining<=proposed_+8*std::numeric_limits<double>::epsilon()*std::max(1.,std::abs(end))
+                ?end:before.value.time_s+proposed_;
+            const double h=t-before.value.time_s;
             if(!(t>before.value.time_s))throw SolveFailure("Unrepresentable time step");
             const auto be=[&](const State& s,double until){
                 return net_.advance(s,until,c_.root_tol,c_.max_halvings,c_.newton);
@@ -226,7 +267,7 @@ public:
             bool two=false;
             try{
                 const bool eligible=!zero_area_&&older_&&h<=2*(before.value.time_s-older_->value.time_s)&&
-                    signature(*older_)==signature(before);
+                    signature(*older_)==signature(before)&&!clock_knot(older_->value.time_s,t);
                 if(eligible){
                     try{
                         auto trial=bdf(before,*older_,t);
@@ -268,14 +309,24 @@ public:
                 // Rollback all physical states, integrals and history.
                 continue;
             }
-            // All trials succeeded before mutating the accepted state.
+            // Preflight BOTH accepted halves before mutating any integral.
+            // Failed conservation/admissibility audits cannot partially commit.
+            Audit left{},right{};
+            try{
+                left=inspect(two?first:z,before);
+                if(two)right=inspect(last,first.state);
+            }catch(const SolveFailure&){
+                ++stats_.rejected;
+                if(h<=c_.min_dt||h/2<c_.min_dt)throw;
+                proposed_=std::max(c_.min_dt,h/2);older_.reset();++stats_.restarts;continue;
+            }
             if(two){
-                add(first,before,false);add(last,first.state,false);
+                add(first,left,false);add(last,right,false);
                 events.insert(events.end(),first.events.begin(),first.events.end());
                 events.insert(events.end(),last.events.begin(),last.events.end());
                 set_history(first.state,last,history_ok);current_=last.state;
             }else{
-                add(z,before,use_bdf);
+                add(z,left,use_bdf);
                 events.insert(events.end(),z.events.begin(),z.events.end());
                 set_history(before,z,use_bdf||history_ok);current_=z.state;
             }
