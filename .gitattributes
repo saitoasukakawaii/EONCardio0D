@@ -1,0 +1,4 @@
+*.cmd text eol=crlf
+*.cpp text eol=lf
+*.cmake text eol=lf
+*.png binary

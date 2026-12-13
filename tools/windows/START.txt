@@ -1,0 +1,22 @@
+EONCardio0D  |  Windows x64
+
+请先完整解压 ZIP，双击 EONCardio0D-GUI.exe。
+在打开的浏览器中选择模型，编辑参数或连线，然后点击“运行仿真”。
+如果浏览器没有自动打开，请复制控制台显示的 http://127.0.0.1:端口/ 网址。
+使用期间请保留控制台窗口。按 Ctrl+C 结束服务。
+无需另外安装 Python、C++ 编译器、Node.js 或启动外部服务器。
+如需保留工程和仿真数据，请另存 .eon、YAML 和 CSV。
+
+从本文件所在目录打开 PowerShell 也可以直接运行求解器。
+.\eon-cardio0d.exe .\examples\mixed.yaml --out .\results
+
+Extract the full archive and start EONCardio0D-GUI.exe.
+Keep the terminal open and use the local URL it displays. Press Ctrl+C to stop.
+The native command-line solver is eon-cardio0d.exe. Its exit code 2 means
+the last beat was saved without meeting the periodic convergence criterion.
+
+Third-party notices
+  JsonCpp and yaml-cpp       licenses/
+  Drawflow                   gui/static/vendor/LICENSE
+  CPython                    runtime/LICENSE.txt
+  PyYAML                     runtime/pyyaml-6.0.3.dist-info/licenses/LICENSE

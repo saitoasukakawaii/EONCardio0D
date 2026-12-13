@@ -3,6 +3,7 @@ project(EONCardio0D VERSION 0.1.0 LANGUAGES CXX)
 include(CTest)
 
 option(EON_FETCH_DEPS "Build the pinned static yaml-cpp and JsonCpp sources" ${WIN32})
+option(EON_WINDOWS_APP "Compile the self-contained x64 Windows GUI and ZIP target" OFF)
 option(EON_GUI_TESTS "Include the Python GUI service in CTest" OFF)
 
 if(MSVC)
@@ -85,16 +86,22 @@ if(EON_GUI_TESTS)
 else()
   find_package(Python3 QUIET COMPONENTS Interpreter)
 endif()
-if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
+if(EON_WINDOWS_APP)
+  include(cmake/WindowsApp.cmake)
+  if(NOT CMAKE_CROSSCOMPILING)
+    add_custom_target(gui COMMAND "$<TARGET_FILE:EONCardio0D-GUI>"
+      DEPENDS EONCardio0D-GUI USES_TERMINAL VERBATIM)
+  endif()
+elseif(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
   add_custom_target(gui
     COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/gui/server.py"
             --eon "$<TARGET_FILE:eon-cardio0d>"
     DEPENDS eon-cardio0d USES_TERMINAL VERBATIM)
-  if(BUILD_TESTING AND EON_GUI_TESTS)
-    add_test(NAME gui_service COMMAND "${CMAKE_COMMAND}" -E env
+endif()
+if(BUILD_TESTING AND EON_GUI_TESTS AND NOT CMAKE_CROSSCOMPILING)
+  add_test(NAME gui_service COMMAND "${CMAKE_COMMAND}" -E env
       "EON_EXE=$<TARGET_FILE:eon-cardio0d>"
       "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/gui/test_server.py")
-    add_test(NAME cli_unicode COMMAND "${Python3_EXECUTABLE}" -B
+  add_test(NAME cli_unicode COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tools/windows/smoke.py" --cli "$<TARGET_FILE:eon-cardio0d>")
-  endif()
 endif()

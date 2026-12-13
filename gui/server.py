@@ -29,7 +29,8 @@ def locate_solver(root, launcher, windows):
         # CMake may also insert a configuration directory in multi-config builds.
         candidates = [launcher / filename]
         for build in ("build-windows", "build", "build-cmake"):
-            for subdir in ("Release", "bin/Release", "bin", "", "RelWithDebInfo", "Debug"):
+            for subdir in ("portable/Release/EONCardio0D", "Release", "bin/Release",
+                           "bin", "", "RelWithDebInfo", "Debug", "portable/Debug/EONCardio0D"):
                 candidates.append(root / build / subdir / filename)
     else:
         candidates = [root / "build" / filename, root / "build-cmake" / filename]
