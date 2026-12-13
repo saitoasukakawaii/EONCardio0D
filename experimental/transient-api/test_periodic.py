@@ -37,7 +37,36 @@ def main():
     x=case(20);x["duration_s"]=1;run("mixed_mode",x,False)
     x=case(20);x["backend"]="bound_feedback_be";run("unsupported",x,False)
     x=case(20);x["periodic"]["stable_cycles"]=4;run("bad_streak",x,False)
-    report={"scope":"fixed-HR hybrid periodic convergence and nonconvergence","steady":steady["cycles"],
+    def feedback(delay=.25,gain=0.,adaptive=False):
+        x=case(20);network=x["model"]
+        x["backend"]="hybrid_feedback_bdf" if adaptive else "hybrid_feedback_be"
+        x["controls"]={"control_dt":.125,"max_dt":.01}
+        if adaptive:x["controls"].update(relative=1e-5,absolute_factor=1e-7,min_dt=1e-8)
+        x["model"]={"network":network,"bindings":[{"name":"r","sensor":"S","target":"feed",
+            "kind":"resistance_scale","setpoint":12,"filter_tau":.1,"gain":gain,"tau":.2,
+            "delay":delay,"lower":.5,"upper":2}]}
+        return x
+    f,fr=run("feedback_steady",feedback())
+    assert f["converged"] and f["cycles"]==4 and f["stable_cycles"]==2
+    assert f["feedback_history_match"] and f["events_match"] and f["modes_match"]
+    assert all(abs(float(r["V_A"])-20)<1e-8 for r in fr)
+    # The hydraulic state is exactly stationary even as the controller
+    # has not yet received its delayed command. It must not pass.
+    slow,sr=run("feedback_prehistory",feedback(delay=8.,gain=.2))
+    assert not slow["converged"] and not slow["feedback_history_match"] and slow["stable_cycles"]==0
+    assert all(abs(float(r["V_A"])-20)<1e-8 for r in sr)
+    assert all(float(r["feedback_r_applied"])==1. for r in sr)
+    live=feedback(delay=.25,gain=.2,adaptive=True);live["periodic"]["max_cycles"]=10
+    q,qr=run("feedback_adaptive",live)
+    assert q["converged"] and q["feedback_history_match"] and q["events_match"]
+    assert abs(float(qr[-1]["feedback_r_applied"])-1.4)<1e-5
+    x=feedback();x["controls"]["control_dt"]=.13;run("incommensurate",x,False)
+    x=feedback();x["controls"]["control_dt"]=.2;run("missing_tick_samples",x,False)
+    x=feedback();x["model"]["bindings"][0].update(kind="heart_rate",target="heart_rate",lower=40,upper=120)
+    run("variable_hr_unsupported",x,False)
+    report={"feedback_steady_cycles":f["cycles"],"feedback_adaptive_cycles":q["cycles"],
+      "feedback_adaptive_scaled_error":q["scaled_periodic_error"],"prehistory_converged":slow["converged"],
+      "scope":"fixed-HR hybrid and sampled-feedback periodic convergence and nonconvergence","steady":steady["cycles"],
       "unsteady":unsteady["cycles"],"unsteady_scaled_error":unsteady["scaled_periodic_error"]}
     (a.out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
     print("EON_PERIODIC_REPORT "+json.dumps(report))

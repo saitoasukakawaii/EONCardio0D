@@ -494,6 +494,34 @@ public:
         for(const auto& b:feedback_)result.push_back({b.b.name,b.filtered,b.observed,b.applied,b.b.kind,b.command});
         return result;
     }
+    // Periodic comparison needs the causal controller state, not only
+    // its currently applied output. Relative queue times remove the
+    // absolute-time origin without altering the stored delayed commands.
+    struct PeriodicHistory {
+        std::vector<std::size_t> queue_sizes;
+        Vector times,values;
+    };
+    bool variable_rate()const{return has_rate_;}
+    double control_interval_s()const{return c_.control_dt;}
+    double feedback_history_warmup_s()const{
+        double t=0.;
+        for(const auto& b:feedback_)if(b.b.delay>0)t=std::max(t,b.b.delay+c_.control_dt);
+        return t;
+    }
+    PeriodicHistory periodic_history()const{
+        PeriodicHistory result;
+        result.times.push_back(static_cast<double>(tick_)*c_.control_dt-time_s());
+        for(const auto& b:feedback_){
+            const auto f=b.filter.snapshot();
+            result.queue_sizes.push_back(f.pending.size());
+            result.times.push_back(f.time-time_s());
+            result.values.insert(result.values.end(),{b.filtered,b.observed,b.command,b.applied,f.value,f.target});
+            for(const auto& p:f.pending){
+                result.times.push_back(p.first-time_s());result.values.push_back(p.second);
+            }
+        }
+        return result;
+    }
     const Config& config()const{return cfg_;}
     void advance(double end){
         if(!std::isfinite(end)||end<=time_s()||end>120)throw std::invalid_argument("Invalid hybrid feedback end");
