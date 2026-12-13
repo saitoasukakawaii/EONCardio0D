@@ -25,13 +25,13 @@
 | Smith 等 2004 | 公开模型数值对照通过。第四拍主动脉瓣净流量积分为 65.835314 和 65.836899 mL。原始压力单位解释仍有疑问。 | [波形](disease/metrics.csv) · [瓣积分](disease/valves.csv) |
 | Mynard 等 2012 | 元件部分通过。图 4 正常、轻度、重度面积 MAE 除以各自最大有效面积为 0.542%、0.661%、23.051%，限值 5%。图 5 的轻、重度归一化开度 MAE 为 0.00462、0.00912。重度面积超差，保留原表参数。 | [图 4 误差](mynard2012/observed.csv) · [图 5 与适用区间](mynard2012/README.md) |
 | Korakianitis 与 Shi 2006a | 简化、房室交界耦合两种计算对原文合计 2/21 项进入项目限值。保留既有结果。 | [报告](../literature/README.md) · [VAL](../val/evidence/acceptance.csv) |
-| Korakianitis 与 Shi 2006b | 健康、二尖瓣狭窄、主动脉瓣反流及敏感性共 18 组。论文第 11 拍仅 5/19 项达标。延长至周期稳定仍有右室峰压偏高。 | [假设与计算](ks2006b/README.md) · [19 项](ks2006b/targets.csv) |
+| Korakianitis 与 Shi 2006b | 健康、二尖瓣狭窄、主动脉瓣反流及敏感性共 18 组。论文第 11 拍仅 5/19 项达标。延长至周期稳定仍有右室峰压偏高。[38 组排查](ks-diagnosis/README.md)发现稳定周期假设下图 9 的压力界限与表中阻力难以同时满足。 | [假设与计算](ks2006b/README.md) · [19 项](ks2006b/targets.csv) |
 | Sharma 等 2026 | 健康例 6/7 项达标。左室峰压 112.57 mmHg，原文范围 115–120 mmHg。病理模拟含估计参数。 | [报告](../literature/README.md) · [VAL](../val/evidence/acceptance.csv) |
 | Varanis 等 2026 | 六工况每组 6 项。按 2026 表 2 的肺动脉阻力 0.003761 为 0/36。仅替换为所引 1988 表 III 的 0.03376 后为 36/36。压力源幅值也按 1988 文献补全。历史阻力试验属于追加对照，尚无正式勘误依据。 | [两套输入](arteries/README.md) · [全部结果](arteries/summary.csv) |
 | Scarsoglio 等 2014 | 三组各统计 5000 拍。表 2 的均值 107/111、标准差 81/111 达标。房颤心输出量的标准差偏高。 | [统计与事件定义](af/README.md) · [结果](af/comparison.csv) |
 | van Osta 等 2025 | 仅用作者公开汇总数值和脚本定义作对照，未运行 CircAdapt。EON 100 × 100 次重启均通过自身重复性条件。抽样只覆盖原 25 个参数中共用的 3 个，不能据此比较两个软件优劣。 | [协议](circadapt/README.md) · [汇总](circadapt/summary.json) |
 | Tonini 等 2025 | 健康前向解用论文搏出量 64.1 mL 确定一个初始储量。其余 18 个直接对照量最大相对误差 2.258%。未复算患者与优化器。 | [方法](inverse/README.md) · [分组](inverse/comparison.csv) |
-| Liang 与 Liu 2005 | 用图 5 容积重建图 4 心室压力。间隔代数解一致，但左室峰压为 242.6 mmHg，图示约 123.7。分区阻抗不全，未重建 62 个状态的闭环。 | [读图和假设](liang2005/README.md) |
+| Liang 与 Liu 2005 | 旧读图结果已撤回。由图 5 容积重建图 4 压力，按原表列名的左、右室峰压为 127.70、39.62 mmHg，矢量图读数为 122.60、27.41。600 个压力的代数核验通过，但波形未复现，分区阻抗不全。 | [修订过程](liang-diagnosis/README.md) · [三种假设](liang-diagnosis/summary.csv) |
 | Lechuga 等 2026 | 既有四例公开曲线重拟合，最大每搏量偏差 5.31%，收缩末容积偏差可达 50.74%。未验证患者队列。 | [拟合记录](../lechuga/README.md) |
 
 ## 如何复查

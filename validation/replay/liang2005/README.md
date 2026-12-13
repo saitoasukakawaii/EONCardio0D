@@ -1,3 +1,6 @@
+> [!WARNING]
+> **旧版结果已撤回。** 原记录误读了图 4、5 的坐标与表 2、3 的部分参数。请使用[出版商矢量曲线复查及新结果](../liang-diagnosis/README.md)。下文和本目录文件仅用于追溯，不作为验证或示例依据。
+
 # Liang 与 Liu 2005 · 以图示容积重建心室压力
 
 [原文](https://doi.org/10.1299/jsmec.48.484) · [图 4–5，期刊第 489 页](https://www.jstage.jst.go.jp/article/jsmec/48/4/48_4_484/_pdf#page=6) · [运行记录](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49080928685)
