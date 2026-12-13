@@ -1,0 +1,21 @@
+# MIT-LCP CVSim-6, 8ae91dd5, DC initialization. mmHg, mL, s.
+title: CVSim-6 resting circulation, fixed heart rate, no reflexes
+hr: 70
+integrator: rk4
+steps_per_cycle: 20000
+min_cycles: 24
+max_cycles: 24
+tol: 0.001
+modules:
+  - {type: Chamber, name: LV, V0: 15, Vinit: 136.91132009709173, Pext: -4, Ep: 0.10319917440660475, Ea: 2.3968008255933952, activation: cosine, start: 0.11109841197270616, rise: 0.2777460299317654, fall: 0.1388730149658827}
+  - {type: C, name: SA, V0: 715, Vinit: 914.7740355065199, Pext: 0, C: 2}
+  - {type: C, name: SV, V0: 2500, Vinit: 3207.3420590504875, Pext: 0, C: 100}
+  - {type: Chamber, name: RV, V0: 15, Vinit: 122.66117188973718, Pext: -4, Ep: 0.05184033177812338, Ea: 0.7173904374526457, activation: cosine, start: 0.11109841197270616, rise: 0.2777460299317654, fall: 0.1388730149658827}
+  - {type: C, name: PA, V0: 90, Vinit: 157.66657507044982, Pext: -4, C: 3.4}
+  - {type: C, name: PV, V0: 490, Vinit: 610.6448383857138, Pext: -4, C: 9}
+  - {type: Valve, name: AV, from: LV, to: SA, R: 0.006}
+  - {type: R, name: SYS, from: SA, to: SV, R: 1.0}
+  - {type: Valve, name: TV, from: SV, to: RV, R: 0.04}
+  - {type: Valve, name: PUL, from: RV, to: PA, R: 0.006}
+  - {type: R, name: LUNG, from: PA, to: PV, R: 0.07}
+  - {type: Valve, name: MV, from: PV, to: LV, R: 0.006}

@@ -24,18 +24,19 @@ def load(path):
     return r
 
 
-def main(out):
-    e = load(out/"cvsim6.csv")
+def main(out, clock):
+    e = load(out/("cvsim6_clock.csv" if clock else "cvsim6.csv"))
+    prefix = "aligned-" if clock else ""
     ok = True
-    with (out/"metrics.csv").open("w", newline="") as f, (out/"samples.csv").open("w", newline="") as g:
+    with (out/(prefix+"metrics.csv")).open("w", newline="") as f, (out/(prefix+"samples.csv")).open("w", newline="") as g:
         w = csv.writer(f, lineterminator="\n")
         s = csv.writer(g, lineterminator="\n")
         w.writerow("clock signal eon_mean ref_mean rmse max_abs rmse_limit within".split())
         s.writerow(["source","phase_s"]+KEYS)
-        for mode in ("paced", "native"):
+        for mode in (("native",) if clock else ("paced", "native")):
             ref = load(out/(mode+".csv"))
             for source, r in (("eon",e), (mode,ref)):
-                if source=="eon" and mode=="native":
+                if source=="eon" and mode=="native" and not clock:
                     continue
                 drift = np.max(abs(sum(r[k] for k in KEYS if k.startswith("V_"))-5150))
                 if drift > (1e-7 if source=="eon" else .005):
@@ -57,11 +58,11 @@ def main(out):
                 w.writerow([mode,key]+[format(v,".11g") for v in values]+[int(rmse <= limit)])
                 if rmse > limit:
                     print("OUTSIDE",mode,key,rmse,limit)
-                    if mode=="paced":
+                    if mode=="paced" or clock:
                         ok = False
     # Native pacemaker timing is a separate sensitivity check.
     return 0 if ok else 2
 
 
 if __name__ == "__main__":
-    sys.exit(main(Path(sys.argv[1])))
+    sys.exit(main(Path(sys.argv[1]), "--clock" in sys.argv))

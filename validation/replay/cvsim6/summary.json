@@ -1,0 +1,19 @@
+{
+  "AV_forward_ml_per_beat" : 84.719009130109043,
+  "AV_ml_per_beat" : 84.719009130109043,
+  "AV_reverse_ml_per_beat" : 0.0,
+  "CO_L_min" : 5.9303306391076331,
+  "P_PA_mean_mmHg" : 17.96569098496003,
+  "beat_error" : 8.01885685693059e-06,
+  "beat_error_channel" : "Q_AV",
+  "branches" : 6,
+  "converged" : true,
+  "cycle_norm" : "peak",
+  "cycles" : 24,
+  "dt_s" : 4.2857142857142856e-05,
+  "integrator" : "rk4",
+  "leaflet_contact" : "end_step",
+  "nodes" : 6,
+  "volume_initial_ml" : 5150.0000000000009,
+  "volume_max_drift_ml" : 1.064108801074326e-10
+}
