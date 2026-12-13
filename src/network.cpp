@@ -95,6 +95,11 @@ Network::Network(Config config) : cfg_(std::move(config)) {
         require(index.emplace(u.name, i).second, "Duplicate storage or junction: " + u.name);
         for (double x : {u.ep, u.ea, u.vinit, u.v0, u.pext, u.s, u.slope})
             require(finite(x), "Nonfinite parameter at " + u.name);
+        if (u.activation == Activation::cosine) {
+            const double period = 60/cfg_.hr;
+            require(u.start >= 0 && u.start < period && u.rise > 0 && u.fall > 0 &&
+                    u.rise + u.fall <= period, "Invalid cosine timing at " + u.name);
+        }
         if (u.activation == Activation::junction) {
             require(u.ep == 0 && u.ea == 0 && u.vinit == 0 && u.v0 == 0 && u.pext == 0 &&
                     u.s == 0 && u.slope == 0, "Junction cannot have storage: " + u.name);
@@ -144,7 +149,13 @@ std::vector<double> Network::elastance(double t) const {
     result.reserve(cfg_.nodes.size());
     for (const auto& u : cfg_.nodes) {
         double activation = 0;
-        if (u.activation == Activation::atrium || u.activation == Activation::ventricle) {
+        if (u.activation == Activation::cosine) {
+            // Korakianitis & Shi (2006), Eqs. 2-6. Pulses can straddle t=T.
+            const double a = x < u.start ? x + (T-u.start) : x-u.start;
+            if (a < u.rise) activation = 0.5*(1-std::cos(pi*a/u.rise));
+            else if (a < u.rise+u.fall)
+                activation = 0.5*(1+std::cos(pi*(a-u.rise)/u.fall));
+        } else if (u.activation == Activation::atrium || u.activation == Activation::ventricle) {
             if (!(tv > 0 && tv < T && 2*ta < T && ta+0.05 < T))
                 throw std::invalid_argument("Invalid activation timing at this heart rate");
             if (u.activation == Activation::atrium) {

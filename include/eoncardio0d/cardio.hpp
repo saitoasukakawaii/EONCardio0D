@@ -8,7 +8,7 @@
 namespace eon::cardio {
 
 // Units: mmHg, mL, seconds. HR is in beats per minute.
-enum class Activation { passive, atrium, ventricle, junction };
+enum class Activation { passive, atrium, ventricle, junction, cosine };
 
 // One pressure per node. A junction has no storage. Otherwise
 // p - pext = (ep + ea * activation(t)) * (v - v0) + (s + slope*p) * dv/dt.
@@ -16,6 +16,7 @@ struct Node {
     std::string name;
     Activation activation = Activation::passive;
     double ep = 0, ea = 0, vinit = 0, v0 = 0, pext = 0, s = 0, slope = 0;
+    double start = 0, rise = 0, fall = 0;  // cosine activation, seconds
 };
 
 // A positive flow goes from the upstream node to the downstream node.

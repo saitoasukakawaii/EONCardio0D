@@ -77,10 +77,19 @@ void expand(Config& cfg, const Object& m) {
         n.v0 = m.optional("V0");
         n.pext = m.optional("Pext");
         if (type == "Chamber") {
-            m.fields({"type","name","Ep","Ea","activation","Pext","V0","Vinit","S","Slope"});
             const auto activation = m.text("activation");
+            if (activation == "cosine") {
+                m.fields({"type","name","Ep","Ea","activation","Pext","V0","Vinit","S","Slope",
+                          "start","rise","fall"});
+                n.start = m.number("start");
+                n.rise = m.number("rise");
+                n.fall = m.number("fall");
+            } else {
+                m.fields({"type","name","Ep","Ea","activation","Pext","V0","Vinit","S","Slope"});
+            }
             if (activation == "liang_atrium") n.activation = Activation::atrium;
             else if (activation == "liang_ventricle") n.activation = Activation::ventricle;
+            else if (activation == "cosine") n.activation = Activation::cosine;
             else m.fail("unknown activation '" + activation + "'");
             n.ep = m.number("Ep");
             n.ea = m.number("Ea");

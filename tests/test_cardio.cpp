@@ -133,6 +133,20 @@ void sealed_chamber() {
     check(peak > 40, "missing isovolumic contraction");
 }
 
+void cosine_pulse() {
+    const auto n = Network(parse_config(R"({"hr":60,"modules":[
+        {"type":"Chamber","name":"A","Vinit":14,"V0":4,"Pext":1,"Ep":0.15,"Ea":0.1,
+        "activation":"cosine","start":0.92,"rise":0.045,"fall":0.045}]})"));
+    const auto y = n.initial();
+    near(y.p[0], 2.5 + 0.5*(1+std::cos(3.141592653589793*0.035/0.045)));
+    near(n.step(0.965,0.001,y).p[0],3.5);
+    near(n.step(0.5,0.001,y).p[0],2.5);
+    near(n.step(1.0,0.001,y).p[0], y.p[0]);
+    auto cfg = n.config();
+    cfg.nodes[0].rise = 0;
+    rejects([&] { (void)Network(cfg); }, "invalid timing");
+}
+
 void reverse_loss() {
     auto net = network(R"(
         {"type":"C","name":"A","C":1,"Vinit":5},
@@ -329,6 +343,7 @@ int main(int argc, char** argv) {
     run("RCR", rcr);
     run("inertial valve", inertial_valve);
     run("sealed chamber", sealed_chamber);
+    run("periodic cosine activation", cosine_pulse);
     run("signed quadratic loss", reverse_loss);
     run("floating junctions", floating_junctions);
     run("algebraic junction", junction);
