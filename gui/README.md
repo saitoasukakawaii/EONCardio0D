@@ -157,3 +157,14 @@ Windows 使用 Release/eon-transient.exe。可通过 --transient-profile 指定�
 ### 主画布反馈模块（实验性）
 
 模块库新增“生理反馈控制器”，可拖放、移动、复制、撤销和保存。紫色 P（压力输出）→ 测（测量输入），控（指令输出）→ 执（参数执行端）支持拖线或依次点击。HR 控制直接绑定全局心率。右侧参数栏修改控制器或断开连接。反馈引用存储为稳定模块 ID，改名后瞬态导出按当前名称转换；删掉物理模块会断开相应控制引用。反馈控制器不会加入血流网络或传统周期 YAML；点击运行仿真/瞬态计算将完整配置发送至命名反馈瞬态后端，保存 .eon 工程可恢复控制连线。受支持的 DAE 子集和物理验证范围不变。
+
+## 实验性 0D–1D 工作台（MULTISCALE-GUI）
+
+从原有 GUI 顶栏选择“0D–1D 工作台”，支持拖放模块、双端点连线、参数编辑、v2 工程保存和重新打开。有限的纯 0D v1 模块可迁移为混合草稿；遇到不支持的本构、RC/RCL 组合模块或力学依赖则明确拒绝，原始 v1 工程仍由原工作台处理。旧周期收敛设置不会被当作新瞬态计算设置。真实原生求解需要独立构建 [EONCardioCoupling PR #17](https://github.com/saitoasukakawaii/EONCardioCoupling/pull/17)，并确认其 CI 验证通过。
+
+```sh
+export EON_MULTISCALE_COMPILER=/absolute/EONCardioCoupling/tools/multiscale_graph.py
+export EON_MULTISCALE_EXE=/absolute/EONCardioCoupling/build/eon-multiscale
+python3 gui/server.py
+```
+Windows 可使用对应环境变量；若当前 Python 不可作为子进程，显式提供 EON_MULTISCALE_PYTHON。没有真实求解器时仍可离线编辑，计算按钮禁用。任务与原 0D 计算共用并发锁，支持取消与真实进度、600 秒及 64 MiB 输出保护。结果只在成功退出及完整文件收据后开放下载。空间后处理当前仅支持单元面积和流量以及接口压力。不会使用近似压力或合成数据。Windows 打包阶段包含新桥接代码和网页资源，但混合求解器跨平台联合发布未验收。
