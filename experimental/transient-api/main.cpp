@@ -9,6 +9,7 @@
 namespace api=eon::cardio::experimental::transient;
 namespace ex=eon::cardio::experimental;
 namespace cv=ex::cvsim21;
+namespace bf=ex::bound_feedback;
 namespace fs=std::filesystem;
 
 void fields(const YAML::Node& n,std::initializer_list<const char*> allowed){
@@ -64,6 +65,13 @@ template<std::size_t N>std::array<double,N> array(const YAML::Node& n){
     for(std::size_t i=0;i<N;++i)x[i]=num(n[i]);
     return x;
 }
+bf::Kind feedback_kind(const std::string& s){
+    if(s=="heart_rate")return bf::Kind::heart_rate;
+    if(s=="resistance_scale")return bf::Kind::resistance_scale;
+    if(s=="elastance_scale")return bf::Kind::elastance_scale;
+    if(s=="unstressed_volume")return bf::Kind::unstressed_volume;
+    throw std::invalid_argument("Unknown feedback effector kind: "+s);
+}
 struct Request{std::unique_ptr<api::Session> session;double duration;unsigned hz;};
 Request load(const fs::path& file){
     // Native paths and bounded read; no external references or file fetches.
@@ -84,6 +92,24 @@ Request load(const fs::path& file){
         c.initial_dt=val(ctl,"initial_dt",c.initial_dt);c.min_dt=val(ctl,"min_dt",c.min_dt);c.max_dt=val(ctl,"max_dt",c.max_dt);
         if(!m.IsMap())throw std::invalid_argument("Hybrid model requires standard EON network mapping");
         return {std::make_unique<api::HybridSession>(eon::cardio::parse_yaml(YAML::Dump(m)),c),duration,hz};
+    }
+    if(backend=="bound_feedback_be"){
+        fields(ctl,{"control_dt","max_dt","attempt_budget"});
+        fields(m,{"network","bindings"});
+        if(!m["network"].IsMap()||!m["bindings"].IsSequence()||m["bindings"].size()>256)
+            throw std::invalid_argument("Feedback model requires a network mapping and at most 256 bindings");
+        bf::Controls c;
+        c.control_dt=val(ctl,"control_dt",c.control_dt);c.max_dt=val(ctl,"max_dt",c.max_dt);
+        if(ctl["attempt_budget"])c.attempt_budget=integer(ctl["attempt_budget"],2000000);
+        std::vector<bf::Binding> bindings;
+        for(const auto& b:m["bindings"]){
+            fields(b,{"name","sensor","target","kind","setpoint","filter_tau","gain","tau","delay","lower","upper"});
+            bindings.push_back({str(b["name"]),str(b["sensor"]),str(b["target"]),feedback_kind(str(b["kind"])),
+                num(b["setpoint"]),num(b["filter_tau"]),num(b["gain"]),num(b["tau"]),num(b["delay"]),
+                num(b["lower"]),num(b["upper"])});
+        }
+        return {std::make_unique<api::BoundFeedbackSession>(eon::cardio::parse_yaml(YAML::Dump(m["network"])),
+            std::move(bindings),c),duration,hz};
     }
     if(backend=="cvsim21_events"){
         fields(ctl,{"relative","volume_atol","pressure_atol","control_hz","max_dt","min_dt"});

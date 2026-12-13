@@ -1,11 +1,11 @@
 # Unified transient session API (NEXT-08/10/12)
 
 Opt-in C++17 session abstraction and standalone CLI `eon-transient`. No
-legacy CLI, GUI, kernel or historical physical criterion changed. Two explicit
+legacy CLI, GUI, kernel or historical physical criterion changed. Three explicit
 backends: arbitrary supported EON network via existing HybridTimeIntegrator
 (guarded BDF2/BE, adaptive defect control), and fixed topology CVSim-21 via the
 verified continuous EventVolumeModel (adaptive trapezoid and feedback).
-CVSim remains a named physiological model, NOT an arbitrary-graph reflex
+The separate `bound_feedback_be` backend uses the verified named pressure sensor/effector layer and fixed maximum-step BE, not adaptive BDF2. CVSim remains a named physiological model, NOT an arbitrary-graph reflex
 controller. No automatic assignment of regional feedback gains.
 
 Both implement topology (node and oriented branch IDs), channels with units,
@@ -35,7 +35,20 @@ duration must be an integer multiple of the output sample interval. CVSim
 control frequency is separate and power-of-two, output frequency divides it.
 The full 70 s example matches the previously validated policy; tests only
 execute 1 s prefix and RC analytic fixture, compare archived native samples.
-Do not claim GUI integration or arbitrary-topology dynamic HR in Hybrid.
+Do not claim GUI integration or arbitrary-topology dynamic HR in Hybrid. The bound feedback backend has a restricted linear passive/cosine DAE subset.
 Existing source-discrete strict tilt FAILED stays unchanged.
 
 The C++ session rejects invalid time requests before advancement, and becomes explicitly faulted if an internal integration fails after partial progress. A faulted session cannot expose a stale transport snapshot, statistics, events, or resume; discard it. Expanded YAML depth/node count and duplicate keys are checked before conversion. Tests cover an actual accepted subinterval followed by an exhausted attempt budget, invalid times, nested duplicates and recursive aliases.
+
+## Named feedback backend
+Use schema_version 1, backend `bound_feedback_be`, a standard EON network
+under model.network and the explicit binding sequence under model.bindings.
+Controls: control_dt, max_dt, optional attempt_budget. Output includes
+HR_signal, cardiac_phase, beat_count, control_tick_count, and each named
+feedback sensor (filtered/observed in mmHg), command/applied (bpm, 1 or mL
+according to effector kind). Phase-reset events are actual accepted backend
+timestamps, not inferred from sampled waveforms. The controller updates at
+its own cadence; the reported response is held between control ticks.
+No new physiological or published waveform acceptance is implied.
+Run the short analytic example `cases/bound_feedback.yaml`; existing
+accepted long trajectories are not recomputed for this interface check.
