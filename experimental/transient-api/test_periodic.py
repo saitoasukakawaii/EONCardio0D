@@ -84,6 +84,25 @@ def main():
     assert abs(drift["beat_period_s"]-.8)<1e-10
     assert all(abs(float(row["HR_signal"])-75)<1e-12 for row in drows)
     assert all(abs(float(row["V_A"])-20)<1e-8 for row in drows)
+    # 75 bpm -> 0.8 s; controller period .125 s. The complete clock
+    # returns after 5 beats / 32 ticks, not after one beat.
+    multi=event_rate(hr=75,cycles=24);multi["periodic"]["max_orbit_beats"]=5
+    m5,r5=run("event_rate_five_beat",multi)
+    assert m5["converged"] and m5["orbit_beats"]==5 and m5["clock_match"]
+    assert m5["orbit_controller_ticks"]==32 and abs(m5["orbit_period_s"]-4.)<1e-10
+    assert m5["stable_cycles"]>=2 and m5["orbit_match_streaks"][4]>=10
+    assert all(k==0 for k in m5["orbit_match_streaks"][:4])
+    assert max(abs(float(row["time_s"])-i*.8/16) for i,row in enumerate(r5))<1e-10
+    too_short=event_rate(hr=75,cycles=24);too_short["periodic"]["max_orbit_beats"]=4
+    m4,_=run("event_rate_lag_cap",too_short)
+    assert not m4["converged"] and m4["orbit_beats"]==0
+    single=event_rate(cycles=12);single["periodic"]["max_orbit_beats"]=4
+    m1,_=run("event_rate_minimal_lag",single)
+    assert m1["converged"] and m1["orbit_beats"]==1
+    invalid=event_rate(cycles=4);invalid["periodic"]["max_orbit_beats"]=3
+    run("event_insufficient_repeat_budget",invalid,False)
+    invalid=feedback();invalid["periodic"]["max_orbit_beats"]=2
+    run("fixed_rate_multilag_unsupported",invalid,False)
     # A changing HR approaches a rate of 80 bpm (six controller
     # intervals per beat) from below. Verify each phase sample in actual
     # seconds against independently integrated left-held analytic HR.
@@ -113,7 +132,10 @@ def main():
     x=feedback();x["periodic"]["event_phase"]=True;run("event_requires_hr",x,False)
     x=case(20);x["periodic"]["event_phase"]=True;run("event_requires_feedback",x,False)
     x=event_rate(cycles=81);run("event_time_budget",x,False)
-    report={"event_rate_steady_cycles":srate["cycles"],"event_rate_changing_cycles":v["cycles"],
+    report={"five_beat_return":m5["orbit_beats"],"five_beat_period_s":m5["orbit_period_s"],
+      "five_beat_controller_ticks":m5["orbit_controller_ticks"],"five_beat_detection_cycle":m5["cycles"],
+      "lag_cap_converged":m4["converged"],"minimal_lag":m1["orbit_beats"],
+      "event_rate_steady_cycles":srate["cycles"],"event_rate_changing_cycles":v["cycles"],
       "event_rate_rr_s":v["beat_period_s"],"event_rate_phase_error":phase_error,
       "event_rate_incommensurate_converged":drift["converged"],"event_rate_clock_error":v["clock_scaled_error"],
       "feedback_steady_cycles":f["cycles"],"feedback_adaptive_cycles":q["cycles"],

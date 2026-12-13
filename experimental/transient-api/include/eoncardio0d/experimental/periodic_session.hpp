@@ -1,5 +1,6 @@
 #pragma once
 #include <eoncardio0d/experimental/transient_session.hpp>
+#include <deque>
 
 namespace eon::cardio::experimental::transient {
 
@@ -12,6 +13,7 @@ struct PeriodicControls {
     unsigned samples_per_cycle=128,max_cycles=80,min_cycles=2,stable_cycles=2;
     double relative=1e-4,absolute=1e-7;
     bool event_phase=false; // explicit opt-in for variable-HR feedback
+    unsigned max_orbit_beats=1; // opt-in bounded lag search
 };
 struct PeriodicResult {
     bool converged=false;
@@ -23,10 +25,14 @@ struct PeriodicResult {
     bool event_phase=false,clock_match=false,controller_ticks_match=false;
     double beat_period_s=0.,period_change_s=0.,clock_scaled_error=0.;
     std::size_t controller_ticks_per_cycle=0;
+    unsigned orbit_beats=0;
+    double orbit_period_s=0.;
+    std::size_t orbit_controller_ticks=0;
+    std::vector<unsigned> orbit_match_streaks;
 };
 inline PeriodicResult run_periodic(HybridSession& s,const PeriodicControls& c,const Sink& sink){
     const double T=s.period_s();
-    if(c.event_phase||!sink||!std::isfinite(T)||T<=0||c.samples_per_cycle<2||c.samples_per_cycle>4096||
+    if(c.max_orbit_beats!=1||c.event_phase||!sink||!std::isfinite(T)||T<=0||c.samples_per_cycle<2||c.samples_per_cycle>4096||
        c.max_cycles<2||c.min_cycles<2||c.min_cycles>c.max_cycles||
        !c.stable_cycles||c.stable_cycles>=c.max_cycles||
        static_cast<std::size_t>(c.samples_per_cycle)*c.max_cycles>250000||
@@ -100,7 +106,7 @@ inline PeriodicResult run_periodic(HybridSession& s,const PeriodicControls& c,co
 // output phase grid. There is no implicit resampling of delayed commands.
 inline PeriodicResult run_periodic(HybridFeedbackSession& s,const PeriodicControls& c,const Sink& sink){
     const double nominal=s.period_s(),dt=s.control_interval_s(),ratio=nominal/dt;
-    if(c.event_phase||s.variable_rate()||!sink||!implicit_detail::finite({nominal,dt,ratio,c.relative,c.absolute})||
+    if(c.max_orbit_beats!=1||c.event_phase||s.variable_rate()||!sink||!implicit_detail::finite({nominal,dt,ratio,c.relative,c.absolute})||
        !(nominal>0&&dt>0&&ratio>=1&&ratio<=4096&&c.relative>0&&c.relative<1&&c.absolute>0)||
        c.samples_per_cycle<2||c.samples_per_cycle>4096||c.max_cycles<2||c.min_cycles<2||
        c.min_cycles>c.max_cycles||!c.stable_cycles||c.stable_cycles>=c.max_cycles||
@@ -211,7 +217,9 @@ inline PeriodicResult run_event_periodic(HybridFeedbackSession& s,const Periodic
     if(!s.variable_rate()||!c.event_phase||!sink||!implicit_detail::finite({dt,c.relative,c.absolute})||
        !(dt>0&&c.relative>0&&c.relative<1&&c.absolute>0)||c.samples_per_cycle<2||
        c.samples_per_cycle>4096||c.max_cycles<2||c.min_cycles<2||c.min_cycles>c.max_cycles||
-       !c.stable_cycles||c.stable_cycles>=c.max_cycles||s.sample().time_s!=0)
+       !c.stable_cycles||c.stable_cycles>=c.max_cycles||s.sample().time_s!=0||
+       c.max_orbit_beats<1||c.max_orbit_beats>16||c.max_orbit_beats>=c.max_cycles||
+       (c.max_orbit_beats>1&&static_cast<std::size_t>(c.max_orbit_beats)*(c.stable_cycles+1)>c.max_cycles))
         throw std::invalid_argument("Invalid event-phase periodic feedback request");
     const double max_time=s.variable_period_upper_bound_s()*c.max_cycles;
     const auto sample_budget=static_cast<std::size_t>(c.samples_per_cycle)*c.max_cycles;
@@ -230,7 +238,7 @@ inline PeriodicResult run_event_periodic(HybridFeedbackSession& s,const Periodic
     if(phase_index==s.channels().size())throw std::logic_error("Missing phase channel");
     using History=HybridFeedbackNetwork::PeriodicHistory;
     struct Frame{Snapshot wave;History history;std::vector<int> modes;};
-    struct Cycle{std::vector<Frame> phase,ticks;std::vector<Event> events;double period=0.;};
+    struct Cycle{std::vector<Frame> phase,ticks;std::vector<Event> events;double period=0.;std::size_t cells=0;};
     std::size_t cells=0;
     const auto capture=[&](){
         Frame x{s.sample(),s.periodic_history(),s.mode_signature()};
@@ -248,7 +256,9 @@ inline PeriodicResult run_event_periodic(HybridFeedbackSession& s,const Periodic
     };
     PeriodicResult result;result.feedback_checked=true;result.event_phase=true;
     auto start=capture();sink(start.wave);
-    Cycle previous;
+    std::deque<Cycle> past;
+    std::vector<unsigned> streaks(c.max_orbit_beats,0);
+    std::size_t retained_cells=0;
     for(unsigned beat=1;beat<=c.max_cycles;++beat){
         cells=0;Cycle current;current.phase.push_back(start);
         const double origin=start.wave.time_s;
@@ -281,7 +291,12 @@ inline PeriodicResult run_event_periodic(HybridFeedbackSession& s,const Periodic
             throw SolveFailure("Event-phase conservation audit");
         result.cycles=beat;result.beat_period_s=current.period;
         result.controller_ticks_per_cycle=current.ticks.size();
-        if(!previous.phase.empty()){
+        // Compare each candidate lag, not just the latest beat. All of
+        // the lag's intervening phases must recur for stable_cycles full
+        // blocks. An isolated recurrence cannot qualify a multi-beat orbit.
+        for(unsigned lag=1;lag<=c.max_orbit_beats;++lag){
+            if(past.size()<lag)break;
+            const auto& previous=past[past.size()-lag];
             const double prior_origin=previous.phase.front().wave.time_s;
             const double time_tol=c.absolute+c.relative*std::max(current.period,previous.period);
             if(!std::isfinite(time_tol)||time_tol<=0)throw SolveFailure("Invalid clock tolerance");
@@ -313,17 +328,36 @@ inline PeriodicResult run_event_periodic(HybridFeedbackSession& s,const Periodic
                 if(a.subject!=b.subject||a.kind!=b.kind||std::abs(a.time_s-b.time_s)>time_tol)same_events=false;
             }
             const bool warm=prior_origin+2e-12>=s.feedback_history_warmup_s();
-            result.clock_scaled_error=clock_error;result.controller_ticks_match=same_ticks;
-            result.clock_match=same_ticks&&clock_error<=1.;
-            result.scaled_error=std::max({error,history_error,clock_error});
-            result.feedback_scaled_error=history_error;
-            result.feedback_history_match=history&&warm&&history_error<=1.&&result.clock_match;
-            result.events_match=same_events;result.modes_match=modes;
-            const bool pass=result.scaled_error<=1.&&result.feedback_history_match&&modes&&same_events;
-            result.stable_cycles=pass?result.stable_cycles+1:0;
-            if(beat>=c.min_cycles&&result.stable_cycles>=c.stable_cycles){result.converged=true;return result;}
+            PeriodicResult trial=result;
+            trial.clock_scaled_error=clock_error;trial.controller_ticks_match=same_ticks;
+            trial.clock_match=same_ticks&&clock_error<=1.;
+            trial.scaled_error=std::max({error,history_error,clock_error});
+            trial.feedback_scaled_error=history_error;
+            trial.feedback_history_match=history&&warm&&history_error<=1.&&trial.clock_match;
+            trial.events_match=same_events;trial.modes_match=modes;
+            const bool pass=trial.scaled_error<=1.&&trial.feedback_history_match&&modes&&same_events;
+            auto& streak=streaks[lag-1];streak=pass?streak+1:0;
+            trial.stable_cycles=streak/lag;
+            if(lag==1)result=trial; // diagnostics for nonconvergence retain single-beat meaning
+            if(beat>=c.min_cycles&&trial.stable_cycles>=c.stable_cycles){
+                trial.converged=true;trial.orbit_beats=lag;trial.orbit_match_streaks=streaks;
+                trial.orbit_period_s=current.period;trial.orbit_controller_ticks=current.ticks.size();
+                for(unsigned i=1;i<lag;++i){
+                    const auto& b=past[past.size()-i];
+                    trial.orbit_period_s+=b.period;trial.orbit_controller_ticks+=b.ticks.size();
+                }
+                return trial;
+            }
         }
-        start=current.phase.back();previous=std::move(current);
+        // Bound actual retained phase/tick histories, including full delay
+        // lines. Drop the oldest beat only after all comparisons finish.
+        current.cells=cells+current.phase.front().wave.values.size()+current.phase.front().history.times.size()+
+            current.phase.front().history.values.size()+current.phase.front().modes.size()+
+            current.phase.front().history.queue_sizes.size();
+        if(past.size()==c.max_orbit_beats){retained_cells-=past.front().cells;past.pop_front();}
+        if(retained_cells+current.cells>2000000)throw std::invalid_argument("Multi-beat return history exceeds memory budget");
+        retained_cells+=current.cells;
+        start=current.phase.back();past.push_back(std::move(current));result.orbit_match_streaks=streaks;
     }
     return result;
 }
