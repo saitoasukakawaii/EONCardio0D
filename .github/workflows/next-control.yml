@@ -1,0 +1,55 @@
+name: NEXT feedback and pump closed-loop verification
+on:
+  pull_request:
+    paths:
+      - 'experimental/control/**'
+      - '.github/workflows/next-control.yml'
+      - 'include/eoncardio0d/experimental/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  control:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy
+      - run: cmake -S experimental/control -B build-control -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-control --config Release --parallel 2
+      - name: Independent reference and held-out pump bench
+        if: runner.os == 'Linux'
+        run: python experimental/control/verify.py --exe build-control/control-replay --out results/control
+      - name: Independent reference and held-out pump bench Windows
+        if: runner.os == 'Windows'
+        run: python experimental/control/verify.py --exe build-control/Release/control-replay.exe --out results/control
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: control-evidence-${{ matrix.os }}
+          path: results/control
+          if-no-files-found: warn
+      - name: Stage portable research viewer bundle
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path portable
+          Copy-Item build-control/Release/control-replay.exe portable/
+          Copy-Item experimental/control/viewer.html,experimental/control/README.md portable/
+          Copy-Item results/control/combined.csv,results/control/report.json portable/
+          & ./portable/control-replay.exe combined portable/smoke.csv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: experimental-control-viewer-win64
+          path: portable/
