@@ -50,6 +50,8 @@ with (folder / "metrics.csv").open("w", newline="") as f:
             if row["case"] != name:
                 continue
             t = float(row["time_s"])
+            if t > timeline[-1]:  # no extrapolation between panels
+                continue
             i = max(1, bisect.bisect_left(timeline, t))
             w = (t-timeline[i-1]) / (timeline[i]-timeline[i-1])
             z = (model[i-1]*(1-w) + model[i]*w)/amax

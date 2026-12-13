@@ -30,6 +30,7 @@ jobs:
           g++ -std=c++17 -O3 -Wall -Wextra -Iinclude "$SRC/replay.cpp" build/libeoncardio0d.a -ljsoncpp -lyaml-cpp -o build/drive
       - name: Compare against digitized area and analytic integration
         run: |
+          set -o pipefail
           mkdir -p out
           build/drive < "$SRC/fig4.csv" > out/replay.csv
           python3 "$SRC/score.py" out | tee out/report.txt
