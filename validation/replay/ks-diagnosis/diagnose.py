@@ -33,6 +33,10 @@ PROBES = {
     'r070_long': (.07, 3.5, False, False, True),
     'decimal_long': (.025, 3.5, False, False, True),
     'r070_kv7_long': (.07, 7., False, False, True),
+    'ms45': (.25, 3.5, False, False, False),
+    'ms45_zero': (.25, 3.5, False, False, False),
+    'ms45_r070': (.07, 3.5, False, False, False),
+    'ms45_r070_kv7': (.07, 7., False, False, False),
     'ms24': (.25, 3.5, False, False, False),
 }
 
@@ -52,6 +56,13 @@ def build_eq14():
 
 
 def bounds():
+    # At t=10.5 s in Fig. 11(c), atrial and ventricular activation are both zero.
+    for margin in [0, 2]:
+        dp = .15*(67-margin-4)-.10*(63+margin-5)
+        for angle in [45., 50.]:
+            ratio = ((1-math.cos(math.radians(angle)))/(1-math.cos(math.radians(75))))**2
+            print('MSBOUND', dict(padding_ml=margin, angle=angle, area=ratio,
+                                  dp_min=dp, q_min=400*ratio*math.sqrt(dp)))
     # Conservative rectangles read manually from dynamic healthy traces, Fig 9.
     ao_lower = 80 + (103-80)*.25 + (93-80)*.25
     pa_upper = 27 - (27-16)*.20 - (27-19)*.20 - (27-22)*.15 - (27-25)*.10
@@ -71,6 +82,11 @@ def evaluate(name, case):
         for b in m.values():
             if b['type'] == 'Leaflet':
                 b['Kv'] = 0.
+    if name.startswith('ms45'):
+        # Fig. 10: stenosis plateau reads 45 degrees despite 50 in section 3.3.1.
+        m['MV']['max_deg'] = 45.
+        if name == 'ms45_zero':
+            m['MV']['min_deg'] = 0.
     if name == 'ms24':
         m['MV']['max_deg'] = math.degrees(math.acos(1-(1-math.cos(math.radians(75)))*math.sqrt(.24)))
     # Reuse the original extraction and numerical checks, overriding only the
@@ -113,7 +129,7 @@ def main():
     with (OUT / 'metrics.csv').open('w', newline='') as f:
         writer = None
         for name in PROBES:
-            for case in (['MS'] if name == 'ms24' else ks.TARGETS):
+            for case in (['MS'] if name.startswith('ms') else ks.TARGETS):
                 z = evaluate(name, case)
                 if case == 'healthy':
                     onset = z['AV_onset']
