@@ -1,6 +1,7 @@
 #pragma once
 #include <eoncardio0d/experimental/config_adapter.hpp>
 #include <eoncardio0d/experimental/area_endpoint.hpp>
+#include <eoncardio0d/experimental/cardiac_mechanics.hpp>
 #include <numeric>
 #include <utility>
 
@@ -13,12 +14,15 @@ class HybridNetwork {
 public:
     explicit HybridNetwork(const Config& cfg)
         : cfg_(cfg),base_(from_config(base_config(cfg))),model_(base_.system()),
-          names_(base_.names()) {
-        if(!cfg_.diaphragms.empty()||!cfg_.hearts.empty()||!cfg_.coronary.empty())
-            throw std::invalid_argument("Coupled KG/Mynard heart/coronary mechanics not supported");
+          names_(base_.names()),mechanics_(cfg_,base_,[this](const std::string& name,bool differential,double scale){
+              return append(name,scale,differential);
+          }) {
+        if(!cfg_.coronary.empty())
+            throw std::invalid_argument("Coronary coupling not supported");
         for(const auto& e:cfg_.branches) {
             const auto q=base_.dof("Q_"+canonical_branch(e.name));
             const auto a=base_.dof("P_"+e.from),b=base_.dof("P_"+e.to);
+            if(e.bed)continue; // constitutive row is owned by cardiac_mechanics
             if(e.valve&&e.l>0) {
                 if(!std::isfinite(e.qinit)||e.qinit<0)throw std::invalid_argument("Invalid inertial valve IC");
                 diodes_.push_back({e,q,a,b});
@@ -78,13 +82,14 @@ public:
             x[p]=n.pext;
             if(n.activation!=Activation::junction&&n.activation!=Activation::pressure){
                 x[dof("V_"+n.name)]=n.vinit;
-                const double E=n.ep+n.ea*activation_function(n,cfg_.hr)(t);
+                const double E=n.ep+n.ea*activation_function(mechanical_base_node(n),cfg_.hr)(t);
                 const double v=n.vinit-n.v0;
                 x[p]+=n.beta==0?E*v:-std::log1p(-n.beta*E*v)/n.beta;
             }
         }
         for(const auto& e:cfg_.branches)x[dof("Q_"+canonical_branch(e.name))]=e.qinit;
         for(const auto& m:mynard_)x[m.z]=m.e.dynamic_valve->zeta0;
+        mechanics_.initial_guess(x,t);
         std::vector<Mode> modes(leaves_.size(),Mode::lower);
         for(const auto& l:leaves_)x[l.theta]=l.e.min_angle;
         auto s=State{consistent_initial(system(modes,true),t,x,d,o),modes};
@@ -260,11 +265,20 @@ private:
     std::vector<Link> diodes_,orifices_;
     std::vector<AreaLink> mynard_;
     std::vector<Leaf> leaves_;
+    CardiacMechanics mechanics_;
     static Config base_config(Config cfg){
-        if(!cfg.diaphragms.empty()||!cfg.hearts.empty()||!cfg.coronary.empty())
-            throw std::invalid_argument("Unsupported coupled heart/diaphragm/coronary mechanics");
+        if(!cfg.coronary.empty())
+            throw std::invalid_argument("Unsupported coronary mechanics");
+        // Substitute only the rows that CardiacMechanics explicitly owns.
+        // The original Config is retained, validated and used by that module.
+        for(auto& n:cfg.nodes)n=mechanical_base_node(n);
+        cfg.diaphragms.clear();cfg.hearts.clear();
         for(auto& e:cfg.branches){
-            if(e.bed)throw std::invalid_argument("Unsupported pressure-dependent bed");
+            if(e.bed){
+                if(e.valve||e.dynamic_valve||e.cq!=0||e.r!=0||e.l!=0||e.k!=0||e.qinit!=0)
+                    throw std::invalid_argument("Conflicting pressure-dependent bed laws");
+                e.r=1;e.bed.reset();continue;
+            }
             if(e.dynamic_valve||e.cq>0) {
                 if(e.valve||e.r!=0||e.l!=0||e.k!=0||(e.dynamic_valve&&e.cq>0))
                     throw std::invalid_argument("Conflicting branch laws");
@@ -275,9 +289,9 @@ private:
         }
         return cfg;
     }
-    std::size_t append(const std::string& name,double scale){
+    std::size_t append(const std::string& name,double scale,bool differential=true){
         if(std::find(names_.begin(),names_.end(),name)!=names_.end())throw std::invalid_argument("Duplicate hybrid state");
-        names_.push_back(name);model_.differential.push_back(true);model_.residual_scale.push_back(scale);
+        names_.push_back(name);model_.differential.push_back(differential);model_.residual_scale.push_back(scale);
         return names_.size()-1;
     }
     static double leaf_area(const Leaf& l,double theta){
@@ -343,6 +357,7 @@ private:
                     f[l.theta]=d[l.theta];f[l.w]=d[l.w];
                 }
             }
+            mechanics_.residual(t,x,d,f);
             return f;
         };
         // Analytic base assembly plus row-local finite differences for the
@@ -412,6 +427,7 @@ private:
                         2*l.e.kv*std::max(0.,q)*std::cos(2*th))*sign;
                 }else {j[l.theta][l.theta]=alpha;j[l.w][l.w]=alpha;}
             }
+            mechanics_.jacobian(t,x,j,alpha);
             return j;
         };
         return s;
