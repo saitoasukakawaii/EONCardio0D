@@ -63,3 +63,10 @@ Mynard 2012 图 6、7 的肺动脉瓣和二尖瓣共四例，仅检查给定压�
 Bjørdalsbakke 体循环开环和闭环正向计算共六例。在 cmd.exe 中运行
   eon-bjordalsbakke.exe examples\verified\bjordalsbakke > systemic.csv
 查看 substeps=128 的第 5 拍。eq11 必须使用此专用程序，单独打开 YAML 会漏掉附加流量。
+
+瞬态工作台
+点击编辑器中的“瞬态计算”，选择 Hybrid BE/BDF2 或 CVSim-21 连续起搏与体位模型。
+瞬态完成不等于周期收敛。
+  .\eon-transient.exe .\examples\transient\rc.yaml --out .\rc-result
+  .\eon-transient.exe .\examples\cvsim21-transient.json --out .\tilt-result
+输出目录须为尚不存在的新目录。

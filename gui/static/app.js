@@ -298,6 +298,19 @@ function ready() {
   return false;
 }
 $('project').onclick = () => download(serialize(graph),'eon');
+$('transient').onclick = () => {
+  try {
+    // Store a snapshot, not an editable pointer to the live graph.
+    sessionStorage.removeItem('eon-transient-draft-v1');
+    sessionStorage.removeItem('eon-transient-draft-warning');
+    if (graph.nodes.length && !problems.length) {
+      sessionStorage.setItem('eon-transient-draft-v1',JSON.stringify(toConfig(graph)));
+    } else if (graph.nodes.length) {
+      sessionStorage.setItem('eon-transient-draft-warning','当前画布未通过模型检查，未导入；可修复原网络或载入独立示例。');
+    }
+    location.assign('/transient.html');
+  } catch(error) {toast(error.message);}
+};
 $('save').onclick = async () => {
   if (!ready()) return;
   try {
