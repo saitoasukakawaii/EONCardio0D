@@ -1,0 +1,137 @@
+{
+  "run": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49080497567",
+  "eon": "61c237d522e032ff603e5015542ac590e979b242",
+  "svZeroDSolver": "36a4a6aae0cadaba7d51b5a486c57d7191aeaa58",
+  "waveform_max_rmse": {
+    "third_archive": {
+      "P": 0.005549591273163923,
+      "V": 0.002547538197247707,
+      "Q": 0.8886718212330676
+    },
+    "native_archive": {
+      "P": 2.3731164470993186e-13,
+      "V": 0.00003150805080438156,
+      "Q": 0.000029437879725310922
+    },
+    "third_native": {
+      "P": 0.005549591273161119,
+      "V": 0.0025475381976283575,
+      "Q": 0.8886726536236011
+    }
+  },
+  "eon_summaries": {
+    "third": {
+      "AV_forward_ml_per_beat": 72.85741288886874,
+      "AV_ml_per_beat": 72.85741288886874,
+      "AV_reverse_ml_per_beat": 0,
+      "CO_L_min": 6.338596505980706,
+      "PValve_forward_ml_per_beat": 72.53170443397713,
+      "PValve_reverse_ml_per_beat": 0,
+      "P_LA_mean_mmHg": 9.138971153296515,
+      "P_RA_mean_mmHg": 3.4518252348921026,
+      "beat_error": 0.04506347242226842,
+      "beat_error_channel": "Q_AV",
+      "branches": 8,
+      "converged": false,
+      "cycle_norm": "peak",
+      "cycles": 3,
+      "dt_s": 0.00012530069040697674,
+      "integrator": "rk4",
+      "leaflet_contact": "end_step",
+      "nodes": 8,
+      "pulmonic_ml_per_beat": 72.53170443397713,
+      "volume_initial_ml": 1390.7845822489735,
+      "volume_max_drift_ml": 5.9117155615240335e-12
+    },
+    "periodic": {
+      "AV_forward_ml_per_beat": 72.66638162376145,
+      "AV_ml_per_beat": 72.66638162376145,
+      "AV_reverse_ml_per_beat": 0,
+      "CO_L_min": 6.321976781761442,
+      "PValve_forward_ml_per_beat": 72.6660448579179,
+      "PValve_reverse_ml_per_beat": 0,
+      "P_LA_mean_mmHg": 9.118975927593265,
+      "P_RA_mean_mmHg": 3.4555227369708406,
+      "beat_error": 0.0000072774751893300115,
+      "beat_error_channel": "Q_AV",
+      "branches": 8,
+      "converged": true,
+      "cycle_norm": "peak",
+      "cycles": 20,
+      "dt_s": 0.00012530069040697674,
+      "integrator": "rk4",
+      "leaflet_contact": "end_step",
+      "nodes": 8,
+      "pulmonic_ml_per_beat": 72.6660448579179,
+      "volume_initial_ml": 1390.7845822489735,
+      "volume_max_drift_ml": 1.7962520360015333e-11
+    },
+    "half_step": {
+      "AV_forward_ml_per_beat": 72.66638067087715,
+      "AV_ml_per_beat": 72.66638067087715,
+      "AV_reverse_ml_per_beat": 0,
+      "CO_L_min": 6.321976698860486,
+      "PValve_forward_ml_per_beat": 72.66604386173861,
+      "PValve_reverse_ml_per_beat": 0,
+      "P_LA_mean_mmHg": 9.11897591726234,
+      "P_RA_mean_mmHg": 3.4555228043880297,
+      "beat_error": 0.0000074289590478892174,
+      "beat_error_channel": "Q_AV",
+      "branches": 8,
+      "converged": true,
+      "cycle_norm": "peak",
+      "cycles": 20,
+      "dt_s": 0.00006265034520348837,
+      "integrator": "rk4",
+      "leaflet_contact": "end_step",
+      "nodes": 8,
+      "pulmonic_ml_per_beat": 72.66604386173861,
+      "volume_initial_ml": 1390.7845822489735,
+      "volume_max_drift_ml": 2.751221472863108e-11
+    }
+  },
+  "steady": {
+    "R_R": {
+      "vessels": 1,
+      "eon_max_abs": 0,
+      "sv_max_abs": 8.003553375601768e-9,
+      "eon_drift": 0
+    },
+    "R_steadyPressure": {
+      "vessels": 1,
+      "eon_max_abs": 0,
+      "sv_max_abs": 2.7284841053187847e-9,
+      "eon_drift": 0
+    },
+    "R_RCR": {
+      "vessels": 1,
+      "eon_max_abs": 8.33999365568161e-7,
+      "sv_max_abs": 7.98536348156631e-10,
+      "eon_drift": 8.93729534823251e-15
+    },
+    "stenosis_R": {
+      "vessels": 1,
+      "eon_max_abs": 0,
+      "sv_max_abs": 6.548361852765083e-9,
+      "eon_drift": 0
+    },
+    "bifurcationR_R1": {
+      "vessels": 3,
+      "eon_max_abs": 2.2737367544323206e-13,
+      "sv_max_abs": 8.003553375601768e-9,
+      "eon_drift": 5.551115123125783e-15
+    },
+    "bifurcationR_R2": {
+      "vessels": 3,
+      "eon_max_abs": 9.094947017729282e-13,
+      "sv_max_abs": 1.2596501619555056e-8,
+      "eon_drift": 4.163336342344337e-15
+    },
+    "confluenceR_R": {
+      "vessels": 3,
+      "eon_max_abs": 1.8189894035458565e-12,
+      "sv_max_abs": 5.893525667488575e-8,
+      "eon_drift": 0
+    }
+  }
+}

@@ -1,0 +1,28 @@
+name: Liang 2005 pressure reconstruction
+on:
+  push:
+    branches: [validation/liang-2005]
+    paths: ['validation/replay/liang2005/*.cpp', 'validation/replay/liang2005/*.py', 'validation/replay/liang2005/figure*.csv', '.github/workflows/replay-liang2005.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ventricular:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+          make -j4 build/libeoncardio0d.a
+          c++ -std=c++17 -O2 -Wall -Wextra -Iinclude validation/replay/liang2005/pressure.cpp build/libeoncardio0d.a -lyaml-cpp -ljsoncpp -o build/liang2005
+      - run: |
+          mkdir results
+          build/liang2005 validation/replay/liang2005/figure5.csv > results/pressure.csv
+          python3 validation/replay/liang2005/check.py results/pressure.csv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: liang2005
+          path: results/

@@ -1,17 +1,17 @@
 # Varanis 等 2026 · 非线性主动脉顺应性
 
-[原文](https://doi.org/10.1007/s11517-026-03638-5) · [表 2–3](https://link.springer.com/content/pdf/10.1007/s11517-026-03638-5.pdf#page=8) · [原表线性配置](linear.yaml) · [历史阻力线性配置](source_linear.yaml) · [全部 36 项对照](summary.csv)
+[原文](https://doi.org/10.1007/s11517-026-03638-5) · [表 2–3](https://link.springer.com/content/pdf/10.1007/s11517-026-03638-5.pdf#page=8) · [原表线性配置](native/linear.yaml) · [历史阻力线性配置](native/source_linear.yaml) · [两套各 36 项对照](summary.csv)
 
 **结果有条件成立。** 按 2026 年表 2 的肺动脉阻力 $R_6=0.003761$ mmHg·s/mL，六种工况对表 3 的 36 项指标均未达到下文预设容差。保留其余设置，仅将 $R_6$ 改用该文引用的 Avanzolini 等 1988 年表 III 数值 0.03376，36 项全部进入容差。其中五种无反流工况的各项绝对差均小于 0.009（各自单位）。这提示两份参数来源的差异值得作者核对，尚无依据将其表述为正式勘误。
 
-[首轮按原表计算](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49079853486) · [加入历史来源对照](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49080004430) · [12 组完整波形](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49080004430/artifacts/16662100706) · [独立核验误差](numeric.csv)
+[首轮按原表计算](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49079853486) · [加入历史来源对照](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49080004430) · [原生模型计算](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49080497534) · [12 组完整波形](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49080497534/artifacts/16662300952) · [独立核验误差](numeric.csv)
 
 ## 模型还原
 
 - 按图 2、式（5）–（10）、表 2，保留主动脉、体循环、右房、右室、肺动脉、肺毛细血管、左房、左室共 8 个储血节点，加上四条有惯性的流量支路。C++ 的 `Network::step` 负责所有 12 个微分状态、瓣膜开闭和两侧流量守恒。表 3 的结果只交给比较程序。
 - 表 2 未列式（6）–（7）的压力源幅值和参考容积。依该文引用的 [Avanzolini 等 1988](https://doi.org/10.1016/0020-7101%2888%2990006-2) [表 I、III](https://helios2.mi.parisdescartes.fr/~glaunes/MasterBME/projects/ODEs/ODE%20Cardio/Avanzolini_al_Int_J_Biomed_Comput_1988.pdf)，取左、右峰值 50 和 24 mmHg，阀驱动压差采用未减参考容积的心室容积。所有其他参数和 12 个初值按 2026 年表 2，包括肺动脉阻力 $R_6=0.003761$ mmHg·s/mL。未用表 3 反推参数。
-- 设心室激活为 $a$，压力源幅值为 $P_0$，则阀前驱动压力为 $P_0 a + (E_d+E_s a)V$。利用恒等式 $(E_d+E_s a)(V+D)-E_dD$，其中 $D=P_0/E_s$，YAML 的心室容积加常量 $D$，外压为 $-E_dD$。驱动压力的心肌黏性损失已按式（9）计入射血支路阻力。**单独在 GUI 或 CLI 打开 YAML 时，左、右室容积需分别减去 50/1.375、24/0.328 mL。** [C++ 驱动](run.cpp)的输出已还原这两列，搏出量不受常量平移影响。
-- 对 $C(P)=A\exp(-bP)$，用积分储量 $V=A[1-\exp(-bP)]/b$ 和精确反函数定义主动脉状态。每步起点用 $1/(A-bV)$ 作压力切线，RK4 推进后按反函数重算端点压力。切线仅在一步内冻结，非线性工况不主张四阶全局精度。线性对照恒取 $C(80)=0.2334616164$ mL/mmHg。不同参数组共用初始压力，各自计算对应的初始储量。
+- 心室驱动压为 $P_0 a + (E_d+E_s a)V$。`Chamber.Pactive` 对应 $P_0$，激活度 $a$ 采用余弦脉冲。心肌黏性损失按式（9）计入射血支路阻力。[12 份原生输入](native)与 Windows 包中的 `examples/varanis_comparison`均直接输出物理心室容积，无需平移。
+- 主动脉跨壁压力 $P$ 下，$C(P)=A\exp(-bP)$。设 $V$ 为超过零压容积的部分，$V=A[1-\exp(-bP)]/b$。`C.beta` 对应 $b$，RK4 每个阶段均用 $P=-\log(1-bV/A)/b$ 恢复压力。线性对照恒取 $C(80)=0.2334616164$ mL/mmHg。各组共用初始压力，分别换算初始储量。
 - 以 $A=1.470$、$b=0.023$ 为名义值。柔软、僵硬工况只改 $b$ 至 0.010、0.040。动脉硬化工况 $A$ 乘以 0.68、$b$ 乘以 1.75。按第 3.6 节，反流工况主动脉瓣 $R_1$ 乘以 0.4，心肌黏性 $R_L$ 保持不变。原文未给出反向流量的完整分段公式，取负压差时的反向电导为正向的 5%，这并不保证反流体积分数等于 5%。
 
 ## 表 3 对照
@@ -27,7 +27,7 @@
 | 名义 · 表 2 参数 | 117.587 | 70.425 | 88.850 | 47.161 | 64.349 | 4.826 | 0/6 |
 | 名义 · 替换 R6 | 113.789 | 68.629 | 86.242 | 45.160 | 61.918 | 4.644 | 6/6 |
 | 柔软 · 论文 | 108.960 | 72.690 | 86.870 | 36.270 | 62.380 | 4.680 | 基准 |
-| 柔软 · 表 2 参数 | 112.548 | 74.603 | 89.438 | 37.946 | 64.779 | 4.858 | 0/6 |
+| 柔软 · 表 2 参数 | 112.548 | 74.602 | 89.438 | 37.946 | 64.779 | 4.858 | 0/6 |
 | 柔软 · 替换 R6 | 108.957 | 72.686 | 86.871 | 36.271 | 62.375 | 4.678 | 6/6 |
 | 僵硬 · 论文 | 115.710 | 66.470 | 86.040 | 49.240 | 61.770 | 4.630 | 基准 |
 | 僵硬 · 表 2 参数 | 119.522 | 68.262 | 88.676 | 51.260 | 64.221 | 4.817 | 0/6 |
@@ -39,7 +39,7 @@
 | 动脉硬化 · 表 2 参数 | 119.707 | 67.946 | 88.653 | 51.761 | 64.205 | 4.815 | 0/6 |
 | 动脉硬化 · 替换 R6 | 115.902 | 66.151 | 86.015 | 49.752 | 61.753 | 4.631 | 6/6 |
 
-在[计算版本 d9adbe6](https://github.com/saitoasukakawaii/EONCardio0D/tree/d9adbe6e09f6345045cc2c76c07a04ccaf0bdb49)的 12 组试验中，共核对 432 万个状态采样值。相对独立压力方程积分，逐点最大绝对差为压力 0.000685 mmHg、流量 0.00312 mL/s、容积 0.00235 mL（向上取整）。全程最大血量漂移为 $2.87\times10^{-11}$ mL。`numeric.csv` 记录各列绝对差峰值及漂移。
+在[计算版本 61c237d](https://github.com/saitoasukakawaii/EONCardio0D/tree/61c237d522e032ff603e5015542ac590e979b242)的 12 组试验中，共核对 432 万个状态采样值。相对独立压力方程积分，逐点最大绝对差为压力 0.000633 mmHg、流量 0.00232 mL/s、容积 0.00235 mL（向上取整）。全程最大血量漂移为 $1.44\times10^{-11}$ mL。`numeric.csv` 记录各列绝对差峰值及漂移。
 
 ## 数值核验与分级
 
@@ -49,7 +49,7 @@
 
 - 数值核验逐点覆盖全部 12 个状态。压力、容积的绝对差要求低于 0.1 mmHg、0.1 mL，流量要求低于 0.8 mL/s。对 EON 与独立积分得到的六项汇总指标另要求绝对差不超过 0.04（各自单位），全程血量漂移不超过 $10^{-7}$ mL。
 - 文献对照逐项比较表 3 的已发表数值。初版计算前设定的绝对容差为各压力指标 1 mmHg、SV 1 mL、CO 0.1 L/min，属于本项目的判定标准。工作流仅在数值核验失败时报错，文献是否达标另见 `in_range`。
-- `linear.yaml` 与 `source_linear.yaml` 均可由普通 CLI 运行，只用于线性比较，直接输出的是第 37 拍。两份配置仅在肺动脉支路阻力和文字说明上有差异。[独立 CLI 测试](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49080196387)使用 `source_linear.yaml`。完整结果必须使用专用驱动，此时连线拓扑和初始状态由同一配置载入，时间网格按论文设置。`check.py` 的独立常量只针对该输入。
+- GUI 和 CLI 使用 `native/` 中的输入可单独查看第 37 拍。下列[驱动程序](run.cpp)调用相同的 C++ 求解器和输入，按论文的 30 秒采样条件生成表格。反流工况的 SV 取容积极差，和命令行摘要中的主动脉瓣净流量积分定义不同。上级目录下的 `linear.yaml` 与 `source_linear.yaml` 是保留的旧版线性回归测试，使用平移的心室容积，不能直接用于读取物理容积。
 
 ## 复算命令
 
@@ -58,10 +58,9 @@
 ```bash
 python3 -m pip install numpy==2.2.6 scipy==1.15.3
 make -j4 build/eon-cardio0d
-build/eon-cardio0d validation/replay/arteries/source_linear.yaml --out results/cli
-python3 validation/replay/arteries/check_linear.py results/cli/source_linear.csv
+build/eon-cardio0d validation/replay/arteries/native/nominal.yaml --out results/cli
 c++ -std=c++17 -O3 -Iinclude validation/replay/arteries/run.cpp build/libeoncardio0d.a -lyaml-cpp -ljsoncpp -o build/arteries
-build/arteries validation/replay/arteries/linear.yaml results
+build/arteries validation/replay/arteries/native results
 python3 validation/replay/arteries/check.py results
 ```
 
