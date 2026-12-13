@@ -21,7 +21,9 @@ export function createCanvas(el, actions) {
   el.addEventListener('keydown', e => e.stopImmediatePropagation(), true);
   // Keep keyboard shortcuts even when the canvas itself has focus.
   el.addEventListener('mousedown', e => {
-    if (e.button !== 0) e.stopImmediatePropagation();
+    if (e.button !== 0) return e.stopImmediatePropagation();
+    if (df.node_selected && e.target.closest('.drawflow-node') === df.node_selected &&
+        !e.target.closest('.output,.input')) actions.select(+df.node_selected.id.slice(5));
   }, true);
   window.addEventListener('mouseup', e => {
     if (!el.contains(e.target) && (df.drag || df.connection || df.editor_selected))
@@ -80,7 +82,7 @@ export function createCanvas(el, actions) {
       return [id,{node, data, x:parseFloat(node.style.left), y:parseFloat(node.style.top)}];
     }));
     const wires = new Map();
-    for (const svg of df.precanvas.querySelectorAll('.connection.node-in, .connection.output_1')) {
+    for (const svg of df.precanvas.querySelectorAll('.connection.output_1')) {
       const c = svg.classList;
       wires.set([+c[2].slice(14),+c[1].slice(13),+c[4].slice(6)].join(),svg);
     }
@@ -92,7 +94,8 @@ export function createCanvas(el, actions) {
     }
     for (const a of boxes.values()) {
       if (a.data.type === 'Diaphragm') {
-        a.ins = [dock(a,'input_1',[0,-1],-.23),dock(a,'input_2',[0,-1],.23)];
+        const side = to.get(a)?.y > a.y ? 1 : -1;
+        a.ins = [dock(a,'input_1',[0,side],-.23),dock(a,'input_2',[0,side],.23)];
       } else {
         let out = direction(a,from.get(a)), input = direction(a,to.get(a));
         if (!out) out = input ? input.map(k => -k) : [1,0];
@@ -107,7 +110,10 @@ export function createCanvas(el, actions) {
       if (!svg) continue;
       const b = boxes.get(e.to);
       svg.classList.toggle('mechanical',b.data.type === 'Diaphragm');
-      link(svg,boxes.get(e.from).out,b.ins[e.port-1]);
+      const start = boxes.get(e.from).out;
+      const end = b.ins[e.port-1];
+      // Mechanical constraints leave the blood path without following a valve.
+      link(svg,b.data.type === 'Diaphragm' ? {...start,dx:0,dy:-end.dy} : start,end);
     }
   }
   df.updateConnectionNodes = () => {

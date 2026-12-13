@@ -1,0 +1,151 @@
+"""Optional Chromium interaction test. Requires Playwright, PyYAML and a native build."""
+import csv
+import io
+import json
+import os
+from pathlib import Path
+from threading import Thread
+from tempfile import TemporaryDirectory
+import unittest
+
+from playwright.sync_api import sync_playwright
+
+if __package__:
+    from .server import DEFAULT_EON, EXAMPLES, ModelServer, parse_model
+else:
+    from server import DEFAULT_EON, EXAMPLES, ModelServer, parse_model
+
+
+class EditorTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        exe = os.environ.get("EON_EXE", DEFAULT_EON)
+        cls.server = ModelServer(0, exe)
+        if not cls.server.available:
+            raise RuntimeError("Build eon-cardio0d or set EON_EXE before running browser tests")
+        Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.addClassCleanup(cls.server.server_close)
+        cls.addClassCleanup(cls.server.shutdown)
+        pw = sync_playwright().start()
+        cls.addClassCleanup(pw.stop)
+        cls.browser = pw.chromium.launch(executable_path=os.environ.get('EON_CHROMIUM'))
+        cls.addClassCleanup(cls.browser.close)
+
+    def setUp(self):
+        self.errors = []
+        self.page = self.browser.new_page(viewport={"width":1440, "height":900})
+        self.addCleanup(self.page.close)
+        self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.page.set_default_timeout(8000)
+        self.page.goto(f"http://127.0.0.1:{self.server.server_port}")
+        self.page.wait_for_selector("#node-2")
+        self.assertEqual(self.counts(), (14,14))
+
+    def tearDown(self):
+        self.assertEqual(self.errors, [])
+
+    def counts(self):
+        p = self.page
+        return (p.locator(".drawflow-node").count(), p.locator(".connection .arrow").count())
+
+    def download(self, selector):
+        with self.page.expect_download() as event:
+            self.page.click(selector)
+        return event.value.path().read_text(encoding="utf-8")
+
+    def test_drag_wire_and_simulate(self):
+        p = self.page
+        p.click("#new")
+        for kind,x,y in [('Chamber',220,180),('Valve',520,180),('C',520,460),('R',220,460)]:
+            p.drag_and_drop(f'[data-type="{kind}"]','#canvas',target_position={'x':x,'y':y})
+        self.assertEqual(self.counts(),(4,0))
+        p.drag_and_drop('#node-1 .output','#node-3 .input')
+        self.assertEqual(self.counts(),(4,0))
+        p.click("#run")
+        self.assertTrue(p.is_visible("#warnings"))
+        p.click("#status")
+        for source,target in [(1,2),(2,3),(3,4),(4,1)]:
+            p.drag_and_drop(f"#node-{source} .output",f"#node-{target} .input")
+        self.assertEqual(self.counts(),(4,4))
+        self.assertFalse(p.is_visible("#status.warning"))
+        p.click("#node-1")
+        p.fill('[name="Ea"]','1.5')
+        p.press('[name="Ea"]','Enter')
+        cfg = parse_model(self.download("#save"))
+        self.assertEqual(cfg['modules'][0]['Ea'],1.5)
+        self.assertEqual(cfg['modules'][1]['from'],'Chamber1')
+        self.assertEqual(cfg['modules'][1]['to'],'C1')
+        p.click("#run")
+        p.wait_for_selector(".res-trace")
+        p.click(".res-mode:nth-child(2)")
+        self.assertEqual(p.locator(".res-trace").count(),1)
+        self.assertEqual(p.locator(".res-mode:nth-child(2)").get_attribute('aria-pressed'),'true')
+        table = list(csv.reader(io.StringIO(self.download(".res-download"))))
+        self.assertEqual(len(table),801)
+        self.assertIn('P_Chamber1',table[0])
+        p.click("#collapse")
+        p.click("#node-2")
+        p.fill('[name="R"]','0.01')
+        p.press('[name="R"]','Enter')
+        self.assertEqual(p.locator('.res-trace').count(),0)
+
+    def test_heart_history_and_draft(self):
+        p = self.page
+        p.click('#new')
+        p.drag_and_drop('[data-type="Heart"]','#canvas',target_position={'x':430,'y':310})
+        self.assertEqual(self.counts(),(8,6))
+        pos = p.locator('#node-1').bounding_box()
+        x,y = pos['x']+42,pos['y']+29
+        p.mouse.move(x,y)
+        p.mouse.down()
+        p.mouse.move(x+32,y-82,steps=8)
+        p.mouse.up()
+        self.assertLess(p.locator('#node-1').bounding_box()['y'],y-90)
+        p.click('#more')
+        text = self.download('#project')
+        draft = json.loads(text)['graph']
+        self.assertLess(draft['nodes'][0]['y'],draft['nodes'][1]['y'])
+        self.assertEqual(draft['nodes'][2]['data']['name'],'LV')
+        p.click('#new')
+        self.assertEqual(self.counts(),(0,0))
+        with TemporaryDirectory() as d:
+            path = Path(d)/'draft.eon'
+            path.write_text(text,encoding='utf-8')
+            p.set_input_files('#file',path)
+            p.wait_for_selector('#node-8')
+        p.click('#more')
+        self.assertEqual(json.loads(self.download('#project'))['graph'],draft)
+        p.click('#layout')
+        p.locator(".node_out_node-1.node_in_node-2 .main-path").click(force=True)
+        p.keyboard.press('Delete')
+        self.assertEqual(self.counts(),(8,5))
+        p.keyboard.press('Control+z')
+        self.assertEqual(self.counts(),(8,6))
+        p.click('#redo')
+        self.assertEqual(self.counts(),(8,5))
+        p.reload()
+        p.wait_for_selector('#node-8')
+        self.assertEqual(self.counts(),(8,5))
+
+    def test_examples(self):
+        p = self.page
+        for name,path in EXAMPLES.items():
+            with self.subTest(name=name):
+                p.click('#examples')
+                with p.expect_response('**/api/examples/'+name):
+                    p.click(f'[data-example="{name}"]')
+                expected = parse_model(path.read_text(encoding='utf-8'))
+                p.wait_for_function("t => document.querySelector('#examples').title === t",
+                                    arg=expected['title'])
+                self.assertEqual(self.counts()[0],len(expected['modules']))
+                self.assertEqual(parse_model(self.download("#save")),expected)
+        p.set_input_files('#file',EXAMPLES['ks_simple'])
+        p.wait_for_function("() => document.querySelector('#examples').title.startsWith('Korakianitis')")
+        p.click('#run')
+        p.wait_for_selector('.res-warn',timeout=30000)
+        self.assertIn('未收敛',p.inner_text('#result-info'))
+        self.assertEqual(p.locator('.res-trace').count(),2)
+
+
+if __name__ == '__main__':
+    unittest.main()

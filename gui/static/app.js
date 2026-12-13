@@ -149,6 +149,7 @@ function select(id,wire=null) {
   inspect();
 }
 function checkpoint() {
+  $('toast').hidden = true;
   past.push({graph:clone(graph),selected});
   if (past.length>70) past.shift();
   future.length = 0;
@@ -276,8 +277,10 @@ $('save').onclick = async () => {
 };
 
 function showResults(open,full=false) {
+  const resize = $('plot').hidden === open || $('results').classList.contains('full') !== (open && full);
   $('results').classList.toggle('full',open && full);
   $('plot').hidden = !open;
+  if (resize) canvas.fit();
   $('expand').hidden = !open;
   $('expand').innerHTML = icon(full?'close':'expand');
   $('collapse').innerHTML = icon(open?'down':'up');
@@ -285,7 +288,10 @@ function showResults(open,full=false) {
 }
 function invalidate() {
   ++version;
-  if (!result) return;
+  if (!result) {
+    if (!$('plot').hidden) showResults(false);
+    return;
+  }
   cleanup?.();
   cleanup = null;
   result = null;
@@ -330,7 +336,11 @@ window.addEventListener('keydown',e => {
     showResults(false);
   }
   if (e.target.matches('input,select,textarea')) {
-    if (e.key==='Enter') e.target.blur();
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='s') {
+      e.preventDefault();
+      e.target.blur();
+      $('project').click();
+    } else if (e.key==='Enter') e.target.blur();
     return;
   }
   const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase();
@@ -358,7 +368,12 @@ async function start() {
   }
   try {
     const saved = localStorage.getItem(cache);
-    if (saved) return replace(restore(saved),false);
+    if (saved) {
+      const restored = restore(saved);
+      if (restored.settings.title?.startsWith('Sharma et al. (2026) - supplementary equations,'))
+        titles.set(restored.settings.title,exampleNames.sharma);
+      return replace(restored,false);
+    }
   } catch {toast('暂存工程无法读取，已加载示例');}
   if (examples.includes('sharma')) await example('sharma',false);
   else replace(empty(),false);
