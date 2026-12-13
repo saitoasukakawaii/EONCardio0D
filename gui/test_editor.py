@@ -168,6 +168,36 @@ class EditorTest(unittest.TestCase):
                     self.assertAlmostEqual(s["P_AO_mean_mmHg"],86.24,delta=1.)
                 p.wait_for_selector(".res-trace",state="attached")
 
+    def test_aortic_closure(self):
+        p = self.page
+        for stem, event in [("sharma",.3399),("sharma_sinus_fit",.342)]:
+            if stem!="sharma":
+                p.click("#examples")
+                p.click('[data-example="sharma_sinus_fit"]')
+                p.wait_for_function("() => document.querySelector('#examples').title.startsWith('Sharma 2026 - calibrated')")
+            with p.expect_response("**/api/run",timeout=95000) as reply:
+                p.click("#run")
+            payload=reply.value.json()
+            self.assertTrue(payload.get("closure"),str(payload)[:180])
+            local=payload["closure"]
+            self.assertAlmostEqual(local["time"],event,delta=.0001)
+            self.assertEqual(len(local["series"]["phase_s"]),2601)
+            self.assertEqual(len(local["paper"]),10)
+            p.get_by_role("button",name="关瓣放大").click()
+            p.wait_for_selector(".res-seat",state="attached")
+            self.assertEqual(p.locator(".res-paper").count(),10)
+            self.assertEqual(p.locator(".res-trace").count(),2)
+            data=list(csv.DictReader(io.StringIO(self.download(".res-download"))))
+            self.assertEqual(len(data),20000)
+            first=round(local["series"]["phase_s"][0]*20000)-1
+            for key,values in local["series"].items():
+                self.assertEqual(values,[float(r[key]) for r in data[first:first+2601]])
+            p.locator(".res-plot").press("ArrowRight")
+            self.assertIn("P_AO",p.inner_text(".res-tip"))
+            p.click(".res-mode:first-child")
+            self.assertEqual(p.locator(".res-paper").count(),0)
+            self.assertEqual(p.locator(".res-trace").count(),2)
+
     def test_verified_examples(self):
         p = self.page
         for name, sv, output in [("regazzoni",72.666382,6.321977),("shi_hose_2009",84.448910,5.066935)]:

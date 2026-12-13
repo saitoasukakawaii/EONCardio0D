@@ -190,7 +190,39 @@ def as_yaml(cfg):
     return yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False, width=120)
 
 
-def chart_data(raw, steps):
+def sinus_landmarks(cfg):
+    # Do not label a modified patient model as the published Sharma test.
+    for name in ("sharma","sharma_sinus_fit"):
+        path = EXAMPLES.get(name)
+        if path and cfg == parse_model(path.read_text(encoding="utf-8")):
+            source = ROOT/"validation/replay/sharma-sinus/fig2a.csv"
+            if not source.is_file():
+                source = ROOT/"examples/reference/fig2a.csv"
+            if not source.is_file():
+                return []
+            with source.open(encoding="utf-8") as stream:
+                return [[(float(r["x"])-116.67)/494.26,(580.48-float(r["y"]))/3.2358]
+                        for r in csv.DictReader(stream) if r["region"] in ("trough","crest")]
+    return []
+
+
+def valve_window(series):
+    """Use the last seated state after forward opening, never a flow sign change."""
+    angle, q = series["Theta_rad_AV"], series["Q_AV"]
+    t = series["phase_s"]
+    start = next((j+1 for j in reversed(range(len(t))) if angle[j]>0),0)
+    if not 0 < start < len(t)-1 or t[-1]-t[start] < .01:
+        return None
+    if max(q[:start])<=0 or any(x != 0 for x in q[start:]):
+        return None
+    lo = next(i for i,v in enumerate(t) if v >= t[start]-.030-1e-12)
+    hi = next((i for i,v in enumerate(t) if v > t[start]+.100+1e-12),len(t))
+    if hi-lo<8:
+        return None
+    return dict(time=t[start], series={k:series[k][lo:hi] for k in ("phase_s","P_AO","P_SA")})
+
+
+def chart_data(raw, steps, window=None):
     # Keep the first and last step and use the same phase grid for all signals.
     count = min(MAX_POINTS, steps)
     keep = {i * (steps-1) // (count-1) for i in range(count)}
@@ -199,15 +231,24 @@ def chart_data(raw, steps):
     if not headers or headers[0] != "phase_s" or len(set(headers)) != len(headers):
         raise RuntimeError("求解器输出列无效")
     cols = {k: [] for k in headers}
+    fields = ("phase_s", "Theta_rad_AV", "Q_AV", "P_AO", "P_SA")
+    full = {k:[] for k in fields} if window is not None and set(fields)<=set(cols) else {}
+    selected = [(headers.index(k),values) for k,values in full.items()]
     size = 0
     for size, row in enumerate(stream, 1):
         if len(row) != len(headers):
             raise RuntimeError("求解器波形列缺失")
+        for j,values in selected:
+            values.append(float(row[j]))
         if size-1 in keep:
             for name, value in zip(headers, row):
                 cols[name].append(float(value))
     if size != steps:
         raise RuntimeError("求解器波形步数不完整")
+    if full:
+        detail = valve_window(full)
+        if detail:
+            window.update(detail)
     return cols
 
 
@@ -250,14 +291,24 @@ class ModelServer(ThreadingHTTPServer):
             if file.stat().st_size > MAX_CSV:
                 raise ValueError("波形超过 64 MiB，请减少每拍步数")
             raw = file.read_bytes()
-        series = chart_data(raw, steps)
+        # Restrict the view to an actual LV -> AV -> AO -> SA path with a
+        # fully closing leaflet. Use the native time grid in this small window.
+        ports = {m["name"]:m for m in cfg["modules"]}
+        av = ports.get("AV",{})
+        ao = ports.get("AO",{})
+        eligible = (av.get("type")=="Leaflet" and av.get("from")=="LV" and av.get("to")=="AO"
+                    and av.get("min_deg",0)==0 and ao.get("from")=="AO" and ao.get("to")=="SA")
+        window = {}
+        series = chart_data(raw, steps, window if eligible else None)
+        if window:
+            window["paper"] = sinus_landmarks(cfg)
         link = "/api/results/" + secrets.token_hex(16) + ".csv"
         with self.lock:
             while self.results and (len(self.results) >= 4 or
                                     sum(map(len, self.results.values())) + len(raw) > MAX_CSV):
                 del self.results[next(iter(self.results))]
             self.results[link] = raw
-        return dict(summary=summary, series=series, csv=link)
+        return dict(summary=summary, series=series, csv=link, closure=window or None)
 
 
 class Handler(BaseHTTPRequestHandler):

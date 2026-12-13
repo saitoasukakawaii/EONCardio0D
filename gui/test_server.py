@@ -53,7 +53,7 @@ class ServerTests(unittest.TestCase):
         index = self.request("/api/examples")
         self.assertEqual(index["solver"], self.server.available)
         self.assertCountEqual(index["examples"], [
-            "mixed", "mixed_r", "liang_biv", "liang_fontan", "ks_full", "ks_simple", "sharma",
+            "mixed", "mixed_r", "liang_biv", "liang_fontan", "ks_full", "ks_simple", "sharma", "sharma_sinus_fit",
             "ph4", "ph11", "ph20", "ph23", "mynard", "shi_hose_2009", "regazzoni"])
         for name in index["examples"]:
             with self.subTest(name=name):
@@ -138,6 +138,24 @@ modules:
         self.request("/api/parse", {}, 415, **{"Content-Type": "text/plain"})
         self.request("/../server.py", status=404)
         self.request("/api/results/missing.csv", status=404)
+
+    def test_seated_leaflet(self):
+        series = dict(phase_s=[i/1000 for i in range(200)],
+                      Theta_rad_AV=[0]*45+[.3]*30+[0]*125,
+                      Q_AV=[0]*45+[6]*20+[-2]*10+[0]*125,
+                      P_AO=list(range(200)),P_SA=list(range(200)))
+        event = bridge.valve_window(series)
+        self.assertEqual(event["time"],.075)
+        self.assertEqual(event["series"]["P_AO"],list(range(45,176)))
+        series["Q_AV"][80] = -1.
+        self.assertIsNone(bridge.valve_window(series))
+        series["Q_AV"][80] = 0.
+        series["Theta_rad_AV"][-1] = .2
+        self.assertIsNone(bridge.valve_window(series))
+        cfg = bridge.parse_model(bridge.EXAMPLES["sharma"].read_text(encoding="utf-8"))
+        self.assertEqual(len(bridge.sinus_landmarks(cfg)),10)
+        cfg["hr"] += 1
+        self.assertEqual(bridge.sinus_landmarks(cfg),[])
 
     def test_native_solver(self):
         if not self.server.available:

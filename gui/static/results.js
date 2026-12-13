@@ -78,20 +78,21 @@ function ticks([lo, hi], count) {
   return Array.from({length: n}, (_, j) => (start+j)*step);
 }
 
-function graphView(container, series, xKey, lines) {
+function graphView(container, series, xKey, lines, closure = null, paper = []) {
   const width = Math.floor(container.clientWidth), height = Math.floor(container.clientHeight);
   container.replaceChildren();
   if (width < 160 || height < 70) return;
   const time = series.phase_s, x = series[xKey], ys = lines.map(k => series[k]);
   const pv = xKey !== 'phase_s';
-  const xRange = pv ? extent([x]) : [0, time[time.length-1]];
-  const yRange = extent(ys);
+  const xRange = pv ? extent([x]) : [closure === null ? 0 : time[0], time[time.length-1]];
+  const marks = paper.filter(([t]) => xRange[0] <= t && t <= xRange[1]);
+  const yRange = extent([...ys,marks.map(m => m[1])]);
   const yTicks = ticks(yRange, Math.max(3, Math.min(8, Math.floor((height-36)/23))));
   const left = Math.max(47, ...yTicks.map(v => fmt(v).length*7 + 14));
   const top = 14, bottom = height - 23, right = width - (pv ? 43 : 30);
   const X = value => left + (right-left)*(value-xRange[0])/(xRange[1]-xRange[0]);
   const Y = value => bottom - (bottom-top)*(value-yRange[0])/(yRange[1]-yRange[0]);
-  const label = lines.join('、') + ' · ' + (pv ? '压力容积环' : '末拍波形');
+  const label = lines.join('、') + ' · ' + (pv ? '压力容积环' : closure === null ? '末拍波形' : '主动脉瓣关闭局部');
   const chart = svg('svg', {width, height, role:'img', 'aria-label': label});
   container.append(chart);
   container.setAttribute('aria-label', label + '。按左右方向键查看采样点');
@@ -104,10 +105,20 @@ function graphView(container, series, xKey, lines) {
   }
   chart.append(svg('text', {x:width-3, y:height-6, 'text-anchor':'end'}, pv ? 'mL' : 's'),
                svg('text', {x:left-9, y:10, 'text-anchor':'end'}, unit(lines[0])));
+  if (closure !== null) {
+    const cx = X(closure);
+    chart.append(svg('line',{x1:cx, x2:cx, y1:top, y2:bottom, class:'res-seat'}),
+                 svg('text',{x:cx, y:10, 'text-anchor':'middle'}, fmt(closure*1000,6)+' ms'));
+  }
   ys.forEach((values, j) => {
     const d = values.map((v,i) => (i ? 'L' : 'M') + X(x[i]).toFixed(2) + ' ' + Y(v).toFixed(2)).join(' ');
     chart.append(svg('path', {d, class:'res-trace res-color'+j, fill:'none'}));
   });
+  for (const [t,p] of marks) {
+    const dot = svg('circle',{cx:X(t),cy:Y(p),r:3.3,class:'res-paper'});
+    dot.append(svg('title',{},'图 2a 估读 · '+fmt(t*1000,4)+' ms · '+fmt(p,4)+' mmHg'));
+    chart.append(dot);
+  }
   const marker = svg('g', {visibility:'hidden'});
   const guide = svg('line', {y1:top,y2:bottom,class:'res-guide'});
   const points = lines.map((_,j) => svg('circle', {r:4,class:'res-point res-color'+j}));
@@ -230,18 +241,42 @@ export function renderResults(el, result, graph) {
   if (ventricle==='P_LV' && keys.includes('P_AO')) second.value = 'P_AO';
   else if (ventricle==='P_LV' && keys.includes('P_AR_SYS')) second.value = 'P_AR_SYS';
   if (ventricle==='P_RV' && keys.includes('P_PA')) second.value = 'P_PA';
-  let pv = false;
+  const detail = result.closure;
+  const zoom = html('button','mode','关瓣放大');
+  zoom.type = 'button';
+  zoom.title = '主动脉瓣完全关闭前 30 ms 至后 100 ms，保留每个计算点';
+  const localKeys = ['P_AO','P_SA'];
+  const legend = html('div','local');
+  for (const [j,text] of ['主动脉窦 P_AO','体动脉 P_SA'].entries()) {
+    const item = html('span','local-key',text);
+    item.prepend(html('i','dot res-color'+j));
+    legend.append(item);
+  }
+  if (detail) {
+    if (detail.paper?.length) {
+      const ref = html('span','local-key','图 2a 估读');
+      ref.prepend(html('i','paper-dot'));
+      legend.append(ref);
+    }
+    modes.append(zoom);
+    tools.insertBefore(legend,primary.parentElement);
+  }
+  let pv = false, local = false;
   function draw() {
-    wave.setAttribute('aria-pressed', String(!pv));
+    wave.setAttribute('aria-pressed', String(!pv && !local));
+    zoom.setAttribute('aria-pressed',String(local));
+    legend.hidden = !local;
     loop.setAttribute('aria-pressed', String(pv));
-    primary.parentElement.hidden = second.parentElement.hidden = pv;
+    primary.parentElement.hidden = second.parentElement.hidden = pv || local;
     chamber.parentElement.hidden = !pv;
     second.parentElement.classList.toggle('res-empty',!second.value);
+    if (local) return graphView(plot,detail.series,'phase_s',localKeys,detail.time,detail.paper);
     const keys = pv ? [chamber.value] : [primary.value,second.value].filter(Boolean);
     graphView(plot,series,pv ? 'V_'+chamber.value.slice(2) : 'phase_s',keys);
   }
-  wave.onclick = () => { pv = false; draw(); };
-  loop.onclick = () => { pv = true; draw(); };
+  wave.onclick = () => { local = false; pv = false; draw(); };
+  loop.onclick = () => { local = false; pv = true; draw(); };
+  zoom.onclick = () => { local = true; pv = false; draw(); };
   primary.onchange = () => { refreshCompare(); draw(); };
   chamber.onchange = second.onchange = draw;
   const observer = new ResizeObserver(draw);

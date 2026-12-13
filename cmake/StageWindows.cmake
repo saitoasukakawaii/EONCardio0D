@@ -31,6 +31,7 @@ stage(yaml.whl
   "https://files.pythonhosted.org/packages/97/c9/39d5b874e8b28845e4ec2202b5da735d0199dbe5b8fb85f91398814a9a46/pyyaml-6.0.3-cp313-cp313-win_amd64.whl"
   79005a0d97d5ddabfeeea4cf676af11e647e41d81c9a7722a193022accdb6b7c)
 
+file(COPY "${SOURCE}/validation/replay/sharma-sinus/fig2a.csv" DESTINATION "${APP}/examples/reference")
 file(COPY "${SOURCE}/gui/server.py" "${SOURCE}/gui/static" DESTINATION "${APP}/gui")
 file(COPY "${SOURCE}/examples/" DESTINATION "${APP}/examples" FILES_MATCHING
      PATTERN "*.yaml" PATTERN "*.json")

@@ -9,7 +9,7 @@ import {renderResults} from './results.js';
 
 const $ = id => document.getElementById(id);
 const exampleNames = {
-  sharma:'Sharma · 四腔心闭环', mixed:'混合血管闭环', mixed_r:'混合血管闭环 · R',
+  sharma:'Sharma · 四腔心闭环', sharma_sinus_fit:'Sharma · 窦压校准对照', mixed:'混合血管闭环', mixed_r:'混合血管闭环 · R',
   mynard:'Mynard · 四腔耦合',
   shi_hose_2009:'Shi & Hose · Physiome',
   regazzoni:'Regazzoni · svZeroDSolver',

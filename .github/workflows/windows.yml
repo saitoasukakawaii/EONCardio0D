@@ -21,6 +21,7 @@ on:
       - 'validation/replay/forward-expansion/forward.cpp'
       - 'validation/replay/forward-expansion/results/check.py'
       - 'validation/replay/forward-expansion/results/reference.csv'
+      - 'validation/replay/sharma-sinus/fig2a.csv'
       - 'cmake/**'
       - 'CMakeLists.txt'
       - 'tools/windows/**'
