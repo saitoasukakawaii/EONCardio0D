@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "varanis": {
+    "source": "10.1007/s11517-026-03638-5, section 2.3: +/-10% x0 robustness",
+    "scope": "No resistance or pressure correction; new initial-state perturbations of printed-R6 nominal model; archive old 30-second baselines",
+    "cases": [
+      "global_minus10",
+      "global_plus10",
+      "mass_neutral_RA_to_LA"
+    ],
+    "native_substeps_per_sample": 4,
+    "reference": "existing independent pressure-coordinate DOP853, new initial conditions",
+    "thresholds": "Existing numerical and Table 3 thresholds; no promotion by pressure offset"
+  },
+  "sharma": {
+    "source": "10.3389/fbioe.2026.1841734 Table 1 and Fig.3, legacy criteria unchanged",
+    "scope": "Transfer previously selected disease parameter hypotheses to already frozen joint-fit healthy model; not independent original-parameter validation; no fitting in this run",
+    "cases": {
+      "sharma_s1": {
+        "AV_net_mL": 76.16,
+        "PP_AO": 36.28,
+        "dP_peak": 50
+      },
+      "sharma_s2": {
+        "AV_net_mL": 62.79,
+        "PP_AO": 35.07,
+        "dP_peak": 35
+      },
+      "sharma_s3": {
+        "AV_net_mL": 60.98,
+        "PP_AO": 40.64,
+        "dP_peak": 30
+      }
+    },
+    "pathology_changes": {
+      "AV_max_deg": 49,
+      "AV_ref_deg": 75,
+      "LV_Ep": 0.12,
+      "SA_C": 1.2
+    },
+    "numerical_limit": {
+      "AV_net_mL": 0.1,
+      "PP_AO": 0.1,
+      "dP_peak": 0.15
+    },
+    "screen_relative": 0.05
+  }
+}

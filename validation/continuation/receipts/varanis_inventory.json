@@ -1,0 +1,327 @@
+{
+  "source_commit": "0360983a27c401e09cadbcf44a05503929b9c24b",
+  "run_id": 49107734819,
+  "job_id": 151060139548,
+  "report": {
+    "scope": "No resistance or pressure correction; new initial-state perturbations of printed-R6 nominal model; archive old 30-second baselines",
+    "original_R6": 0.003761,
+    "baseline_inventory_ml": 1003.9952189883032,
+    "baseline_source_sha256": "77a1a4a5d8d8cb12aa6ae6d303d8349c7b22d884503131838294bf040b68d72e",
+    "cases": [
+      {
+        "case": "global_minus10",
+        "command": [
+          "/home/runner/work/EONCardio0D/EONCardio0D/build-challenges/varanis",
+          "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/varanis/global_minus10/case.yaml",
+          "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/varanis/global_minus10/native.csv",
+          "4"
+        ],
+        "input_sha256": "06fc346f12ce702b6dfe9197f5dbbe60ab44334ddca330192e71e84364991ee3",
+        "initial_x": [
+          64.0008,
+          7.992000000000001,
+          63.467999999999996,
+          60.606,
+          2.9970000000000003,
+          94.968,
+          12.078,
+          0.7074,
+          12.06,
+          21.456,
+          10.170000000000002,
+          101.48400000000001
+        ],
+        "inventory_ml": 906.5289369005772,
+        "inventory_change_ml": -97.46628208772609,
+        "native_inventory_drift_ml": 4.661160346586257e-12,
+        "LV_balance_ml": 2.1373125491663814e-11,
+        "AO_balance_ml": 1.546140993013978e-11,
+        "independent_transformed_inventory_drift_ml": 4.5133674575481564e-11,
+        "independent_max_abs_difference": [
+          0.00011134073517382603,
+          0.000312060817051929,
+          0.00048403347398107144,
+          0.000036382725234318514
+        ],
+        "metrics": [
+          {
+            "metric": "SBP",
+            "computed": 108.30116680150832,
+            "independent": 108.3011657169586,
+            "archived_nominal": 117.5865338137221,
+            "change_from_nominal": -9.285367012213783,
+            "paper": 113.79,
+            "paper_error": -5.48883319849169,
+            "paper_limit": 1,
+            "within_original_limit": false
+          },
+          {
+            "metric": "DBP",
+            "computed": 65.3831764093601,
+            "independent": 65.3831787439977,
+            "archived_nominal": 70.42518542333127,
+            "change_from_nominal": -5.0420090139711675,
+            "paper": 68.63,
+            "paper_error": -3.2468235906398917,
+            "paper_limit": 1,
+            "within_original_limit": false
+          },
+          {
+            "metric": "MAP",
+            "computed": 82.11200307489675,
+            "independent": 82.11200233386157,
+            "archived_nominal": 88.84967996851094,
+            "change_from_nominal": -6.737676893614193,
+            "paper": 86.24,
+            "paper_error": -4.127996925103247,
+            "paper_limit": 1,
+            "within_original_limit": false
+          },
+          {
+            "metric": "PP",
+            "computed": 42.9179903921482,
+            "independent": 42.91798697296088,
+            "archived_nominal": 47.16134839039083,
+            "change_from_nominal": -4.2433579982426295,
+            "paper": 45.16,
+            "paper_error": -2.2420096078517986,
+            "paper_limit": 1,
+            "within_original_limit": false
+          },
+          {
+            "metric": "SV",
+            "computed": 59.59394447491756,
+            "independent": 59.5939439360986,
+            "archived_nominal": 64.34883560477516,
+            "change_from_nominal": -4.754891129857597,
+            "paper": 61.92,
+            "paper_error": -2.326055525082438,
+            "paper_limit": 1,
+            "within_original_limit": false
+          },
+          {
+            "metric": "CO",
+            "computed": 4.469545835618818,
+            "independent": 4.469545795207393,
+            "archived_nominal": 4.826162670358136,
+            "change_from_nominal": -0.3566168347393184,
+            "paper": 4.64,
+            "paper_error": -0.17045416438118188,
+            "paper_limit": 0.1,
+            "within_original_limit": false
+          }
+        ]
+      },
+      {
+        "case": "global_plus10",
+        "command": [
+          "/home/runner/work/EONCardio0D/EONCardio0D/build-challenges/varanis",
+          "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/varanis/global_plus10/case.yaml",
+          "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/varanis/global_plus10/native.csv",
+          "4"
+        ],
+        "input_sha256": "e82e843c6a1d27a05bfabb2b5cb9fb7b9ac1f2ff11ae2d3423fd44ca084a649a",
+        "initial_x": [
+          78.2232,
+          9.768000000000002,
+          77.572,
+          74.07400000000001,
+          3.6630000000000003,
+          116.072,
+          14.762,
+          0.8646000000000001,
+          14.740000000000002,
+          26.224,
+          12.430000000000001,
+          124.03600000000002
+        ],
+        "inventory_ml": 1101.1276311783322,
+        "inventory_change_ml": 97.13241219002896,
+        "native_inventory_drift_ml": 1.1141310096718371e-11,
+        "LV_balance_ml": 2.2282620193436742e-11,
+        "AO_balance_ml": 1.9099388737231493e-11,
+        "independent_transformed_inventory_drift_ml": 1.1118572729174048e-10,
+        "independent_max_abs_difference": [
+          0.00018868599042320966,
+          0.00032483421220774744,
+          0.0001065934142587821,
+          0.0000501532144667749
+        ],
+        "metrics": [
+          {
+            "metric": "SBP",
+            "computed": 126.85552273443878,
+            "independent": 126.85552148824691,
+            "archived_nominal": 117.5865338137221,
+            "change_from_nominal": 9.26898892071668,
+            "paper": 113.79,
+            "paper_error": 13.065522734438773,
+            "paper_limit": 1,
+            "within_original_limit": false
+          },
+          {
+            "metric": "DBP",
+            "computed": 75.44548486957393,
+            "independent": 75.44548151060168,
+            "archived_nominal": 70.42518542333127,
+            "change_from_nominal": 5.02029944624266,
+            "paper": 68.63,
+            "paper_error": 6.815484869573936,
+            "paper_limit": 1,
+            "within_original_limit": false
+          },
+          {
+            "metric": "MAP",
+            "computed": 95.57901498961171,
+            "independent": 95.57901397996064,
+            "archived_nominal": 88.84967996851094,
+            "change_from_nominal": 6.729335021100766,
+            "paper": 86.24,
+            "paper_error": 9.339014989611712,
+            "paper_limit": 1,
+            "within_original_limit": false
+          },
+          {
+            "metric": "PP",
+            "computed": 51.41003786486484,
+            "independent": 51.41003997764525,
+            "archived_nominal": 47.16134839039083,
+            "change_from_nominal": 4.248689474474013,
+            "paper": 45.16,
+            "paper_error": 6.250037864864844,
+            "paper_limit": 1,
+            "within_original_limit": false
+          },
+          {
+            "metric": "SV",
+            "computed": 69.09786613865109,
+            "independent": 69.09786536010363,
+            "archived_nominal": 64.34883560477516,
+            "change_from_nominal": 4.749030533875924,
+            "paper": 61.92,
+            "paper_error": 7.177866138651083,
+            "paper_limit": 1,
+            "within_original_limit": false
+          },
+          {
+            "metric": "CO",
+            "computed": 5.182339960398831,
+            "independent": 5.1823399020077705,
+            "archived_nominal": 4.826162670358136,
+            "change_from_nominal": 0.3561772900406952,
+            "paper": 4.64,
+            "paper_error": 0.5423399603988317,
+            "paper_limit": 0.1,
+            "within_original_limit": false
+          }
+        ]
+      },
+      {
+        "case": "mass_neutral_RA_to_LA",
+        "command": [
+          "/home/runner/work/EONCardio0D/EONCardio0D/build-challenges/varanis",
+          "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/varanis/mass_neutral_RA_to_LA/case.yaml",
+          "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/varanis/mass_neutral_RA_to_LA/native.csv",
+          "4"
+        ],
+        "input_sha256": "9f62a3b9fffde00ddbda7ed1fbc8fe928a39eb48840f59f65ba0e34350f3637c",
+        "initial_x": [
+          71.112,
+          8.88,
+          70.52,
+          67.34,
+          3.08,
+          105.52,
+          13.42,
+          0.786,
+          13.4,
+          23.84,
+          11.407066381156318,
+          112.76
+        ],
+        "inventory_ml": 1003.9952189883032,
+        "inventory_change_ml": 0,
+        "native_inventory_drift_ml": 2.1714186004828662e-11,
+        "LV_balance_ml": 1.77351466845721e-11,
+        "AO_balance_ml": 2.8421709430404007e-11,
+        "independent_transformed_inventory_drift_ml": 1.9633716874523088e-10,
+        "independent_max_abs_difference": [
+          0.0001509294212240775,
+          0.0002830230579036197,
+          0.00011869370396055956,
+          0.000043917203356613754
+        ],
+        "metrics": [
+          {
+            "metric": "SBP",
+            "computed": 117.58653381249503,
+            "independent": 117.58653550965457,
+            "archived_nominal": 117.5865338137221,
+            "change_from_nominal": -1.2270646720935474e-9,
+            "paper": 113.79,
+            "paper_error": 3.796533812495028,
+            "paper_limit": 1,
+            "within_original_limit": false
+          },
+          {
+            "metric": "DBP",
+            "computed": 70.425185422372,
+            "independent": 70.42518531914347,
+            "archived_nominal": 70.42518542333127,
+            "change_from_nominal": -9.592753258402809e-10,
+            "paper": 68.63,
+            "paper_error": 1.7951854223720005,
+            "paper_limit": 1,
+            "within_original_limit": false
+          },
+          {
+            "metric": "MAP",
+            "computed": 88.84967996758688,
+            "independent": 88.84968128384358,
+            "archived_nominal": 88.84967996851094,
+            "change_from_nominal": -9.240608278560103e-10,
+            "paper": 86.24,
+            "paper_error": 2.609679967586885,
+            "paper_limit": 1,
+            "within_original_limit": false
+          },
+          {
+            "metric": "PP",
+            "computed": 47.161348390123024,
+            "independent": 47.16135019051112,
+            "archived_nominal": 47.16134839039083,
+            "change_from_nominal": -2.6780355710798176e-10,
+            "paper": 45.16,
+            "paper_error": 2.0013483901230273,
+            "paper_limit": 1,
+            "within_original_limit": false
+          },
+          {
+            "metric": "SV",
+            "computed": 64.34883560456439,
+            "independent": 64.34883664285954,
+            "archived_nominal": 64.34883560477516,
+            "change_from_nominal": -2.1077539713587612e-10,
+            "paper": 61.92,
+            "paper_error": 2.4288356045643837,
+            "paper_limit": 1,
+            "within_original_limit": false
+          },
+          {
+            "metric": "CO",
+            "computed": 4.826162670342329,
+            "independent": 4.826162748214465,
+            "archived_nominal": 4.826162670358136,
+            "change_from_nominal": -1.580691133540313e-11,
+            "paper": 4.64,
+            "paper_error": 0.18616267034232958,
+            "paper_limit": 0.1,
+            "within_original_limit": false
+          }
+        ]
+      }
+    ],
+    "engineering_pass": true,
+    "author_protocol": "Section 2.3 does not specify which perturbations preserve inventory"
+  }
+}
