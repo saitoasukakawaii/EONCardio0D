@@ -38,6 +38,9 @@ void simulate(Config c, const std::string& mode, double dt, std::istream& input,
     const auto ao=nodes.at("AO"), pa=nodes.at("PA"), sv=nodes.at("SV"), pv=nodes.at("PV");
     const std::array<size_t,4> valve{angles.at("MV"),angles.at("AV"),angles.at("TV"),angles.at("PValve")};
     const std::array<std::string,12> names{"Pla","Plv","Pra","Prv","Vla","Vlv","Vra","Vrv","Psas","Ppas","Psvn","Ppvn"};
+    std::map<std::string,size_t> edge;
+    for (size_t i=0; i<c.branches.size(); ++i) edge[c.branches[i].name] = i;
+    const auto av = edge.at("AV"), mv = edge.at("MV");
     State y;
     double rr, last=.8, before=.8, initial=0, drift=0;
     size_t beat=0;
@@ -71,12 +74,17 @@ void simulate(Config c, const std::string& mode, double dt, std::istream& input,
         std::array<State,4> closure;
         std::array<bool,4> found{};
         std::array<Moments,12> moments{};
+        double net_av=0, net_mv=0, ed_s=0, es_s=0;
         double work=0, amin=y.p[ao], amax=amin, pmin=y.p[pa], pmax=pmin;
         for (int j=1; j<=n; ++j) {
             auto z=net.step(j*h,h,y);
+            net_av+=z.qmean.at(av)*h;
+            net_mv+=z.qmean.at(mv)*h;
             for (size_t v=0; v<4; ++v) {
                 auto a=valve[v];
                 if (!found[v] && y.motion[a]>0 && z.motion[a]<=0) {
+                    if (v==0) ed_s=j*h;
+                    if (v==1) es_s=j*h;
                     closure[v]=z;
                     found[v]=true;
                 }
@@ -94,7 +102,8 @@ void simulate(Config c, const std::string& mode, double dt, std::istream& input,
         work-=.5*(start.p[lv]+y.p[lv])*(start.v[lv]-y.v[lv]);
         Row r{{"RR",rr},{"beat",double(beat+1)},{"Emax",emax},{"SW",work*.000133322},
               {"Psas_s",amax},{"Psas_d",amin},{"Pp",amax-amin},{"Ppas_s",pmax},{"Ppas_d",pmin},
-              {"drift",drift},{"unresolved",0}};
+              {"AV_net",net_av},{"MV_net",net_mv},{"ed_s",ed_s},{"es_s",es_s},
+              {"delta_lv",y.v[lv]-start.v[lv]},{"drift",drift},{"unresolved",0}};
         for (size_t i=0;i<4;++i) {
             // No distinct event for a beat that begins with a shut inlet
             // or cannot eject. Record it explicitly, never drop that beat.

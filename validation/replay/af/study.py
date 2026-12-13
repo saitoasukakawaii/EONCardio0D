@@ -14,9 +14,8 @@ SD_TOL = .20
 SEED = 14092814
 
 
-def intervals(mode):
-    rng = np.random.default_rng(SEED)
-    n = 5020
+def intervals(mode, seed=SEED, n=5020):
+    rng = np.random.default_rng(seed)
     noise = np.fft.rfft(rng.normal(size=n))
     noise[0] = 0
     noise[1:] /= np.sqrt(np.arange(1,len(noise)))

@@ -1,0 +1,29 @@
+name: Independent AF interval replications
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/replay-af-holdout.yml','validation/replay/af/holdout.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [nsr, af, control]
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev python3-numpy
+          make -j4 build/libeoncardio0d.a
+          g++ -std=c++17 -O3 -Wall -Wextra -Iinclude validation/replay/af/rhythm.cpp build/libeoncardio0d.a -lyaml-cpp -ljsoncpp -o build/rhythm
+          /usr/bin/python3 validation/replay/af/holdout.py build/rhythm ${{ matrix.mode }} out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sample-${{ matrix.mode }}
+          path: out
