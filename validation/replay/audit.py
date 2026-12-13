@@ -86,7 +86,22 @@ def verified():
         require(abs(number(r["mae_cm2"])/scale-number(r["mae_over_amax"])) < 1e-7, key)
         area[key] = number(r["mae_over_amax"]) <= .05
     require(area["normal"] and area["mild"], "released area windows")
-    print("Verified examples: 9 YAML, Smith, Mynard Fig. 4 normal opening and mild stenosis")
+    example_matches("mynard-diagnosis/fig67.csv", "mynard_pulmonary_mitral.csv")
+    samples = table("mynard-diagnosis/fig67.csv", "case pixel", 707)
+    trace = table("mynard-diagnosis/results/replay.csv", "case pixel", 707)
+    for u,v in zip(samples,trace):
+        require(u["case"] == v["case"] and u["pixel"] == v["pixel"] and
+                close(u["dp_mmHg"],v["dp_mmHg"]) and close(u["area_cm2"],v["observed_cm2"]), u)
+    for r in table("mynard-diagnosis/results/metrics.csv", "case", 4):
+        key = r["case"]
+        n, maximum = {"PV":(168,7.1), "PV_PH":(159,7.1), "MV":(189,7.7), "MV_MS":(191,2.31)}[key]
+        data = [v for v in trace if v["case"] == key]
+        require(len(data) == n and int(r["n"]) == n, key)
+        loss = sum(abs(number(v["observed_cm2"])-number(v["eon128_cm2"])) for v in data)/(n*maximum)
+        require(abs(loss-number(r["mae_over_amax"])) < 1e-7 and loss<=.05, key)
+        require(all(0 <= number(v["eon128_cm2"]) <= maximum+1e-8 and
+                    abs(number(v["eon128_cm2"])-number(v["eon64_cm2"])) <= 1e-4 for v in data), key)
+    print("Verified examples: 9 YAML, Smith, Mynard Fig. 4 normal opening and mild stenosis, Figs. 6-7")
     return area
 
 
@@ -121,6 +136,35 @@ def comparisons():
     for rows in (af, [r for r in af if r["primary"] == "1"]):
         print("AF mean, SD, total:", sum(abs(number(r["mean_pct"])) <= 5 for r in rows),
               sum(abs(number(r["sd_pct"])) <= 20 for r in rows), len(rows))
+    for r in table("af/holdout.csv", "seed mode key", 18):
+        require(r["seed"] in ("75001","75002") and r["key"] in ("SV","EF","CO"), r)
+        for stat, tol in [("mean",.05), ("sd",.20)]:
+            target = number(published[r["key"]][r["mode"]+"_"+stat])
+            require(close(target, r["paper_"+stat]) and abs(number(r[stat])/target-1)<=tol
+                    and r[stat+"_ok"]=="1", r)
+    for r in table("af/flux.csv", "seed mode", 6):
+        require(int(r["n"])==5000 and 0<=number(r["max_balance_ml"])<1e-8
+                and 0<=number(r["max_drift_ml"])<1e-6, r)
+    print("AF secondary filling statistics only: 18/18 means and 18/18 SDs, 30000 beats")
+    for r in table("ks-diagnosis/metrics.csv", "variant case", 38):
+        require(0<=number(r["drift_ml"])<1e-7, r["variant"])
+    for r in table("liang-diagnosis/summary.csv","case phase",9):
+        require(0<=number(r["algebra_max"])<1e-8, r["case"])
+    for r in table("varanis-diagnosis/metrics.csv","R6_source case",16):
+        require(all(0<=number(r[k])<1e-7 for k in ("mass_err","LV_err","AO_err")), r["case"])
+        net = number(r["forward"])-number(r["reverse"])
+        hr = 100 if r["case"]=="rate" else 75
+        require(close(net,r["net"]) and close(net*hr/1000,r["net_CO"])
+                and 0<=number(r["max_step_diff"])<.01,r["case"])
+    for r in table("ventricles/force.csv","window",3):
+        require(abs(number(r["recovered_dp_mmHg"])-number(r["actual_dp_mmHg"]))<.5,r["window"])
+    import runpy
+    runpy.run_path(str(ROOT/"ventricles"/"units.py"))["check"]()
+    for r in table("ventricles/sharma.csv","scenario",7):
+        count = sum(lo<=number(r[k])<=hi for k,lo,hi in [
+            ("LV_peak",115,120), ("AV_net",51.7,85.7), ("PP_AO",33.2,52.4)])
+        count += sum(0<=number(r[k+"_nrmse"])<=10 for k in ("P","V","Q","PV"))
+        require(count==int(r["passed"]),r["scenario"])
     direct = [r for r in table("inverse/comparison.csv", "key", 31) if r["scope"] == "comparison"]
     require(len(direct) == 18, "Tonini independent quantities")
     print("Tonini max absolute %", max(abs(number(r["error_pct"])) for r in direct))

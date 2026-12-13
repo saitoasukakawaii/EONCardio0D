@@ -1,0 +1,32 @@
+name: Varanis challenge and reflux diagnosis
+on:
+  push:
+    branches: [validation/varanis-diagnosis]
+    paths: ['validation/replay/varanis-diagnosis/*.py', 'validation/replay/varanis-diagnosis/*.cpp', '.github/workflows/replay-varanis-diagnosis.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  investigate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+          python -m pip install numpy==2.2.6 PyYAML==6.0.3
+          make -j4 build/libeoncardio0d.a
+          c++ -std=c++17 -O3 -Wall -Wextra -Iinclude validation/replay/varanis-diagnosis/run.cpp build/libeoncardio0d.a -lyaml-cpp -ljsoncpp -o build/varanis-verify
+      - name: Check flow balance and report independent literature comparisons
+        run: python -u validation/replay/varanis-diagnosis/diagnose.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: varanis-diagnostics
+          path: results/varanis-diagnosis/
