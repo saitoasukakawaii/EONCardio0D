@@ -337,7 +337,10 @@ public:
     }
     std::size_t beat_count()const{
         if(has_rate_||has_latched_)return beat_-1;
-        return static_cast<std::size_t>(std::floor(time_s()*(cfg_.hr/60.)));
+        const double cycles=std::floor(time_s()*(cfg_.hr/60.));
+        if(!std::isfinite(cycles)||cycles>=std::ldexp(1.,std::numeric_limits<std::size_t>::digits))
+            throw SolveFailure("Cardiac cycle counter overflow");
+        return static_cast<std::size_t>(cycles);
     }
     const HybridNetwork::State& state()const{return state_;}
     const Vector& transport_ml()const{return transport_;}

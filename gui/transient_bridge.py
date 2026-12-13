@@ -90,14 +90,14 @@ def checked_case(case,check_network,*,enforce_budget=True):
             kind=b["kind"]
             if kind not in ("heart_rate","resistance_scale","elastance_scale","unstressed_volume"):
                 raise ValueError("未知反馈执行器")
-            if hybrid and kind=="heart_rate":
-                raise ValueError("Hybrid 反馈暂不支持心率调节")
             if kind=="heart_rate" and b["target"]!="heart_rate":
                 raise ValueError("心率目标须为 heart_rate")
             target=(kind,b["target"])
             if target in targets:raise ValueError("重复反馈执行器目标")
             targets.add(target)
             for k in ("setpoint","gain","lower","upper"):number(b[k],-1e12,1e12)
+            if hybrid and kind=="heart_rate" and not 1<=b["lower"]<=b["upper"]<=1000:
+                raise ValueError("Hybrid 心率上下限须在 1 至 1000 bpm 内")
             for k in ("filter_tau","tau"):number(b[k],1e-12,1e12)
             number(b["delay"],0,1e12)
             if b["lower"]>b["upper"] or b["lower"]<0 or (kind!="unstressed_volume" and b["lower"]==0):

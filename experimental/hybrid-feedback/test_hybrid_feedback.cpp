@@ -148,4 +148,74 @@ modules:
     std::cout<<"EON_HYBRID_EFFECTORS latch "<<previous<<" V0 "<<n.applied("v")
              <<" jump "<<n.stats().max_latch_pressure_jump<<" balance "<<n.stats().mass_error<<'\n';
 }
-int main(){port();leaf();coronary();effectors();}
+void variable_rate(){
+    const auto cfg=parse_yaml(R"YAML(hr: 60
+integrator: rk4
+modules:
+ - {type: Pressure, name: S, P: 80}
+ - {type: Chamber, name: LV, Vinit: 50, Ep: 0.1, Ea: 1.0, activation: cosine, start: 0, rise: 0.3, fall: 0.2}
+ - {type: C, name: A, Vinit: 100, C: 4}
+ - {type: Leaflet, name: AV, from: LV, to: A, CQ: 25, Kp: 150, Kf: 20, Kb: 0, Kv: 0, max_deg: 75, ref_deg: 75}
+ - {type: R, name: ret, from: A, to: LV, R: 2}
+)YAML");
+    HybridFeedbackControls ctl;ctl.control_dt=.125;ctl.max_dt=.001;
+    const HybridFeedbackBinding h{"hr","S","heart_rate",HybridEffector::heart_rate,100,.1,1.,.5,.25,40,120};
+    auto n=HybridFeedbackNetwork::with_effectors(cfg,{h},ctl);
+    const auto expected_hr=[](double t){return 60.+20.*(-std::expm1(-std::max(0.,t-.375)/.5));};
+    double cycles=0.,old_hr=60.,phase_error=0.,pressure_error=0.;
+    std::vector<double> roots;
+    for(int i=1;i<=24;++i){
+        const double t=i*.125,start=t-.125,next_cycles=cycles+.125*old_hr/60.;
+        const double next_integer=std::floor(cycles)+1.;
+        if(next_integer<=next_cycles)roots.push_back(start+(next_integer-cycles)*60./old_hr);
+        cycles=next_cycles;
+        auto trial=n.clone();n.advance(t);trial->advance(t);
+        check(n.state().value.x==trial->state().value.x&&n.cardiac_phase()==trial->cardiac_phase(),"Variable-rate clone");
+        const double phase=cycles-std::floor(cycles);
+        phase_error=std::max(phase_error,std::abs(n.cardiac_phase()-phase));
+        near(n.cardiac_phase(),phase,1e-11,"Independent phase integral");
+        near(n.heart_rate(),expected_hr(t),1e-11,"Causal HR response");
+        check(n.beat_count()==roots.size()&&n.stats().ticks==static_cast<std::size_t>(i),"Exact rate/beat cadence");
+        const double a=phase<.3?.5*(1-std::cos(3.14159265358979323846*phase/.3)):
+            phase<.5?.5*(1+std::cos(3.14159265358979323846*(phase-.3)/.2)):0.;
+        const auto& x=n.state().value.x;
+        const double expected=(.1+a)*x[n.dof("V_LV")];
+        pressure_error=std::max(pressure_error,std::abs(x[n.dof("P_LV")]-expected));
+        near(x[n.dof("P_LV")],expected,1e-7,"Nominal phase pressure law");
+        near(x[n.dof("V_A")]-100,n.transport_ml()[0]-n.transport_ml()[1],1e-7,"Variable-rate incidence");
+        near(n.inventory_ml(),150,1e-7,"Variable-rate inventory");
+        old_hr=expected_hr(t);
+    }
+    std::size_t count=0,leaf_events=0;
+    for(const auto& e:n.events()){
+        if(e.kind=="phase_reset"){
+            check(count<roots.size(),"Extra phase reset");
+            near(e.t,roots[count++],1e-10,"Independent beat timestamp");
+        }else if(e.branch=="AV")++leaf_events;
+    }
+    check(count==roots.size()&&leaf_events>=4,"Phase and valve events not exercised");
+    near(n.stats().max_latch_pressure_jump,0,1e-7,"Beat pressure continuity");
+    near(n.config().hr,60,0,"Nominal rate unchanged");
+    auto invalid=cfg;for(auto& a:invalid.nodes)if(a.name=="LV")a.activation=Activation::ventricle;
+    bool bad=false;try{(void)HybridFeedbackNetwork::with_effectors(invalid,{h},ctl);}catch(const std::invalid_argument&){bad=true;}
+    check(bad,"Unqualified activation accepted for rate warp");
+    auto duplicate=h;duplicate.name="hr2";
+    bad=false;try{(void)HybridFeedbackNetwork::with_effectors(cfg,{h,duplicate},ctl);}catch(const std::invalid_argument&){bad=true;}
+    check(bad,"Duplicate global HR accepted");
+    // Combined rate and elastance: actual variable-phase reset, not t=T.
+    const HybridFeedbackBinding e{"e","S","LV",HybridEffector::elastance_scale,100,.1,.05,.5,.25,.5,3};
+    auto both=HybridFeedbackNetwork::with_effectors(cfg,{h,e},ctl);
+    both.advance(.875);near(both.applied("e"),1,0,"No premature variable-HR latch");
+    both.advance(1.);
+    const double previous=2-std::exp(-1.);
+    near(both.applied("e"),previous,1e-12,"Variable-HR relaxed latch");
+    bool matched=false;
+    for(const auto& event:both.events())if(event.kind=="elastance_latch"){
+        near(event.t,roots.front(),1e-10,"Latch follows variable beat");matched=true;
+    }
+    check(matched,"Missing variable-rate elastance event");
+    std::cout<<std::setprecision(17)<<"EON_HYBRID_VARIABLE_RATE phase_error "<<phase_error
+             <<" pressure_error "<<pressure_error<<" beats "<<count<<" leaf_events "<<leaf_events
+             <<" final_hr "<<n.heart_rate()<<" mass "<<n.stats().mass_error<<'\n';
+}
+int main(){port();leaf();coronary();effectors();variable_rate();}

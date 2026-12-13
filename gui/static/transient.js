@@ -45,8 +45,8 @@ function request(){
       if(controls.min_dt>max_dt)throw new Error("积分步长下限不得超过上限");
     }
     const bindings=readBindings();
-    if(backend==="hybrid_feedback_be"&&bindings.some(b=>b.kind==="heart_rate"))
-      throw new Error("Hybrid 反馈暂不支持心率调节；请修改绑定或选择命名反馈后端");
+    if(backend==="hybrid_feedback_be"&&bindings.some(b=>b.kind==="heart_rate"&&(b.lower<1||b.upper>1000)))
+      throw new Error("Hybrid 心率上下限须在 1 至 1000 bpm 内");
     return {schema_version:1,backend,duration_s,sample_hz,controls,model:{network,bindings}};
   }
   if(!profile)throw new Error("CVSim-21 模板不可用");
