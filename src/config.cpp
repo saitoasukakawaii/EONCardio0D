@@ -146,7 +146,15 @@ void expand(Config& cfg, const Object& m) {
         n.pext = m.optional("Pext");
         if (type == "Chamber") {
             const auto activation = m.text("activation");
-            if (activation == "mynard") {
+            if (activation == "two_hill") {
+                m.fields({"type","name","Ep","Ea","activation","Pext","V0","Vinit","S","Slope",
+                          "start","tau1","tau2","m1","m2"});
+                n.start = m.number("start");
+                n.tau1 = m.number("tau1");
+                n.tau2 = m.number("tau2");
+                n.m1 = m.number("m1");
+                n.m2 = m.number("m2");
+            } else if (activation == "mynard") {
                 m.fields({"type","name","Ep","Ea","activation","V0","Vinit",
                           "start","tau1","tau2","m1","m2","Ks","kappa","muAV"});
                 n.start = m.number("start");
@@ -168,6 +176,7 @@ void expand(Config& cfg, const Object& m) {
             }
             if (activation == "liang_atrium") n.activation = Activation::atrium;
             else if (activation == "liang_ventricle") n.activation = Activation::ventricle;
+            else if (activation == "two_hill") n.activation = Activation::two_hill;
             else if (activation == "mynard") n.activation = Activation::mynard;
             else if (activation == "cosine") n.activation = Activation::cosine;
             else m.fail("unknown activation '" + activation + "'");

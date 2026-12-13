@@ -1,0 +1,22 @@
+# svZeroDSolver closed_loop_two_hill, SI inputs converted to mmHg, mL, s.
+# 1 mmHg = 133.322 Pa. PV valve renamed PValve. Preserve differential ICs.
+title: Regazzoni four-chamber loop - svZeroDSolver fixture
+hr: 87.00002175000543
+integrator: rk4
+steps_per_cycle: 5504
+min_cycles: 3
+max_cycles: 80
+tol: 1.0e-5
+modules:
+  - {type: Chamber, name: LA, activation: two_hill, Ep: 0.15338752043923734, Ea: 0.19996699719476155, V0: 4, Vinit: 56.24441188959639, start: 0.025, tau1: 0.07586206896551724, tau2: 0.12413793103448276, m1: 1.32, m2: 13.1}
+  - {type: Chamber, name: LV, activation: two_hill, Ep: 0.09454832660776166, Ea: 2.504301893160919, V0: 1.9763060505362944, Vinit: 81.42759737438905, start: 0.207, tau1: 0.18551724137931036, tau2: 0.31172413793103454, m1: 1.32, m2: 27.4}
+  - {type: Chamber, name: RA, activation: two_hill, Ep: 0.0369952520964282, Ea: 0.06000017251466375, V0: 4, Vinit: 89.13584459023032, start: 0.025, tau1: 0.07586206896551724, tau2: 0.12413793103448276, m1: 1.32, m2: 13.1}
+  - {type: Chamber, name: RV, activation: two_hill, Ep: 0.04055472465159538, Ea: 0.49293934234409925, V0: 54.31634509432495, Vinit: 118.68964658139649, start: 0.207, tau1: 0.18551724137931036, tau2: 0.31172413793103454, m1: 1.32, m2: 27.4}
+  - {type: Valve, name: MV, from: LA, to: LV, R: 0.004999924993624458}
+  - {type: Valve, name: AV, from: LV, to: AR_SYS, R: 0.004999924993624458}
+  - {type: Valve, name: TV, from: RA, to: RV, R: 0.004999924993624458}
+  - {type: Valve, name: PValve, from: RV, to: AR_PUL, R: 0.004999924993624458}
+  - {type: RCL, name: AR_SYS, from: AR_SYS, to: VEN_SYS, C: 0.9247560557200001, R: 0.6767019621667841, L: 0.005000007500637554, Vinit: 68.84953289195526, Qinit: 96.12211741415929}
+  - {type: RCL, name: VEN_SYS, from: VEN_SYS, to: RA, C: 60.000232880000006, R: 0.06380727111804503, L: 0.0005000007500637555, Vinit: 611.4669596357661, Qinit: 110.34140583655497}
+  - {type: RCL, name: AR_PUL, from: AR_PUL, to: VEN_PUL, C: 9.999949932, R: 0.03200009000765065, L: 0.0005000007500637555, Vinit: 155.64214847363868, Qinit: 79.3375172471186}
+  - {type: RCL, name: VEN_PUL, from: VEN_PUL, to: LA, C: 15.99997322, R: 0.035000097508288204, L: 0.0005000007500637555, Vinit: 209.32844081200136, Qinit: 46.212583435252874}

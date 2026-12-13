@@ -153,6 +153,9 @@ def checked(cfg):
         if m["type"] == "Chamber" and m.get("activation") == "mynard":
             allowed -= {"rise", "fall", "Pext", "S", "Slope"}
             allowed.update({"tau1", "tau2", "m1", "m2", "Ks", "kappa", "muAV"})
+        elif m["type"] == "Chamber" and m.get("activation") == "two_hill":
+            allowed -= {"rise", "fall"}
+            allowed.update({"tau1", "tau2", "m1", "m2"})
         elif m["type"] == "Chamber" and m.get("activation") != "cosine":
             if m.get("activation") not in ("liang_atrium", "liang_ventricle"):
                 raise ValueError(f"模块 {i+1} 的 activation 缺失或不受支持")

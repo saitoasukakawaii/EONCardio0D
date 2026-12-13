@@ -35,7 +35,7 @@ const fields = {
 };
 const choices = {
   wall:['灌注区域', {LV:'左室游离壁', RV:'右室游离壁', septum:'室间隔'}],
-  activation:['激活函数', {liang_atrium:'Liang 心房', liang_ventricle:'Liang 心室', cosine:'余弦脉冲', mynard:'Mynard 双 Hill'}],
+  activation:['激活函数', {liang_atrium:'Liang 心房', liang_ventricle:'Liang 心室', cosine:'余弦脉冲', two_hill:'独立双 Hill', mynard:'Mynard 双 Hill'}],
   integrator:['积分器', {backward_euler:'后向欧拉', rk4:'四阶 Runge–Kutta'}],
   cycle_norm:['周期误差', {peak:'最大归一化误差', relative_l2:'相对 L₂ 误差'}],
   leaflet_contact:['瓣叶限位', {end_step:'整步结束时', bounded:'含中间阶段'}]
@@ -71,8 +71,9 @@ function preview(m, hr) {
     return note('请检查心率与弹性参数');
   if (cosine && !(start >= 0 && start < T && rise > 0 && fall > 0 && rise + fall <= T))
     return note('起始时刻须在周期内，上升和回落时间之和不能超过周期');
-  const hill = activation === 'mynard' ? hillPulse(m,T) : null;
-  if (activation === 'mynard' && (!hill || !(start>=0 && start<T)))
+  const useHill = ['two_hill','mynard'].includes(activation);
+  const hill = useHill ? hillPulse(m,T) : null;
+  if (useHill && (!hill || !(start>=0 && start<T)))
     return note('请检查起始时刻、时标与指数');
   if (!hill && !cosine && !(tv > 0 && tv < T && 2*ta < T && ta+.05 < T))
     return note('当前心率不适用 Liang 激活函数');
@@ -103,7 +104,7 @@ function preview(m, hr) {
   const top = Math.max(...values);
   const points = values.map((e,i) => (41+191*(times[i]/T)).toFixed(2)+','+(65-55*(e/top)).toFixed(2)).join(' ');
   return `<div class="in-preview">
-    <div class="in-legend"><strong>${hill?'自由壁弹性':'时变弹性'} E(t)</strong><span>mmHg/mL</span></div>
+    <div class="in-legend"><strong>${activation==='mynard'?'自由壁弹性':'时变弹性'} E(t)</strong><span>mmHg/mL</span></div>
     <svg viewBox="0 0 238 84" role="img" aria-label="一个心动周期内的心腔弹性">
       <path d="M41 10H232 M41 37.5H232 M41 65H232" stroke="#e4eaf1" stroke-dasharray="3 3"/>
       <polygon points="41,65 ${points} 232,65" fill="#e34b67" fill-opacity=".08"/>
@@ -178,7 +179,7 @@ export function renderInspector(el, graph, id, onChange) {
     if (t === 'Chamber') {
       const keys = ['activation','Ep','Ea'];
       if (data.activation === 'cosine') keys.push('start','rise','fall');
-      if (data.activation === 'mynard') keys.push('start','tau1','tau2','m1','m2');
+      if (['two_hill','mynard'].includes(data.activation)) keys.push('start','tau1','tau2','m1','m2');
       section('心腔弹性', keys, '<div class="in-pulse">'+preview(data,hr)+'</div>');
       if (data.activation === 'mynard') {
         section('容积与源阻', ['Vinit','V0','Ks']);
@@ -259,9 +260,14 @@ export function renderInspector(el, graph, id, onChange) {
       return;
     } else next[key] = input.type === 'number' ? input.valueAsNumber : raw;
     if (key === 'activation' && raw !== data.activation) {
-      if (data.activation === 'mynard')
+      if (['two_hill','mynard'].includes(data.activation))
         for (const k of ['start','tau1','tau2','m1','m2','Ks','kappa','muAV']) delete next[k];
-      if (raw === 'mynard') {
+      if (raw === 'two_hill') {
+        delete next.rise;
+        delete next.fall;
+        const period = 60/hr;
+        Object.assign(next, {start:0, tau1:.269*period, tau2:.452*period, m1:1.32, m2:27.4});
+      } else if (raw === 'mynard') {
         for (const k of ['Pext','S','Slope','rise','fall']) delete next[k];
         const edge = graph.edges.find(e=>e.from===id &&
           graph.nodes.some(n=>n.id===e.to && n.data.type==='MynardHeart'));

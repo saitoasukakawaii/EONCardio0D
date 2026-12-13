@@ -9,7 +9,7 @@
 namespace eon::cardio {
 
 // Units: mmHg, mL, seconds. HR is in beats per minute.
-enum class Activation { passive, atrium, ventricle, junction, cosine, pressure, mynard };
+enum class Activation { passive, atrium, ventricle, junction, cosine, pressure, mynard, two_hill };
 
 // One pressure per node. Junctions and prescribed pressures (p=pext) have no storage.
 // Mynard chambers use the coupled law in mynard.cpp. At other storage nodes

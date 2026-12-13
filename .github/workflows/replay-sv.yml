@@ -1,0 +1,57 @@
+name: Native svZeroDSolver reproduction
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/replay-sv.yml'
+      - 'validation/replay/sv/**'
+      - 'examples/verified/regazzoni.yaml'
+      - 'src/**'
+      - 'include/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: SimVascular/svZeroDSolver
+          ref: 36a4a6aae0cadaba7d51b5a486c57d7191aeaa58
+          path: sv
+          persist-credentials: false
+      - name: Build EONCardio0D
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libeigen3-dev nlohmann-json3-dev libjsoncpp-dev libyaml-cpp-dev python3-yaml
+          make -j4
+          git -C sv rev-parse HEAD
+      - name: Check all 24 archived channels
+        run: /usr/bin/python3 validation/replay/sv/compare.py --cases sv/tests/cases --eon build/eon-cardio0d --out checks
+      - uses: actions/cache@v4
+        id: native
+        if: '!cancelled()'
+        with:
+          path: svzerodsolver
+          key: sv-36a4a6aa-ubuntu24-v1-${{ hashFiles('validation/svzero/sv.mk') }}
+      - name: Compile upstream solver
+        if: "!cancelled() && steps.native.outputs.cache-hit != 'true'"
+        run: |
+          sed 's/-O2/-O1/' validation/svzero/sv.mk > build/sv.mk
+          make -f build/sv.mk -j3 >build/sv.log
+      - name: Compare both native executables
+        if: '!cancelled()'
+        run: /usr/bin/python3 validation/replay/sv/compare.py --cases sv/tests/cases --eon build/eon-cardio0d --sv "$PWD/svzerodsolver" --out results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sv-reference-traces
+          path: |
+            results
+            checks/*csv
+            build/sv.log

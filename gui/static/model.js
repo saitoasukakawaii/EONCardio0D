@@ -153,6 +153,9 @@ function checkModule(m, s, fail) {
       required.push('start','tau1','tau2','m1','m2','Ks','kappa','muAV');
       if (!rk4) fail('Mynard 心腔需要 rk4');
       if (m.start >= T) fail('start 应小于心动周期');
+    } else if (m.activation === 'two_hill') {
+      required.push('start','tau1','tau2','m1','m2');
+      if (m.start >= T) fail('start 应小于心动周期');
     } else if (m.activation === 'cosine') {
       required.push('start','rise','fall');
       if (m.start >= T || m.rise + m.fall > T) fail('start 应小于心动周期，rise + fall 不得超过周期');

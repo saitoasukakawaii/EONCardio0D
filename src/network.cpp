@@ -104,6 +104,14 @@ Network::Network(Config config) : cfg_(std::move(config)) {
         require(index.emplace(u.name, i).second, "Duplicate pressure node: " + u.name);
         for (double x : {u.ep, u.ea, u.vinit, u.v0, u.pext, u.s, u.slope})
             require(finite(x), "Nonfinite parameter at " + u.name);
+        if (u.activation == Activation::two_hill) {
+            const double T = 60/cfg_.hr;
+            for (double x : {u.tau1, u.tau2, u.m1, u.m2})
+                require(finite(x) && x > 0, "Invalid two_hill parameter at " + u.name);
+            require(u.start >= 0 && u.start < T && u.ks == 0 && u.kappa == 0 && u.mu_av == 0,
+                    "two_hill needs independent chambers and valid onset: " + u.name);
+            hill_norm_[i] = detail::peak_hill(T, u);
+        }
         if (u.activation == Activation::mynard) {
             const double T = 60/cfg_.hr;
             for (double x : {u.tau1, u.tau2, u.m1, u.m2, u.kappa})
@@ -244,7 +252,7 @@ std::vector<double> Network::elastance(double t) const {
     result.reserve(cfg_.nodes.size());
     for (const auto& u : cfg_.nodes) {
         double activation = 0;
-        if (u.activation == Activation::mynard) {
+        if (u.activation == Activation::mynard || u.activation == Activation::two_hill) {
             double age = std::fmod(t-u.start, T);
             if (age < 0) age += T;
             if (T-age <= 1e-12*T || age <= 1e-12*T) age = 0;
