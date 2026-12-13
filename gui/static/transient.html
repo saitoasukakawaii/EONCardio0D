@@ -8,12 +8,22 @@
 <main>
 <section class="panel controls">
 <h1>瞬态仿真</h1><p>绝对时间计算，包含初始状态。无需等待周期收敛。</p>
-<label>后端<select id="backend"><option value="hybrid_bdf">Hybrid BE / BDF2 · 当前网络</option><option value="cvsim21_events">CVSim-21 · 连续起搏</option></select></label>
+<label>后端<select id="backend"><option value="hybrid_bdf">Hybrid BE / BDF2 · 当前网络</option><option value="bound_feedback_be">命名生理反馈 · 当前网络</option><option value="cvsim21_events">CVSim-21 · 连续起搏</option></select></label>
 <div class="twocol"><label>计算时长 (s)<input id="duration" type="number" min="0.001" max="120" step="any" value="10"></label>
 <label>输出频率 (Hz)<input id="sample" type="number" min="1" max="2048" value="128"></label></div>
-<label>相对容差<input id="relative" type="number" min="1e-12" max="0.1" step="any" value="0.00001"></label>
-<div id="hybrid"><label><input id="adaptive" type="checkbox" checked> 自适应积分</label><label>模型配置 JSON<textarea id="network" rows="12" spellcheck="false" placeholder="从建模画布导入，或粘贴模型 JSON"></textarea></label>
+<label id="relative-row">相对容差<input id="relative" type="number" min="1e-12" max="0.1" step="any" value="0.00001"></label>
+<div id="hybrid"><label id="adaptive-row"><input id="adaptive" type="checkbox" checked> 自适应积分</label><label>模型配置 JSON<textarea id="network" rows="12" spellcheck="false" placeholder="从建模画布导入，或粘贴模型 JSON"></textarea></label>
 <button id="load-example" type="button">载入 mixed 示例</button></div>
+<div id="bound" hidden>
+<h2>命名反馈连接</h2>
+<p>反馈连接是压力观测与参数控制，不是血流支路。支持线性储血、余弦心腔、普通 R/RL 和静态单向瓣；由 C++ 校验具体目标。固定最大步长 BE。</p>
+<div class="twocol"><label>控制间隔 (s)<input id="bound-dt" type="number" min="0.000000000001" max="1" step="any" value="0.01"></label>
+<label>积分步长上限 (s)<input id="bound-max-dt" type="number" min="0.000000000001" max="1" step="any" value="0.001"></label></div>
+<div id="bindings"></div>
+<button id="add-binding" type="button">添加传感器 / 执行器绑定</button>
+<button id="load-bound-example" type="button">载入解析反馈示例</button>
+<p class="note">传感器填写节点名，不含 P_；阻力填写展开后的支路名，不含 Q_；HR 目标固定为 heart_rate。增益为执行器单位 / mmHg，延迟及时间常数为秒。</p>
+</div>
 <div id="cv" hidden>
 <p>专用 21 分室生理模型；保留官方参数与初值，不向任意网络自动绑定反馈。</p>
 <label>反馈采样频率 (Hz)<select id="control"><option>128</option><option selected>256</option><option>512</option></select></label>

@@ -1,6 +1,7 @@
 #pragma once
 #include <eoncardio0d/experimental/hybrid_time.hpp>
 #include <eoncardio0d/experimental/event_volume.hpp>
+#include <eoncardio0d/experimental/bound_feedback.hpp>
 #include <memory>
 #include <set>
 #include <functional>
@@ -8,6 +9,7 @@
 
 namespace eon::cardio::experimental::transient {
 namespace cv=cvsim21;
+namespace bf=bound_feedback;
 struct Channel {std::string name,unit;};
 struct NodeInfo {std::string name,kind;};
 struct BranchInfo {std::string name,from,to;};
@@ -24,6 +26,7 @@ protected:
         if(faulted_)throw std::logic_error("Session faulted after failed advancement; discard it");
     }
     virtual void advance_impl(double t)=0;
+    virtual void validate_target(double)const{}
 public:
     virtual ~Session()=default;
     bool faulted()const noexcept{return faulted_;}
@@ -33,6 +36,7 @@ public:
     void advance(double t){
         require_usable();
         if(!std::isfinite(t)||!(t>sample().time_s))throw std::invalid_argument("Nonincreasing sample request");
+        validate_target(t);
         try{advance_impl(t);}catch(...){faulted_=true;throw;}
     }
     virtual const std::vector<Channel>& channels()const=0;
@@ -113,6 +117,84 @@ public:
         require_usable();
         const auto& s=solver_.state();const auto& a=solver_.stats();
         return {initial_,net_.inventory(s),net_.exchange(s),a.max_inventory_drift,a.be+a.bdf2,a.rejected,events_.size()};
+    }
+};
+// Named generic feedback is deliberately a separate BE backend. Do not
+// imply the Hybrid or CVSim integration policies are interchangeable.
+class BoundFeedbackSession final:public Session {
+    Config cfg_;
+    bf::Network solver_;
+    std::vector<Channel> channels_;
+    std::vector<NodeInfo> nodes_;
+    std::vector<BranchInfo> branches_;
+    std::vector<Event> events_;
+    std::vector<std::size_t> indices_;
+    std::size_t next_beat_=0;
+    static std::string effector_unit(bf::Kind k){
+        switch(k){
+        case bf::Kind::heart_rate:return "bpm";
+        case bf::Kind::resistance_scale:case bf::Kind::elastance_scale:return "1";
+        case bf::Kind::unstressed_volume:return "mL";
+        }
+        throw std::invalid_argument("Unknown feedback effector kind");
+    }
+public:
+    BoundFeedbackSession(Config cfg,std::vector<bf::Binding> bindings,bf::Controls ctl)
+        :cfg_(std::move(cfg)),solver_(cfg_,bindings,ctl){
+        for(const auto& n:cfg_.nodes)nodes_.push_back({n.name,n.activation==Activation::junction?"junction":
+            n.activation==Activation::pressure?"pressure_boundary":"storage"});
+        for(const auto& b:cfg_.branches)branches_.push_back({canonical_branch(b.name),b.from,b.to});
+        const auto& names=solver_.names();
+        for(std::size_t i=0;i<names.size();++i)if(names[i]!="external_net_ml"){
+            indices_.push_back(i);channels_.push_back({names[i],unit(names[i])});
+        }
+        for(const auto& b:branches_)channels_.push_back({"I_"+b.name,"mL"});
+        for(const auto& c:std::vector<Channel>{{"HR_signal","bpm"},{"cardiac_phase","1"},
+                {"beat_count","1"},{"control_tick_count","1"}})channels_.push_back(c);
+        for(const auto& b:bindings){
+            if(b.name.empty()||b.name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos)
+                throw std::invalid_argument("Feedback binding name must be an identifier");
+            const std::string p="feedback_"+b.name+"_";
+            const auto u=effector_unit(b.kind);
+            channels_.push_back({p+"filtered","mmHg"});
+            channels_.push_back({p+"observed","mmHg"});
+            channels_.push_back({p+"command",u});
+            channels_.push_back({p+"applied",u});
+        }
+        append_ledger(channels_);validate_channels(channels_);
+    }
+    const std::vector<Channel>& channels()const override{return channels_;}
+    const std::vector<NodeInfo>& nodes()const override{return nodes_;}
+    const std::vector<BranchInfo>& branches()const override{return branches_;}
+    const std::vector<Event>& events()const override{require_usable();return events_;}
+    std::string backend()const override{return "bound_feedback_be";}
+    Snapshot sample()const override{
+        require_usable();
+        const auto& s=solver_.state();const auto& a=solver_.stats();
+        Snapshot x{s.time_s,{}};
+        for(auto i:indices_)x.values.push_back(s.x[i]);
+        const auto& q=solver_.transport();x.values.insert(x.values.end(),q.begin(),q.end());
+        x.values.insert(x.values.end(),{solver_.hr(),solver_.phase(),
+            static_cast<double>(a.beats),static_cast<double>(a.ticks)});
+        for(const auto& c:solver_.channels())x.values.insert(x.values.end(),{c.filtered,c.observed,c.command,c.applied});
+        const double inv=solver_.inventory(),ext=solver_.external_net();
+        x.values.insert(x.values.end(),{inv,ext,inv-ext-solver_.initial_inventory()});
+        return x;
+    }
+private:
+    void validate_target(double t)const override{
+        if(t>120)throw std::invalid_argument("Feedback time exceeds 120 seconds");
+    }
+    void advance_impl(double t)override{
+        solver_.advance(t);
+        const auto& beats=solver_.beat_events();
+        for(;next_beat_<beats.size();++next_beat_)
+            events_.push_back({beats[next_beat_],"heart","phase_reset"});
+    }
+public:
+    Statistics statistics()const override{
+        require_usable();const auto& a=solver_.stats();
+        return {solver_.initial_inventory(),solver_.inventory(),solver_.external_net(),a.mass_error,a.steps,0,events_.size()};
     }
 };
 class CVSimSession final:public Session {

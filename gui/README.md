@@ -149,3 +149,7 @@ python3 gui/server.py --eon build/eon-cardio0d --transient build-transient/eon-t
 Windows 使用 Release/eon-transient.exe。可通过 --transient-profile 指定本地 CVSim-21 配置；默认从接口目录读取。未安装新求解器时原 GUI 不受影响，瞬态页提示不可用。Windows 新构建的便携包包含瞬态求解器和模型模板。图形界面保留 90 秒计算上限和输出数据量限制，长时间/大规模计算请导出 JSON 后使用命令行。
 
 工作台在配置修改后清除旧结果；计算期间冻结表单。GUI 请求共享原周期求解的运行槽，避免并发计算。Windows 资源阶段复制新服务模块与 CVSim-21 模板，支持孤立 Python 启动；新 Windows 打包目标同时编译 eon-transient.exe，新增实际解压测试验证隔离运行与短瞬态计算。
+
+### 命名反馈工作台
+
+选择“命名生理反馈 · 当前网络”，以表单添加显式压力节点到执行器的控制绑定。支持 HR、阻力倍率、收缩力倍率和非应力容积。绑定列表与网络快照一起导出为瞬态 JSON，不改写原周期建模画布或物理血流连线。载入解析反馈示例可查看延迟响应、守恒量和真实 phase_reset 事件。此后端仅支持原生命名反馈模块已列明的 DAE 子集，使用固定最大步长 BE；不是任意拓扑的 CVSim 反馈，也不是临床验证。已有旧版 eon-transient 需重新编译。Windows 打包附带短解析示例与本机隔离测试。

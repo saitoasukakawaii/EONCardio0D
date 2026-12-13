@@ -10,8 +10,9 @@ function num(id){
   return Number(el.value);
 }
 function mode(){
-  const cv=$("backend").value==="cvsim21_events";
-  $("cv").hidden=!cv;$("hybrid").hidden=cv;
+  const cv=$("backend").value==="cvsim21_events",bound=$("backend").value==="bound_feedback_be";
+  $("cv").hidden=!cv;$("hybrid").hidden=cv;$("bound").hidden=!bound;
+  $("relative-row").hidden=bound;$("adaptive-row").hidden=bound;
   for(const el of document.querySelectorAll(".controls input,.controls select,.controls textarea,.controls button"))el.disabled=running;
   $("backend").querySelector('[value="cvsim21_events"]').disabled=!profile;
   $("run").disabled=running||!available||(cv&&!profile);
@@ -25,18 +26,90 @@ document.querySelector(".controls").addEventListener("input",invalidate);
 document.querySelector(".controls").addEventListener("change",invalidate);
 $("backend").onchange=mode;
 function request(){
-  const backend=$("backend").value,relative=num("relative"),duration_s=num("duration"),sample_hz=num("sample");
+  const backend=$("backend").value,duration_s=num("duration"),sample_hz=num("sample");
   if(!Number.isInteger(sample_hz)||Math.abs(duration_s*sample_hz-Math.round(duration_s*sample_hz))>1e-9)throw new Error("时长须为整数个输出间隔");
   if(backend==="hybrid_bdf"){
     const model=JSON.parse($("network").value);
-    return {schema_version:1,backend,duration_s,sample_hz,controls:{adaptive:$("adaptive").checked,relative},model};
+    return {schema_version:1,backend,duration_s,sample_hz,controls:{adaptive:$("adaptive").checked,relative:num("relative")},model};
+  }
+  if(backend==="bound_feedback_be"){
+    const network=JSON.parse($("network").value),control_dt=num("bound-dt"),max_dt=num("bound-max-dt");
+    if(max_dt>control_dt)throw new Error("积分步长上限不得超过控制间隔");
+    return {schema_version:1,backend,duration_s,sample_hz,controls:{control_dt,max_dt},model:{network,bindings:readBindings()}};
   }
   if(!profile)throw new Error("CVSim-21 模板不可用");
   const model=JSON.parse(JSON.stringify(profile.model));
   model.feedback=$("feedback").checked;
   model.tilt={enabled:$("tilt").checked,start_s:num("start"),ramp_s:num("ramp"),hold_s:num("hold"),angle_deg:num("angle")};
-  return {schema_version:1,backend,duration_s,sample_hz,controls:{relative,control_hz:num("control")},model};
+  return {schema_version:1,backend,duration_s,sample_hz,controls:{relative:num("relative"),control_hz:num("control")},model};
 }
+const kinds=[
+  ["heart_rate","心率 (bpm)"],["resistance_scale","阻力倍率 (1)"],
+  ["elastance_scale","收缩力倍率 (1)"],["unstressed_volume","非应力容积 (mL)"]
+];
+const bindingFields=[
+  ["name","绑定名"],["sensor","压力传感节点"],["target","执行器目标"],
+  ["setpoint","目标压力 (mmHg)"],["filter_tau","传感器时间常数 (s)"],
+  ["gain","增益"],["tau","执行器时间常数 (s)"],["delay","延迟 (s)"],
+  ["lower","执行器下限"],["upper","执行器上限"]
+];
+function addBinding(initial={}){
+  if($("bindings").children.length>=256)throw new Error("最多 256 个反馈绑定");
+  const card=document.createElement("fieldset");card.className="binding";
+  const legend=document.createElement("legend");legend.textContent="传感器 → 执行器";card.append(legend);
+  const fields=document.createElement("div");fields.className="twocol";card.append(fields);
+  const typeLabel=document.createElement("label");typeLabel.textContent="执行器类型";
+  const select=document.createElement("select");select.dataset.field="kind";
+  for(const [value,label] of kinds){const op=document.createElement("option");op.value=value;op.textContent=label;select.append(op);}
+  select.value=initial.kind||"resistance_scale";typeLabel.append(select);fields.append(typeLabel);
+  const defaults={name:"",sensor:"",target:"",setpoint:100,filter_tau:.5,gain:.01,tau:1,delay:.2,lower:.5,upper:2};
+  const elements={};
+  for(const [key,label] of bindingFields){
+    const l=document.createElement("label");l.textContent=label;
+    const el=document.createElement("input");el.dataset.field=key;
+    el.type=["name","sensor","target"].includes(key)?"text":"number";
+    if(el.type==="number")el.step="any";
+    el.required=true;el.value=initial[key]??defaults[key];elements[key]=el;
+    l.append(el);fields.append(l);
+  }
+  const sync=()=>{const hr=select.value==="heart_rate";if(hr)elements.target.value="heart_rate";
+    else if(elements.target.value==="heart_rate")elements.target.value="";
+    elements.target.readOnly=hr;};
+  select.onchange=()=>{sync();invalidate();};sync();
+  const remove=document.createElement("button");remove.type="button";remove.textContent="删除绑定";
+  remove.onclick=()=>{card.remove();invalidate();};card.append(remove);$("bindings").append(card);invalidate();
+}
+function readBindings(){
+  const seen=new Set(),targets=new Set(),out=[];
+  for(const card of $("bindings").children){
+    const b={};
+    for(const el of card.querySelectorAll("[data-field]")){
+      if(!el.value.trim()||!el.checkValidity())throw new Error("请填写所有反馈参数");
+      const x=el.type==="number"?Number(el.value):el.value.trim();
+      if(el.type==="number"&&!Number.isFinite(x))throw new Error("反馈参数须为有限数值");
+      b[el.dataset.field]=x;
+    }
+    if(!/^[A-Za-z0-9_]+$/.test(b.name)||seen.has(b.name))throw new Error("反馈绑定名须为唯一英文标识符");
+    seen.add(b.name);
+    const key=JSON.stringify([b.kind,b.target]);if(targets.has(key))throw new Error("重复执行器目标");targets.add(key);
+    if(b.filter_tau<=0||b.tau<=0||b.delay<0||b.lower>b.upper||b.lower<0||(b.kind!=="unstressed_volume"&&b.lower===0))
+      throw new Error("反馈时间常数或执行器边界无效");
+    out.push(b);
+  }
+  return out;
+}
+$("add-binding").onclick=()=>{try{addBinding();}catch(e){msg(e.message);}};
+$("load-bound-example").onclick=()=>{
+  $("network").value=JSON.stringify({hr:60,modules:[
+    {type:"Pressure",name:"S",P:80},{type:"C",name:"A",C:2,Vinit:10,V0:5},
+    {type:"R",name:"feed",from:"S",to:"A",R:3}]},null,2);
+  $("bound-dt").value=.125;$("bound-max-dt").value=.01;
+  $("duration").value=2;$("sample").value=8;
+  $("bindings").replaceChildren();
+  addBinding({name:"r",sensor:"S",target:"feed",kind:"resistance_scale",setpoint:100,filter_tau:.1,gain:.05,tau:.5,delay:.25,lower:.5,upper:3});
+  addBinding({name:"v",sensor:"S",target:"A",kind:"unstressed_volume",setpoint:100,filter_tau:.1,gain:-.1,tau:.5,delay:.25,lower:0,upper:10});
+  invalidate();
+};
 function download(obj,name){
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)+"\n"],{type:"application/json"}));
   a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);

@@ -25,7 +25,8 @@ def run(folder,work):
     env.update(PATH=os.path.join(os.environ["SystemRoot"],"System32"),TEMP=str(work),TMP=str(work))
     exe=app/"eon-transient.exe";rc=app/"examples/transient/rc.yaml"
     profile=app/"examples/cvsim21-transient.json"
-    for path in (exe,rc,profile,app/"gui/transient_bridge.py",app/"gui/static/transient.html"):
+    bound=app/"examples/transient/bound_feedback.yaml"
+    for path in (exe,rc,profile,bound,app/"gui/transient_bridge.py",app/"gui/static/transient.html"):
         check(path.is_file(),"Missing packaged file: "+str(path))
     src=work/"阻容 模型.yaml";shutil.copyfile(rc,src);dest=work/"瞬态 输出"
     p=subprocess.run([str(exe),str(src),"--out",str(dest)],cwd=work,env=env,
@@ -35,6 +36,13 @@ def run(folder,work):
     rows=list(csv.DictReader(io.StringIO((dest/"waveform.csv").read_text(encoding="utf-8"))))
     error=max(abs(float(x["V_A"])-(20-19*math.exp(-float(x["time_s"])/6))) for x in rows)
     check(len(rows)==129 and error<.001 and m["max_balance_error_ml"]<1e-7,"RC analytic or balance")
+    bound_dest=work/"反馈 输出"
+    bp=subprocess.run([str(exe),str(bound),"--out",str(bound_dest)],cwd=work,env=env,
+                      capture_output=True,timeout=60,check=True)
+    bm=json.loads(bp.stdout)
+    br=list(csv.DictReader(io.StringIO((bound_dest/"waveform.csv").read_text(encoding="utf-8"))))
+    berr=max(abs(float(x["feedback_r_applied"])-(2-math.exp(-max(0,float(x["time_s"])-.375)/.5))) for x in br)
+    check(bm["backend"]=="bound_feedback_be" and len(br)==17 and berr<1e-12 and bm["event_count"]==2,"Packaged named feedback")
     proc=subprocess.Popen([str(app/"EONCardio0D-GUI.exe"),"--no-browser","--port","0"],
                           cwd=work,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
     try:
@@ -64,6 +72,7 @@ def run(folder,work):
         check(len(ev)==s["event_count"] and any(e["subject"]=="ventricles" for e in ev),"CVSim events")
         print("EON_PACKAGE_REPORT "+json.dumps({"rc_max_error_ml":error,"rc_samples":len(rows),
               "cv_samples":len(wave),"cv_events":len(ev),"cv_max_balance_ml":s["max_balance_error_ml"],
+              "bound_samples":len(br),"bound_analytic_error":berr,
               "isolated_runtime":True,"unicode_paths":True}),flush=True)
     finally:
         proc.terminate();proc.wait(timeout=10);proc.stdout.close()

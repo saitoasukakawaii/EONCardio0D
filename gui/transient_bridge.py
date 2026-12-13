@@ -4,6 +4,7 @@ import io
 import json
 import math
 import os
+import re
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -58,6 +59,40 @@ def checked_case(case,check_network,*,enforce_budget=True):
         m=check_network(m)
         # Conservative upper estimate for expanded RCR and coronary states.
         columns=12*len(m["modules"])+4
+    elif backend=="bound_feedback_be":
+        obj(ctl,("control_dt","max_dt","attempt_budget"))
+        cadence=number(ctl.get("control_dt",.01),1e-12,1)
+        number(ctl.get("max_dt",.001),1e-12,cadence)
+        if "attempt_budget" in ctl:number(ctl["attempt_budget"],1,2_000_000,True)
+        obj(m,("network","bindings"),("network","bindings"))
+        network=check_network(m["network"])
+        bindings=m["bindings"]
+        if not isinstance(bindings,list) or len(bindings)>256:
+            raise ValueError("反馈绑定数量无效")
+        names=set();targets=set()
+        keys=("name","sensor","target","kind","setpoint","filter_tau","gain","tau","delay","lower","upper")
+        for b in bindings:
+            obj(b,keys,keys)
+            for k in ("name","sensor","target","kind"):
+                if not isinstance(b[k],str) or not b[k].strip() or "\0" in b[k]:
+                    raise ValueError("反馈名称或引用无效")
+            if not re.fullmatch(r"[A-Za-z0-9_]+",b["name"]) or b["name"] in names:
+                raise ValueError("反馈绑定名须唯一且仅包含英文字母、数字和下划线")
+            names.add(b["name"])
+            kind=b["kind"]
+            if kind not in ("heart_rate","resistance_scale","elastance_scale","unstressed_volume"):
+                raise ValueError("未知反馈执行器")
+            if kind=="heart_rate" and b["target"]!="heart_rate":
+                raise ValueError("心率目标须为 heart_rate")
+            target=(kind,b["target"])
+            if target in targets:raise ValueError("重复反馈执行器目标")
+            targets.add(target)
+            for k in ("setpoint","gain","lower","upper"):number(b[k],-1e12,1e12)
+            for k in ("filter_tau","tau"):number(b[k],1e-12,1e12)
+            number(b["delay"],0,1e12)
+            if b["lower"]>b["upper"] or b["lower"]<0 or (kind!="unstressed_volume" and b["lower"]==0):
+                raise ValueError("反馈执行器边界无效")
+        columns=12*len(network["modules"])+8+4*len(bindings)
     elif backend=="cvsim21_events":
         obj(ctl,("relative","volume_atol","pressure_atol","control_hz","max_dt","min_dt"))
         obj(m,("parameters","initial_pressure_mmHg","feedback","tilt"),
@@ -78,7 +113,7 @@ def checked_case(case,check_network,*,enforce_budget=True):
     else:
         raise ValueError("未知瞬态后端")
     for k,x in ctl.items():
-        if k not in ("adaptive","control_hz"):
+        if k not in ("adaptive","control_hz","attempt_budget"):
             number(x,1e-14,120 if k.endswith("_dt") else 1.)
     if enforce_budget and (n+1)*columns>MAX_CELLS:
         raise ValueError("瞬态输出过大，请降低输出频率、计算时长或使用命令行")

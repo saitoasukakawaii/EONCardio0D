@@ -55,6 +55,34 @@ class Tests(unittest.TestCase):
         self.assertEqual(len(d["series"]["time_s"]),129)
         self.assertIn("HR_signal",d["series"]);self.assertTrue(any(x["subject"]=="ventricles" for x in d["event_preview"]))
         self.assertLess(s["max_balance_error_ml"],1e-7)
+    def test_named_feedback(self):
+        c=self.rc()
+        c.update(backend="bound_feedback_be",duration_s=2,sample_hz=8,controls={"control_dt":.125,"max_dt":.01})
+        network=c["model"];network["modules"][0]["P"]=80
+        network["modules"][1].update(Vinit=10,V0=5)
+        r={"name":"r","sensor":"S","target":"feed","kind":"resistance_scale","setpoint":100,
+           "filter_tau":.1,"gain":.05,"tau":.5,"delay":.25,"lower":.5,"upper":3}
+        v=dict(r,name="v",target="A",kind="unstressed_volume",gain=-.1,lower=0,upper=10)
+        c["model"]={"network":network,"bindings":[r,v]}
+        d=self.req("/api/transient/run",{"case":c});s=d["summary"];a=d["series"]
+        self.assertEqual(s["backend"],"bound_feedback_be")
+        self.assertEqual(len(a["time_s"]),17)
+        self.assertEqual(a["control_tick_count"],list(range(17)))
+        for t,x,y,z,q in zip(a["time_s"],a["feedback_r_applied"],a["feedback_v_applied"],a["V_A"],a["I_feed"]):
+            f=1-math.exp(-max(0,t-.375)/.5)
+            self.assertAlmostEqual(x,1+f,places=11)
+            self.assertAlmostEqual(y,5-2*f,places=11)
+            self.assertLess(abs(z-10-q),1e-7)
+        self.assertEqual([e["kind"] for e in d["event_preview"]],["phase_reset"]*2)
+        self.assertLess(s["max_balance_error_ml"],1e-7)
+        units={x["name"]:x["unit"] for x in s["channels"]}
+        self.assertEqual(units["feedback_v_applied"],"mL")
+        before=set(self.server.results)
+        for bad in [dict(r,sensor="missing"),dict(r,lower=0),dict(r,kind="unknown"),dict(r,gain=True),dict(r,name="bad-name")]:
+            self.req("/api/transient/run",{"case":dict(c,model={"network":network,"bindings":[bad]})},400)
+        self.req("/api/transient/run",{"case":dict(c,model={"network":network,"bindings":[r,dict(r,name="r2")]})},400)
+        self.req("/api/transient/run",{"case":dict(c,controls={"control_dt":.01,"max_dt":.1})},400)
+        self.assertEqual(set(self.server.results),before)
     def test_requests_and_shared_slot(self):
         c=self.rc()
         self.req("/api/transient/run",{"case":c},403,{"Origin":"https://elsewhere.test"})

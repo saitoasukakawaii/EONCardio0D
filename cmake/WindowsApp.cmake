@@ -23,7 +23,7 @@ target_include_directories(eon-transient PRIVATE
   experimental/transient-api/include experimental/hybrid-time/include
   experimental/hybrid/include experimental/dae/include
   experimental/cvsim21-events/include experimental/cvsim21/include
-  experimental/heldt-reflex/include)
+  experimental/heldt-reflex/include experimental/bound-feedback/include)
 target_link_libraries(eon-transient PRIVATE EON::Cardio0D ${YAML_TARGET})
 target_compile_features(eon-transient PRIVATE cxx_std_17)
 if(MSVC)

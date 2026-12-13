@@ -51,6 +51,7 @@ class Network {
     double nominal_,hr_,phase_=0,initial_=0,next_tick_;
     std::size_t tick_=1;
     Stats stats_;
+    std::vector<double> beat_events_;
     bool faulted_=false;
 
     static constexpr double eps=2e-12;
@@ -186,6 +187,7 @@ class Network {
                 phase_=0;
                 for(auto& x:controls_)if(x.b.kind==Kind::elastance_scale)x.applied=x.command;
                 ++stats_.beats;rebuild(true);
+                beat_events_.push_back(state_.time_s);
             }
             if(control)sample_feedback();
         }
@@ -257,6 +259,8 @@ public:
     const std::vector<std::string>& names()const{usable();return model_->names();}
     const Vector& transport()const{usable();return cumulative_;}
     const Stats& stats()const{usable();return stats_;}
+    // Exact accepted phase-reset times, not reconstructed from output samples.
+    const std::vector<double>& beat_events()const{usable();return beat_events_;}
     double initial_inventory()const{return initial_;}
     double inventory()const{usable();return model_->inventory(state_);}
     double external_net()const{usable();return model_->external_volume(state_);}

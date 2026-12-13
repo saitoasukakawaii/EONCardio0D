@@ -1,0 +1,15 @@
+schema_version: 1
+backend: bound_feedback_be
+duration_s: 2
+sample_hz: 8
+controls: {control_dt: 0.125, max_dt: 0.01}
+model:
+  network:
+    hr: 60
+    modules:
+      - {type: Pressure, name: S, P: 80}
+      - {type: C, name: A, C: 2, Vinit: 10, V0: 5}
+      - {type: R, name: feed, from: S, to: A, R: 3}
+  bindings:
+    - {name: r, sensor: S, target: feed, kind: resistance_scale, setpoint: 100, filter_tau: 0.1, gain: 0.05, tau: 0.5, delay: 0.25, lower: 0.5, upper: 3}
+    - {name: v, sensor: S, target: A, kind: unstressed_volume, setpoint: 100, filter_tau: 0.1, gain: -0.1, tau: 0.5, delay: 0.25, lower: 0, upper: 10}

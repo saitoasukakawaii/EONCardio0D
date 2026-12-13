@@ -22,7 +22,7 @@ junction, ordinary R/RL and static diode branches supported by the existing
 DAE adapter. Nonlinear/viscous storage, pactive, Liang/Hill/Mynard activation,
 diaphragms, coronary laws and dynamic/inertial valves explicitly rejected.
 Fixed maximum-step BE in rate coordinates, no adaptive LTE or BDF2 claim.
-New backend is not yet in eon-transient/GUI. A partial advance failure
+The named backend is exposed through eon-transient as bound_feedback_be; GUI binding editing and portable packaging remain separate. A partial advance failure
 poisons the session. Input fixture is synthetic, not clinical validation.
 
 Build: cmake -S experimental/bound-feedback -B build-bound
