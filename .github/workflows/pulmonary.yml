@@ -1,0 +1,43 @@
+name: Pulmonary waveform verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'include/**'
+      - 'validation/lechuga/*.py'
+      - 'validation/lechuga/*.csv'
+      - 'validation/lechuga/cases/*.yaml'
+      - '.github/workflows/pulmonary.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  independent-ode:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build the native CLI
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target eon-cardio0d --parallel 4
+      - name: Check 40 independent channels from four fixed configurations
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+        run: |
+          python -m pip install numpy==2.3.5 scipy==1.17.0 PyYAML==6.0.3 matplotlib==3.10.8
+          python validation/lechuga/validate.py --exe build/eon-cardio0d --out results --plot
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: four-pulmonary-comparisons
+          path: results/
+          if-no-files-found: warn
