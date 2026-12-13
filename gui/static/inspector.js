@@ -1,0 +1,190 @@
+import {badge, nameOf, esc} from './icons.js';
+
+// Optional values use the same defaults as Config, Node and Branch in cardio.hpp.
+const solverDefaults = {
+  title:'', integrator:'backward_euler', steps_per_cycle:800, min_cycles:2,
+  max_cycles:80, tol:1e-5, cycle_norm:'peak', leaflet_contact:'end_step'
+};
+const resistance = 'mmHg·s/mL';
+const fields = {
+  name:['模块名称'], from:['入口名称'], title:['模型标题'],
+  hr:['心率','bpm'], steps_per_cycle:['每拍步数','步'], min_cycles:['最少心搏','拍'],
+  max_cycles:['最多心搏','拍'], tol:['收敛容差'],
+  R:['阻力',resistance], Rp:['近端阻力',resistance], Rd:['远端阻力',resistance],
+  K:['二次损失','mmHg·s²/mL²'], C:['顺应性','mL/mmHg'], L:['惯性','mmHg·s²/mL'],
+  V0:['零压容积','mL'], Vinit:['初始容积','mL'], Pext:['外压','mmHg'], Qinit:['初始流量','mL/s'],
+  Ep:['基础弹性','mmHg/mL'], Ea:['主动幅值','mmHg/mL'], S:['黏性阻力',resistance],
+  Slope:['黏性斜率','s/mL'], start:['起始时刻','s'], rise:['上升时间','s'], fall:['回落时间','s'],
+  CQ:['流量系数','mL/(s·√mmHg)'], Kp:['压差系数','1/(mmHg·s²)'],
+  Kf:['阻尼系数','1/s'], Kb:['流动系数','1/(mL·s)'], Kv:['涡流系数','1/(mL·s)'],
+  max_deg:['最大开角','°'], ref_deg:['参考开角','°'],
+  mass:['质量','kg'], area:['面积','m²'], Ke:['刚度','N/m'],
+  Ksta:['心房耦合','N·mL/mmHg'], Kstv:['心室耦合','N·mL/mmHg']
+};
+const choices = {
+  activation:['激活函数', {liang_atrium:'Liang 心房', liang_ventricle:'Liang 心室', cosine:'余弦脉冲'}],
+  integrator:['积分器', {backward_euler:'后向欧拉', rk4:'四阶 Runge–Kutta'}],
+  cycle_norm:['周期误差', {peak:'最大归一化误差', relative_l2:'相对 L₂ 误差'}],
+  leaflet_contact:['瓣叶限位', {end_step:'整步结束时', bounded:'含中间阶段'}]
+};
+const short = v => String(Number(v.toPrecision(4)));
+const note = text => `<div class="in-note">${esc(text)}</div>`;
+
+// One complete period of Network::elastance in src/network.cpp (seconds).
+function preview(m, hr) {
+  const T = 60/hr, {activation, Ep, Ea, start, rise, fall} = m;
+  const tv = .714*(-.33*T*T + .69*T + .029), ta = .6*tv;
+  const tau = (30.2*Math.exp(-hr/81.2) + 31.4)*.001;
+  const cosine = activation === 'cosine';
+  if (!(T > 0 && Number.isFinite(T) && Ep > 0 && Ea >= 0 && Number.isFinite(Ep+Ea)))
+    return note('请检查心率与弹性参数');
+  if (cosine && !(start >= 0 && start < T && rise > 0 && fall > 0 && rise + fall <= T))
+    return note('起始时刻须在周期内，上升和回落时间之和不能超过周期');
+  if (!cosine && !(tv > 0 && tv < T && 2*ta < T && ta+.05 < T))
+    return note('当前心率不适用 Liang 激活函数');
+
+  function pulse(x) {
+    if (cosine) {
+      const a = x < start ? x + (T-start) : x-start;
+      if (a < rise) return .5*(1-Math.cos(Math.PI*a/rise));
+      return a < rise+fall ? .5*(1+Math.cos(Math.PI*(a-rise)/fall)) : 0;
+    }
+    if (activation === 'liang_atrium') {
+      let a = x - (T-ta-.05);
+      if (a < 0) a += T;
+      return a < 2*ta ? .5*(1-Math.cos(Math.PI*a/ta)) : 0;
+    }
+    if (x > tv) return Math.exp(-(x-tv)/tau);
+    const angle = Math.PI*x/tv;
+    return .5*(1-Math.cos(angle)) + Math.exp(-(T-tv)/tau)*Math.cos(angle/2);
+  }
+
+  const times = Array.from({length:201}, (_, i) => i/200*T);
+  // Include the breakpoints even if a narrow pulse falls between pixels.
+  if (cosine) times.push(start, (start+rise)%T, (start+rise+fall)%T);
+  else times.push(activation === 'liang_atrium' ? T-.05 : tv);
+  const values = times.sort((a,b) => a-b).map(t => Ep + Ea*pulse(t%T));
+  const top = Math.max(...values);
+  const points = values.map((e,i) => (41+191*(times[i]/T)).toFixed(2)+','+(65-55*(e/top)).toFixed(2)).join(' ');
+  return `<div class="in-preview">
+    <div class="in-legend"><strong>时变弹性 E(t)</strong><span>mmHg/mL</span></div>
+    <svg viewBox="0 0 238 84" role="img" aria-label="一个心动周期内的心腔弹性">
+      <path d="M41 10H232 M41 37.5H232 M41 65H232" stroke="#e4eaf1" stroke-dasharray="3 3"/>
+      <polygon points="41,65 ${points} 232,65" fill="#e34b67" fill-opacity=".08"/>
+      <polyline points="${points}" fill="none" stroke="#e34b67" stroke-width="2" stroke-linejoin="round"/>
+      <text x="34" y="13" text-anchor="end">${short(top)}</text><text x="34" y="68" text-anchor="end">0</text>
+      <text x="41" y="81">0</text><text x="232" y="81" text-anchor="end">${short(T)} s</text>
+    </svg></div>`;
+}
+
+export function renderInspector(el, graph, id, onChange) {
+  const settings = id === null;
+  const data = settings ? graph.settings : graph.nodes.find(n => n.id === id)?.data;
+  if (!data) { el.replaceChildren(); return; }
+  const t = data.type, hr = graph.settings.hr;
+  const defaults = settings ? solverDefaults : {V0:0, Pext:0, S:0, Slope:0, K:0, Qinit:0};
+  if (t === 'Valve') defaults.L = 0;
+  const current = key => data[key] ?? defaults[key];
+  const parts = [];
+  function section(title, keys, suffix = '') {
+    const heading = title ? `<h3 class="in-heading">${title}</h3>` : '';
+    parts.push(`<div class="in-section">${heading}${keys.map(field).join('')}${suffix}</div>`);
+  }
+  function field(key) {
+    const raw = current(key);
+    if (choices[key]) {
+      const [label, list] = choices[key];
+      const options = Object.entries(list).map(([k,name]) =>
+        `<option value="${k}" ${k === raw ? 'selected' : ''}>${name}</option>`).join('');
+      return `<label class="in-row" title="${key}"><span>${label}</span>
+        <select class="in-select" name="${key}">${options}</select></label>`;
+    }
+    const [label, unit] = key === 'Kf' && t === 'Diaphragm' ? ['阻尼系数','N·s/m'] : fields[key];
+    const text = ['name','from','title'].includes(key);
+    const symbol = !settings && !text ? `<small>${key}</small>` : '';
+    const hint = key in defaults ? ' · 可选，清空后恢复默认值 '+defaults[key] : '';
+    const type = text ? 'type="text"' : 'type="number" step="any"';
+    return `<label class="in-row" title="${key}${esc(hint)}">
+      <span>${label}${symbol}</span>
+      <span class="in-control">
+        <input class="in-input" ${type} name="${key}" value="${esc(raw ?? '')}" autocomplete="off"
+          ${key === 'title' ? 'placeholder="未命名"' : ''}>
+        ${unit ? `<span class="in-unit">${unit}</span>` : ''}
+      </span></label>`;
+  }
+
+  if (settings) {
+    const T = 60/hr, dt = T/current('steps_per_cycle');
+    const derived = Number.isFinite(dt) && dt > 0 ?
+      `<div class="in-derived"><span>周期 <b>${short(T)} s</b></span><span>步长 <b>${short(dt*1000)} ms</b></span></div>` : '';
+    section('时间离散', ['title','hr','steps_per_cycle'], derived);
+    const methods = ['integrator'];
+    if (current('integrator') === 'rk4') methods.push('leaflet_contact');
+    section('数值方法', methods);
+    section('周期收敛', ['min_cycles','max_cycles','cycle_norm','tol']);
+  } else {
+    const combined = ['RC','RCL','RLC'].includes(t);
+    const header = `<div class="in-heading-row">${badge(t)}
+        <strong>${esc(nameOf(data))}</strong><span class="in-kind">${esc(t)}</span></div>`;
+    parts.push(header);
+    section('', combined ? ['name','from'] : ['name']);
+    if (t === 'Chamber') {
+      const keys = ['activation','Ep','Ea'];
+      if (data.activation === 'cosine') keys.push('start','rise','fall');
+      section('心腔弹性', keys, preview(data, hr));
+      section('容积与外压', ['Vinit','V0','Pext']);
+      section('黏性参数', ['S','Slope'], note('使用 RK4 时，S 和 Slope 均须为零。'));
+    } else if (t === 'Junction') {
+      parts.push(note('分叉节点不储血，各端压力相等。仅可接线性纯阻力支路。'));
+    } else if (t === 'Diaphragm') {
+      section('膈膜力学', ['mass','area','Ke','Kf']);
+      section('耦合系数', ['Ksta','Kstv'], note('入口 1 连接心房，入口 2 连接心室。需使用 RK4。'));
+    } else if (t === 'Leaflet' || t === 'Orifice') {
+      section('孔口流动', ['CQ']);
+      if (t === 'Leaflet') {
+        section('瓣叶动力学', ['Kp','Kf','Kb','Kv']);
+        section('开角限制', ['max_deg','ref_deg']);
+      }
+      parts.push(note('此瓣膜需使用 RK4 积分器。'));
+    } else {
+      const keys = t === 'RCR' ? ['Rp','C','Rd'] : [];
+      if (t !== 'C' && t !== 'RCR') keys.push('R');
+      if (combined || t === 'C') keys.push('C');
+      const inertia = ['RL','RCL','RLC','Valve'].includes(t);
+      if (inertia) keys.push('L');
+      if (t !== 'C' && t !== 'RCR') keys.push('K');
+      section(t === 'Valve' ? '瓣膜参数' : '血管参数', keys);
+      const state = keys.includes('C') ? ['Vinit','V0','Pext'] : [];
+      if (inertia) state.push('Qinit');
+      if (state.length) section('初值与边界', state);
+      if (t === 'Valve') parts.push(note('L 为零时，初始流量须为零。带惯性的瓣膜需使用后向欧拉。'));
+    }
+  }
+  const panel = document.createElement('div');
+  panel.className = 'in-panel';
+  panel.innerHTML = parts.join('');
+  el.replaceChildren(panel);
+  panel.addEventListener('change', event => {
+    const input = event.target;
+    const key = input.name, raw = input.value.trim(), next = {...data};
+    if (!raw && key in defaults && !input.validity.badInput) delete next[key];
+    else if (!raw || (input.type === 'number' && !Number.isFinite(input.valueAsNumber))) {
+      input.value = current(key) ?? '';
+      return;
+    } else next[key] = input.type === 'number' ? input.valueAsNumber : raw;
+    if (key === 'activation' && raw !== data.activation) {
+      if (raw === 'cosine') {
+        const period = 60/hr;
+        next.start = 0;
+        next.rise = Number((period*.3).toPrecision(8));
+        next.fall = Number((period*.15).toPrecision(8));
+      } else {
+        delete next.start;
+        delete next.rise;
+        delete next.fall;
+      }
+    }
+    if (key === 'integrator' && raw !== 'rk4') delete next.leaflet_contact;
+    onChange(next);
+  });
+}
