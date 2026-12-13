@@ -35,12 +35,13 @@ def scenario(index,steps):
 def run(exe,dest,index,steps):
     cfg=scenario(index,steps);dest.mkdir()
     inp=dest/"case.json";inp.write_text(json.dumps(cfg,indent=2,allow_nan=False)+"\n")
-    cmd=[str(exe.resolve()),str(inp),"--out",str(dest),"--diagnostics"]
+    wave=dest/"native";wave.mkdir()
+    cmd=[str(exe.resolve()),str(inp),"--out",str(wave),"--diagnostics"]
     p=subprocess.run(cmd,capture_output=True,text=True,encoding="utf-8")
     (dest/"stdout.txt").write_text(p.stdout);(dest/"stderr.txt").write_text(p.stderr)
     if p.returncode not in (0,2):raise RuntimeError(p.stderr)
     info=json.loads(p.stdout)
-    y=np.genfromtxt(dest/"case.csv",delimiter=",",names=True)
+    y=np.genfromtxt(wave/"case.csv",delimiter=",",names=True)
     if y.shape!=(steps,) or info["cycles"]!=30 or info["volume_max_drift_ml"]>1e-7:
         raise ValueError("Unexpected computation")
     if any(not np.isfinite(y[k]).all() for k in y.dtype.names):raise ValueError("Nonfinite wave")
