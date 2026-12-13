@@ -1,0 +1,43 @@
+name: NEXT zero-area Mynard closure
+on:
+  pull_request:
+    paths:
+      - 'experimental/zero-area/**'
+      - 'experimental/hybrid/include/**'
+      - '.github/workflows/next-zero-area.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  zero-area:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - run: cmake -S experimental/zero-area -B build-area -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-area --config Release --parallel 2
+      - run: ctest --test-dir build-area -C Release --output-on-failure -V
+      - name: Original Fig4/5 pressure replay
+        if: runner.os == 'Linux'
+        run: python experimental/zero-area/verify.py --exe build-area/area-replay --out results/zero-area
+      - name: Original Fig4/5 pressure replay Windows
+        if: runner.os == 'Windows'
+        run: python experimental/zero-area/verify.py --exe build-area/Release/area-replay.exe --out results/zero-area
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zero-area-${{ runner.os }}
+          path: results/zero-area
+          if-no-files-found: warn

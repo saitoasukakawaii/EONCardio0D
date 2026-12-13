@@ -1,5 +1,6 @@
 #pragma once
 #include <eoncardio0d/experimental/config_adapter.hpp>
+#include <eoncardio0d/experimental/area_endpoint.hpp>
 #include <numeric>
 #include <utility>
 
@@ -24,8 +25,9 @@ public:
             } else if(e.dynamic_valve) {
                 const auto v=*e.dynamic_valve;
                 if(!implicit_detail::finite({v.amax,v.amin,v.length,v.rho,v.kvo,v.kvc,v.zeta0,e.qinit})||
-                   !(v.amin>0&&v.amax>v.amin&&v.length>0&&v.rho>0&&v.kvo>0&&v.kvc>0&&v.zeta0>=0&&v.zeta0<=1))
-                    throw std::invalid_argument("Mynard requires strictly positive supplied Amin; zero-area contact is unsupported");
+                   !(v.amin>=0&&v.amax>v.amin&&v.length>0&&v.rho>0&&v.kvo>0&&v.kvc>0&&v.zeta0>=0&&v.zeta0<=1)||
+                   (v.amin==0&&v.zeta0==0&&e.qinit!=0))
+                    throw std::invalid_argument("Invalid Mynard parameters or closed-area initial flow");
                 const auto z=append("zeta_"+canonical_branch(e.name),1.);
                 mynard_.push_back({e,q,a,b,z});
             } else if(e.cq>0) {
@@ -109,8 +111,11 @@ public:
             const auto& s=out.state;
             for(const auto& z:diodes_)
                 if(s.value.x[z.q]<-1e-8)throw SolveFailure("Negative inertial valve flow");
-            for(const auto& m:mynard_)
-                if(s.value.x[m.z]<-1e-9||s.value.x[m.z]>1+1e-9)throw SolveFailure("Mynard opening outside bounds");
+            for(const auto& m:mynard_) {
+                if(s.value.x[m.z]<-1e-12||s.value.x[m.z]>1+1e-12)throw SolveFailure("Mynard opening outside bounds");
+                if(m.e.dynamic_valve->amin==0&&s.value.x[m.z]<=0&&std::abs(s.value.x[m.q])>1e-10)
+                    throw SolveFailure("Nonzero flow at zero area");
+            }
             for(std::size_t i=0;i<leaves_.size();++i) {
                 const auto& l=leaves_[i];const auto angle=s.value.x[l.theta],w=s.value.x[l.w];
                 if(angle<l.e.min_angle-1e-8||angle>l.e.stop+1e-8||
@@ -165,7 +170,7 @@ public:
             if(changed)continue;
             const auto old=out.state.value;
             const auto modes=out.state.modes;
-            const auto sys=system(modes,false);
+            const auto sys=system(modes,false,&old);
             double target=end;unsigned halvings=0;
             ImplicitState trial;
             while(true){
@@ -285,10 +290,17 @@ private:
         return (l.e.kp*(x[l.a]-x[l.b])+l.e.kb*x[l.q])*std::cos(th)
             -l.e.kf*x[l.w]-l.e.kv*std::max(0.,x[l.q])*std::sin(2*th);
     }
-    ResidualSystem system(std::vector<Mode> modes,bool initial)const {
+    ResidualSystem system(std::vector<Mode> modes,bool initial,const ImplicitState* old=nullptr)const {
         auto s=model_;
         const auto n=base_.names().size();
-        s.residual=[this,modes,initial,n](double t,const Vector& x,const Vector& d){
+        // Zero-Amin states are locally eliminated at each time-discrete
+        // solve. Their previous values remain immutable physical history.
+        // Positive-Amin, other branch laws and initial solve are unchanged.
+        if(!initial&&old)for(const auto& m:mynard_)if(m.e.dynamic_valve->amin==0){
+            s.differential[m.q]=false;s.differential[m.z]=false;
+            s.residual_scale[m.q]=1.;s.residual_scale[m.z]=.001;
+        }
+        s.residual=[this,modes,initial,n,old](double t,const Vector& x,const Vector& d){
             Vector bx(x.begin(),x.begin()+static_cast<std::ptrdiff_t>(n));
             Vector bd(d.begin(),d.begin()+static_cast<std::ptrdiff_t>(n));
             auto f=model_.residual(t,bx,bd);f.resize(names_.size(),0);
@@ -304,10 +316,18 @@ private:
                 const auto& v=*m.e.dynamic_valve;
                 const double pressure=1333.22*(x[m.a]-x[m.b]),z=x[m.z],q=x[m.q];
                 const double area=v.amin+(v.amax-v.amin)*z;
-                if(!(area>0))throw SolveFailure("Nonpositive trial valve area");
-                const double rate=(pressure>=0?v.kvo:v.kvc)*pressure;
-                f[m.z]=d[m.z]-rate*(pressure>=0?1-z:z);
-                f[m.q]=v.length*d[m.q]-area*pressure/v.rho+.5*q*std::abs(q)/area;
+                if(!initial&&old&&v.amin==0){
+                    const auto e=area_endpoint(v,old->x[m.z],old->x[m.q],x[m.a]-x[m.b],t-old->time_s);
+                    f[m.z]=z-e.opening;f[m.q]=q-e.flow;
+                }else{
+                    const double rate=(pressure>=0?v.kvo:v.kvc)*pressure;
+                    f[m.z]=d[m.z]-rate*(pressure>=0?1-z:z);
+                    if(initial&&area==0&&q==0)f[m.q]=d[m.q];
+                    else {
+                        if(!(area>0))throw SolveFailure("Nonpositive trial valve area");
+                        f[m.q]=v.length*d[m.q]-area*pressure/v.rho+.5*q*std::abs(q)/area;
+                    }
+                }
             }
             for(std::size_t i=0;i<leaves_.size();++i) {
                 const auto& l=leaves_[i];const double dp=x[l.a]-x[l.b],th=x[l.theta];
@@ -329,7 +349,7 @@ private:
         // added nonlinear laws. No differencing of the entire dense system.
         // At complementarity kinks, use the branch of min selected by the
         // current state (active constraint q=0 versus open momentum).
-        s.jacobian=[this,modes,n](double t,const Vector& x,const Vector& d,double alpha) {
+        s.jacobian=[this,modes,n,initial,old](double t,const Vector& x,const Vector& d,double alpha) {
             Vector bx(x.begin(),x.begin()+static_cast<std::ptrdiff_t>(n));
             Vector bd(d.begin(),d.begin()+static_cast<std::ptrdiff_t>(n));
             auto j=model_.jacobian(t,bx,bd,alpha);j.resize(names_.size());
@@ -352,6 +372,13 @@ private:
                 const double z=x[m.z],q=x[m.q],delta=v.amax-v.amin,area=v.amin+delta*z;
                 const double k=p>=0?v.kvo:v.kvc,rate=k*p;
                 clear(m.z);clear(m.q);
+                if(!initial&&old&&v.amin==0){
+                    const auto e=area_endpoint(v,old->x[m.z],old->x[m.q],x[m.a]-x[m.b],t-old->time_s);
+                    j[m.z][m.z]=1;j[m.q][m.q]=1;
+                    j[m.z][m.a]=-e.opening_dp;j[m.z][m.b]=e.opening_dp;
+                    j[m.q][m.a]=-e.flow_dp;j[m.q][m.b]=e.flow_dp;
+                    continue;
+                }
                 j[m.z][m.z]=alpha+(p>=0?rate:-rate);
                 const double g=-1333.22*k*(p>=0?1-z:z);j[m.z][m.a]=g;j[m.z][m.b]=-g;
                 j[m.q][m.q]=v.length*alpha+std::abs(q)/area;
