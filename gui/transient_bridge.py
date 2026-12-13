@@ -59,10 +59,16 @@ def checked_case(case,check_network,*,enforce_budget=True):
         m=check_network(m)
         # Conservative upper estimate for expanded RCR and coronary states.
         columns=12*len(m["modules"])+4
-    elif backend=="bound_feedback_be":
-        obj(ctl,("control_dt","max_dt","attempt_budget"))
+    elif backend in ("bound_feedback_be","bound_feedback_trapezoid"):
+        adaptive=backend=="bound_feedback_trapezoid"
+        keys=("control_dt","max_dt","attempt_budget")
+        obj(ctl,keys+("min_dt","relative","absolute") if adaptive else keys)
         cadence=number(ctl.get("control_dt",.01),1e-12,1)
-        number(ctl.get("max_dt",.001),1e-12,cadence)
+        max_dt=number(ctl.get("max_dt",.001),1e-12,cadence)
+        if adaptive:
+            number(ctl.get("min_dt",1e-7),1e-14,max_dt)
+            number(ctl.get("relative",1e-6),1e-14,.999999999999)
+            number(ctl.get("absolute",1e-7),1e-14,1)
         if "attempt_budget" in ctl:number(ctl["attempt_budget"],1,2_000_000,True)
         obj(m,("network","bindings"),("network","bindings"))
         network=check_network(m["network"])

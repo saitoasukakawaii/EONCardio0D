@@ -83,6 +83,23 @@ class Tests(unittest.TestCase):
         self.req("/api/transient/run",{"case":dict(c,model={"network":network,"bindings":[r,dict(r,name="r2")]})},400)
         self.req("/api/transient/run",{"case":dict(c,controls={"control_dt":.01,"max_dt":.1})},400)
         self.assertEqual(set(self.server.results),before)
+    def test_adaptive_named_feedback(self):
+        c=self.rc();network=c["model"];network["modules"][0]["P"]=80
+        c.update(backend="bound_feedback_trapezoid",duration_s=1,sample_hz=8,
+                 controls={"control_dt":.125,"max_dt":.125,"min_dt":1e-8,"relative":1e-7,"absolute":1e-8},
+                 model={"network":network,"bindings":[{"name":"r","sensor":"S","target":"feed",
+                    "kind":"resistance_scale","setpoint":100,"filter_tau":.1,"gain":.05,"tau":.5,
+                    "delay":.25,"lower":.5,"upper":3}]})
+        d=self.req("/api/transient/run",{"case":c});s=d["summary"];a=d["series"]
+        self.assertEqual(s["backend"],"bound_feedback_trapezoid")
+        self.assertEqual(a["control_tick_count"],list(range(9)))
+        for t,x,v,q in zip(a["time_s"],a["feedback_r_applied"],a["V_A"],a["I_feed"]):
+            self.assertAlmostEqual(x,1+(1-math.exp(-max(0,t-.375)/.5)),places=10)
+            self.assertLess(abs(v-1-q),1e-7)
+        self.assertLess(s["max_balance_error_ml"],1e-7)
+        for bad in [dict(c["controls"],min_dt=.2),dict(c["controls"],relative=0),
+                    dict(c["controls"],absolute=0),dict(c["controls"],min_dt=True)]:
+            self.req("/api/transient/run",{"case":dict(c,controls=bad)},400)
     def test_requests_and_shared_slot(self):
         c=self.rc()
         self.req("/api/transient/run",{"case":c},403,{"Origin":"https://elsewhere.test"})
