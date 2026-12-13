@@ -1,0 +1,29 @@
+name: VALIDATION-NEXT advanced experimental modules
+on:
+  pull_request:
+    paths:
+      - 'include/eoncardio0d/experimental/**'
+      - 'tests/test_advanced.cpp'
+      - 'validation/next/advanced/**'
+      - '.github/workflows/validation-next-advanced.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  components:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Configure independent experimental build
+        run: cmake -S validation/next/advanced -B build-advanced -DCMAKE_BUILD_TYPE=Release
+      - name: Compile with strict warnings
+        run: cmake --build build-advanced --config Release --parallel 2
+      - name: Targeted analytic component tests
+        run: ctest --test-dir build-advanced -C Release --output-on-failure

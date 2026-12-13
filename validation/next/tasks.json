@@ -48,8 +48,8 @@
     {
       "id": "VALIDATION-NEXT-08",
       "name": "Ursino/Heldt feedback",
-      "status": "PENDING",
-      "note": "No validated feedback or delay implementation."
+      "status": "PARTIAL_IMPLEMENTATION",
+      "note": "Standalone causal delayed first-order effector and separate phase clock; analytic tests added; no full Ursino/Heldt network or coupling yet."
     },
     {
       "id": "VALIDATION-NEXT-09",
@@ -60,8 +60,8 @@
     {
       "id": "VALIDATION-NEXT-10",
       "name": "Implicit DAE",
-      "status": "PARTIAL_DIAGNOSTIC",
-      "note": "Independent RLC/RC reference and nonlinear compliance math; no new production DAE backend."
+      "status": "PARTIAL_IMPLEMENTATION",
+      "note": "Experimental generic index-1 residual API, consistent initialization, dense Newton, BE/BDF2, failure rollback; no Network integration, LTE adaptivity or root/contact handling."
     },
     {
       "id": "VALIDATION-NEXT-11",
