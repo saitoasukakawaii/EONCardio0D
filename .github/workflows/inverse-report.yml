@@ -1,0 +1,20 @@
+name: EONOpt inverse report import
+on:
+  pull_request:
+    paths:
+      - 'gui/static/inverse-report.*'
+      - 'gui/static/index.html'
+      - 'gui/test_inverse_report.mjs'
+      - '.github/workflows/inverse-report.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inverse-report:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node gui/test_inverse_report.mjs
