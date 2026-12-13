@@ -30,7 +30,9 @@ modules:
   - {type: R, name: pulmonary_return, from: PV, to: LA, R: 0.01}
   # Three parallel intramyocardial paths in a 100 g example. No refit of the
   # systemic load, no epicardial tree and no claim of subject-specific flow.
+  # C/V near 0.0046 per mmHg keeps both reference compartments distensible
+  # over the imposed pressure range. These are illustrative parameters.
   # depth is measured from epicardium to endocardium.
-  - {type: CoronaryLayer, name: Epi, from: SA, to: SV, heart: Heart, wall: LV, depth: 0.16666666666666666, alpha: 8.2, C1: 0.02, C2: 0.05, V1: 0.834, V2: 2.667, R1: 26.4, Rm: 22, R2: 11, Ptm1: 48, Ptm2: 12}
-  - {type: CoronaryLayer, name: Mid, from: SA, to: SV, heart: Heart, wall: LV, depth: 0.5, alpha: 8.2, C1: 0.02, C2: 0.05, V1: 0.834, V2: 2.667, R1: 26.4, Rm: 22, R2: 11, Ptm1: 48, Ptm2: 12}
-  - {type: CoronaryLayer, name: Endo, from: SA, to: SV, heart: Heart, wall: LV, depth: 0.8333333333333334, alpha: 8.2, C1: 0.02, C2: 0.05, V1: 0.834, V2: 2.667, R1: 26.4, Rm: 22, R2: 11, Ptm1: 48, Ptm2: 12}
+  - {type: CoronaryLayer, name: Epi, from: SA, to: SV, heart: Heart, wall: LV, depth: 0.16666666666666666, alpha: 8.2, C1: 0.004, C2: 0.012, V1: 0.834, V2: 2.667, R1: 26.4, Rm: 22, R2: 11, Ptm1: 48, Ptm2: 12}
+  - {type: CoronaryLayer, name: Mid, from: SA, to: SV, heart: Heart, wall: LV, depth: 0.5, alpha: 8.2, C1: 0.004, C2: 0.012, V1: 0.834, V2: 2.667, R1: 26.4, Rm: 22, R2: 11, Ptm1: 48, Ptm2: 12}
+  - {type: CoronaryLayer, name: Endo, from: SA, to: SV, heart: Heart, wall: LV, depth: 0.8333333333333334, alpha: 8.2, C1: 0.004, C2: 0.012, V1: 0.834, V2: 2.667, R1: 26.4, Rm: 22, R2: 11, Ptm1: 48, Ptm2: 12}

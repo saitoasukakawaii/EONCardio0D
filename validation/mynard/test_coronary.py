@@ -98,7 +98,7 @@ def check_layers(data, summary):
                 raise AssertionError("Nonpositive volume in "+name)
             pim = ppc*(1-depth) + pl*depth + sip
             pa, pv = r["P_"+name+".a"], r["P_"+name+".v"]
-            for p, tm in [(pa, 48+(va-.834)/.02), (pv, 12+(vv-2.667)/.05)]:
+            for p, tm in [(pa, 48+(va-.834)/.004), (pv, 12+(vv-2.667)/.012)]:
                 max_p = max(max_p, check(p-pim, tm, 1e-8, name+" T17"))
             wa, wv = (.834/va)**2, (2.667/vv)**2
             flux = [(r["P_SA"]-pa)/(26.4*wa), (pa-pv)/(22*(.75*wa+.25*wv)),
@@ -127,7 +127,8 @@ def check_layers(data, summary):
             check(change, 0, 1e-3, key+" net change over final beat")
         if min(qi, qm, qo) <= 0:
             raise AssertionError("Expected positive net perfusion in "+layer)
-        print(layer, "mL/beat in, mid, out", qi, qm, qo)
+        minima = [min(row["V_"+layer+port] for row in data) for port in (".a", ".v")]
+        print(layer, "mL/beat in, mid, out", qi, qm, qo, "min volumes", *minima)
     print("cycles", summary["cycles"], "max errors (mmHg, mL/s, mL)", max_p, max_q, max_dv,
           "global drift (mL)", summary["volume_max_drift_ml"])
 

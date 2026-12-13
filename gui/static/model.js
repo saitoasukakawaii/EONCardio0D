@@ -21,7 +21,7 @@ const defaults = new Map(Object.entries({
   MynardHeart:{Kpc:0.5, Vpc0:641, Phi:40, Vextra:222},
   MynardValve:{Amax:4.9, Amin:0, length:1, Kvo:0.02, Kvc:0.02, rho:1.06},
   Bed:{R0:1, Ptm0:50, Pzf:0},
-  CoronaryLayer:{depth:.5,alpha:8.2,C1:.02,C2:.05,V1:.834,V2:2.667,
+  CoronaryLayer:{depth:.5,alpha:8.2,C1:.004,C2:.012,V1:.834,V2:2.667,
     R1:26.4,Rm:22,R2:11,Ptm1:48,Ptm2:12},
   Valve:{R:0.006}, Orifice:{CQ:350},
   Leaflet:{CQ:350, Kp:5500, Kf:50, Kb:0, Kv:0, max_deg:75, ref_deg:75},

@@ -45,6 +45,12 @@ python3 validation/mynard/test_beds.py --exe build/eon-cardio0d
 - `C1`、`C2` 以 mL/mmHg 为单位。`Ptm1`、`Ptm2` 是起始跨壁压，单位 mmHg，可为负。`V1`、`V2` 是起始参考容积，单位 mL，须为正。通用 `C` 元件的 `V0` 表示零压容积，两处的基准不同。
 - `R1`、`Rm`、`R2` 是参考状态下的入口、中间和出口阻力，单位 mmHg·s/mL。原文每 100 g 心肌的两个参考容积分别为 2.5 和 8.0 mL。示例将约 100 g 心肌均分到三层并取近似值，每层 0.834 和 2.667 mL，取参考阻力比 1.2∶1∶0.5。
 
+#### 顺应性选择与未收敛案例
+
+表 5 列出了全身和肺循环的合计值，未分列每层的 C1、C2。三层示例使用 0.004、0.012 mL/mmHg，两侧参考容积对应的相对顺应性约为 0.0048 和 0.0045 /mmHg。这样，跨壁压改变 50 mmHg 时容积改变约 23%。这是本例的参数选择，未用体内灌注数据拟合。
+
+首版取 0.020、0.050 mL/mmHg。[第 100 拍诊断](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49076568283/job/150961843228)显示内膜下动脉腔最低容积为 0.00785 mL，按 T18 入口阻力约为参考值的 11300 倍。第 100 拍的最大归一化误差为 9.73×10⁻⁴，来自内膜下静脉腔。可用[当时的输入](https://github.com/saitoasukakawaii/EONCardio0D/blob/3431baab210e66268c65cecadbc2d45569b2da53/validation/mynard/coronary.yaml)复查。新示例保留了相同的阻力、参考容积、时间步、最大拍数和收敛标准。静态解析试验仍用原来的顺应性。
+
 ### 心肌内压
 
 心肌内压 $p_{im}=p_{CEP}+p_{SIP}$。`depth` 为无量纲深度 $d$，取值范围 0 到 1。`alpha` 为收缩项系数，单位 mL。原文和示例均取 8.2 mL。$p_{SIP}=\alpha p_V/(V_V-V_{p=0,V})$，计算时须确保有效心室容积为正。
