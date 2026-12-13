@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "scope": "One-factor inventory calibration and transfer; not source-exact reproduction",
+  "source": "Liang 2014 Table 2, Appendix; https://doi.org/10.1152/ajpheart.00245.2014",
+  "baseline_job": 151019488970,
+  "baseline_run": 49094881388,
+  "baseline_commit": "71bee2a8ee05c44f6b538cde661096a301584530",
+  "baseline_inputs_sha256": {
+    "liang_biv": "1bdfa15eed7c2158d03c46de6d9dfd40437aa76beaac5114d449275d00b2733e",
+    "liang_fontan": "622d3b5bc960e2b1059e2c792154b5a854446acce103aafc8256ba717f5745b6"
+  },
+  "body_surface_area_m2": 1.92,
+  "inventory_baseline_ml": 1650,
+  "calibration_case": "liang_biv",
+  "calibration_metric": "CI_L_min_m2",
+  "calibration_target": 3.3,
+  "calibration_resolution": 0.001,
+  "range_ml": [
+    1750,
+    2200
+  ],
+  "max_bisections": 12,
+  "venous_distribution": [
+    "VEN_U",
+    "VEN_L"
+  ],
+  "alternative_distribution": [
+    "VEN_L"
+  ],
+  "metric_tolerance_relative": 0.05,
+  "transfer_note": "Apply the fitted biventricular inventory to existing baseline Fontan topology without refitting; test same-inventory hypothesis, not a proven source initialization rule."
+}

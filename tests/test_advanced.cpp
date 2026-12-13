@@ -2,13 +2,14 @@
 #include <eoncardio0d/experimental/feedback.hpp>
 #include <cmath>
 #include <iostream>
+#include <iomanip>
 #include <stdexcept>
 
 using namespace eon::cardio::experimental;
 void check(bool v) {if(!v) throw std::runtime_error("advanced test failed");}
 void near(double v,double ref,double tol) {
     if(!std::isfinite(v)||std::abs(v-ref)>tol) {
-        std::cerr<<"value="<<v<<" reference="<<ref<<" tolerance="<<tol<<'\n';
+        std::cerr<<std::setprecision(17)<<"value="<<v<<" reference="<<ref<<" tolerance="<<tol<<'\n';
         throw std::runtime_error("analytic comparison failed");
     }
 }
@@ -30,9 +31,11 @@ void rc() {
     // Excessive step ratio deliberately restarts at order one.
     check(implicit_step(model,1.02,prev,&old).order==1);
     // Finite-difference and analytic combined Jacobians agree.
-    auto exact=implicit_step(model,.01,init);
+    NewtonOptions comparison;
+    comparison.scaled_residual_tolerance=1e-13;
+    auto exact=implicit_step(model,.01,init,nullptr,comparison);
     model.jacobian={};
-    auto fd=implicit_step(model,.01,init);
+    auto fd=implicit_step(model,.01,init,nullptr,comparison);
     near(fd.x[0],exact.x[0],1e-11);
     near(fd.x[1],exact.x[1],1e-11);
 }

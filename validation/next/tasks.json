@@ -13,7 +13,7 @@
       "id": "VALIDATION-NEXT-02",
       "name": "KS AV-junction mechanics",
       "status": "PARTIAL_DIAGNOSTIC",
-      "note": "Frozen local stability and pressure-work sign review; no new full-loop KS validation or sign change."
+      "note": "Frozen local stability and pressure-work sign review; no new full-loop KS validation or sign change. Added isolated one-sign perturbation, fixed historical inputs/thresholds, actual results in advanced CI."
     },
     {
       "id": "VALIDATION-NEXT-03",
@@ -43,7 +43,7 @@
       "id": "VALIDATION-NEXT-07",
       "name": "Liang/Kung/Doyle Fontan",
       "status": "PARTIAL_DIAGNOSTIC",
-      "note": "Liang 2014 Table 2 targets fixed before native screen. Existing inputs unchanged, no exact author inventory. Kung author source located; Doyle source abstract located."
+      "note": "Liang 2014 Table 2 targets fixed before native screen. Existing inputs unchanged, no exact author inventory. Kung author source located; Doyle source abstract located. Added prospective one-factor normal inventory calibration and frozen Fontan transfer; no original inputs changed; result classified as calibration."
     },
     {
       "id": "VALIDATION-NEXT-08",

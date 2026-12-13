@@ -27,3 +27,33 @@ jobs:
         run: cmake --build build-advanced --config Release --parallel 2
       - name: Targeted analytic component tests
         run: ctest --test-dir build-advanced -C Release --output-on-failure
+
+  literature-diagnostics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+          python -m pip install PyYAML
+      - name: Build unchanged native network
+        run: |
+          cmake -S . -B build-native -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-native --target eon-cardio0d --parallel 2
+      - name: One-factor inventory calibration and frozen Fontan transfer
+        run: python validation/next/advanced/liang_inventory.py --exe build-native/eon-cardio0d --out results/advanced/inventory
+      - name: Independent pressure-work sign perturbation build and diagnostic
+        run: python validation/next/advanced/ks_conjugate.py --out results/advanced/ks
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: validation-next-literature-diagnostics
+          path: results/advanced
+          if-no-files-found: error
