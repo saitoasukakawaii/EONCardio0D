@@ -127,6 +127,33 @@ class EditorTest(unittest.TestCase):
         p.wait_for_selector('#node-8')
         self.assertEqual(self.counts(),(8,5))
 
+    def test_four_chambers_with_two_rc_returns(self):
+        # Author a runnable model using exactly three palette operations.
+        p = self.page
+        p.click('#new')
+        p.click('[data-type="Heart"]')
+        for values in [('AO','1','1.2','100'),('PA','0.12','4','60')]:
+            p.click('[data-type="RC"]')
+            for key,value in zip(['from','R','C','Vinit'],values):
+                selector = f'#fields [name="{key}"]'
+                p.fill(selector,value)
+                p.press(selector,'Enter')
+            self.assertEqual(p.input_value('#fields [name="from"]'),values[0])
+        for source,target in [(4,9),(9,5),(8,10),(10,1)]:
+            p.drag_and_drop(f"#node-{source} .output",f"#node-{target} .input")
+        p.click('#layout')
+        self.assertEqual(self.counts(),(10,10))
+        cfg = parse_model(self.download('#save'))
+        self.assertEqual([cfg['modules'][i]['to'] for i in (3,8,7,9)],['AO','RA','PA','LA'])
+        p.click('#run')
+        p.wait_for_selector('.res-ok')
+        self.assertEqual(p.locator('.res-trace').count(),2)
+        self.assertIn('心输出量',p.inner_text('.res-metrics'))
+        p.click('#expand')
+        self.assertTrue(p.is_visible('#results.full'))
+        p.keyboard.press('Escape')
+        self.assertTrue(p.is_hidden('#plot'))
+
     def test_examples(self):
         p = self.page
         for name,path in EXAMPLES.items():
