@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "doi": "10.1152/ajpheart.00245.2014",
+  "source": "Table 2, simulation columns (normal and baseline Fontan), not clinical cohort",
+  "body_surface_area_m2": 1.92,
+  "heart_rate_bpm": 75,
+  "screen_relative_tolerance": 0.05,
+  "screen_note": "Predeclared diagnostic engineering screen, not paper authors' acceptance or measurement uncertainty. Do not tune input. Max/min LV volume are explicit ED/ES proxies; cava and aortic pressure are reported but not scored due to location mapping.",
+  "cases": {
+    "liang_biv": {
+      "CI_L_min_m2": 3.3,
+      "SV_ml_m2": 44.2,
+      "LV_Vmax_ml_m2": 65.6,
+      "LV_Vmin_ml_m2": 21.4,
+      "LA_Pmean_mmHg": 7.2,
+      "PA_Pmean_mmHg": 15.3,
+      "LV_Pmax_mmHg": 118.3,
+      "LA_Vmax_ml_m2": 22
+    },
+    "liang_fontan": {
+      "CI_L_min_m2": 1.8,
+      "SV_ml_m2": 24.1,
+      "LV_Vmax_ml_m2": 36.2,
+      "LV_Vmin_ml_m2": 11,
+      "LA_Pmean_mmHg": 3.6,
+      "PA_Pmean_mmHg": 7.9,
+      "LV_Pmax_mmHg": 70.3,
+      "LA_Vmax_ml_m2": 11.4
+    }
+  },
+  "unscored_reference": {
+    "liang_biv": {
+      "VC_mean_mmHg": 4.7,
+      "SA_mean_mmHg": 93.9
+    },
+    "liang_fontan": {
+      "VC_mean_mmHg": 8.4,
+      "SA_mean_mmHg": 57
+    }
+  }
+}

@@ -20,6 +20,10 @@ jobs:
         os: [ubuntu-24.04, windows-2022]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    env:
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
     steps:
       - uses: actions/checkout@v6
         with:
@@ -48,6 +52,9 @@ jobs:
         run: python -m unittest discover -s validation/next -p 'test_identification.py' -v
       - name: Recompute diagnostics from archived samples
         run: python validation/next/diagnose_archives.py results/next-smoke/archive_diagnostics.json
+      - name: Screen existing Liang 2014 topology against prespecified Table 2 scalars
+        if: runner.os == 'Linux'
+        run: python validation/next/liang2014_screen.py --build build-next --out results/next-smoke/liang2014
       - name: Archive fresh targeted test outputs
         if: always()
         uses: actions/upload-artifact@v4
