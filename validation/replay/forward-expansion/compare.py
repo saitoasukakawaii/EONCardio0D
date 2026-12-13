@@ -1,4 +1,4 @@
-"""Compare EON samples to original pinned Bjordalsbakke Python models and literal Eq. 15."""
+"""Compare EON samples to original pinned Bjordalsbakke Python models and literal Eqs. 11 and 15."""
 import csv
 import hashlib
 from importlib.util import module_from_spec, spec_from_file_location
@@ -19,34 +19,39 @@ def load(path, digest):
 
 
 def reference(name):
-    module = models["closed" if name == "closed" else "open"]
+    closed = name in ("closed", "closed_control", "eq11")
+    module = models["closed" if closed else "open"]
     model = module.VaryingElastance()
-    if name in ("control", "eq15"):
+    if name in ("control", "eq15", "closed_control", "eq11"):
         model.set_pars(E_min=.055, R_mv=.02)
-    if name != "eq15":
+    if name not in ("eq11", "eq15"):
         series, t, sol = module.solve_to_steady_state(model)
     else:
-        # Keep the Qsys expression in Eq. 15 exactly as printed in 2023.
+        # Keep the Qsys expression in Eqs. 11/15 exactly as printed in 2023.
         # Here C_ao and R_sys are the original, physical parameters.
         def rhs(t, u):
-            v, psa = u
+            v, psa = u[:2]
+            psv = u[2] if closed else 6.
             e = model.elastance(t % model.T)
-            plv = (.055 + (1.5-.055)*e)*v - 4.
-            qmv = max(6.-plv, 0.)/.02
-            qav = max(plv-psa, 0.)/.033
-            qsys = (max(plv, psa)-6.)/1.11
-            return [qmv-qav, (qav-qsys)/1.13]
+            plv = (.055 + (model.E_max-.055)*e)*v - 4.
+            qmv = max(psv-plv, 0.)/.02
+            qav = max(plv-psa, 0.)/model.Z_ao
+            qsys = (max(plv, psa)-psv)/model.R_sys
+            dy = [qmv-qav, (qav-qsys)/model.C_ao]
+            if closed:
+                dy.append((qsys-qmv)/model.C_sv)
+            return dy
 
         t = model.T*np.linspace(4, 5, 100)
-        sol = solve_ivp(rhs, [0., 5*model.T], [100, 100], dense_output=True,
+        sol = solve_ivp(rhs, [0., 5*model.T], model.calc_consistent_initial_values(), dense_output=True,
                         method="DOP853", atol=1e-11, rtol=1e-10)
         _, series = model.calc_all(t, sol.sol(t))
-        series["Q_aosv"] = (series["P_ao"]-6.)/1.11
+        series["Q_aosv"] = (series["P_ao"]-series.get("P_sv", 6.))/model.R_sys
     if not sol.success:
         raise ValueError(sol.message)
     return np.column_stack([t, series["P_lv"], sol.sol(t)[1],
         series.get("P_sv", 6.*np.ones_like(t)), series["P_ao"], series["V_lv"],
-        series["Q_lvao"], series["Q_svlv" if name == "closed" else "Q_lv_in"],
+        series["Q_lvao"], series["Q_svlv" if closed else "Q_lv_in"],
         series["Q_aosv"]])
 
 
@@ -67,7 +72,7 @@ with (out/"reference.csv").open("w", newline="") as f, (out/"metrics.csv").open(
     writer, metrics = csv.writer(f), csv.writer(g)
     writer.writerow(["case"] + names)
     metrics.writerow(["case", "source", "SBP", "DBP", "mean_sample_pressure", "SV", "CO", "peak_Qav"])
-    for case in ("closed", "open", "control", "eq15"):
+    for case in ("closed", "open", "control", "eq15", "closed_control", "eq11"):
         target = reference(case)
         for row in target:
             writer.writerow([case, *row])

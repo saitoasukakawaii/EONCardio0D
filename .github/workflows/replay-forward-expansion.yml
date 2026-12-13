@@ -35,8 +35,9 @@ jobs:
         run: |
           make -j4 build/libeoncardio0d.a
           g++ -std=c++17 -Wall -Wextra -O3 -Iinclude "$SRC/forward.cpp" build/libeoncardio0d.a -ljsoncpp -lyaml-cpp -o build/forward
-          build/forward "$SRC" > out/eon.csv
-      - name: Validate versus authors and independent Eq. 15
+          build/forward "$SRC" > out/eon.csv 2> out/volume.txt || { cat out/volume.txt; exit 1; }
+          cat out/volume.txt
+      - name: Validate versus authors and independent Eqs. 11 and 15
         run: |
           set -o pipefail
           python3 "$SRC/compare.py" out ref | tee out/summary.txt
