@@ -28,7 +28,20 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
       - run: cmake -S experimental/zero-area -B build-area -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build-area --config Release --parallel 2
-      - run: ctest --test-dir build-area -C Release --output-on-failure -V
+      - run: ctest --test-dir build-area -C Release -R '^zero_area
+      - name: Original Fig4/5 pressure replay
+        if: runner.os == 'Linux'
+        run: python experimental/zero-area/verify.py --exe build-area/area-replay --out results/zero-area
+      - name: Original Fig4/5 pressure replay Windows
+        if: runner.os == 'Windows'
+        run: python experimental/zero-area/verify.py --exe build-area/Release/area-replay.exe --out results/zero-area
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zero-area-${{ runner.os }}
+          path: results/zero-area
+          if-no-files-found: warn
+ --output-on-failure -V
       - name: Original Fig4/5 pressure replay
         if: runner.os == 'Linux'
         run: python experimental/zero-area/verify.py --exe build-area/area-replay --out results/zero-area
