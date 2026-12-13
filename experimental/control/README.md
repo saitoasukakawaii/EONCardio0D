@@ -1,0 +1,9 @@
+# NEXT-08/09/11/12 — opt-in controller and pump integration
+
+Research engineering benchmark only. Uses previously transcribed CVSim-6 baseline storage and resistance values, normalized-phase ventricular elastance, and new synthetic control gains. It does NOT reproduce the full Ursino or Heldt reflex equations. No clinical settings or device-specific validation. The pump curve is synthetic. Legacy solver and historical evidence are untouched.
+
+Every accepted BE interval holds the previous sampled effector values. A pressure low-pass filter updates after that interval; delayed targets and exact first-order effector integrals update HR, systemic resistance, ventricular contractility and venous unstressed volume for the next interval. The phase clock integrates HR, never recomputes phase using current HR. Total volume changes only by a recorded 40 mL withdrawal. The pump is a bidirectional inertial branch between LV and SA; its synthetic head depends on rotational speed squared with linear/quadratic losses. The venous V0 change does not inject blood.
+
+Run control-replay fixed|feedback|pump|combined OUTPUT.csv. Each case uses the same 12 second protocol and 2 ms sample period; the pump speed changes at 6 s. verify.py independently reduces the DAE to six storage states plus pump flow and solves the BE equations with SciPy, checking every sampled channel and mass ledger. The separate synthetic pump bench identifies three coefficients from six training points and tests on four withheld points. This is a numerical identifiability check, not a clinical or published-data fit.
+
+Windows artifact contains a static-runtime executable, an offline HTML waveform viewer, sample CSV, JSON receipt, and this README. Open viewer.html locally and select a CSV. The viewer is separate from the original graphical interface; the full production GUI integration is not claimed.

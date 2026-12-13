@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>EON 0D experimental results</title>
+<style>body{font:16px system-ui;max-width:1000px;margin:36px auto;padding:0 20px;color:#123}canvas{width:100%;height:360px;border:1px solid #ccd}label{display:block;margin:16px 0}p{line-height:1.6}select{font:inherit}</style>
+<h1>EON 0D — experimental waveform viewer</h1>
+<p>Load a control-replay CSV from this package. All processing is local; this is a research result viewer, not the legacy solver GUI or a clinical application.</p>
+<label>CSV file <input id="file" type="file" accept=".csv"></label>
+<label>Quantity <select id="quantity"></select></label><p id="stats" role="status"></p>
+<canvas id="plot" width="1000" height="360"></canvas>
+<script>
+let rows=[],headers=[];const f=document.getElementById('file'),q=document.getElementById('quantity'),stats=document.getElementById('stats'),c=document.getElementById('plot'),g=c.getContext('2d');
+function draw(){if(!rows.length)return;const i=Number(q.value),xs=rows.map(r=>r[0]),ys=rows.map(r=>r[i]),lo=Math.min(...ys),hi=Math.max(...ys),span=Math.max(hi-lo,1e-12);g.clearRect(0,0,c.width,c.height);g.strokeStyle='#b6c2cd';g.beginPath();g.moveTo(65,20);g.lineTo(65,320);g.lineTo(970,320);g.stroke();g.strokeStyle='#007e86';g.lineWidth=1.4;g.beginPath();rows.forEach((r,k)=>{const x=65+905*(r[0]-xs[0])/Math.max(xs[xs.length-1]-xs[0],1e-12),y=310-280*(r[i]-lo)/span;if(k)g.lineTo(x,y);else g.moveTo(x,y)});g.stroke();g.fillStyle='#234';g.font='14px system-ui';g.fillText(hi.toPrecision(5),5,28);g.fillText(lo.toPrecision(5),5,310);g.fillText(xs[0].toFixed(2)+' s',65,345);g.fillText(xs[xs.length-1].toFixed(2)+' s',900,345);stats.textContent=headers[i]+': '+lo.toPrecision(7)+' to '+hi.toPrecision(7)+'; '+rows.length+' samples'}
+f.onchange=async()=>{try{if(f.files[0].size>30e6)throw Error('CSV too large');const lines=(await f.files[0].text()).trim().split(/\r?\n/);headers=lines.shift().split(',');if(headers[0]!=='t_s')throw Error('Expected control-replay CSV');rows=lines.filter(Boolean).map(l=>l.split(',').map(Number));if(!rows.length||rows.length>20000||rows.some(r=>r.length!==headers.length||r.some(x=>!Number.isFinite(x))))throw Error('Invalid CSV');q.replaceChildren(...headers.slice(1).map((s,k)=>new Option(s,String(k+1))));q.value=String(headers.indexOf('P_SA'));draw()}catch(e){rows=[];stats.textContent=String(e)}};q.onchange=draw;
+</script></html>
