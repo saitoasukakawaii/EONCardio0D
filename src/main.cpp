@@ -1,4 +1,5 @@
 #include <eoncardio0d/cardio.hpp>
+#include <eoncardio0d/diagnostics.hpp>
 #include <json/json.h>
 
 #include <algorithm>
@@ -18,7 +19,7 @@ using namespace eon::cardio;
 
 constexpr auto usage =
     "Usage: eon-cardio0d CASE.yaml|CASE.yml|CASE.json [--out DIR] [--steps N] [--cycles N]\n"
-    "                            [--replace-rcr BED RESERVOIR]\n"
+    "                            [--replace-rcr BED RESERVOIR] [--diagnostics]\n"
     "Writes <case>.csv and <case>.json to DIR (default results).\n"
     "Exit codes: 0 periodic, 1 error, 2 cycle limit reached.\n";
 
@@ -91,7 +92,7 @@ void write_waveform(const fs::path& path, const std::vector<std::string>& names,
     if (!out) throw std::runtime_error("Write failed for " + path.u8string());
 }
 
-std::string summary(const Config& cfg, const Result& r) {
+std::string summary(const Config& cfg, const Result& r, bool with_diagnostics) {
     Json::Value data(Json::objectValue);
     data["integrator"] = cfg.rk4 ? "rk4" : "backward_euler";
     data["nodes"] = static_cast<Json::UInt64>(cfg.nodes.size());
@@ -140,6 +141,42 @@ std::string summary(const Config& cfg, const Result& r) {
         for (const auto& y : r.beat) sum += y.p[i];
         data["P_" + name + "_mean_mmHg"] = sum / n;
     }
+    if (with_diagnostics) {
+        Json::Value report(Json::objectValue), valves(Json::arrayValue), branches(Json::arrayValue);
+        report["event_time_basis"]="last beat accepted samples; first interval not observable";
+        report["opening_relative_tolerance"]=1e-6;
+        report["transport_basis"]=cfg.rk4?"RK4 stage means":"backward Euler endpoint";
+        for (std::size_t j=0;j<cfg.branches.size();++j) {
+            const auto z=diagnostic::transport(r,j);
+            Json::Value item;
+            item["branch"]=cfg.branches[j].name;
+            item["forward_ml"]=z.forward_ml;
+            item["reverse_ml"]=z.reverse_ml;
+            item["net_ml"]=z.net_ml;
+            branches.append(item);
+        }
+        for (const auto& v:diagnostic::valves(cfg,r)) {
+            Json::Value item, events(Json::arrayValue);
+            item["valve"]=v.name;
+            item["opening_coordinate"]=v.opening_coordinate;
+            if (v.maximum_opening) item["maximum_opening"]=*v.maximum_opening;
+            if (v.maximum_opening_time_s) item["maximum_opening_time_s"]=*v.maximum_opening_time_s;
+            if (v.reverse_duration_sampled_s) item["reverse_duration_sampled_s"]=*v.reverse_duration_sampled_s;
+            for (const auto& e:v.events) {
+                Json::Value entry;
+                entry["kind"]=e.kind;
+                entry["time_s"]=e.time_s;
+                entry["left_s"]=e.left_s;
+                entry["right_s"]=e.right_s;
+                events.append(entry);
+            }
+            item["events"]=events;
+            valves.append(item);
+        }
+        report["valves"]=valves;
+        report["branch_transport"]=branches;
+        data["diagnostics"]=report;
+    }
     Json::StreamWriterBuilder writer;
     writer["indentation"] = "  ";
     return Json::writeString(writer, data) + "\n";
@@ -163,6 +200,7 @@ int run(int argc, fs::path::value_type** argv) {
     const fs::path input = argv[1];
     Config cfg = load_config(input);
     fs::path dir = "results";
+    bool with_diagnostics = false;
     for (int i = 2; i < argc; ++i) {
         const auto arg = argument(argv[i]);
         auto next = [&]() {
@@ -172,6 +210,7 @@ int run(int argc, fs::path::value_type** argv) {
         if (arg == "--out") dir = next();
         else if (arg == "--steps") cfg.steps_per_cycle = count(argument(next()), arg);
         else if (arg == "--cycles") cfg.max_cycles = count(argument(next()), arg);
+        else if (arg == "--diagnostics") with_diagnostics = true;
         else if (arg == "--replace-rcr") {
             const auto bed = argument(next());
             replace_rcr_with_r(cfg, bed, argument(next()));
@@ -189,7 +228,7 @@ int run(int argc, fs::path::value_type** argv) {
         throw std::invalid_argument("CSV and JSON outputs refer to the same file");
 
     const Result result = simulate(cfg);
-    const auto text = summary(cfg, result);
+    const auto text = summary(cfg, result, with_diagnostics);
     fs::create_directories(dir);
     write_waveform(csv, names, result);
     std::ofstream out(json);

@@ -52,7 +52,11 @@ $(TEST): $(BUILD)/test_cardio.o $(LIB)
 $(BUILD)/compose_cardio: examples/compose.cpp $(LIB)
 	$(CXX) $(CPPFLAGS) -Iinclude $(CXXFLAGS) -std=c++17 $(LDFLAGS) $^ $(JSON_LIBS) $(YAML_LIBS) $(LDLIBS) -o $@
 
-test: $(TEST) $(BIN) $(BUILD)/compose_cardio
+$(BUILD)/test_diagnostics: tests/test_diagnostics.cpp include/eoncardio0d/diagnostics.hpp include/eoncardio0d/cardio.hpp | $(BUILD)
+	$(CXX) $(CPPFLAGS) -Iinclude $(CXXFLAGS) -std=c++17 $(LDFLAGS) $< -o $@
+
+test: $(TEST) $(BIN) $(BUILD)/compose_cardio $(BUILD)/test_diagnostics
+	$(BUILD)/test_diagnostics
 	$(TEST) examples
 	$(BUILD)/compose_cardio
 

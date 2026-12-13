@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "baseline": "3329fa094dbba0f915df2b59367bf9c9a48dc289",
+  "execution": "single GPT-6.2 session; no independently dispatched agents; no numerical claim based on archived evidence",
+  "tasks": [
+    {
+      "id": "VALIDATION-NEXT-01",
+      "name": "Evidence inventory",
+      "status": "PARTIAL_IMPLEMENTATION",
+      "note": "Historical inventory and hash checker; incomplete exact per-case thresholds/external dependency hashes."
+    },
+    {
+      "id": "VALIDATION-NEXT-02",
+      "name": "KS AV-junction mechanics",
+      "status": "PARTIAL_DIAGNOSTIC",
+      "note": "Original p619 Eqs 10–12 signs match legacy. Isolated force reversal: original 1/6, fitted 3/6 peak limits; fitted displacement -49.66 mm. Both fixed 11-beat windows nonperiodic. No sign correction accepted."
+    },
+    {
+      "id": "VALIDATION-NEXT-03",
+      "name": "KS leaflet events",
+      "status": "PARTIAL_IMPLEMENTATION",
+      "note": "Native sample event/transport diagnostics, two native smoke methods; archive event timing; no collision root integration."
+    },
+    {
+      "id": "VALIDATION-NEXT-04",
+      "name": "Mynard momentum and volume",
+      "status": "PARTIAL_DIAGNOSTIC",
+      "note": "Compare Ldot Q term from original archived area and flow; does not establish moving-control-volume physics or closed-loop validation."
+    },
+    {
+      "id": "VALIDATION-NEXT-05",
+      "name": "Varanis nonlinear compliance",
+      "status": "PARTIAL_DIAGNOSTIC",
+      "note": "Fixed-time error decomposition and independent exponential storage law; original reference pressure/volume unresolved."
+    },
+    {
+      "id": "VALIDATION-NEXT-06",
+      "name": "Sharma sinus and frozen pathology",
+      "status": "PARTIAL_DIAGNOSTIC",
+      "note": "Independent passive network modes; frozen pathology protocol not yet executed."
+    },
+    {
+      "id": "VALIDATION-NEXT-07",
+      "name": "Liang/Kung/Doyle Fontan",
+      "status": "PARTIAL_DIAGNOSTIC",
+      "note": "Liang CI-only calibration inventory 1948.6328125 mL: 7/8 vs original 0/8; alternative venous allocation same result; frozen Fontan transfer 0/8, original 1650 mL Fontan 7/8. No paper-level acceptance. Kung dataset CC BY 4.0 identified, not executed."
+    },
+    {
+      "id": "VALIDATION-NEXT-08",
+      "name": "Ursino/Heldt feedback",
+      "status": "PARTIAL_IMPLEMENTATION",
+      "note": "Standalone exact ZOH delayed effector and continuous phase clock tested Linux/Windows; no full Ursino/Heldt network coupling."
+    },
+    {
+      "id": "VALIDATION-NEXT-09",
+      "name": "Mechanical assistance",
+      "status": "PARTIAL_IMPLEMENTATION",
+      "note": "Existing transient pressure/supply API plus experimental residual network pressure-gain pump, inertance and signed supply with differential volume ledger; synthetic tests added, no published VAD verification."
+    },
+    {
+      "id": "VALIDATION-NEXT-10",
+      "name": "Implicit DAE",
+      "status": "PARTIAL_IMPLEMENTATION",
+      "note": "Experimental index-1 residual solver and assembled 0D network with pressure, storage, junction, R/L/K, static diode and pump head. BE/BDF2 and rollback tests; no legacy integration, LTE adaptivity or collision roots."
+    },
+    {
+      "id": "VALIDATION-NEXT-11",
+      "name": "Identification and uncertainty",
+      "status": "PARTIAL_IMPLEMENTATION",
+      "note": "Bounded multistart least-squares, scaled sensitivity SVD, disjoint holdout, synthetic RC identification; not a literature inverse reproduction."
+    },
+    {
+      "id": "VALIDATION-NEXT-12",
+      "name": "GUI, CI and release",
+      "status": "PARTIAL_IMPLEMENTATION",
+      "note": "Targeted cross-platform jobs, full portable build and separate unchanged strict historical acceptance; GUI integration pending. See CI for actual conclusions."
+    }
+  ]
+}
