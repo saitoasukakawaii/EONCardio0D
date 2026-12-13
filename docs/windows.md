@@ -69,3 +69,15 @@ MSVC 19.44 在默认与严格浮点模式下，对 KS 简化例第 11 拍均得�
 对原始 `examples/ks_simple.json` 每次只改一个数值，分别用 `math.nextafter(value, math.inf)` 和 `math.nextafter(value, -math.inf)` 移动到相邻的双精度数。测试字段为 LV.Ea、LV.Vinit、RA.Vinit、LA.Vinit、RV.Ea、AV.CQ、TV.CQ、AO.C、AO.R、SA.C、PA.R、PAT.R、SV.C 和 PV.R。Linux 28 个扰动输出的净流出量范围为 56.452897 至 56.453215 mL，其中 9 个超出原 ±0.0001 mL 回归窗口。仅将 RV.Ea 增大一个浮点刻度，净流出量就变化了约 0.000319 mL。
 
 因此仅把 `ks_simple.json` 净流出量的跨平台绝对回归容差设为 0.0005 mL。保留原参考值 56.452897 mL，主动脉平均压力仍以 0.0001 mmHg 检查，其他模型的容差、守恒与周期收敛检查保持原样。这个调整没有修改模型方程、输入、[文献验收标准](../validation/val/criteria.yaml) 或 KS 两个示例在第 11 拍尚未收敛的结论。
+
+
+## 瞬态求解工作台
+
+新 Windows 构建将 eon-transient.exe、瞬态桥接模块和完整 CVSim-21 参数模板一起写入 ZIP。点击原编辑器的“瞬态计算”，可将当前网络交给 Hybrid BE/BDF2 后端，或选用 CVSim-21 连续起搏模型。原周期求解独立保留。
+
+```powershell
+.\eon-transient.exe .\examples\transient\rc.yaml --out .\rc-result
+.\eon-transient.exe .\examples\cvsim21-transient.json --out .\tilt-result
+```
+
+输出目录必须不存在。瞬态成功退出码 0 表示指定时段计算完成，而非周期收敛。新便携测试从实际解压目录测试中文路径和隔离 Python 下的两类后端，不重新运行完整文献算例。

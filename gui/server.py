@@ -20,6 +20,16 @@ import webbrowser
 
 import yaml
 
+# The packaged launcher uses isolated Python (-I); it deliberately does
+# not add the script directory to sys.path. Load this one trusted sibling
+# explicitly rather than importing from the launch working directory.
+import importlib.util
+_bridge_spec=importlib.util.spec_from_file_location("eon_transient_bridge",Path(__file__).resolve().with_name("transient_bridge.py"))
+if _bridge_spec is None or _bridge_spec.loader is None:
+    raise RuntimeError("Cannot load bundled transient bridge")
+transient_bridge=importlib.util.module_from_spec(_bridge_spec)
+_bridge_spec.loader.exec_module(transient_bridge)
+
 
 def locate_solver(root, launcher, windows):
     """Search only the application and its build tree, never the launch CWD."""
@@ -259,9 +269,11 @@ class ModelServer(ThreadingHTTPServer):
     # On Windows SO_REUSEADDR permits two active listeners on the same port.
     allow_reuse_address = os.name != "nt"
 
-    def __init__(self, port, executable):
+    def __init__(self, port, executable, transient=None, transient_profile=None):
         super().__init__(("127.0.0.1", port), Handler)
         self.exe = Path(executable).resolve()
+        self.transient = Path(transient or transient_bridge.locate(ROOT, LAUNCHER, self.exe)).resolve()
+        self.transient_profile = Path(transient_profile or transient_bridge.profile_path(ROOT)).resolve()
         self.results = {}
         self.lock = Lock()
         self.slot = BoundedSemaphore(1)
@@ -269,6 +281,23 @@ class ModelServer(ThreadingHTTPServer):
     @property
     def available(self):
         return self.exe.is_file() and os.access(self.exe, os.X_OK)
+
+    @property
+    def transient_available(self):
+        return self.transient.is_file() and os.access(self.transient, os.X_OK)
+
+    def solve_transient(self, case):
+        result, wave, events = transient_bridge.solve(self.transient, case, checked)
+        token = secrets.token_hex(16)
+        paths = {"csv": "/api/results/"+token+"-waveform.csv",
+                 "event_csv": "/api/results/"+token+"-events.csv"}
+        with self.lock:
+            while self.results and (len(self.results)+2>4 or
+                    sum(map(len,self.results.values()))+len(wave)+len(events)>MAX_CSV):
+                del self.results[next(iter(self.results))]
+            self.results[paths["csv"]]=wave
+            self.results[paths["event_csv"]]=events
+        return dict(result, **paths)
 
     def solve(self, cfg):
         if not self.available:
@@ -344,6 +373,20 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local():
             return self.reply({"error": "仅允许本机同源访问"}, 403)
         path = urlsplit(self.path).path
+        if path == "/api/transient":
+            return self.reply(dict(available=self.server.transient_available, profile=self.server.transient_profile.is_file()))
+        if path == "/api/transient/profile":
+            profile=self.server.transient_profile
+            if not profile.is_file():
+                return self.reply({"error":"未找到 CVSim-21 配置"},404)
+            try:
+                case=json.loads(transient_bridge.read_bounded(profile,MAX_REQUEST),object_pairs_hook=unique)
+                # Presets can be larger than the interactive output budget.
+                # Enforce that budget only when the user submits a run.
+                transient_bridge.checked_case(case,checked,enforce_budget=False)
+                return self.reply({"case":case})
+            except (ValueError,RuntimeError,OSError) as e:
+                return self.reply({"error":str(e)[:2000]},500)
         if path == "/api/examples":
             return self.reply(dict(examples=list(EXAMPLES), solver=self.server.available))
         if path.startswith("/api/examples/"):
@@ -379,6 +422,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(dict(config=parse_model(body.get("text"))))
             if self.path == "/api/yaml":
                 return self.reply(dict(text=as_yaml(checked(body.get("config")))))
+            if self.path == "/api/transient/run":
+                if not self.server.slot.acquire(blocking=False):
+                    return self.reply({"error":"求解器正在计算，请稍后重试"},409)
+                try:
+                    if set(body)!={"case"}:raise ValueError("瞬态请求须包含 case")
+                    return self.reply(self.server.solve_transient(body["case"]))
+                finally:
+                    self.server.slot.release()
             if self.path == "/api/run":
                 if not self.server.slot.acquire(blocking=False):
                     return self.reply({"error": "求解器正在计算，请稍后重试"}, 409)
@@ -395,15 +446,15 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"error": str(e)}, 500)
 
 
-def bind_server(port, executable):
+def bind_server(port, executable, transient=None, transient_profile=None):
     """An explicit port is binding. For a second default launch, find a free port."""
     try:
-        return ModelServer(DEFAULT_PORT if port is None else port, executable)
+        return ModelServer(DEFAULT_PORT if port is None else port, executable, transient, transient_profile)
     except OSError as exc:
         busy = exc.errno == errno.EADDRINUSE or getattr(exc, "winerror", None) == 10048
         if port is not None or not busy:
             raise
-        return ModelServer(0, executable)
+        return ModelServer(0, executable, transient, transient_profile)
 
 
 def open_browser(url):
@@ -418,10 +469,12 @@ def open_browser(url):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--eon", type=Path, default=DEFAULT_EON)
+    parser.add_argument("--transient", type=Path, help="Optional eon-transient executable")
+    parser.add_argument("--transient-profile", type=Path, help="Optional local CVSim-21 JSON profile")
     parser.add_argument("--port", type=int, help="Listen port (default 8765 if free, 0 for any free port)")
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
-    with bind_server(args.port, args.eon) as server:
+    with bind_server(args.port, args.eon, args.transient, args.transient_profile) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"EONCardio0D  {url}  (Ctrl+C to stop)", flush=True)
         if not server.available:
