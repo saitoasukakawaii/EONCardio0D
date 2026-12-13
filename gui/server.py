@@ -41,6 +41,13 @@ ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])).resol
 LAUNCHER = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
 STATIC = ROOT / "gui/static"
 EXAMPLES = {p.stem: p for p in sorted((ROOT / "examples").glob("*.yaml"))}
+# Only publish the explicitly verified circuits. Scripts and literature
+# protocols under validation/ are not standalone fixed-rate models.
+VERIFIED = ("shi_hose_2009", "regazzoni")
+for stem in VERIFIED:
+    path = ROOT / "examples" / "verified" / (stem+".yaml")
+    if path.is_file():
+        EXAMPLES[stem] = path
 # Portable builds stage these configurations directly under examples.
 EXAMPLES.update({p.stem: p for p in sorted((ROOT / "validation/lechuga/cases").glob("ph*.yaml"))})
 DEFAULT_EON = locate_solver(ROOT, LAUNCHER, os.name == "nt")

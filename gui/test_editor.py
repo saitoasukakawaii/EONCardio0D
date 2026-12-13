@@ -131,6 +131,27 @@ class EditorTest(unittest.TestCase):
             p.select_option('[aria-label="主变量"]',channel)
             self.assertEqual(p.input_value('[aria-label="主变量"]'),channel)
 
+    def test_verified_examples(self):
+        p = self.page
+        for name, sv, output in [("regazzoni",72.666382,6.321977),("shi_hose_2009",84.448910,5.066935)]:
+            with self.subTest(name=name):
+                p.click('#examples')
+                p.click(f'[data-example="{name}"]')
+                cfg = parse_model(EXAMPLES[name].read_text(encoding="utf-8"))
+                p.wait_for_function("t => document.querySelector('#examples').title === t",arg=cfg['title'])
+                self.assertEqual(parse_model(self.download('#save')), cfg)
+                with p.expect_response('**/api/run',timeout=95000) as reply:
+                    p.click('#run')
+                result = reply.value.json()
+                self.assertIn('summary', result, str(result)[:360])
+                s = result['summary']
+                self.assertTrue(s['converged'])
+                self.assertLess(s['volume_max_drift_ml'],1e-7)
+                self.assertAlmostEqual(s['AV_ml_per_beat'],sv,delta=.002)
+                self.assertAlmostEqual(s['CO_L_min'],output,delta=.0002)
+                p.wait_for_selector('.res-ok')
+                self.assertEqual(p.locator('.res-trace').count(),2)
+
     def test_mynard_heart(self):
         p = self.page
         p.click('#examples')

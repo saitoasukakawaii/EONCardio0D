@@ -11,6 +11,8 @@ const $ = id => document.getElementById(id);
 const exampleNames = {
   sharma:'Sharma · 四腔心闭环', mixed:'混合血管闭环', mixed_r:'混合血管闭环 · R',
   mynard:'Mynard · 四腔耦合',
+  shi_hose_2009:'Shi & Hose · Physiome',
+  regazzoni:'Regazzoni · svZeroDSolver',
   ks_simple:'KS · 简化模型', ks_full:'KS · 房室耦合',
   ph4:'Lechuga · #4 Pre-cap', ph11:'Lechuga · #11 Ipc-PH',
   ph20:'Lechuga · #20 Cpc-PH', ph23:'Lechuga · #23 No PH',
@@ -385,8 +387,15 @@ async function start() {
   const {examples,solver} = await api('examples');
   $('solver').textContent = solver?'C++ 就绪':'未找到求解器';
   $('solver').classList.toggle('ok',solver);
-  $('presets').innerHTML = '<strong>内置模型</strong>';
-  for (const stem of examples) {
+  const verified = ['shi_hose_2009','regazzoni'].filter(k=>examples.includes(k));
+  $('presets').innerHTML = '';
+  const order = [...verified, ...examples.filter(k=>!verified.includes(k))];
+  for (const [index,stem] of order.entries()) {
+    if (index===0 || index===verified.length) {
+      const group=document.createElement('strong');
+      group.textContent = verified.includes(stem) ? '已验证 · 公开模型复现' : '其他内置模型';
+      $('presets').append(group);
+    }
     const button = document.createElement('button');
     button.textContent = exampleNames[stem] || stem;
     button.dataset.example = stem;

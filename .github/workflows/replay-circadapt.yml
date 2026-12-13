@@ -1,0 +1,69 @@
+name: EON multi-start vs published CircAdapt
+on:
+  push:
+    branches: [validation/circadapt-2026]
+    paths:
+      - 'validation/replay/circadapt/*.cpp'
+      - 'validation/replay/circadapt/*.py'
+  workflow_dispatch:
+    inputs:
+      reuse:
+        description: "Optional run ID with all eight LV shards for audit-only replay"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  simulate:
+    if: ${{ !inputs.reuse }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v6
+      - name: Compile and execute independent target groups using EON
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev python3-numpy
+          make -j4 build/libeoncardio0d.a
+          src=validation/replay/circadapt
+          g++ -std=c++17 -O3 -Wall -Wextra -fopenmp -Iinclude "$src/multistart.cpp" build/libeoncardio0d.a -ljsoncpp -lyaml-cpp -o build/multistart
+          /usr/bin/python3 "$src/parameters.py" > controls.txt
+          OMP_NUM_THREADS=4 build/multistart ${{ matrix.shard }} 8 < controls.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LV-${{ matrix.shard }}
+          path: output/
+          retention-days: 3
+          if-no-files-found: error
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    needs: simulate
+    if: ${{ !cancelled() && (needs.simulate.result == 'success' || inputs.reuse) }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.reuse || github.run_id }}
+          github-token: ${{ github.token }}
+          pattern: LV-*
+          merge-multiple: true
+          path: output
+      - name: Recompute beat-100 errors from raw LV waveforms
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-numpy
+          /usr/bin/python3 validation/replay/circadapt/summarize.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: EON-PFC-multistart
+          path: output/
+          if-no-files-found: error
