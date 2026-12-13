@@ -1,0 +1,253 @@
+model,module,field,expected,configured,source,match
+simple,solver,hr,60,60,KS Tables 1-5,True
+simple,solver,integrator,rk4,rk4,KS Section 3,True
+simple,solver,steps_per_cycle,10000,10000,KS Tables 1-5,True
+simple,solver,min_cycles,11,11,KS Section 3,True
+simple,solver,max_cycles,11,11,KS Section 3,True
+simple,LA,type,Chamber,Chamber,KS Fig. 5 and Eqs. 1-23,True
+simple,LA,V0,4,4,KS Tables 1-5,True
+simple,LA,Vinit,60,60,Sharma supplement Table 2,True
+simple,LA,Pext,1,1,KS Tables 1-5,True
+simple,LA,Ep,0.15,0.15,KS Tables 1-5,True
+simple,LA,Ea,0,0,KS Section 3,True
+simple,LA,activation,cosine,cosine,KS Tables 1-5,True
+simple,LA,start,0.92,0.92,KS Tables 1-5,True
+simple,LA,rise,0.045,0.045,KS Tables 1-5,True
+simple,LA,fall,0.045,0.045,KS Tables 1-5,True
+simple,LV,type,Chamber,Chamber,KS Fig. 5 and Eqs. 1-23,True
+simple,LV,V0,5,5,KS Tables 1-5,True
+simple,LV,Vinit,130,130,Sharma supplement Table 2,True
+simple,LV,Pext,1,1,KS Tables 1-5,True
+simple,LV,Ep,0.1,0.1,KS Tables 1-5,True
+simple,LV,Ea,2.4,2.4,KS Tables 1-5,True
+simple,LV,activation,cosine,cosine,KS Tables 1-5,True
+simple,LV,start,0,0,KS Tables 1-5,True
+simple,LV,rise,0.3,0.3,KS Tables 1-5,True
+simple,LV,fall,0.15,0.15,KS Tables 1-5,True
+simple,RA,type,Chamber,Chamber,KS Fig. 5 and Eqs. 1-23,True
+simple,RA,V0,4,4,KS Tables 1-5,True
+simple,RA,Vinit,39,39,Sharma supplement Table 2,True
+simple,RA,Pext,1,1,KS Tables 1-5,True
+simple,RA,Ep,0.15,0.15,KS Tables 1-5,True
+simple,RA,Ea,0,0,KS Section 3,True
+simple,RA,activation,cosine,cosine,KS Tables 1-5,True
+simple,RA,start,0.92,0.92,KS Tables 1-5,True
+simple,RA,rise,0.045,0.045,KS Tables 1-5,True
+simple,RA,fall,0.045,0.045,KS Tables 1-5,True
+simple,RV,type,Chamber,Chamber,KS Fig. 5 and Eqs. 1-23,True
+simple,RV,V0,10,10,KS Tables 1-5,True
+simple,RV,Vinit,110,110,Sharma supplement Table 2,True
+simple,RV,Pext,1,1,KS Tables 1-5,True
+simple,RV,Ep,0.1,0.1,KS Tables 1-5,True
+simple,RV,Ea,1.0499999999999998,1.05,KS Tables 1-5,True
+simple,RV,activation,cosine,cosine,KS Tables 1-5,True
+simple,RV,start,0,0,KS Tables 1-5,True
+simple,RV,rise,0.3,0.3,KS Tables 1-5,True
+simple,RV,fall,0.15,0.15,KS Tables 1-5,True
+simple,AV,type,Orifice,Orifice,KS Fig. 5 and Eqs. 1-23,True
+simple,AV,from,LV,LV,KS Fig. 5 and Eqs. 1-23,True
+simple,AV,to,AO,AO,KS Fig. 5 and Eqs. 1-23,True
+simple,AV,CQ,350,350,KS Tables 1-5,True
+simple,MV,type,Orifice,Orifice,KS Fig. 5 and Eqs. 1-23,True
+simple,MV,from,LA,LA,KS Fig. 5 and Eqs. 1-23,True
+simple,MV,to,LV,LV,KS Fig. 5 and Eqs. 1-23,True
+simple,MV,CQ,400,400,KS Tables 1-5,True
+simple,PValve,type,Orifice,Orifice,KS Fig. 5 and Eqs. 1-23,True
+simple,PValve,from,RV,RV,KS Fig. 5 and Eqs. 1-23,True
+simple,PValve,to,PA,PA,KS Fig. 5 and Eqs. 1-23,True
+simple,PValve,CQ,350,350,KS Tables 1-5,True
+simple,TV,type,Orifice,Orifice,KS Fig. 5 and Eqs. 1-23,True
+simple,TV,from,RA,RA,KS Fig. 5 and Eqs. 1-23,True
+simple,TV,to,RV,RV,KS Fig. 5 and Eqs. 1-23,True
+simple,TV,CQ,400,400,KS Tables 1-5,True
+simple,AO,type,RCL,RCL,KS Fig. 5 and Eqs. 1-23,True
+simple,AO,from,AO,AO,KS Fig. 5 and Eqs. 1-23,True
+simple,AO,to,SA,SA,KS Fig. 5 and Eqs. 1-23,True
+simple,AO,C,0.08,0.08,KS Tables 1-5,True
+simple,AO,R,0.003,0.003,KS Tables 1-5,True
+simple,AO,Vinit,8.0,8,Sharma supplement Table 2,True
+simple,AO,L,6.2e-05,6.2e-05,KS Tables 1-5,True
+simple,AO,Qinit,0,0,Sharma supplement Table 2,True
+simple,SA,type,RCL,RCL,KS Fig. 5 and Eqs. 1-23,True
+simple,SA,from,SA,SA,KS Fig. 5 and Eqs. 1-23,True
+simple,SA,to,SV,SV,KS Fig. 5 and Eqs. 1-23,True
+simple,SA,C,1.6,1.6,KS Tables 1-5,True
+simple,SA,R,1.07,1.07,KS Tables 1-5,True
+simple,SA,Vinit,160.0,160,Sharma supplement Table 2,True
+simple,SA,L,0.0017,0.0017,KS Tables 1-5,True
+simple,SA,Qinit,0,0,Sharma supplement Table 2,True
+simple,SV,type,RC,RC,KS Fig. 5 and Eqs. 1-23,True
+simple,SV,from,SV,SV,KS Fig. 5 and Eqs. 1-23,True
+simple,SV,to,RA,RA,KS Fig. 5 and Eqs. 1-23,True
+simple,SV,C,20.5,20.5,KS Tables 1-5,True
+simple,SV,R,0.075,0.075,KS Tables 1-5,True
+simple,SV,Vinit,205.0,205,Sharma supplement Table 2,True
+simple,PA,type,RCL,RCL,KS Fig. 5 and Eqs. 1-23,True
+simple,PA,from,PA,PA,KS Fig. 5 and Eqs. 1-23,True
+simple,PA,to,PAT,PAT,KS Fig. 5 and Eqs. 1-23,True
+simple,PA,C,0.18,0.18,KS Tables 1-5,True
+simple,PA,R,0.002,0.002,KS Tables 1-5,True
+simple,PA,Vinit,3.5999999999999996,3.6,Sharma supplement Table 2,True
+simple,PA,L,5.2e-05,5.2e-05,KS Tables 1-5,True
+simple,PA,Qinit,0,0,Sharma supplement Table 2,True
+simple,PAT,type,RCL,RCL,KS Fig. 5 and Eqs. 1-23,True
+simple,PAT,from,PAT,PAT,KS Fig. 5 and Eqs. 1-23,True
+simple,PAT,to,PV,PV,KS Fig. 5 and Eqs. 1-23,True
+simple,PAT,C,3.8,3.8,KS Tables 1-5,True
+simple,PAT,R,0.31,0.31,KS Tables 1-5,True
+simple,PAT,Vinit,76.0,76,Sharma supplement Table 2,True
+simple,PAT,L,0.0017,0.0017,KS Tables 1-5,True
+simple,PAT,Qinit,0,0,Sharma supplement Table 2,True
+simple,PV,type,RC,RC,KS Fig. 5 and Eqs. 1-23,True
+simple,PV,from,PV,PV,KS Fig. 5 and Eqs. 1-23,True
+simple,PV,to,LA,LA,KS Fig. 5 and Eqs. 1-23,True
+simple,PV,C,20.5,20.5,KS Tables 1-5,True
+simple,PV,R,0.006,0.006,KS Tables 1-5,True
+simple,PV,Vinit,205.0,205,Sharma supplement Table 2,True
+full,solver,hr,60,60,KS Tables 1-5,True
+full,solver,integrator,rk4,rk4,KS Section 3,True
+full,solver,steps_per_cycle,10000,10000,KS Tables 1-5,True
+full,solver,min_cycles,11,11,KS Section 3,True
+full,solver,max_cycles,11,11,KS Section 3,True
+full,LA,type,Chamber,Chamber,KS Fig. 5 and Eqs. 1-23,True
+full,LA,V0,4,4,KS Tables 1-5,True
+full,LA,Vinit,60,60,Sharma supplement Table 2,True
+full,LA,Pext,1,1,KS Tables 1-5,True
+full,LA,Ep,0.15,0.15,KS Tables 1-5,True
+full,LA,Ea,0.1,0.1,KS Tables 1-5,True
+full,LA,activation,cosine,cosine,KS Tables 1-5,True
+full,LA,start,0.92,0.92,KS Tables 1-5,True
+full,LA,rise,0.045,0.045,KS Tables 1-5,True
+full,LA,fall,0.045,0.045,KS Tables 1-5,True
+full,LV,type,Chamber,Chamber,KS Fig. 5 and Eqs. 1-23,True
+full,LV,V0,5,5,KS Tables 1-5,True
+full,LV,Vinit,130,130,Sharma supplement Table 2,True
+full,LV,Pext,1,1,KS Tables 1-5,True
+full,LV,Ep,0.1,0.1,KS Tables 1-5,True
+full,LV,Ea,2.4,2.4,KS Tables 1-5,True
+full,LV,activation,cosine,cosine,KS Tables 1-5,True
+full,LV,start,0,0,KS Tables 1-5,True
+full,LV,rise,0.3,0.3,KS Tables 1-5,True
+full,LV,fall,0.15,0.15,KS Tables 1-5,True
+full,RA,type,Chamber,Chamber,KS Fig. 5 and Eqs. 1-23,True
+full,RA,V0,4,4,KS Tables 1-5,True
+full,RA,Vinit,39,39,Sharma supplement Table 2,True
+full,RA,Pext,1,1,KS Tables 1-5,True
+full,RA,Ep,0.15,0.15,KS Tables 1-5,True
+full,RA,Ea,0.1,0.1,KS Tables 1-5,True
+full,RA,activation,cosine,cosine,KS Tables 1-5,True
+full,RA,start,0.92,0.92,KS Tables 1-5,True
+full,RA,rise,0.045,0.045,KS Tables 1-5,True
+full,RA,fall,0.045,0.045,KS Tables 1-5,True
+full,RV,type,Chamber,Chamber,KS Fig. 5 and Eqs. 1-23,True
+full,RV,V0,10,10,KS Tables 1-5,True
+full,RV,Vinit,110,110,Sharma supplement Table 2,True
+full,RV,Pext,1,1,KS Tables 1-5,True
+full,RV,Ep,0.1,0.1,KS Tables 1-5,True
+full,RV,Ea,1.0499999999999998,1.05,KS Tables 1-5,True
+full,RV,activation,cosine,cosine,KS Tables 1-5,True
+full,RV,start,0,0,KS Tables 1-5,True
+full,RV,rise,0.3,0.3,KS Tables 1-5,True
+full,RV,fall,0.15,0.15,KS Tables 1-5,True
+full,AV,type,Leaflet,Leaflet,KS Fig. 5 and Eqs. 1-23,True
+full,AV,from,LV,LV,KS Fig. 5 and Eqs. 1-23,True
+full,AV,to,AO,AO,KS Fig. 5 and Eqs. 1-23,True
+full,AV,CQ,350,350,KS Tables 1-5,True
+full,AV,Kp,5500,5500,KS Tables 1-5,True
+full,AV,Kf,50,50,KS Tables 1-5,True
+full,AV,Kb,0,0,omitted in KS Eq. 17,True
+full,AV,Kv,0,0,omitted in KS Eq. 17,True
+full,AV,max_deg,75,75,KS Fig. 11 estimate,True
+full,AV,ref_deg,75,75,KS Fig. 11 estimate,True
+full,MV,type,Leaflet,Leaflet,KS Fig. 5 and Eqs. 1-23,True
+full,MV,from,LA,LA,KS Fig. 5 and Eqs. 1-23,True
+full,MV,to,LV,LV,KS Fig. 5 and Eqs. 1-23,True
+full,MV,CQ,400,400,KS Tables 1-5,True
+full,MV,Kp,5500,5500,KS Tables 1-5,True
+full,MV,Kf,50,50,KS Tables 1-5,True
+full,MV,Kb,0,0,omitted in KS Eq. 17,True
+full,MV,Kv,0,0,omitted in KS Eq. 17,True
+full,MV,max_deg,75,75,KS Fig. 11 estimate,True
+full,MV,ref_deg,75,75,KS Fig. 11 estimate,True
+full,PValve,type,Leaflet,Leaflet,KS Fig. 5 and Eqs. 1-23,True
+full,PValve,from,RV,RV,KS Fig. 5 and Eqs. 1-23,True
+full,PValve,to,PA,PA,KS Fig. 5 and Eqs. 1-23,True
+full,PValve,CQ,350,350,KS Tables 1-5,True
+full,PValve,Kp,5500,5500,KS Tables 1-5,True
+full,PValve,Kf,50,50,KS Tables 1-5,True
+full,PValve,Kb,0,0,omitted in KS Eq. 17,True
+full,PValve,Kv,0,0,omitted in KS Eq. 17,True
+full,PValve,max_deg,75,75,KS Fig. 11 estimate,True
+full,PValve,ref_deg,75,75,KS Fig. 11 estimate,True
+full,TV,type,Leaflet,Leaflet,KS Fig. 5 and Eqs. 1-23,True
+full,TV,from,RA,RA,KS Fig. 5 and Eqs. 1-23,True
+full,TV,to,RV,RV,KS Fig. 5 and Eqs. 1-23,True
+full,TV,CQ,400,400,KS Tables 1-5,True
+full,TV,Kp,5500,5500,KS Tables 1-5,True
+full,TV,Kf,50,50,KS Tables 1-5,True
+full,TV,Kb,0,0,omitted in KS Eq. 17,True
+full,TV,Kv,0,0,omitted in KS Eq. 17,True
+full,TV,max_deg,75,75,KS Fig. 11 estimate,True
+full,TV,ref_deg,75,75,KS Fig. 11 estimate,True
+full,AO,type,RCL,RCL,KS Fig. 5 and Eqs. 1-23,True
+full,AO,from,AO,AO,KS Fig. 5 and Eqs. 1-23,True
+full,AO,to,SA,SA,KS Fig. 5 and Eqs. 1-23,True
+full,AO,C,0.08,0.08,KS Tables 1-5,True
+full,AO,R,0.003,0.003,KS Tables 1-5,True
+full,AO,Vinit,8.0,8,Sharma supplement Table 2,True
+full,AO,L,6.2e-05,6.2e-05,KS Tables 1-5,True
+full,AO,Qinit,0,0,Sharma supplement Table 2,True
+full,SA,type,RCL,RCL,KS Fig. 5 and Eqs. 1-23,True
+full,SA,from,SA,SA,KS Fig. 5 and Eqs. 1-23,True
+full,SA,to,SV,SV,KS Fig. 5 and Eqs. 1-23,True
+full,SA,C,1.6,1.6,KS Tables 1-5,True
+full,SA,R,1.07,1.07,KS Tables 1-5,True
+full,SA,Vinit,160.0,160,Sharma supplement Table 2,True
+full,SA,L,0.0017,0.0017,KS Tables 1-5,True
+full,SA,Qinit,0,0,Sharma supplement Table 2,True
+full,SV,type,RC,RC,KS Fig. 5 and Eqs. 1-23,True
+full,SV,from,SV,SV,KS Fig. 5 and Eqs. 1-23,True
+full,SV,to,RA,RA,KS Fig. 5 and Eqs. 1-23,True
+full,SV,C,20.5,20.5,KS Tables 1-5,True
+full,SV,R,0.075,0.075,KS Tables 1-5,True
+full,SV,Vinit,205.0,205,Sharma supplement Table 2,True
+full,PA,type,RCL,RCL,KS Fig. 5 and Eqs. 1-23,True
+full,PA,from,PA,PA,KS Fig. 5 and Eqs. 1-23,True
+full,PA,to,PAT,PAT,KS Fig. 5 and Eqs. 1-23,True
+full,PA,C,0.18,0.18,KS Tables 1-5,True
+full,PA,R,0.002,0.002,KS Tables 1-5,True
+full,PA,Vinit,3.5999999999999996,3.6,Sharma supplement Table 2,True
+full,PA,L,5.2e-05,5.2e-05,KS Tables 1-5,True
+full,PA,Qinit,0,0,Sharma supplement Table 2,True
+full,PAT,type,RCL,RCL,KS Fig. 5 and Eqs. 1-23,True
+full,PAT,from,PAT,PAT,KS Fig. 5 and Eqs. 1-23,True
+full,PAT,to,PV,PV,KS Fig. 5 and Eqs. 1-23,True
+full,PAT,C,3.8,3.8,KS Tables 1-5,True
+full,PAT,R,0.31,0.31,KS Tables 1-5,True
+full,PAT,Vinit,76.0,76,Sharma supplement Table 2,True
+full,PAT,L,0.0017,0.0017,KS Tables 1-5,True
+full,PAT,Qinit,0,0,Sharma supplement Table 2,True
+full,PV,type,RC,RC,KS Fig. 5 and Eqs. 1-23,True
+full,PV,from,PV,PV,KS Fig. 5 and Eqs. 1-23,True
+full,PV,to,LA,LA,KS Fig. 5 and Eqs. 1-23,True
+full,PV,C,20.5,20.5,KS Tables 1-5,True
+full,PV,R,0.006,0.006,KS Tables 1-5,True
+full,PV,Vinit,205.0,205,Sharma supplement Table 2,True
+full,Left,type,Diaphragm,Diaphragm,KS Fig. 5 and Eqs. 1-23,True
+full,Left,atrium,LA,LA,KS Fig. 5 and Eqs. 1-23,True
+full,Left,ventricle,LV,LV,KS Fig. 5 and Eqs. 1-23,True
+full,Left,area,0.00047,0.00047,KS Tables 1-5,True
+full,Left,mass,0.0004,0.0004,KS Tables 1-5,True
+full,Left,Ke,9000,9000,KS Tables 1-5,True
+full,Left,Kf,0.0004,0.0004,KS Tables 1-5,True
+full,Left,Ksta,2.5,2.5,KS Tables 1-5,True
+full,Left,Kstv,20,20,KS Tables 1-5,True
+full,Right,type,Diaphragm,Diaphragm,KS Fig. 5 and Eqs. 1-23,True
+full,Right,atrium,RA,RA,KS Fig. 5 and Eqs. 1-23,True
+full,Right,ventricle,RV,RV,KS Fig. 5 and Eqs. 1-23,True
+full,Right,area,0.00047,0.00047,KS Tables 1-5,True
+full,Right,mass,0.0004,0.0004,KS Tables 1-5,True
+full,Right,Ke,9000,9000,KS Tables 1-5,True
+full,Right,Kf,0.0004,0.0004,KS Tables 1-5,True
+full,Right,Ksta,2.5,2.5,KS Tables 1-5,True
+full,Right,Kstv,20,20,KS Tables 1-5,True

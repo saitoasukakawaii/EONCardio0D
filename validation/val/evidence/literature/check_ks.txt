@@ -1,0 +1,24 @@
+ks_simple.csv   field   max_abs_error   relative_L2   limit
+        P_LV     0.00175181   1.33502e-06   0.0001  PASS
+        P_AO      0.0083514   4.00265e-06   0.0001  PASS
+        P_RV    4.85828e-05   1.22871e-07   0.0001  PASS
+        P_PA    0.000257592   1.59139e-07   0.0001  PASS
+        V_LV    0.000701482   3.31336e-07   0.0001  PASS
+        V_RV    4.23356e-05   1.26119e-07   0.0001  PASS
+        Q_AV        8.75892   0.000630428    0.005  PASS
+        Q_MV     0.00177229   3.02561e-07    0.005  PASS
+    Q_PValve        0.22934   1.52885e-05    0.005  PASS
+        Q_TV     0.00220205   3.02541e-07    0.005  PASS
+ks_full.csv   field   max_abs_error   relative_L2   limit
+        P_LV    2.61983e-09   2.93026e-11   0.0001  PASS
+        P_AO    3.61422e-09   3.20749e-11   0.0001  PASS
+        P_RV    8.77524e-10   2.37322e-11   0.0001  PASS
+        P_PA    1.11791e-09   2.37789e-11   0.0001  PASS
+        V_LV    3.06227e-09   1.44938e-11   0.0001  PASS
+        V_RV    2.41498e-09   1.62097e-11   0.0001  PASS
+        Q_AV    4.78194e-07   9.66716e-11    0.005  PASS
+        Q_MV    6.83573e-08   1.73652e-11    0.005  PASS
+    Q_PValve    4.30498e-08   2.77804e-11    0.005  PASS
+        Q_TV    2.01163e-08   1.24904e-11    0.005  PASS
+   KG_m_Left    1.91522e-14   4.30433e-12   0.0001  PASS
+  KG_m_Right    5.05108e-15   2.53808e-12   0.0001  PASS

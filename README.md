@@ -2,6 +2,14 @@
 
 EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先用 YAML（兼容 JSON）指定血管、心腔和瓣膜，也可以直接在 C++ 中组装子循环。仓库提供静态库、命令行程序和七套闭环配置，求解时无需 Python。
 
+## VAL-01～09 验收
+
+[完整结果和逐项证据](validation/val/README.md) · [数值与文献指标](validation/val/evidence/acceptance.csv) · [YAML 验收阈值](validation/val/criteria.yaml)
+
+YAML 是首选配置格式。可以直接编辑 [Sharma 健康模型](examples/sharma.yaml) 的心腔、瓣膜和血管模块。求解器依赖 yaml-cpp 和 JsonCpp。独立核验另需 Python 3、PyYAML、NumPy、SciPy，绘图可选 Matplotlib。
+
+**数值一致性通过，论文定量复现仅部分通过。** KS 的压力与房室交界位移仍有明显偏差。Sharma 的病理情景为估计参数，固定初压与固定闭环储量两种约定会改变结果趋势。
+
 ## 文献复算与独立对照
 
 - [Sharma 2026 和 Korakianitis 与 Shi 2006 的复算报告](validation/literature/README.md)包括参数、初值、逐项对比和误差。Sharma 健康例第 30 拍的主动脉瓣净流量积分为 74.86 mL。KS 算例的左室峰压和房室交界位移与论文仍有明显偏差。
@@ -32,6 +40,15 @@ cmake --build build-cmake --parallel 4
 ```
 
 命令行和 C++ 接口 `load_config` 按扩展名读取 `.yaml`、`.yml` 或 `.json`。内存输入使用 `parse_yaml` 或 `parse_config`（JSON）。yaml-cpp 读取单个文档，数值字段不加引号，重复键、未知字段及非有限值会报错。摘要仍输出 JSON。Make 支持 `JSON_CFLAGS`、`JSON_LIBS`、`YAML_CFLAGS` 和 `YAML_LIBS`。CMake 优先查找 JsonCpp 的配置包，其次查询 pkg-config。编译器需支持 C++17 的标准文件系统库。
+
+## 一键验证
+
+```bash
+sudo apt-get install python3-yaml python3-numpy python3-scipy
+python3 -B validation/val/run.py
+```
+
+严格模式会执行批量算例、独立方程、压力与容积平衡、刚性积分、瓣膜限位和文献曲线检查。当前版本因文献指标超差，完整报告生成后返回 2。只将数值检查作为自动测试门槛，可用 `make validate-numerical`，两种模式均保留全部文献差异。若仅复查仓库内的验收结果，见[快速核验](validation/val/README.md#快速核验)。
 
 ## 运行文献算例
 
