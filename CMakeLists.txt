@@ -29,3 +29,14 @@ if(BUILD_TESTING)
   target_link_libraries(test_cardio PRIVATE EON::Cardio0D)
   add_test(NAME cardio_unit COMMAND test_cardio "${CMAKE_CURRENT_SOURCE_DIR}/examples")
 endif()
+
+add_executable(compose_cardio examples/compose.cpp)
+target_link_libraries(compose_cardio PRIVATE EON::Cardio0D)
+if(BUILD_TESTING)
+  add_test(NAME cardio_composition COMMAND compose_cardio)
+  foreach(example IN ITEMS mixed mixed_r liang_biv liang_fontan)
+    add_test(NAME cli_${example} COMMAND eon-cardio0d
+             "${CMAKE_CURRENT_SOURCE_DIR}/examples/${example}.json"
+             --out "${CMAKE_CURRENT_BINARY_DIR}/test_results")
+  endforeach()
+endif()

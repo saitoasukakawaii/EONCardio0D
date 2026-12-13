@@ -9,7 +9,7 @@ BIN := $(BUILD)/eon-cardio0d
 TEST := $(BUILD)/test_cardio
 
 .PHONY: all test
-all: $(LIB) $(BIN)
+all: $(LIB) $(BIN) $(BUILD)/compose_cardio
 
 $(BUILD):
 	mkdir -p $@
@@ -29,7 +29,11 @@ $(BIN): $(BUILD)/main.o $(LIB)
 $(TEST): $(BUILD)/test_cardio.o $(LIB)
 	$(CXX) $(LDFLAGS) $^ $(JSON_LIBS) $(LDLIBS) -o $@
 
-test: $(TEST) $(BIN)
+$(BUILD)/compose_cardio: examples/compose.cpp $(LIB)
+	$(CXX) $(CPPFLAGS) -Iinclude $(CXXFLAGS) -std=c++17 $(LDFLAGS) $^ $(JSON_LIBS) $(LDLIBS) -o $@
+
+test: $(TEST) $(BIN) $(BUILD)/compose_cardio
 	$(TEST) examples
+	$(BUILD)/compose_cardio
 
 -include $(OBJ:.o=.d) $(BUILD)/main.d $(BUILD)/test_cardio.d

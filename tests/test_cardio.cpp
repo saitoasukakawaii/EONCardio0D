@@ -226,6 +226,73 @@ void examples_step(const path& examples) {
     }
 }
 
+void regression(const path& examples) {
+    // Last-beat references from the original Python solver at dt=1 ms.
+    // These test the port, not the physiological calibration of the models.
+    struct Reference {
+        const char* file;
+        int cycles;
+        double volume, peak_ao, mean_ao, co;
+    };
+    const Reference cases[] = {
+        {"mixed.json",        26, 1336, 104.2714690568, 89.4884387758, 5.3486791854},
+        {"mixed_r.json",      26, 1336, 107.0040417125, 91.0693134191, 5.4430607880},
+        {"liang_biv.json",    32, 1650, 104.2947568919, 81.1778255630, 5.4558217191},
+        {"liang_fontan.json", 20, 1650,  70.9177606496, 56.1981504935, 3.4373986859}
+    };
+    for (const auto& ref : cases) {
+        const auto cfg = load_config(examples / ref.file);
+        const auto result = simulate(cfg);
+        check(result.converged && result.cycles == ref.cycles && result.beat_error < cfg.tol,
+              std::string(ref.file) + " periodicity");
+        check(result.beat.size() == 800, "incomplete last beat");
+        near(result.dt, 0.001, 1e-15);
+        near(result.volume_initial, ref.volume);
+        near(result.volume_max_drift, 0, 1e-9);
+
+        const auto ao = index_of(cfg.nodes, "AO"), av = index_of(cfg.branches, "AV");
+        double peak = 0, pressure = 0, flow = 0;
+        const State* previous = nullptr;
+        for (const auto& y : result.beat) {
+            peak = std::max(peak, y.p.at(ao));
+            pressure += y.p.at(ao);
+            flow += y.q.at(av);
+            near(total(y), ref.volume, 1e-9);
+            std::vector<double> net_in(cfg.nodes.size(), 0);
+            for (std::size_t j = 0; j < cfg.branches.size(); ++j) {
+                const auto& b = cfg.branches[j];
+                const double q = y.q.at(j);
+                if (b.valve) check(q >= 0, "backflow in " + b.name);
+                net_in.at(index_of(cfg.nodes, b.to)) += q;
+                net_in.at(index_of(cfg.nodes, b.from)) -= q;
+            }
+            // Adjacent beats differ up to the periodicity tolerance. Do not wrap
+            // the final sample around to stand in for a missing t=0 state.
+            if (previous) {
+                for (std::size_t i = 0; i < net_in.size(); ++i)
+                    near(y.v.at(i) - previous->v.at(i), result.dt*net_in[i], 1e-11);
+            }
+            previous = &y;
+        }
+        const auto count = static_cast<double>(result.beat.size());
+        near(peak, ref.peak_ao, 1e-7);
+        near(pressure/count, ref.mean_ao, 1e-7);
+        near(0.06*flow/count, ref.co, 1e-8);
+
+        if (std::string(ref.file) == "mixed_r.json") {
+            auto swapped = load_config(examples / "mixed.json");
+            replace_rcr_with_r(swapped, "bed", "SV");
+            const auto alt = simulate(swapped);
+            check(alt.converged && alt.cycles == result.cycles, "bed swap periodicity");
+            const auto a = index_of(swapped.nodes, "AO"), b = index_of(swapped.branches, "AV");
+            for (std::size_t i = 0; i < result.beat.size(); ++i) {
+                near(alt.beat.at(i).p.at(a), result.beat[i].p.at(ao), 1e-7);
+                near(alt.beat.at(i).q.at(b), result.beat[i].q.at(av), 1e-6);
+            }
+        }
+    }
+}
+
 void invalid_inputs() {
     rejects([] { parse_config("{"); }, "malformed JSON");
     rejects([] { parse_config(R"({"hr":75,"hr":70,"modules":[{"type":"C","name":"A","C":1,"Vinit":1}]})"); },
@@ -268,6 +335,7 @@ int main(int argc, char** argv) {
     run("viscoelastic chamber", viscosity);
     run("RCR replacement", [&] { bed_swap(argv[1]); });
     run("four example networks", [&] { examples_step(argv[1]); });
+    run("periodic examples and bed swap", [&] { regression(argv[1]); });
     run("input rejection", invalid_inputs);
     return failures ? 1 : 0;
 }
