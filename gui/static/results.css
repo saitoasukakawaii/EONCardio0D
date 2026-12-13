@@ -1,0 +1,70 @@
+.res-panel {
+  display: flex; flex-direction: column; box-sizing: border-box;
+  height: 100%; width: 100%; padding: 0 16px 6px; overflow: auto;
+  background: white; color: #182433; font: 12px/1.4 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-variant-numeric: tabular-nums; container-type: inline-size;
+}
+.res-panel * { box-sizing: border-box; }
+.res-panel [hidden] { display: none; }
+.res-metrics {
+  display: flex; flex: none; gap: 8px; padding: 8px 0 9px;
+  align-items: center; justify-content: space-between; overflow-x: auto;
+  scrollbar-width: thin; border-bottom: 1px solid #edf1f6;
+}
+.res-metric { white-space: nowrap; min-width: max-content; flex: 1; }
+.res-metric + .res-metric { padding-left: clamp(10px, 3cqw, 40px); border-left: 1px solid #e2e8f0; }
+.res-caption { display: block; font-size: 11px; color: #68778b; margin-bottom: 2px; }
+.res-number { display: block; font-size: 16px; font-weight: 630; letter-spacing: -.3px; line-height: 20px; }
+.res-unit { font-size: 10.5px; color: #68778b; font-weight: 420; margin-left: 4px; letter-spacing: 0; }
+.res-ok,.res-warn { font-size: 13px; color: #00866b; }
+.res-warn { color: #ae5809; }
+.res-ok::before,.res-warn::before {
+  content:""; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+  margin: 0 6px 2px 0; background: currentColor;
+}
+.res-tools { display: flex; flex: none; align-items: center; gap: 10px; padding: 9px 0; }
+.res-modes { display: flex; gap: 2px; border-radius: 7px; padding: 3px; background: #eff3f8; flex: none; }
+.res-mode { border: none; background: none; color: #68778b; height: 24px; padding: 0 11px;
+  line-height: 24px; font: inherit; cursor: pointer; border-radius: 5px; white-space: nowrap; }
+.res-mode[aria-pressed="true"] { background: #fff; color: #2056cb; font-weight: 600; box-shadow: 0 1px 3px #15244a22; }
+.res-mode:disabled { opacity: .5; cursor: default; }
+.res-picker {
+  display: flex; flex: 0 1 150px; align-items: center; gap: 3px; border: 1px solid #dbe3ee;
+  background: white; padding: 0 5px 0 9px; min-width: 0; border-radius: 6px;
+}
+.res-select { width: 100%; min-width: 0; border: 0; padding: 0 3px; background: none;
+  color: inherit; text-overflow: ellipsis; font: inherit; height: 28px; cursor: pointer; }
+.res-picker:focus-within,.res-picker:hover { border-color: #84a9f4; }
+.res-color0 { color: #2563eb; }
+.res-color1 { color: #e34b67; }
+.res-dot { display: block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.res-empty .res-dot { color: #ced8e3; }
+.res-download { display: inline-flex; flex: none; align-items: center; gap: 5px; margin-left: auto;
+  font: inherit; text-decoration: none; color: #245ccf; white-space: nowrap; padding: 4px 0; }
+.res-download:hover { color: #113fa0; text-decoration: underline; }
+.res-panel :focus-visible { outline: 2px solid #9fbdfb; outline-offset: 1px; }
+.res-plot { position: relative; min-height: 123px; flex: 1; }
+.res-plot svg { display: block; cursor: crosshair; }
+.res-plot text { font: 10.5px system-ui,sans-serif; fill: #68778b; }
+.res-grid { stroke: #e2e8f0; stroke-width: 1; }
+.res-trace { stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; stroke-width: 2; }
+.res-guide { stroke: #8193ab; stroke-width: 1; stroke-dasharray: 3 3; }
+.res-point { fill: currentColor; stroke: #fff; stroke-width: 1.5; }
+.res-tip { pointer-events: none; position: absolute; top: 4px; max-width: 74%; white-space: nowrap;
+  color: #fff; background: #17263af2; border-radius: 6px; padding: 7px 10px; font-size: 11px;
+  line-height: 1.65; box-shadow: 0 3px 10px #16243b25; }
+.res-value { overflow: hidden; text-overflow: ellipsis; }
+.res-time { color: #c2d4ea; }
+@container (max-width: 550px) {
+  .res-tools { gap: 6px; }
+  .res-mode { padding: 0 6px; }
+  .res-picker { padding: 0 3px 0 6px; gap: 1px; }
+  .res-number { font-size: 14px; }
+  .res-metric + .res-metric { padding-left: 10px; }
+  .res-select { padding: 0; }
+}
+@container (max-width: 420px) {
+  .res-download { font-size: 0; padding: 6px; gap: 0; }
+  .res-download svg { width: 17px; height: 17px; }
+  .res-select { font-size: 11px; }
+}

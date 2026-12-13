@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""Loopback-only bridge between the graph editor and the native EONCardio0D CLI."""
+import argparse
+import csv
+import io
+import json
+import math
+import mimetypes
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from tempfile import TemporaryDirectory
+from threading import BoundedSemaphore, Lock
+from urllib.parse import urlsplit
+import webbrowser
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+STATIC = ROOT / "gui/static"
+EXAMPLES = {p.stem: p for p in sorted((ROOT / "examples").glob("*.yaml"))}
+DEFAULT_EON = ROOT / "build" / ("eon-cardio0d.exe" if os.name == "nt" else "eon-cardio0d")
+MAX_REQUEST = 1024 * 1024
+MAX_CSV = 64 * 1024 * 1024
+MAX_POINTS = 3000
+
+# The editor accepts the same flat scalar fields as src/config.cpp. Actual
+# constitutive laws and topology checks remain the responsibility of the CLI.
+SETTINGS = set("title hr integrator steps_per_cycle min_cycles max_cycles tol cycle_norm leaflet_contact".split())
+TEXT = set("title type name activation from to atrium ventricle integrator cycle_norm leaflet_contact".split())
+COUNTS = {"steps_per_cycle", "min_cycles", "max_cycles"}
+STORAGE = "Vinit V0 Pext"
+FIELD_SPEC = {
+    "Chamber": STORAGE + " Ep Ea activation S Slope start rise fall",
+    "C": STORAGE + " C", "Junction": "",
+    "RC": STORAGE + " from to R K C", "RCL": STORAGE + " from to R K C L Qinit",
+    "RCR": STORAGE + " from to Rp Rd C", "R": "from to R K",
+    "RL": "from to R K L Qinit", "Valve": "from to R K L Qinit",
+    "Orifice": "from to CQ", "Leaflet": "from to CQ Kp Kf Kb Kv max_deg ref_deg",
+    "Diaphragm": "atrium ventricle mass area Ke Kf Ksta Kstv"
+}
+FIELD_SPEC["RLC"] = FIELD_SPEC["RCL"]
+
+
+def unique(pairs):
+    result = {}
+    for key, value in pairs:
+        if not isinstance(key, str) or key in result:
+            raise ValueError(f"配置键重复或格式错误：{key!r}")
+        result[key] = value
+    return result
+
+
+class InputLoader(yaml.SafeLoader):
+    # Do not interpret node names like NO or dates using YAML 1.1 rules.
+    yaml_implicit_resolvers = {}
+
+    def construct_mapping(self, node, deep=False):
+        return unique(self.construct_pairs(node, deep=deep))
+
+    def compose_node(self, parent, index):
+        if self.check_event(yaml.AliasEvent) or getattr(self.peek_event(), "tag", None):
+            raise ValueError("请展开 YAML 别名并移除显式标签后再导入")
+        return super().compose_node(parent, index)
+
+
+# Match decimal counts, 1e-5 and 1.0e-05 without converting 010 to octal.
+InputLoader.add_implicit_resolver("tag:yaml.org,2002:null", re.compile(r"^(?:null|Null|NULL|~|)$"), None)
+InputLoader.add_implicit_resolver("tag:yaml.org,2002:int", re.compile(r"^-?[0-9]+$"), None)
+InputLoader.add_constructor("tag:yaml.org,2002:int", lambda loader, node: int(node.value, 10))
+InputLoader.add_implicit_resolver("tag:yaml.org,2002:float",
+                                 re.compile(r"^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"), None)
+
+
+def check_fields(obj, allowed, context):
+    for key, value in obj.items():
+        if key not in allowed:
+            raise ValueError(f"{context} 未知字段 {key}")
+        if key in TEXT:
+            if not isinstance(value, str) or not value.strip() or "\0" in value:
+                raise ValueError(f"{context}.{key} 需要非空文本")
+        elif key in COUNTS:
+            if type(value) is not int or not 2 <= value <= 2147483647:
+                raise ValueError(f"{context}.{key} 需要不小于 2 的整数")
+        elif type(value) not in (int, float) or not math.isfinite(value):
+            raise ValueError(f"{context}.{key} 需要有限数值")
+
+
+def checked(cfg):
+    if not isinstance(cfg, dict) or "hr" not in cfg:
+        raise ValueError("模型需要包含 hr 和 modules 的配置对象")
+    check_fields({k: v for k, v in cfg.items() if k != "modules"}, SETTINGS, "模型")
+    if cfg["hr"] <= 0 or not 0 < cfg.get("tol", 1e-5) < 1:
+        raise ValueError("心率须为正，收敛阈值须在 0 与 1 之间")
+    if cfg.get("integrator", "backward_euler") not in ("backward_euler", "rk4"):
+        raise ValueError("未知积分器")
+    if cfg.get("cycle_norm", "peak") not in ("peak", "relative_l2"):
+        raise ValueError("未知周期误差计算方式")
+    if cfg.get("leaflet_contact", "end_step") not in ("end_step", "bounded"):
+        raise ValueError("未知瓣叶接触处理方式")
+    if "leaflet_contact" in cfg and cfg.get("integrator") != "rk4":
+        raise ValueError("leaflet_contact 仅适用于 rk4")
+    if cfg.get("min_cycles", 2) > cfg.get("max_cycles", 80):
+        raise ValueError("最小周期数不能大于最大周期数")
+    modules = cfg.get("modules")
+    if not isinstance(modules, list) or not 1 <= len(modules) <= 256:
+        raise ValueError("图形界面支持 1 至 256 个模块")
+    for i, m in enumerate(modules):
+        if not isinstance(m, dict) or not isinstance(m.get("type"), str) or m["type"] not in FIELD_SPEC:
+            raise ValueError(f"模块 {i+1} 的类型缺失或不受支持")
+        allowed = {"type", "name", *FIELD_SPEC[m["type"]].split()}
+        optional = {"V0", "Pext", "K", "Qinit", "S", "Slope"}
+        if m["type"] == "Valve":
+            optional.add("L")
+        if m["type"] == "Chamber" and m.get("activation") != "cosine":
+            if m.get("activation") not in ("liang_atrium", "liang_ventricle"):
+                raise ValueError(f"模块 {i+1} 的 activation 缺失或不受支持")
+            allowed -= {"start", "rise", "fall"}
+        check_fields(m, allowed, f"模块 {i+1}")
+        missing = allowed - optional - m.keys()
+        if missing:
+            raise ValueError(f"模块 {i+1} 缺少 {', '.join(sorted(missing))}")
+    return cfg
+
+
+def parse_model(text):
+    if not isinstance(text, str):
+        raise ValueError("请输入 YAML 或 JSON 文本")
+    return checked(yaml.load(text, Loader=InputLoader))
+
+
+def as_yaml(cfg):
+    return yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False, width=120)
+
+
+def chart_data(raw, steps):
+    # Keep the first and last step and use the same phase grid for all signals.
+    count = min(MAX_POINTS, steps)
+    keep = {i * (steps-1) // (count-1) for i in range(count)}
+    stream = csv.reader(io.StringIO(raw.decode("utf-8")))
+    headers = next(stream, [])
+    if not headers or headers[0] != "phase_s" or len(set(headers)) != len(headers):
+        raise RuntimeError("求解器输出列无效")
+    cols = {k: [] for k in headers}
+    size = 0
+    for size, row in enumerate(stream, 1):
+        if len(row) != len(headers):
+            raise RuntimeError("求解器波形列缺失")
+        if size-1 in keep:
+            for name, value in zip(headers, row):
+                cols[name].append(float(value))
+    if size != steps:
+        raise RuntimeError("求解器波形步数不完整")
+    return cols
+
+
+class ModelServer(ThreadingHTTPServer):
+    def __init__(self, port, executable):
+        super().__init__(("127.0.0.1", port), Handler)
+        self.exe = Path(executable).resolve()
+        self.results = {}
+        self.lock = Lock()
+        self.slot = BoundedSemaphore(1)
+
+    @property
+    def available(self):
+        return self.exe.is_file() and os.access(self.exe, os.X_OK)
+
+    def solve(self, cfg):
+        if not self.available:
+            raise RuntimeError("未找到可执行的 eon-cardio0d，请先编译或通过 --eon 指定路径")
+        steps = cfg.get("steps_per_cycle", 800)
+        if steps > 100000 or steps * len(cfg["modules"]) > 1000000:
+            raise ValueError("图形界面的单拍数据量过大，请减少每拍步数或导出 YAML 运行命令行")
+        with TemporaryDirectory(prefix="eon-cardio-") as folder:
+            path = Path(folder) / "model.yaml"
+            path.write_text(as_yaml(cfg), encoding="utf-8")
+            proc = subprocess.run([str(self.exe), str(path), "--out", folder],
+                                  stdin=subprocess.DEVNULL, capture_output=True, timeout=90)
+            if proc.returncode not in (0, 2):
+                raise ValueError(proc.stderr.decode("utf-8", errors="replace").strip()[:2000]
+                                 or "求解器计算失败")
+            summary = json.loads(proc.stdout)
+            if summary.get("converged") != (proc.returncode == 0):
+                raise RuntimeError("求解器返回的收敛状态不一致")
+            file = path.with_suffix(".csv")
+            if file.stat().st_size > MAX_CSV:
+                raise ValueError("波形超过 64 MiB，请减少每拍步数")
+            raw = file.read_bytes()
+        series = chart_data(raw, steps)
+        link = "/api/results/" + secrets.token_hex(16) + ".csv"
+        with self.lock:
+            while self.results and (len(self.results) >= 4 or
+                                    sum(map(len, self.results.values())) + len(raw) > MAX_CSV):
+                del self.results[next(iter(self.results))]
+            self.results[link] = raw
+        return dict(summary=summary, series=series, csv=link)
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 15
+
+    def reply(self, data, status=200, kind="application/json; charset=utf-8"):
+        if isinstance(data, dict):
+            data = json.dumps(data, allow_nan=False, separators=(",", ":")).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                         "img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+        if kind.startswith("text/csv"):
+            self.send_header("Content-Disposition", 'attachment; filename="eon-waveforms.csv"')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def local(self):
+        host = self.headers.get("Host", "")
+        port = self.server.server_port
+        return (host in (f"127.0.0.1:{port}", f"localhost:{port}")
+                and self.headers.get("Origin", "http://"+host) == "http://"+host
+                and self.headers.get("Sec-Fetch-Site") not in ("cross-site", "same-site"))
+
+    def do_GET(self):
+        if not self.local():
+            return self.reply({"error": "仅允许本机同源访问"}, 403)
+        path = urlsplit(self.path).path
+        if path == "/api/examples":
+            return self.reply(dict(examples=list(EXAMPLES), solver=self.server.available))
+        if path.startswith("/api/examples/"):
+            example = EXAMPLES.get(path[len("/api/examples/"):])
+            if example:
+                return self.reply(dict(config=parse_model(example.read_text(encoding="utf-8"))))
+        elif path.startswith("/api/results/"):
+            with self.server.lock:
+                raw = self.server.results.get(path)
+            if raw:
+                return self.reply(raw, kind="text/csv; charset=utf-8")
+        elif re.fullmatch(r"/[A-Za-z0-9_./-]*", path):
+            file = (STATIC / (path[1:] or "index.html")).resolve()
+            if STATIC in file.parents and file.is_file():
+                kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+                return self.reply(file.read_bytes(), kind=kind)
+        self.reply({"error": "未找到文件，计算结果可能已过期"}, 404)
+
+    def do_POST(self):
+        if not self.local():
+            return self.reply({"error": "仅允许本机同源访问"}, 403)
+        if self.headers.get_content_type() != "application/json":
+            return self.reply({"error": "请求需要 application/json"}, 415)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= MAX_REQUEST:
+                return self.reply({"error": "请求正文须在 1 MiB 以内"}, 413)
+            body = json.loads(self.rfile.read(length), object_pairs_hook=unique)
+            if not isinstance(body, dict):
+                raise ValueError("请求格式错误")
+            if self.path == "/api/parse":
+                return self.reply(dict(config=parse_model(body.get("text"))))
+            if self.path == "/api/yaml":
+                return self.reply(dict(text=as_yaml(checked(body.get("config")))))
+            if self.path == "/api/run":
+                if not self.server.slot.acquire(blocking=False):
+                    return self.reply({"error": "求解器正在计算，请稍后重试"}, 409)
+                try:
+                    return self.reply(self.server.solve(checked(body.get("config"))))
+                finally:
+                    self.server.slot.release()
+            self.reply({"error": "未知请求"}, 404)
+        except (ValueError, OverflowError, RecursionError, yaml.YAMLError) as e:
+            self.reply({"error": str(e)[:2000]}, 400)
+        except subprocess.TimeoutExpired:
+            self.reply({"error": "计算超过 90 秒，请减少步数或使用命令行"}, 504)
+        except (RuntimeError, OSError) as e:
+            self.reply({"error": str(e)}, 500)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--eon", type=Path, default=DEFAULT_EON)
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--no-browser", action="store_true")
+    args = parser.parse_args()
+    with ModelServer(args.port, args.eon) as server:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        print(f"EONCardio0D  {url}  (Ctrl+C to stop)", flush=True)
+        if not server.available:
+            print("Solver unavailable. Build eon-cardio0d or supply --eon PATH.", flush=True)
+        if not args.no_browser:
+            webbrowser.open(url)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    main()
