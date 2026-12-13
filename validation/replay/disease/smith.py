@@ -1,35 +1,32 @@
-"""Review Smith 2004 model versions in Physiome's registry."""
+"""Audit generated Smith 2004 CellML equation topology and units."""
 import ast
 import hashlib
 import urllib.request
-import re
+
+EXPOSURE = '9d046663ba5cac5c8a61ac146183614b'
+URL = f'https://models.physiomeproject.org/exposure/{EXPOSURE}/smith_chase_nokes_shaw_wake_2004.cellml/@@cellml_codegen/Python/raw'
+SHA = '97f98fa86f4d52fc27c1a6ce1a82e4678e83caf8b44ef8c95bea02cf349cf98b'
 
 
-for exposure in ['9d046663ba5cac5c8a61ac146183614b', '120bb01d69ce3d31f0c2050d0daf2acf', 'f629920d520a0ea9f51dbde8754470da']:
-    model = 'https://models.physiomeproject.org/exposure/'+exposure+'/smith_chase_nokes_shaw_wake_2004.cellml/'
-    try:
-        view = urllib.request.urlopen(model+'view', timeout=15).read().decode()
-        data = urllib.request.urlopen(model+'@@cellml_codegen/Python/raw', timeout=15).read()
-        print('MODEL', exposure, hashlib.sha256(data).hexdigest(), len(data), flush=True)
-        print('REVISION', re.findall(r'file/([a-f0-9]{40})/', view)[:1])
-        print('STATUS', re.findall(r'.{0,60}(?:validated|working|valid|correct|runs in|unavailable|problems).{0,110}', view)[:5])
-        for n in ast.parse(data).body:
-            if not isinstance(n, ast.FunctionDef):
-                continue
-            print('FUNCTION', n.name, [a.arg for a in n.args.args])
-            for a in ast.walk(n):
-                if not isinstance(a, ast.Assign) or not isinstance(a.targets[0], ast.Subscript):
-                    continue
-                lhs = ast.unparse(a.targets[0])
-                if n.name == 'createLegends' and exposure.startswith('9'):
-                    print('NAME', lhs, ast.unparse(a.value).split(' in component ')[0])
-                elif n.name == 'initConsts':
-                    print('VALUE', lhs, ast.unparse(a.value))
-                elif n.name == 'computeRates' or 'residual' in n.name:
-                    expr = a.value
-                    calls = [ast.unparse(x.func) for x in ast.walk(expr) if isinstance(x, ast.Call)]
-                    ops = [type(x.op).__name__ for x in ast.walk(expr) if isinstance(x, ast.BinOp)]
-                    indices = [ast.unparse(x) for x in ast.walk(expr) if isinstance(x, ast.Subscript)]
-                    print('DEPENDS', lhs, *calls, *ops, *indices)
-    except Exception as e:
-        print('Unavailable', repr(e))
+def source():
+    data = urllib.request.urlopen(URL, timeout=25).read(100000)
+    if hashlib.sha256(data).hexdigest() != SHA:
+        raise ValueError('Inspect new PMR version before continuing')
+    return {n.name: n for n in ast.parse(data).body if isinstance(n, ast.FunctionDef)}
+
+
+if __name__ == '__main__':
+    functions = source()
+    for name in ('computeRates', 'residualSN_0','computeAlgebraic'):
+        fun = functions[name]
+        print('CALLS', name, [ast.unparse(a.func) for a in ast.walk(fun) if isinstance(a,ast.Call)])
+        if name == 'residualSN_0':
+            for expr in fun.body:
+                print('OPS', type(expr).__name__, [type(a.op).__name__ if isinstance(a,ast.BinOp) else ast.unparse(a) if isinstance(a,ast.Subscript) else type(a).__name__ for a in ast.walk(expr) if isinstance(a,(ast.BinOp,ast.Subscript,ast.UnaryOp))])
+        if name == 'computeRates':
+            for expr in fun.body:
+                if isinstance(expr,ast.Assign) and ast.unparse(expr.targets[0]) in ('rates[3]','algebraic[0]'):
+                    print('TESTS',ast.unparse(expr.targets[0]), [ast.unparse(a) for a in ast.walk(expr) if isinstance(a,ast.Constant)])
+    for a in ast.walk(functions['createLegends']):
+        if isinstance(a,ast.Assign) and ast.unparse(a.targets[0]) in ('legend_states[0]','legend_algebraic[10]','legend_constants[0]','legend_constants[19]','legend_constants[10]','legend_states[2]'):
+            print('UNITS',ast.unparse(a.value))
