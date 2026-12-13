@@ -35,16 +35,16 @@ def read_beat(waves, case):
     return report, signals
 
 
-def hemodynamics(t, y, dynamic, av_vortex=7.):
+def hemodynamics(t, y, dynamic, av_vortex=7., atrial_start=.875, lv_zero=5.):
     # Chamber volumes, vascular pressures and four arterial flows are states.
     la, lv, ra, rv, ao, sa, sv, pa, pat, pv, qa, qs, qp, qt = y[:14]
     ev = (.5 * (1 - math.cos(math.pi*t/.30)) if t < .30 else
           .5 * (1 + math.cos(math.pi*(t-.30)/.15)) if t < .45 else 0.)
-    ea = .5*(1-math.cos(2*math.pi*(t-.875)/.125)) if dynamic and t >= .875 else 0.
+    ea = .5*(1-math.cos(2*math.pi*(t-atrial_start)/(1-atrial_start))) if dynamic and t >= atrial_start else 0.
     e0 = .07 if dynamic else .10
     pla = 1 + (.15+.10*ea)*(la-4)
     pra = 1 + (.15+.10*ea)*(ra-4)
-    plv = 1 + (e0+(2.50-e0)*ev)*(lv-5)
+    plv = 1 + (e0+(2.50-e0)*ev)*(lv-lv_zero)
     prv = 1 + (e0+(1.15-e0)*ev)*(rv-10)
     dp = (pla-plv, plv-ao, pra-prv, prv-pa)
     valves, torque = [], []
@@ -66,14 +66,14 @@ def hemodynamics(t, y, dynamic, av_vortex=7.):
     return pressures, flows, torque
 
 
-def guards(mode, av_vortex=7.):
+def guards(mode, av_vortex=7., atrial_start=.875, lv_zero=5.):
     # mode -1 and +1 mean held at the lower and upper stop, 0 means free.
     # With positive inward gaps, every event is a descending zero crossing.
     events, changes = [], []
     for i, side in enumerate(mode):
         if side:
             def release(t, y, i=i, side=side):
-                return side * hemodynamics(t, y, True, av_vortex)[2][i]
+                return side * hemodynamics(t, y, True, av_vortex, atrial_start, lv_zero)[2][i]
             events.append(release)
             changes.append((i, 0))
         else:
@@ -93,7 +93,9 @@ def guards(mode, av_vortex=7.):
     return events, changes
 
 
-def integrate(wave, dynamic, method, *, av_vortex=7.):
+def integrate(wave, dynamic, method, *, av_vortex=7., atrial_start=.875, lv_zero=5.):
+    if not 0 <= atrial_start < 1:
+        raise ValueError("Invalid fractional onset")
     t = wave["phase_s"]
     state_names = (["V_"+n for n in NODES[:4]] + ["P_"+n for n in NODES[4:]]
                    + ["Q_"+n for n in INERTIAL])
@@ -103,14 +105,14 @@ def integrate(wave, dynamic, method, *, av_vortex=7.):
     y = np.array([wave[k][0] for k in state_names] + [0.])
     mode, events_log = [], []
     if dynamic:
-        torque = hemodynamics(t[0], y, True, av_vortex)[2]
+        torque = hemodynamics(t[0], y, True, av_vortex, atrial_start, lv_zero)[2]
         for i, acceleration in enumerate(torque):
             theta, speed = y[14+i], y[18+i]
             mode.append(-1 if theta == 0 and speed == 0 and acceleration <= 0 else
                         1 if theta == STOP and speed == 0 and acceleration >= 0 else 0)
 
     def rhs(time, state):
-        p, q, torque = hemodynamics(time, state, dynamic, av_vortex)
+        p, q, torque = hemodynamics(time, state, dynamic, av_vortex, atrial_start, lv_zero)
         mv, av, tv, pulmonic, qa, qs, qsv, qp, qt, qpv = q
         ao, sa, sv, pa, pat, pv = p[4:]
         return [qpv-mv, mv-av, qsv-tv, tv-pulmonic,
@@ -124,7 +126,7 @@ def integrate(wave, dynamic, method, *, av_vortex=7.):
     z = np.empty((len(y), len(t)))
     start, pos, nfev = t[0], 0, 0
     while start < t[-1]:
-        events, changes = guards(mode, av_vortex)
+        events, changes = guards(mode, av_vortex, atrial_start, lv_zero)
         sol = solve_ivp(rhs, (start, t[-1]), y, method=method, max_step=HMAX,
                         rtol=RTOL, atol=ATOL, events=events or None, dense_output=True)
         if not sol.success:
@@ -147,7 +149,7 @@ def integrate(wave, dynamic, method, *, av_vortex=7.):
                 y[14+i], y[18+i] = (STOP if side == 1 else 0.), 0.
                 # Inertia can drive a leaflet into a stop after its torque has
                 # reversed. Evaluate the torque with the *post-impact* speed.
-                if side * hemodynamics(end, y, True, av_vortex)[2][i] < 0:
+                if side * hemodynamics(end, y, True, av_vortex, atrial_start, lv_zero)[2][i] < 0:
                     mode[i] = 0
                     events_log.append([VALVES[i], "release", float(end)])
             if pos and t[pos-1] == end:
@@ -156,7 +158,7 @@ def integrate(wave, dynamic, method, *, av_vortex=7.):
         raise ValueError("Incomplete reference trajectory")
     if dynamic and (z[14:18].min() < -1e-8 or z[14:18].max() > STOP+1e-8):
         raise ValueError("Undetected leaflet impact")
-    p, q, _ = zip(*(hemodynamics(x, state, dynamic, av_vortex) for x, state in zip(t, z.T)))
+    p, q, _ = zip(*(hemodynamics(x, state, dynamic, av_vortex, atrial_start, lv_zero) for x, state in zip(t, z.T)))
     signals = dict(zip(state_names, z[:-1]))
     signals.update(zip(("P_"+n for n in NODES), np.asarray(p).T))
     signals.update(zip(("Q_"+n for n in VALVES+NODES[4:]), np.asarray(q).T))
