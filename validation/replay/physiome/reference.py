@@ -20,10 +20,48 @@ def load():
     return {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
 
 
-if __name__ == '__main__':
-    funcs = load()
-    for key in ['computeRates', 'initConsts', 'computeAlgebraic']:
-        n = funcs[key]
-        print(key, sorted({t.id for t in ast.walk(n) if isinstance(t,ast.Name)}))
-        print(key, sorted({type(t).__name__ for t in ast.walk(n)}))
-        print(key, 'calls', sorted({ast.unparse(t.func) for t in ast.walk(n) if isinstance(t, ast.Call)}))
+def load_model():
+    """Only the three PMR arithmetic functions are used, not its driver or I/O.
+
+    The original PMR source contains NumPy calls in the scalar RHS. Bind the
+    same operations to scalar equivalents for LSODA. Keep NumPy for the
+    published vectorized output routine.
+    """
+    import math
+    import operator
+    import numpy as np
+    functions = load()
+
+    def scalar_select(cases):
+        for test, value in zip(cases[::2], cases[1::2]):
+            if test:
+                return value
+        raise ArithmeticError("Undefined PMR piecewise expression")
+
+    scalar = dict(cos=math.cos, floor=math.floor, fabs=math.fabs,
+                  power=math.pow, less=operator.lt, greater=operator.gt,
+                  less_equal=operator.le, greater_equal=operator.ge,
+                  custom_piecewise=scalar_select)
+    vector = {name: getattr(np, name) for name in scalar if name != 'custom_piecewise'}
+    vector.update(array=np.array, len=len,
+                  custom_piecewise=lambda cases: np.select(cases[::2], cases[1::2]))
+
+    def build(name, functions_ns):
+        node = functions[name]
+        ns = dict(functions_ns, __builtins__={}, sizeConstants=88, sizeStates=14,
+                  sizeAlgebraic=34, float=float)
+        allowed = set(ns) | {'constants', 'rates', 'algebraic', 'states', 'voi'}
+        for part in ast.walk(node):
+            if isinstance(part, ast.Name) and part.id not in allowed:
+                raise ValueError('Unrecognized PMR symbol '+part.id)
+            if isinstance(part, ast.Call) and (not isinstance(part.func, ast.Name)
+                                              or part.func.id not in ns):
+                raise ValueError('Unrecognized PMR operation')
+            if isinstance(part, (ast.Attribute, ast.Import, ast.ImportFrom)):
+                raise ValueError('Unexpected PMR expression')
+        module = ast.Module(body=[node], type_ignores=[])
+        exec(compile(module, 'PMR_ModelMain', 'exec'), ns)
+        return ns[name]
+
+    y0, constants = build('initConsts', {})()
+    return y0, constants, build('computeRates', scalar), build('computeAlgebraic', vector)
