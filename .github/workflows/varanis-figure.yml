@@ -1,0 +1,23 @@
+name: Varanis figure calibration
+on:
+  push:
+    branches: [main]
+    paths: ['validation/replay/varanis-figure/source.py','validation/replay/varanis-figure/read.py','.github/workflows/varanis-figure.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  figure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install PyMuPDF==1.26.6 numpy==2.2.6
+      - run: python3 validation/replay/varanis-figure/source.py
+      - if: hashFiles('validation/replay/varanis-figure/read.py') != ''
+        run: python3 validation/replay/varanis-figure/read.py
