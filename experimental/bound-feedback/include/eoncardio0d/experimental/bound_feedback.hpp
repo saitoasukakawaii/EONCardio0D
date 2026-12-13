@@ -13,10 +13,13 @@ struct Binding {
     Kind kind;
     double setpoint,filter_tau,gain,tau,delay,lower,upper;
 };
+enum class Integration { backward_euler, adaptive_trapezoid };
 struct Controls {
     double control_dt=.01,max_dt=.001;
     std::size_t attempt_budget=2000000;
     NewtonOptions newton{};
+    Integration integration=Integration::backward_euler;
+    double min_dt=1e-7,relative=1e-6,absolute=1e-7;
 };
 struct Channel {
     std::string name;
@@ -25,6 +28,8 @@ struct Channel {
 struct Stats {
     std::size_t steps=0,ticks=0,beats=0;
     double mass_error=0,local_error=0,reset_volume_error=0,beat_pressure_jump=0;
+    std::size_t rejected=0,attempts=0;
+    double max_accepted_defect=0;
 };
 
 // Named bindings for the explicitly supported residual-network subset.
@@ -53,6 +58,7 @@ class Network {
     Stats stats_;
     std::vector<double> beat_events_;
     bool faulted_=false;
+    double suggested_dt_=0;
 
     static constexpr double eps=2e-12;
     void usable()const{if(faulted_)throw std::logic_error("Discard faulted feedback session");}
@@ -158,6 +164,119 @@ class Network {
         phase_+=h*hr_/60;state_=std::move(s);
         ++stats_.steps;stats_.mass_error=std::max(stats_.mass_error,mass);stats_.local_error=std::max(stats_.local_error,local);
     }
+    // Trapezoidal rate coordinates for an index-1 DAE. The endpoint
+    // equations are exact Newton residuals, and old rates are consistent
+    // after each controller/phase reset. No multistep history crosses a jump.
+    ImplicitState trapezoid(const ImplicitState& old,double t)const{
+        using namespace implicit_detail;
+        const double half=(t-old.time_s)*.5;
+        if(!(half>0))throw SolveFailure("Unrepresentable trapezoid interval");
+        const auto n=old.x.size();Vector guess=old.x;
+        for(std::size_t i=0;i<n;++i)if(system_.differential[i])guess[i]=old.xdot[i];
+        const auto unpack=[&](const Vector& z){
+            Vector x=z,d(n,0);
+            for(std::size_t i=0;i<n;++i)if(system_.differential[i]){
+                d[i]=z[i];x[i]=old.x[i]+half*(old.xdot[i]+d[i]);
+            }
+            return std::make_pair(std::move(x),std::move(d));
+        };
+        const auto f=[&](const Vector& z){auto v=unpack(z);return scaled(system_,t,v.first,v.second);};
+        const Derivative jac=[&](const Vector& z){
+            auto v=unpack(z);auto j=system_.jacobian(t,v.first,v.second,1/half);
+            for(std::size_t i=0;i<n;++i)for(std::size_t k=0;k<n;++k)
+                j[i][k]*=(system_.differential[k]?half:1.)/system_.residual_scale[i];
+            return j;
+        };
+        const auto root=newton(std::move(guess),f,jac,c_.newton);auto v=unpack(root.value);
+        return {t,std::move(v.first),std::move(v.second),root.error,root.iterations,2};
+    }
+    struct Trial {
+        ImplicitState middle,end;
+        Vector dq;
+        double defect=0,mass=0,local=0;
+    };
+    Trial adaptive_trial(double t)const{
+        const double mid=state_.time_s+(t-state_.time_s)*.5;
+        if(!(mid>state_.time_s&&mid<t))throw SolveFailure("Unrepresentable adaptive midpoint");
+        const auto coarse=trapezoid(state_,t);
+        Trial z;z.middle=trapezoid(state_,mid);z.end=trapezoid(z.middle,t);
+        // Compare physical coordinates incl. algebraic pressures/flows.
+        // No Richardson extrapolation: accept the two conservative half steps.
+        // Use the full difference (rather than /3) as a guarded defect
+        // indicator across possible static-diode nonsmoothness.
+        for(std::size_t i=0;i<coarse.x.size();++i){
+            const double scale=c_.absolute+c_.relative*std::max({std::abs(state_.x[i]),std::abs(z.end.x[i]),std::abs(coarse.x[i])});
+            z.defect=std::max(z.defect,std::abs(z.end.x[i]-coarse.x[i])/scale);
+        }
+        z.dq.assign(cfg_.branches.size(),0.);
+        const auto audit=[&](const ImplicitState& a,const ImplicitState& b){
+            Vector transport(cfg_.branches.size());
+            const double h=b.time_s-a.time_s;
+            for(std::size_t j=0;j<cfg_.branches.size();++j){
+                const auto q=model_->dof("Q_"+canonical_branch(cfg_.branches[j].name));
+                transport[j]=.5*h*(a.x[q]+b.x[q]);z.dq[j]+=transport[j];
+            }
+            for(const auto& n:cfg_.nodes)if(n.activation!=Activation::pressure&&n.activation!=Activation::junction){
+                const auto v=model_->dof("V_"+n.name);double net=0.;
+                for(std::size_t j=0;j<cfg_.branches.size();++j){
+                    const auto& edge=cfg_.branches[j];
+                    net+=((edge.to==n.name?1.:0.)-(edge.from==n.name?1.:0.))*transport[j];
+                }
+                z.local=std::max(z.local,std::abs(b.x[v]-a.x[v]-net));
+            }
+            z.mass=std::max(z.mass,std::abs(model_->inventory(b)-model_->external_volume(b)-initial_));
+        };
+        audit(state_,z.middle);audit(z.middle,z.end);
+        if(!implicit_detail::finite({z.defect,z.mass,z.local})||!implicit_detail::finite(z.dq)||z.mass>1e-7||z.local>1e-8)
+            throw SolveFailure("Adaptive feedback transport audit");
+        return z;
+    }
+    void accept_adaptive(double boundary){
+        // No controller histories, phase, cumulative flux or state mutate
+        // until BOTH half steps and conservation/defect checks succeed.
+        const double start=state_.time_s;
+        double h=std::min({suggested_dt_,c_.max_dt,boundary-start});
+        for(;;){
+            if(stats_.attempts>=c_.attempt_budget)throw SolveFailure("Adaptive feedback attempt budget");
+            const double end=boundary-start<=h+eps?boundary:start+h;
+            if(!(end>start))throw SolveFailure("Unrepresentable adaptive step");
+            ++stats_.attempts;
+            double defect=std::numeric_limits<double>::infinity();
+            try{
+                auto z=adaptive_trial(end);defect=z.defect;
+                if(defect<=1.){
+                    for(std::size_t j=0;j<z.dq.size();++j)cumulative_[j]+=z.dq[j];
+                    phase_+=(end-start)*hr_/60.;state_=std::move(z.end);
+                    stats_.steps+=2;
+                    stats_.mass_error=std::max(stats_.mass_error,z.mass);
+                    stats_.local_error=std::max(stats_.local_error,z.local);
+                    stats_.max_accepted_defect=std::max(stats_.max_accepted_defect,defect);
+                    const double factor=defect>0?std::clamp(.9/std::cbrt(defect),.5,2.):2.;
+                    suggested_dt_=std::clamp((end-start)*factor,c_.min_dt,c_.max_dt);
+                    return;
+                }
+            }catch(const SolveFailure&){}
+            ++stats_.rejected;
+            // Never accept an over-tolerance step at the lower bound.
+            const double floor=std::min(c_.min_dt,boundary-start);
+            if(end-start<=floor*(1+1e-12))throw SolveFailure("Adaptive feedback minimum step exhausted");
+            const double factor=std::isfinite(defect)?std::clamp(.8/std::cbrt(defect),.1,.5):.5;
+            h=std::max(floor,(end-start)*factor);
+        }
+    }
+    double activation_boundary(double boundary)const{
+        const double now=state_.time_s;
+        for(const auto& n:cfg_.nodes)if(n.activation==Activation::cosine){
+            for(double age:{n.start,n.start+n.rise,n.start+n.rise+n.fall}){
+                const double p=age/nominal_;
+                if(p>phase_+eps){
+                    const double t=now+(p-phase_)*60/hr_;
+                    if(t>now+eps)boundary=std::min(boundary,t);
+                }
+            }
+        }
+        return boundary;
+    }
     void sample_feedback(){
         // Read all sensors from one pre-update state. Integrate the
         // low-pass filter with the PREVIOUS pressure sample held over
@@ -174,14 +293,18 @@ class Network {
     }
     void advance_impl(double target){
         while(state_.time_s<target){
-            if(stats_.steps>=c_.attempt_budget)throw SolveFailure("Feedback step budget");
+            if(c_.integration==Integration::backward_euler&&stats_.steps>=c_.attempt_budget)throw SolveFailure("Feedback step budget");
             const double t=state_.time_s;
             const double beat=t+(1-phase_)*60/hr_;
             const double boundary=std::min({target,next_tick_,beat});
-            const double end=boundary-t<=c_.max_dt+eps?boundary:t+c_.max_dt;
-            if(!(end>t))throw SolveFailure("Unrepresentable feedback step");
+            if(c_.integration==Integration::adaptive_trapezoid)accept_adaptive(activation_boundary(boundary));
+            else{
+                const double end=boundary-t<=c_.max_dt+eps?boundary:t+c_.max_dt;
+                if(!(end>t))throw SolveFailure("Unrepresentable feedback step");
+                accept(end);
+            }
+            const double end=state_.time_s;
             const bool fire=std::abs(end-beat)<=eps,control=std::abs(end-next_tick_)<=eps;
-            accept(end);
             // At a simultaneous boundary latch the old command first.
             if(fire){
                 phase_=0;
@@ -198,6 +321,11 @@ public:
         if(!implicit_detail::finite({c.control_dt,c.max_dt,nominal_})||
            !(c.max_dt>0&&c.control_dt>=c.max_dt&&c.control_dt<=1&&nominal_>0&&c.attempt_budget))
             throw std::invalid_argument("Invalid feedback cadence");
+        if(c.integration==Integration::adaptive_trapezoid&&
+           (!implicit_detail::finite({c.min_dt,c.relative,c.absolute})||
+            !(c.min_dt>0&&c.min_dt<=c.max_dt&&c.relative>0&&c.relative<1&&c.absolute>0)))
+            throw std::invalid_argument("Invalid adaptive feedback controls");
+        suggested_dt_=c.max_dt;
         // Run the existing adapter's compatibility and parameter checks.
         (void)from_config(cfg_);
         for(const auto& n:cfg_.nodes){

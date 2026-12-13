@@ -52,3 +52,5 @@ its own cadence; the reported response is held between control ticks.
 No new physiological or published waveform acceptance is implied.
 Run the short analytic example `cases/bound_feedback.yaml`; existing
 accepted long trajectories are not recomputed for this interface check.
+
+The opt-in `bound_feedback_trapezoid` backend uses the same named bindings and channels with guarded adaptive trapezoid step doubling (`control_dt`, `max_dt`, `min_dt`, `relative`, `absolute`, `attempt_budget`). The two conservative half steps count as accepted steps; rejected trials are reported separately. The controller itself remains fixed-cadence and causal. The BE backend is unchanged; GUI selection and packaging integration are separate. This is not a certified hidden-event detector or a higher-order claim for dynamic valves.
