@@ -32,10 +32,19 @@ def published_model():
                 return value
         raise RuntimeError('Undefined expression')
 
-    def solve(t, c, s, a):
+    # The generated call includes 'rates' although PMR's root wrapper omits
+    # that argument. Bind by the actual call names in this pinned export.
+    calls=[x for x in ast.walk(functions['computeRates']) if isinstance(x,ast.Call)
+           and isinstance(x.func,ast.Name) and x.func.id=='rootfind_0']
+    names=[x.id for x in calls[0].args]
+    print('PMR root arguments',names)
+
+    def solve(*args):
+        fields=dict(zip(names,args))
+        t,c,s,a=(fields[key] for key in ('voi','constants','states','algebraic'))
         # Bracket the single septal root using PMR's own residual function.
         def fn(x):
-            return env['residualSN_0'](x,a,t,c,None,s)
+            return env['residualSN_0'](x,a,t,c,fields.get('rates'),s)
         a[5]=brentq(fn,-50,50,xtol=1e-11)
 
     env = dict(__builtins__={}, exp=math.exp, power=math.pow, float=float,
