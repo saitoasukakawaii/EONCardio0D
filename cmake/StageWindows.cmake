@@ -34,6 +34,8 @@ stage(yaml.whl
 file(COPY "${SOURCE}/validation/replay/sharma-sinus/fig2a.csv" DESTINATION "${APP}/examples/reference")
 file(COPY "${SOURCE}/gui/server.py" "${SOURCE}/gui/transient_bridge.py" "${SOURCE}/gui/static" DESTINATION "${APP}/gui")
 configure_file("${SOURCE}/experimental/transient-api/cases/cvsim21.json" "${APP}/examples/cvsim21-transient.json" COPYONLY)
+file(MAKE_DIRECTORY "${APP}/examples/transient")
+configure_file("${SOURCE}/experimental/transient-api/cases/rc.yaml" "${APP}/examples/transient/rc.yaml" COPYONLY)
 file(COPY "${SOURCE}/examples/" DESTINATION "${APP}/examples" FILES_MATCHING
      PATTERN "*.yaml" PATTERN "*.json")
 file(COPY "${SOURCE}/validation/lechuga/cases/" DESTINATION "${APP}/examples"

@@ -146,6 +146,6 @@ cmake -S experimental/transient-api -B build-transient -DCMAKE_BUILD_TYPE=Releas
 cmake --build build-transient --config Release --target eon-transient
 python3 gui/server.py --eon build/eon-cardio0d --transient build-transient/eon-transient
 ```
-Windows 使用 Release/eon-transient.exe。可通过 --transient-profile 指定本地 CVSim-21 配置；默认从接口目录读取。未安装新求解器时原 GUI 不受影响，瞬态页提示不可用。当前尚未纳入正式 Windows 便携包。图形界面保留 90 秒计算上限和输出数据量限制，长时间/大规模计算请导出 JSON 后使用命令行。
+Windows 使用 Release/eon-transient.exe。可通过 --transient-profile 指定本地 CVSim-21 配置；默认从接口目录读取。未安装新求解器时原 GUI 不受影响，瞬态页提示不可用。Windows 新构建的便携包包含瞬态求解器和模型模板。图形界面保留 90 秒计算上限和输出数据量限制，长时间/大规模计算请导出 JSON 后使用命令行。
 
-工作台在配置修改后清除旧结果；计算期间冻结表单。GUI 请求共享原周期求解的运行槽，避免并发计算。Windows 资源阶段复制新服务模块与 CVSim-21 模板，支持孤立 Python 启动；本轮仍需单独提供 eon-transient，尚未将新可执行程序编入正式便携 ZIP。
+工作台在配置修改后清除旧结果；计算期间冻结表单。GUI 请求共享原周期求解的运行槽，避免并发计算。Windows 资源阶段复制新服务模块与 CVSim-21 模板，支持孤立 Python 启动；新 Windows 打包目标同时编译 eon-transient.exe，新增实际解压测试验证隔离运行与短瞬态计算。

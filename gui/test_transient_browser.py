@@ -5,7 +5,7 @@ import json
 import os
 from threading import Thread
 import unittest
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 import server as bridge
 
 class BrowserTests(unittest.TestCase):
@@ -25,9 +25,10 @@ class BrowserTests(unittest.TestCase):
         page.set_default_timeout(20000);page.goto(self.url)
         page.wait_for_selector('[data-example="mixed"]',state="attached")
         page.click("#examples");page.click('[data-example="mixed"]')
-        page.wait_for_function("document.querySelector('#title').textContent.includes('混合血管闭环')")
+        expect(page.locator("#title")).to_contain_text("混合血管闭环",timeout=20000)
         page.click("#transient");page.wait_for_url("**/transient.html")
-        page.wait_for_function("document.querySelector('#availability').textContent.includes('就绪')")
+        expect(page.locator("#availability")).to_contain_text("就绪",timeout=20000)
+        expect(page.locator("#run")).to_be_enabled(timeout=20000)
         model=json.loads(page.input_value("#network"))
         expected=bridge.parse_model(bridge.EXAMPLES["mixed"].read_text(encoding="utf-8"))
         self.assertEqual(model,expected)
@@ -46,6 +47,7 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(len(rows),33);self.assertEqual(float(rows[0]["time_s"]),0)
         self.assertEqual(float(rows[-1]["time_s"]),.25)
         # Changing the selected model must invalidate the old result.
+        expect(page.locator('#backend option[value="cvsim21_events"]')).to_be_enabled(timeout=20000)
         page.select_option("#backend","cvsim21_events")
         self.assertTrue(page.is_hidden("#output"))
         page.fill("#duration","1");page.click("#run")
@@ -58,6 +60,6 @@ class BrowserTests(unittest.TestCase):
         page.fill("#duration","2")
         self.assertTrue(page.is_hidden("#output"))
         page.locator('header a').click();page.wait_for_url(self.url)
-        page.wait_for_function("document.querySelector('#title').textContent.includes('混合血管闭环')")
+        expect(page.locator("#title")).to_contain_text("混合血管闭环",timeout=20000)
         self.assertEqual(errors,[])
 if __name__=="__main__":unittest.main()

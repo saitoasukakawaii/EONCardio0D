@@ -45,3 +45,26 @@ jobs:
           python -B gui/test_transient.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B gui/test_server.py
+  portable:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: cmake -S . -B build-portable -A x64 -DEON_WINDOWS_APP=ON -DEON_FETCH_DEPS=ON -DBUILD_TESTING=OFF
+      - run: cmake --build build-portable --config Release --target windows-package --parallel 4
+      - name: Verify extracted archive in isolated runtime and Unicode path
+        shell: pwsh
+        run: |
+          Expand-Archive build-portable/portable/Release/EONCardio0D-windows-x64.zip -DestinationPath build-portable/unpacked
+          python -B tools/windows/smoke_transient.py --bundle build-portable/unpacked/EONCardio0D
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EONCardio0D-transient-windows-x64
+          path: build-portable/portable/Release/EONCardio0D-windows-x64.zip
+          if-no-files-found: error
+          compression-level: 0
