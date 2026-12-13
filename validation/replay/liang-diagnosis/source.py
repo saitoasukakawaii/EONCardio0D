@@ -46,12 +46,6 @@ if __name__=="__main__":
         raise ValueError("Recheck page layout and path IDs for this PDF")
     with fitz.open(path) as doc:
         paths=doc[5].get_drawings()
-        from base64 import b64encode
-        for ix,box in enumerate([(298,163,555,204),(295,205,560,241),(308,483,420,560),(42,373,291,447)]):
-            img=doc[3].get_pixmap(matrix=fitz.Matrix(5,5),clip=fitz.Rect(*box),colorspace=fitz.csGRAY)
-            src=np.frombuffer(img.samples,np.uint8)
-            img=fitz.Pixmap(fitz.csGRAY,img.width,img.height,np.where(src>180,255,0).astype(np.uint8).tobytes(),0)
-            print("TICK",ix,b64encode(img.tobytes()).decode())
     grid=np.arange(0,800,8)
     out=np.column_stack((grid,trace(paths,434,436,40,130,grid),
                          trace(paths,281,283,40,130,grid),
@@ -59,4 +53,3 @@ if __name__=="__main__":
                          trace(paths,31,35,0,30,grid)))
     np.savetxt(sys.argv[2],out,fmt=["%d"]+["%.10f"]*4,delimiter=",",
                comments="",header="ms,LV,RV,PL,PR")
-    for row in out[::5]: print("SAMPLE",*row)
