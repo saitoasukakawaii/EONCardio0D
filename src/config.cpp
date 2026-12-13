@@ -172,13 +172,18 @@ Config parse_config(const std::string& json) {
         throw std::invalid_argument("invalid JSON: " + error);
 
     const Object top{root, "configuration"};
-    top.fields({"title","hr","steps_per_cycle","max_cycles","tol","modules","integrator","min_cycles"});
+    top.fields({"title","hr","steps_per_cycle","max_cycles","tol","modules","integrator","min_cycles","cycle_norm"});
     Config cfg;
     if (root.isMember("title")) cfg.title = top.text("title");
     if (root.isMember("integrator")) {
         const auto method = top.text("integrator");
         if (method != "rk4" && method != "backward_euler") top.fail("unknown integrator");
         cfg.rk4 = method == "rk4";
+    }
+    if (root.isMember("cycle_norm")) {
+        const auto norm = top.text("cycle_norm");
+        if (norm != "peak" && norm != "relative_l2") top.fail("unknown cycle_norm");
+        cfg.relative_l2 = norm == "relative_l2";
     }
     cfg.min_cycles = top.count("min_cycles", cfg.min_cycles);
     cfg.hr = top.number("hr");

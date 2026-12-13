@@ -94,6 +94,7 @@ std::string summary(const Config& cfg, const Result& r) {
     data["cycles"] = r.cycles;
     data["dt_s"] = r.dt;
     data["converged"] = r.converged;
+    data["cycle_norm"] = cfg.relative_l2 ? "relative_l2" : "peak";
     data["beat_error"] = r.beat_error;
     if (r.beat_error > 0) data["beat_error_channel"] = columns(cfg).at(1 + r.worst_channel);
     data["volume_initial_ml"] = r.volume_initial;

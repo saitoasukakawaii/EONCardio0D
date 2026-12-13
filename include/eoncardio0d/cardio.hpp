@@ -44,6 +44,7 @@ struct Config {
     std::vector<Diaphragm> diaphragms;
     bool rk4 = false;
     int min_cycles = 2;
+    bool relative_l2 = false;
 };
 
 // JSON composites are expanded before they reach the numerical kernel.

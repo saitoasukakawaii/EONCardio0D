@@ -13,11 +13,13 @@ double volume(const State& y) {
     return std::accumulate(y.v.begin(), y.v.end(), 0.0);
 }
 
-// Compare phase-matched waveforms. Each channel has its own peak scale.
+// Compare phase-matched waveforms. Each channel has its own scale.
 struct BeatError {
     std::vector<double> diff, scale;
 
-    explicit BeatError(std::size_t count) : diff(count), scale(count, 1.0) {}
+    bool l2;
+    BeatError(std::size_t count, bool relative_l2)
+        : diff(count), scale(count, relative_l2 ? 0.0 : 1.0), l2(relative_l2) {}
 
     void update(const State& y, const State& old) {
         std::size_t i = 0;
@@ -25,19 +27,27 @@ struct BeatError {
             const auto& a = y.*member;
             const auto& b = old.*member;
             for (std::size_t j = 0; j < a.size(); ++j, ++i) {
-                diff[i] = std::max(diff[i], std::abs(a[j] - b[j]));
-                scale[i] = std::max(scale[i], std::abs(a[j]));
+                if (l2) {
+                    diff[i] = std::hypot(diff[i], a[j] - b[j]);
+                    scale[i] = std::hypot(scale[i], a[j]);
+                } else {
+                    diff[i] = std::max(diff[i], std::abs(a[j] - b[j]));
+                    scale[i] = std::max(scale[i], std::abs(a[j]));
+                }
             }
         }
     }
 
     double maximum(std::size_t& worst) const {
         double error = 0;
-        for (std::size_t i = 0; i < diff.size(); ++i)
-            if (diff[i] / scale[i] > error) {
+        for (std::size_t i = 0; i < diff.size(); ++i) {
+            const double ratio = diff[i] / std::max(scale[i], 1e-12);
+            if (!std::isfinite(ratio)) throw std::runtime_error("Nonfinite cycle error");
+            if (ratio > error) {
                 worst = i;
-                error = diff[i] / scale[i];
+                error = ratio;
             }
+        }
         return error;
     }
 };
@@ -57,7 +67,7 @@ Result simulate(const Config& cfg) {
 
     // Reuse the previous beat in place. Compare each phase before replacing it.
     for (int cycle = 0; cycle < cfg.max_cycles; ++cycle) {
-        BeatError error(2 * cfg.nodes.size() + cfg.branches.size() + initial.motion.size());
+        BeatError error(2 * cfg.nodes.size() + cfg.branches.size() + initial.motion.size(), cfg.relative_l2);
         const State* previous = cycle == 0 ? &initial : &result.beat.back();
         for (std::size_t i = 0; i < result.beat.size(); ++i) {
             State next = net.step(static_cast<double>(i + 1) * result.dt, result.dt, *previous);

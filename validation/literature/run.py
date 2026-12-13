@@ -30,7 +30,7 @@ def measure(path, report):
         raise ValueError("AV integral mismatch")
     if report["volume_max_drift_ml"] > 1e-7:
         raise ValueError("Unexpected volume drift")
-    out = dict(beat=report["cycles"], dt_s=dt, periodic=report["converged"],
+    out = dict(beat=report["cycles"], dt_s=dt, periodic=report["converged"], norm=report["cycle_norm"],
                beat_error=report["beat_error"], worst=report.get("beat_error_channel", ""),
                drift_mL=report["volume_max_drift_ml"], AV_net_mL=net,
                AV_forward_mL=report["AV_forward_ml_per_beat"],
@@ -72,6 +72,7 @@ def main():
         cfg = cases[name]
         cases[name+"_half_dt"] = dict(cfg, steps_per_cycle=2*cfg["steps_per_cycle"])
 
+    cases["sharma_l2"] = dict(cases["sharma"], min_cycles=2, cycle_norm="relative_l2", tol=1e-2)
     rows = []
     for name, cfg in cases.items():
         inp = inputs/(name+".json")

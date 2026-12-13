@@ -154,6 +154,21 @@ Config rk_pair() {
         {"type":"Orifice","name":"ab","from":"A","to":"B","CQ":2}]})");
 }
 
+void relative_l2() {
+    auto cfg = parse_config(R"({"hr":60,"steps_per_cycle":2,"max_cycles":2,
+        "cycle_norm":"relative_l2","modules":[
+        {"type":"C","name":"A","C":1,"Vinit":6},
+        {"type":"C","name":"B","C":1,"Vinit":2},
+        {"type":"R","name":"ab","from":"A","to":"B","R":1}]})");
+    // Implicit Euler halves the pressure drop every step. Each Q sample
+    // in beat 1 is therefore four times the corresponding beat 2 sample.
+    auto result = simulate(cfg);
+    near(result.beat_error, 3.0);
+    check(result.worst_channel == 4 && !result.converged, "expected Q_ab to dominate");
+    rejects([] { parse_config(R"({"hr":60,"cycle_norm":"bad","modules":[
+        {"type":"C","name":"A","C":1,"Vinit":6}]})"); }, "unknown cycle norm");
+}
+
 void orifice() {
     const Network net(rk_pair());
     auto y = net.initial();
@@ -451,6 +466,7 @@ int main(int argc, char** argv) {
     run("inertial valve", inertial_valve);
     run("sealed chamber", sealed_chamber);
     run("periodic cosine activation", cosine_pulse);
+    run("beatwise relative L2", relative_l2);
     run("RK4 orifice", orifice);
     run("leaflet contacts and backflow", leaflet);
     run("diaphragm coupling", diaphragm);
