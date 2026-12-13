@@ -141,6 +141,11 @@ def integrate(wave, dynamic, method):
             mode[i] = side
             if side:
                 y[14+i], y[18+i] = (STOP if side == 1 else 0.), 0.
+                # Inertia can drive a leaflet into a stop after its torque has
+                # reversed. Evaluate the torque with the *post-impact* speed.
+                if side * hemodynamics(end, y, True)[2][i] < 0:
+                    mode[i] = 0
+                    events_log.append([VALVES[i], "release", float(end)])
             if pos and t[pos-1] == end:
                 z[:, pos-1] = y
     if pos != len(t) or not np.isfinite(z).all():

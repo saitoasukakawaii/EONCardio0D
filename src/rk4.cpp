@@ -27,11 +27,16 @@ State Network::rk_step(double time, double h, const State& old) const {
             double& q = y.q[j];
             if (e.kp > 0) {
                 const double theta = y.motion[k], w = y.motion[k+1];
-                const double c = std::cos(theta);
+                // The historical scheme projects only at accepted steps.
+                // Bounded geometry prevents trial stages from admitting flow
+                // through negative angles or beyond the mechanical opening.
+                const double geometry = cfg_.bounded_leaflet ?
+                    std::clamp(theta, 0.0, e.stop) : theta;
+                const double c = std::cos(geometry);
                 const double ratio = (1-c)/(1-std::cos(e.reference));
                 q = e.cq*ratio*ratio*std::copysign(std::sqrt(std::abs(dp)), dp);
                 const double accel = (e.kp*dp + e.kb*q)*c - e.kf*w
-                                     - e.kv*std::max(0.0,q)*std::sin(2*theta);
+                                     - e.kv*std::max(0.0,q)*std::sin(2*geometry);
                 // Hold the leaflet at contact until the torque reverses.
                 if (!((theta <= 0 && w <= 0 && accel <= 0) ||
                       (theta >= e.stop && w >= 0 && accel >= 0))) {

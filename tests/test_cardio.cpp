@@ -222,6 +222,29 @@ void leaflet() {
     rejects([&] { (void)Network(cfg); }, "leaflet limit above reference angle");
 }
 
+void contact_geometry() {
+    auto cfg = rk_pair();
+    auto& e = cfg.branches.front();
+    e.kp = 1;
+    e.stop = e.reference = 1;
+    cfg.bounded_leaflet = true;
+    const Network bounded(cfg);
+    auto y = bounded.initial();
+    y.motion = {0.99999, 10};
+    const double h = 0.001;
+    const auto capped = bounded.step(h,h,y);
+    near(capped.motion[0], 1);
+    near(capped.motion[1], 0);
+    check(capped.qmean[0] <= 4, "stage area exceeded the geometric limit");
+    cfg.bounded_leaflet = false;
+    const auto historical = Network(cfg).step(h,h,y);
+    check(historical.qmean[0] > 4, "unconstrained trial-stage check");
+    near(total(capped), 8);
+    rejects([] { parse_yaml("hr: 60\nintegrator: rk4\nleaflet_contact: unknown\n"
+                            "modules: [{type: C, name: a, C: 1, Vinit: 1}]"); },
+            "unknown leaflet_contact");
+}
+
 void diaphragm() {
     auto cfg = rk_pair();
     cfg.branches.clear();
@@ -493,6 +516,7 @@ int main(int argc, char** argv) {
     run("beatwise relative L2", relative_l2);
     run("RK4 orifice", orifice);
     run("leaflet contacts and backflow", leaflet);
+    run("RK4 contact geometry", contact_geometry);
     run("diaphragm coupling", diaphragm);
     run("signed quadratic loss", reverse_loss);
     run("floating junctions", floating_junctions);

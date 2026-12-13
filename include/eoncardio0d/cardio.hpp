@@ -45,6 +45,7 @@ struct Config {
     bool rk4 = false;
     int min_cycles = 2;
     bool relative_l2 = false;
+    bool bounded_leaflet = false;  // constrain geometry also at RK trial stages
 };
 
 // YAML and JSON composites are expanded before they reach the numerical kernel.

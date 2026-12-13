@@ -185,7 +185,7 @@ Json::Value yaml_map(const YAML::Node& map, bool top) {
         const auto& raw = v.Scalar();
         if (key == "name" || key == "title" || key == "type" || key == "activation" ||
             key == "from" || key == "to" || key == "atrium" || key == "ventricle" ||
-            key == "integrator" || key == "cycle_norm") {
+            key == "integrator" || key == "cycle_norm" || key == "leaflet_contact") {
             result[key] = raw;
         } else if (v.Tag() == "!" || v.Tag() == "tag:yaml.org,2002:str") {
             fail("expected an unquoted number");
@@ -206,13 +206,19 @@ Json::Value yaml_map(const YAML::Node& map, bool top) {
 
 Config decode(const Json::Value& root) {
     const Object top{root, "configuration"};
-    top.fields({"title","hr","steps_per_cycle","max_cycles","tol","modules","integrator","min_cycles","cycle_norm"});
+    top.fields({"title","hr","steps_per_cycle","max_cycles","tol","modules","integrator","min_cycles","cycle_norm","leaflet_contact"});
     Config cfg;
     if (root.isMember("title")) cfg.title = top.text("title");
     if (root.isMember("integrator")) {
         const auto method = top.text("integrator");
         if (method != "rk4" && method != "backward_euler") top.fail("unknown integrator");
         cfg.rk4 = method == "rk4";
+    }
+    if (root.isMember("leaflet_contact")) {
+        const auto mode = top.text("leaflet_contact");
+        if (mode != "bounded" && mode != "end_step") top.fail("unknown leaflet_contact");
+        if (!cfg.rk4) top.fail("leaflet_contact requires rk4");
+        cfg.bounded_leaflet = mode == "bounded";
     }
     if (root.isMember("cycle_norm")) {
         const auto norm = top.text("cycle_norm");

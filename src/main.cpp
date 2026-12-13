@@ -94,6 +94,7 @@ std::string summary(const Config& cfg, const Result& r) {
     data["cycles"] = r.cycles;
     data["dt_s"] = r.dt;
     data["converged"] = r.converged;
+    if (cfg.rk4) data["leaflet_contact"] = cfg.bounded_leaflet ? "bounded" : "end_step";
     data["cycle_norm"] = cfg.relative_l2 ? "relative_l2" : "peak";
     data["beat_error"] = r.beat_error;
     if (r.beat_error > 0) data["beat_error_channel"] = columns(cfg).at(1 + r.worst_channel);
