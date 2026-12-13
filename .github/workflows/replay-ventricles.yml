@@ -1,0 +1,25 @@
+name: KS weak force and Sharma pressure datum
+on:
+  push:
+    branches: [main]
+    paths: ['validation/replay/ventricles/*.cpp','validation/replay/ventricles/test.py','validation/replay/ventricles/kg.csv','.github/workflows/replay-ventricles.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mechanics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libjsoncpp-dev libyaml-cpp-dev python3-numpy python3-yaml
+          make -j4 build/eon-cardio0d
+          g++ -Wall -Wextra -O3 -std=c++17 -Iinclude validation/replay/ventricles/displacement.cpp build/libeoncardio0d.a -lyaml-cpp -ljsoncpp -o build/sweep
+          /usr/bin/python3 -u validation/replay/ventricles/test.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mechanics
+          path: results/mechanics
