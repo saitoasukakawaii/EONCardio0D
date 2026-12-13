@@ -89,7 +89,8 @@ Request load(const fs::path& file){
     std::optional<api::PeriodicControls> periodic;
     double duration=0.;unsigned hz=0;
     if(cfg["periodic"]){
-        if(backend!="hybrid_bdf"||cfg["duration_s"]||cfg["sample_hz"])
+        if((backend!="hybrid_bdf"&&backend!="hybrid_feedback_be"&&backend!="hybrid_feedback_bdf")||
+           cfg["duration_s"]||cfg["sample_hz"])
             throw std::invalid_argument("Periodic requests require fixed-HR Hybrid and no transient duration/sample rate");
         const auto p=cfg["periodic"];fields(p,{"samples_per_cycle","max_cycles","min_cycles","stable_cycles","relative","absolute"});
         api::PeriodicControls a;
@@ -156,7 +157,7 @@ Request load(const fs::path& file){
                 num(b["lower"]),num(b["upper"])});
         }
         return {std::make_unique<api::HybridFeedbackSession>(eon::cardio::parse_yaml(YAML::Dump(m["network"])),
-            std::move(bindings),c),duration,hz};
+            std::move(bindings),c),duration,hz,periodic};
     }
     if(backend=="cvsim21_events"){
         fields(ctl,{"relative","volume_atol","pressure_atol","control_hz","max_dt","min_dt"});
@@ -193,6 +194,9 @@ void metadata(std::ostream& f,const api::Session& s,const std::optional<api::Per
     if(p)f<<",\"converged\":"<<(p->converged?"true":"false")<<",\"cycles\":"<<p->cycles
         <<",\"stable_cycles\":"<<p->stable_cycles<<",\"scaled_periodic_error\":"<<p->scaled_error
         <<",\"modes_match\":"<<(p->modes_match?"true":"false");
+    if(p&&p->feedback_checked)f<<",\"feedback_history_match\":"<<(p->feedback_history_match?"true":"false")
+        <<",\"feedback_scaled_error\":"<<p->feedback_scaled_error
+        <<",\"events_match\":"<<(p->events_match?"true":"false");
     f<<",\"time_basis\":\"absolute_seconds\",\"initial_sample_included\":true"
      <<",\"duration_s\":"<<s.sample().time_s<<",\"initial_inventory_ml\":"<<a.initial_inventory_ml
      <<",\"final_inventory_ml\":"<<a.inventory_ml<<",\"external_net_ml\":"<<a.external_net_ml
@@ -227,8 +231,11 @@ int run_cli(int argc,fs::path::value_type** argv){
         f<<x.time_s;for(double a:x.values)f<<','<<a;f<<'\n';if(!f)throw std::runtime_error("Waveform write failed");
     };
     std::optional<api::PeriodicResult> periodic;
-    if(request.periodic)periodic=api::run_periodic(dynamic_cast<api::HybridSession&>(s),*request.periodic,sink);
-    else api::run(s,request.duration,request.hz,sink);
+    if(request.periodic){
+        if(auto* h=dynamic_cast<api::HybridFeedbackSession*>(&s))
+            periodic=api::run_periodic(*h,*request.periodic,sink);
+        else periodic=api::run_periodic(dynamic_cast<api::HybridSession&>(s),*request.periodic,sink);
+    }else api::run(s,request.duration,request.hz,sink);
     ev<<std::setprecision(17)<<"time_s,subject,kind\n";
     for(const auto& e:s.events()){ev<<e.time_s<<',';csv(ev,e.subject);ev<<',';csv(ev,e.kind);ev<<'\n';}
     f.close();ev.close();if(!f||!ev)throw std::runtime_error("Output write failed");

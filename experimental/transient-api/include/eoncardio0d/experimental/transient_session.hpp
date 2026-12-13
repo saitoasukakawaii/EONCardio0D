@@ -251,6 +251,19 @@ public:
     const std::vector<BranchInfo>& branches()const override{return branches_;}
     const std::vector<Event>& events()const override{require_usable();return events_;}
     std::string backend()const override{return adaptive_?"hybrid_feedback_bdf":"hybrid_feedback_be";}
+    double period_s()const{return 60./solver_.config().hr;}
+    double control_interval_s()const{return solver_.control_interval_s();}
+    bool variable_rate()const{return solver_.variable_rate();}
+    double feedback_history_warmup_s()const{return solver_.feedback_history_warmup_s();}
+    std::size_t controller_ticks()const{require_usable();return solver_.stats().ticks;}
+    HybridFeedbackNetwork::PeriodicHistory periodic_history()const{
+        require_usable();return solver_.periodic_history();
+    }
+    std::vector<int> mode_signature()const{
+        require_usable();std::vector<int> result;
+        for(const auto m:solver_.state().modes)result.push_back(static_cast<int>(m));
+        return result;
+    }
     Snapshot sample()const override{
         require_usable();const auto& s=solver_.state().value;
         Snapshot x{s.time_s,{}};
