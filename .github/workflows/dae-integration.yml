@@ -1,0 +1,52 @@
+name: Experimental DAE configuration integration
+on:
+  pull_request:
+    paths:
+      - 'experimental/dae/**'
+      - 'include/eoncardio0d/**'
+      - 'src/**'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - '.github/workflows/dae-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - name: Configure opt-in adapter
+        run: cmake -S experimental/dae -B build-dae -DCMAKE_BUILD_TYPE=Release
+      - name: Build new backend and integration tests
+        run: cmake --build build-dae --config Release --target eon-cardio0d-dae test_dae_adapter --parallel 2
+      - name: Compare identical BE equations and reject unsupported physics
+        run: ctest --test-dir build-dae -C Release -R '^experimental_config_adapter$' --output-on-failure
+      - name: Install independent reference dependencies
+        run: python -m pip install numpy scipy
+      - name: Independent synthetic transient comparison (Linux)
+        if: runner.os == 'Linux'
+        run: python experimental/dae/verify_independent.py --exe build-dae/eon-cardio0d-dae --out results/dae
+      - name: Independent synthetic transient comparison (Windows)
+        if: runner.os == 'Windows'
+        run: python experimental/dae/verify_independent.py --exe build-dae/Release/eon-cardio0d-dae.exe --out results/dae
+      - name: Archive actual raw and reference output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dae-integration-${{ runner.os }}
+          path: results/dae
+          if-no-files-found: warn
