@@ -2,6 +2,13 @@ cmake_minimum_required(VERSION 3.16)
 project(EONCardio0D VERSION 0.1.0 LANGUAGES CXX)
 include(CTest)
 
+find_package(yaml-cpp CONFIG REQUIRED)
+if(TARGET yaml-cpp::yaml-cpp)
+  set(YAML_TARGET yaml-cpp::yaml-cpp)
+else()
+  set(YAML_TARGET yaml-cpp)
+endif()
+
 find_package(jsoncpp CONFIG QUIET)
 if(TARGET JsonCpp::JsonCpp)
   set(JSON_TARGET JsonCpp::JsonCpp)
@@ -19,7 +26,7 @@ add_library(eoncardio0d STATIC src/network.cpp src/rk4.cpp src/config.cpp src/si
 add_library(EON::Cardio0D ALIAS eoncardio0d)
 target_compile_features(eoncardio0d PUBLIC cxx_std_17)
 target_include_directories(eoncardio0d PUBLIC include)
-target_link_libraries(eoncardio0d PRIVATE ${JSON_TARGET})
+target_link_libraries(eoncardio0d PRIVATE ${JSON_TARGET} ${YAML_TARGET})
 
 add_executable(eon-cardio0d src/main.cpp)
 target_link_libraries(eon-cardio0d PRIVATE EON::Cardio0D ${JSON_TARGET})
@@ -36,7 +43,7 @@ if(BUILD_TESTING)
   add_test(NAME cardio_composition COMMAND compose_cardio)
   foreach(example IN ITEMS mixed mixed_r liang_biv liang_fontan)
     add_test(NAME cli_${example} COMMAND eon-cardio0d
-             "${CMAKE_CURRENT_SOURCE_DIR}/examples/${example}.json"
+             "${CMAKE_CURRENT_SOURCE_DIR}/examples/${example}.yaml"
              --out "${CMAKE_CURRENT_BINARY_DIR}/test_results")
   endforeach()
 endif()

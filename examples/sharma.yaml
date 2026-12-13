@@ -1,0 +1,23 @@
+# mmHg, mL, s. Angles in degrees, diaphragm mass in kg and area in m^2.
+title: Sharma et al. (2026) - supplementary equations, reference configuration
+hr: 60
+integrator: rk4
+steps_per_cycle: 20000
+min_cycles: 30
+max_cycles: 30
+tol: 0.001
+modules:
+  - {type: Chamber, name: LA, Ep: 0.15, Ea: 0.1, Pext: 1, V0: 4, Vinit: 60, activation: cosine, start: 0.875, rise: 0.0625, fall: 0.0625}
+  - {type: Chamber, name: LV, Ep: 0.07, Ea: 2.43, Pext: 1, V0: 5, Vinit: 130, activation: cosine, start: 0, rise: 0.3, fall: 0.15}
+  - {type: Chamber, name: RA, Ep: 0.15, Ea: 0.1, Pext: 1, V0: 4, Vinit: 39, activation: cosine, start: 0.875, rise: 0.0625, fall: 0.0625}
+  - {type: Chamber, name: RV, Ep: 0.07, Ea: 1.08, Pext: 1, V0: 10, Vinit: 110, activation: cosine, start: 0, rise: 0.3, fall: 0.15}
+  - {type: Leaflet, name: AV, from: LV, to: AO, CQ: 350, Kp: 5500, Kf: 50, Kb: 2, Kv: 7, max_deg: 75, ref_deg: 75}
+  - {type: Leaflet, name: MV, from: LA, to: LV, CQ: 400, Kp: 5500, Kf: 50, Kb: 2, Kv: 3.5, max_deg: 75, ref_deg: 75}
+  - {type: Leaflet, name: PValve, from: RV, to: PA, CQ: 350, Kp: 5500, Kf: 50, Kb: 2, Kv: 7, max_deg: 75, ref_deg: 75}
+  - {type: Leaflet, name: TV, from: RA, to: RV, CQ: 400, Kp: 5500, Kf: 50, Kb: 2, Kv: 3.5, max_deg: 75, ref_deg: 75}
+  - {type: RCL, name: AO, from: AO, to: SA, C: 0.08, Vinit: 8, R: 0.003, L: 6.2e-05, Qinit: 0}
+  - {type: RCL, name: SA, from: SA, to: SV, C: 1.6, Vinit: 160, R: 1.07, L: 0.0017, Qinit: 0}
+  - {type: RC, name: SV, from: SV, to: RA, C: 20.5, Vinit: 205, R: 0.075}
+  - {type: RCL, name: PA, from: PA, to: PAT, C: 0.18, Vinit: 3.6, R: 0.002, L: 5.2e-05, Qinit: 0}
+  - {type: RCL, name: PAT, from: PAT, to: PV, C: 3.8, Vinit: 76, R: 0.13, L: 0.0017, Qinit: 0}
+  - {type: RC, name: PV, from: PV, to: LA, C: 20.5, Vinit: 205, R: 0.006}

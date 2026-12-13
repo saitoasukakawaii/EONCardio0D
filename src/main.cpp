@@ -15,7 +15,7 @@ namespace fs = std::filesystem;
 using namespace eon::cardio;
 
 constexpr auto usage =
-    "Usage: eon-cardio0d CASE.json [--out DIR] [--steps N] [--cycles N]\n"
+    "Usage: eon-cardio0d CASE.yaml|CASE.yml|CASE.json [--out DIR] [--steps N] [--cycles N]\n"
     "                            [--replace-rcr BED RESERVOIR]\n"
     "Writes <case>.csv and <case>.json to DIR (default results).\n"
     "Exit codes: 0 periodic, 1 error, 2 cycle limit reached.\n";

@@ -6,6 +6,8 @@ import json
 import math
 import subprocess
 import sys
+
+import yaml
 from collections import defaultdict
 from pathlib import Path
 
@@ -63,7 +65,7 @@ def main():
     inputs, waves = args.out/"inputs", args.out/"waves"
     inputs.mkdir(parents=True, exist_ok=True)
     waves.mkdir(exist_ok=True)
-    cases = {name: json.loads((ROOT/"examples"/(name+".json")).read_text())
+    cases = {name: yaml.safe_load((ROOT/"examples"/(name+".yaml")).read_text(encoding="utf-8"))
              for name in ("ks_simple", "ks_full", "sharma")}
     cases.update(scenarios(cases["sharma"]))
     for name in ("ks_simple", "ks_full"):
@@ -75,8 +77,8 @@ def main():
     cases["sharma_l2"] = dict(cases["sharma"], min_cycles=2, cycle_norm="relative_l2", tol=1e-2)
     rows = []
     for name, cfg in cases.items():
-        inp = inputs/(name+".json")
-        inp.write_text(json.dumps(cfg, indent=2)+"\n")
+        inp = inputs/(name+".yaml")
+        inp.write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
         result = subprocess.run([args.eon.resolve(), inp, "--out", waves],
                                 capture_output=True, text=True)
         snapshot = name.startswith("ks_") and cfg["max_cycles"] == 11

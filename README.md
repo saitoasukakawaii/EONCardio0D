@@ -1,6 +1,6 @@
 # EONCardio0D
 
-EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。可以用 JSON 指定血管、心腔和瓣膜，也可以直接在 C++ 中组装子循环。仓库提供静态库、命令行程序和七套闭环配置，求解时无需 Python。
+EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先用 YAML（兼容 JSON）指定血管、心腔和瓣膜，也可以直接在 C++ 中组装子循环。仓库提供静态库、命令行程序和七套闭环配置，求解时无需 Python。
 
 ## 文献复算与独立对照
 
@@ -13,12 +13,12 @@ EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。可以
 在 Ubuntu 或 Debian 上使用 GNU Make 和 JsonCpp 1.9.x 构建。
 
 ```bash
-sudo apt-get install build-essential pkg-config libjsoncpp-dev
+sudo apt-get install build-essential pkg-config libjsoncpp-dev libyaml-cpp-dev python3-yaml
 git clone https://github.com/saitoasukakawaii/EONCardio0D.git
 cd EONCardio0D
 make -j4
 make test
-./build/eon-cardio0d examples/mixed.json --out results
+./build/eon-cardio0d examples/mixed.yaml --out results
 ```
 
 程序将末次心搏的波形写入 `results/mixed.csv`，将收敛状态、容积漂移、每搏输出量和平均压力写入 `results/mixed.json`。CSV 的第一列是周期内时间，后续 `P_`、`V_`、`Q_` 列分别给出压力、容积和流量。采样时刻从第一步末至周期末。不同模型应使用不同文件名或输出目录，同名输出会覆盖。
@@ -31,18 +31,18 @@ cmake --build build-cmake --parallel 4
 (cd build-cmake && ctest --output-on-failure)
 ```
 
-自定义 JsonCpp 安装位置时，Make 支持 `JSON_CFLAGS` 和 `JSON_LIBS`。CMake 优先查找 JsonCpp 的配置包，其次查询 pkg-config。编译器需支持 C++17 的标准文件系统库。
+命令行和 C++ 接口 `load_config` 按扩展名读取 `.yaml`、`.yml` 或 `.json`。内存输入使用 `parse_yaml` 或 `parse_config`（JSON）。yaml-cpp 读取单个文档，数值字段不加引号，重复键、未知字段及非有限值会报错。摘要仍输出 JSON。Make 支持 `JSON_CFLAGS`、`JSON_LIBS`、`YAML_CFLAGS` 和 `YAML_LIBS`。CMake 优先查找 JsonCpp 的配置包，其次查询 pkg-config。编译器需支持 C++17 的标准文件系统库。
 
 ## 运行文献算例
 
 ```bash
-./build/eon-cardio0d examples/sharma.json --out results/healthy
-./build/eon-cardio0d examples/ks_simple.json --cycles 60 --out results/extended
-./build/eon-cardio0d examples/ks_full.json --cycles 60 --out results/extended
+./build/eon-cardio0d examples/sharma.yaml --out results/healthy
+./build/eon-cardio0d examples/ks_simple.yaml --cycles 60 --out results/extended
+./build/eon-cardio0d examples/ks_full.yaml --cycles 60 --out results/extended
 python3 -B validation/literature/run.py --independent
 ```
 
-前 3 条命令直接执行 C++。最后一条使用 Python 3 标准库批量运行并独立核验，包括按 KS 论文固定在第 11 拍的两份未收敛快照。三个输入文件分别为 [sharma.json](examples/sharma.json)、[ks_simple.json](examples/ks_simple.json)、[ks_full.json](examples/ks_full.json)。
+前 3 条命令直接执行 C++。最后一条使用 Python 3 和 PyYAML 批量运行并独立核验，包括按 KS 论文固定在第 11 拍的两份未收敛快照。三个输入文件分别为 [sharma.json](examples/sharma.yaml)、[ks_simple.json](examples/ks_simple.yaml)、[ks_full.json](examples/ks_full.yaml)。
 
 ![Sharma 健康工况第 30 拍](validation/literature/sharma.svg)
 
@@ -50,17 +50,17 @@ python3 -B validation/literature/run.py --independent
 
 | 配置 | 结构 | 节点 / 支路 | 收敛心搏数 | 心输出量 (L/min) | 平均主动脉压 (mmHg) |
 |---|---|---:|---:|---:|---:|
-| [mixed](examples/mixed.json) | 四心腔、四瓣、混合血管床 | 10 / 10 | 26 | 5.349 | 89.49 |
-| [mixed_r](examples/mixed_r.json) | 将外周 RCR 换成 R | 9 / 9 | 26 | 5.443 | 91.07 |
-| [liang_biv](examples/liang_biv.json) | 双心室、上半身和下半身并联 | 16 / 17 | 32 | 5.456 | 81.18 |
-| [liang_fontan](examples/liang_fontan.json) | 基线 Fontan、上下腔静脉接肺循环 | 15 / 16 | 20 | 3.437 | 56.20 |
+| [mixed](examples/mixed.yaml) | 四心腔、四瓣、混合血管床 | 10 / 10 | 26 | 5.349 | 89.49 |
+| [mixed_r](examples/mixed_r.yaml) | 将外周 RCR 换成 R | 9 / 9 | 26 | 5.443 | 91.07 |
+| [liang_biv](examples/liang_biv.yaml) | 双心室、上半身和下半身并联 | 16 / 17 | 32 | 5.456 | 81.18 |
+| [liang_fontan](examples/liang_fontan.yaml) | 基线 Fontan、上下腔静脉接肺循环 | 15 / 16 | 20 | 3.437 | 56.20 |
 
 四例默认心率均为 75 次/分，每搏 800 步，步长 1 ms。可用 `--steps N` 和 `--cycles N` 分别修改每搏步数和心搏上限。退出码 0 表示已达周期判据，1 表示配置、数值或文件错误，2 表示达到周期上限仍未收敛，保留最后一搏并在 JSON 中明确标记。
 
 ```bash
-./build/eon-cardio0d examples/liang_biv.json
-./build/eon-cardio0d examples/liang_fontan.json
-./build/eon-cardio0d examples/mixed.json --replace-rcr bed SV --out results/swap
+./build/eon-cardio0d examples/liang_biv.yaml
+./build/eon-cardio0d examples/liang_fontan.yaml
+./build/eon-cardio0d examples/mixed.yaml --replace-rcr bed SV --out results/swap
 ./build/compose_cardio
 ```
 
@@ -68,7 +68,7 @@ python3 -B validation/literature/run.py --independent
 
 ## 组合自己的模型
 
-先在 [mixed.json](examples/mixed.json) 中查看同名端口的连接关系。全网使用 mmHg、mL、s。箭头按 `from` 到 `to` 规定流量正方向，普通支路允许反向流动。
+先在 [mixed.json](examples/mixed.yaml) 中查看同名端口的连接关系。全网使用 mmHg、mL、s。箭头按 `from` 到 `to` 规定流量正方向，普通支路允许反向流动。
 
 | 模块 | 主要参数 | 展开规则 |
 |---|---|---|
@@ -98,7 +98,7 @@ python3 -B validation/literature/run.py --independent
 
 int main() {
     using namespace eon::cardio;
-    Config cfg = load_config("examples/mixed.json");
+    Config cfg = load_config("examples/mixed.yaml");
     const Result result = simulate(cfg);
     return result.converged ? 0 : 2;
 }
@@ -108,7 +108,7 @@ int main() {
 
 ## 求解方法
 
-- [config.cpp](src/config.cpp) 检查 JSON，将复合模块展开为储血节点和输运支路。组装完后，数值内核只访问节点、支路和连接关系。
+- [config.cpp](src/config.cpp) 检查 YAML 或 JSON，将复合模块展开为储血节点和输运支路。组装完后，数值内核只访问节点、支路和连接关系。
 - [network.cpp](src/network.cpp) 实现一致初始化、后向欧拉离散、局部消元、解析切线和压力 Newton 迭代。节点守恒采用容积增量，等容收缩时心室可在零流量下升压。
 - [rk4.cpp](src/rk4.cpp) 在顶层设置 `"integrator":"rk4"` 时对弹性储血网络显式积分。每个子阶段更新心腔压力、孔口流量、惯性支路与机械状态。该方法不支持无储血汇合点、黏弹性或带惯性的单向 Valve。需要足够小的步长以解析瓣膜接触和刚性振动。
 - [simulation.cpp](src/simulation.cpp) 比较相邻两搏同相位的压力、容积、流量和机械状态。`cycle_norm` 默认 `peak`，各通道最大绝对差除以当前拍绝对峰值与 1 中的较大者。选 `relative_l2` 时用通道差的 L² 范数除以当前通道 L² 范数，分母下限为 1e−12。从 `min_cycles`（默认 2）开始，所有通道最大误差低于 `tol` 时停止。

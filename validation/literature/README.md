@@ -4,15 +4,15 @@ C++ 求解两个闭环模型。所有计算使用 mmHg、mL、s，机械变量�
 
 | 模型 | 心搏 | 净搏出量 (mL) | 左室峰压 (mmHg) | PP (mmHg) | 结果解释 |
 |---|---:|---:|---:|---:|---|
-| [KS 简化](../../examples/ks_simple.json) | 11 | 56.45 | 87.15 | 26.70 | 论文指定时刻，未达本程序周期判据 |
-| [KS 含房室交界运动及动态瓣膜](../../examples/ks_full.json) | 11 | 52.56 | 85.74 | 29.77 | 论文指定时刻，未达本程序周期判据 |
-| [Sharma 健康](../../examples/sharma.json) | 30 | 74.86 | 112.57 | 37.23 | 对应图 2 的 29–30 s，已达周期判据 |
+| [KS 简化](../../examples/ks_simple.yaml) | 11 | 56.45 | 87.15 | 26.70 | 论文指定时刻，未达本程序周期判据 |
+| [KS 含房室交界运动及动态瓣膜](../../examples/ks_full.yaml) | 11 | 52.56 | 85.74 | 29.77 | 论文指定时刻，未达本程序周期判据 |
+| [Sharma 健康](../../examples/sharma.yaml) | 30 | 74.86 | 112.57 | 37.23 | 对应图 2 的 29–30 s，已达周期判据 |
 
 独立压力方程复算与 C++ 容积方程相符。文献结果仅部分重现，尤其是 KS 峰压和房室交界位移。参见[原生 svZeroDSolver 闭环对照与血管复算](../svzero/README.md)，其中有明确区分两套程序共同支持的元件和各自的边界输入。
 
 ## 一次复算
 
-在仓库根目录执行。数值求解由 C++ 完成，批量任务、指标与独立核验使用 Python 3 标准库。添加可选的 Matplotlib 可以生成图形。
+在仓库根目录执行。数值求解由 C++ 完成，批量任务用 Python 3 和 PyYAML，独立显式核验仅需标准库。添加可选的 Matplotlib 可以生成图形。
 
 ```bash
 make -j4
@@ -25,9 +25,9 @@ python3 validation/literature/plot.py results/literature/waves --out results/plo
 [run.py](run.py) 将每个工况的完整配置保存在 `results/literature/inputs`，波形和摘要保存在 `results/literature/waves`，另写出汇总表及两份独立核验记录。绘图用仓库中的 [图 2c 读数](fig2.csv) 和 [sv 样本](../svzero/trace.csv)。直接运行下面的命令可分别取得指定拍和继续计算后的结果。
 
 ```bash
-./build/eon-cardio0d examples/sharma.json --out results/healthy
-./build/eon-cardio0d examples/ks_full.json --out results/beat11
-./build/eon-cardio0d examples/ks_full.json --cycles 60 --out results/extended
+./build/eon-cardio0d examples/sharma.yaml --out results/healthy
+./build/eon-cardio0d examples/ks_full.yaml --out results/beat11
+./build/eon-cardio0d examples/ks_full.yaml --cycles 60 --out results/extended
 ```
 
 第二条命令预期返回 2，保存第 11 拍并标记 `converged=false`。批量脚本仅对固定在第 11 拍的 KS 快照接受这一状态。其余工况如未收敛，脚本报错。

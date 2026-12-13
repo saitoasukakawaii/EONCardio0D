@@ -47,8 +47,9 @@ struct Config {
     bool relative_l2 = false;
 };
 
-// JSON composites are expanded before they reach the numerical kernel.
+// YAML and JSON composites are expanded before they reach the numerical kernel.
 Config parse_config(const std::string& json);
+Config parse_yaml(const std::string& yaml);
 Config load_config(const std::filesystem::path& path);
 void replace_rcr_with_r(Config& cfg, const std::string& bed, const std::string& reservoir);
 

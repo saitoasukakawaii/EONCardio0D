@@ -2,6 +2,8 @@ CXX ?= c++
 CXXFLAGS ?= -O3 -Wall -Wextra -Wpedantic
 JSON_CFLAGS ?= $(shell pkg-config --cflags jsoncpp)
 JSON_LIBS ?= $(shell pkg-config --libs jsoncpp)
+YAML_CFLAGS ?= $(shell pkg-config --cflags yaml-cpp)
+YAML_LIBS ?= $(shell pkg-config --libs yaml-cpp)
 BUILD ?= build
 LIB := $(BUILD)/libeoncardio0d.a
 OBJ := $(addprefix $(BUILD)/,network.o rk4.o config.o simulation.o)
@@ -15,7 +17,7 @@ $(BUILD):
 	mkdir -p $@
 
 $(BUILD)/%.o: src/%.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) -Iinclude $(JSON_CFLAGS) $(CXXFLAGS) -std=c++17 -MMD -MP -c $< -o $@
+	$(CXX) $(CPPFLAGS) -Iinclude $(JSON_CFLAGS) $(YAML_CFLAGS) $(CXXFLAGS) -std=c++17 -MMD -MP -c $< -o $@
 
 $(BUILD)/test_cardio.o: tests/test_cardio.cpp | $(BUILD)
 	$(CXX) $(CPPFLAGS) -Iinclude $(CXXFLAGS) -std=c++17 -MMD -MP -c $< -o $@
@@ -24,13 +26,13 @@ $(LIB): $(OBJ)
 	$(AR) rcs $@ $^
 
 $(BIN): $(BUILD)/main.o $(LIB)
-	$(CXX) $(LDFLAGS) $^ $(JSON_LIBS) $(LDLIBS) -o $@
+	$(CXX) $(LDFLAGS) $^ $(JSON_LIBS) $(YAML_LIBS) $(LDLIBS) -o $@
 
 $(TEST): $(BUILD)/test_cardio.o $(LIB)
-	$(CXX) $(LDFLAGS) $^ $(JSON_LIBS) $(LDLIBS) -o $@
+	$(CXX) $(LDFLAGS) $^ $(JSON_LIBS) $(YAML_LIBS) $(LDLIBS) -o $@
 
 $(BUILD)/compose_cardio: examples/compose.cpp $(LIB)
-	$(CXX) $(CPPFLAGS) -Iinclude $(CXXFLAGS) -std=c++17 $(LDFLAGS) $^ $(JSON_LIBS) $(LDLIBS) -o $@
+	$(CXX) $(CPPFLAGS) -Iinclude $(CXXFLAGS) -std=c++17 $(LDFLAGS) $^ $(JSON_LIBS) $(YAML_LIBS) $(LDLIBS) -o $@
 
 test: $(TEST) $(BIN) $(BUILD)/compose_cardio
 	$(TEST) examples

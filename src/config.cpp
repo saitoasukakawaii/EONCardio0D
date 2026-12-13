@@ -1,5 +1,9 @@
 #include <eoncardio0d/cardio.hpp>
 #include <json/json.h>
+#include <yaml-cpp/yaml.h>
+
+#include <charconv>
+#include <cctype>
 
 #include <algorithm>
 #include <cmath>
@@ -157,20 +161,50 @@ void expand(Config& cfg, const Object& m) {
     cfg.branches.push_back(b);
 }
 
-} // namespace
+// One schema for both encodings. Only the top-level modules sequence may
+// introduce nesting. This also bounds alias traversal in YAML documents.
+Json::Value yaml_map(const YAML::Node& map, bool top) {
+    if (!map.IsMap()) throw std::invalid_argument("expected a YAML mapping");
+    Json::Value result(Json::objectValue);
+    for (const auto& pair : map) {
+        if (!pair.first.IsScalar()) throw std::invalid_argument("expected a scalar key");
+        const auto key = pair.first.Scalar();
+        const auto& v = pair.second;
+        auto fail = [&](const std::string& reason) {
+            throw std::invalid_argument("YAML line " + std::to_string(pair.first.Mark().line+1)
+                                        + ", " + key + ": " + reason);
+        };
+        if (result.isMember(key)) fail("duplicate key");
+        if (top && key == "modules") {
+            if (!v.IsSequence()) fail("expected a sequence");
+            auto& modules = result[key] = Json::Value(Json::arrayValue);
+            for (const auto& entry : v) modules.append(yaml_map(entry, false));
+            continue;
+        }
+        if (!v.IsScalar()) fail("expected a scalar");
+        const auto& raw = v.Scalar();
+        if (key == "name" || key == "title" || key == "type" || key == "activation" ||
+            key == "from" || key == "to" || key == "atrium" || key == "ventricle" ||
+            key == "integrator" || key == "cycle_norm") {
+            result[key] = raw;
+        } else if (v.Tag() == "!" || v.Tag() == "tag:yaml.org,2002:str") {
+            fail("expected an unquoted number");
+        } else if (key == "steps_per_cycle" || key == "max_cycles" || key == "min_cycles") {
+            int x = 0;
+            const auto end = raw.data()+raw.size();
+            const auto parsed = std::from_chars(raw.data(), end, x);
+            if (parsed.ec != std::errc{} || parsed.ptr != end) fail("expected a decimal integer");
+            result[key] = x;
+        } else {
+            const double x = v.as<double>();
+            if (!std::isfinite(x)) fail("expected a finite number");
+            result[key] = x;
+        }
+    }
+    return result;
+}
 
-Config parse_config(const std::string& json) {
-    Json::CharReaderBuilder settings;
-    Json::CharReaderBuilder::strictMode(&settings.settings_);
-    settings["collectComments"] = false;
-    settings["stackLimit"] = 32;
-    std::unique_ptr<Json::CharReader> reader(settings.newCharReader());
-    Json::Value root;
-    Json::String error;
-    if (json.find('\0') != std::string::npos ||
-        !reader->parse(json.data(), json.data() + json.size(), &root, &error))
-        throw std::invalid_argument("invalid JSON: " + error);
-
+Config decode(const Json::Value& root) {
     const Object top{root, "configuration"};
     top.fields({"title","hr","steps_per_cycle","max_cycles","tol","modules","integrator","min_cycles","cycle_norm"});
     Config cfg;
@@ -199,13 +233,49 @@ Config parse_config(const std::string& json) {
     return cfg;
 }
 
+} // namespace
+
+Config parse_config(const std::string& json) {
+    Json::CharReaderBuilder settings;
+    Json::CharReaderBuilder::strictMode(&settings.settings_);
+    settings["collectComments"] = false;
+    settings["stackLimit"] = 32;
+    std::unique_ptr<Json::CharReader> reader(settings.newCharReader());
+    Json::Value root;
+    Json::String error;
+    if (json.find('\0') != std::string::npos ||
+        !reader->parse(json.data(), json.data() + json.size(), &root, &error))
+        throw std::invalid_argument("invalid JSON: " + error);
+
+    return decode(root);
+}
+
+Config parse_yaml(const std::string& yaml) {
+    if (yaml.find('\0') != std::string::npos) throw std::invalid_argument("NUL in YAML");
+    try {
+        const auto docs = YAML::LoadAll(yaml);
+        if (docs.size() != 1) throw std::invalid_argument("expected exactly one YAML document");
+        return decode(yaml_map(docs.front(), true));
+    } catch (const YAML::Exception& e) {
+        throw std::invalid_argument(std::string("invalid YAML: ") + e.what());
+    }
+}
+
 Config load_config(const std::filesystem::path& path) {
     std::ifstream input(path, std::ios::binary);
     if (!input) throw std::runtime_error("cannot open " + path.string());
     std::ostringstream contents;
     contents << input.rdbuf();
     if (!contents || input.bad()) throw std::runtime_error("cannot read " + path.string());
-    return parse_config(contents.str());
+    auto ext = path.extension().string();
+    std::transform(ext.begin(), ext.end(), ext.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    try {
+        if (ext == ".yaml" || ext == ".yml") return parse_yaml(contents.str());
+        return parse_config(contents.str());
+    } catch (const std::invalid_argument& e) {
+        throw std::invalid_argument(path.string() + ": " + e.what());
+    }
 }
 
 void replace_rcr_with_r(Config& cfg, const std::string& bed, const std::string& reservoir) {

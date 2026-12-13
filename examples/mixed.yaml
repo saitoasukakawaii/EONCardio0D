@@ -1,0 +1,22 @@
+# mmHg, mL, s. Angles in degrees, diaphragm mass in kg and area in m^2.
+title: Four chambers and a mixed RCL / RC / RCR / R network
+hr: 75
+steps_per_cycle: 800
+max_cycles: 80
+tol: 1.0e-05
+modules:
+  - {type: Chamber, name: LA, Ep: 0.25, Ea: 0.25, Vinit: 16, activation: liang_atrium}
+  - {type: Chamber, name: LV, Ep: 0.056, Ea: 2.87, Vinit: 125, activation: liang_ventricle}
+  - {type: Chamber, name: RA, Ep: 0.13, Ea: 0.13, Vinit: 25, activation: liang_atrium}
+  - {type: Chamber, name: RV, Ep: 0.05, Ea: 0.48, Vinit: 130, activation: liang_ventricle}
+  - {type: Valve, name: MV, from: LA, to: LV, R: 0.006}
+  - {type: Valve, name: AV, from: LV, to: AO, R: 0.01}
+  - {type: Valve, name: TV, from: RA, to: RV, R: 0.006}
+  - {type: Valve, name: PValve, from: RV, to: PA, R: 0.01}
+  - {type: RCL, name: aorta, from: AO, to: SA, C: 1.2, Vinit: 90, R: 0.04, L: 0.001}
+  - {type: C, name: SA, C: 0.5, Vinit: 36}
+  - {type: RCR, name: bed, from: SA, to: SV, Rp: 0.18, C: 0.35, Vinit: 21, Rd: 0.7}
+  - {type: RC, name: return, from: SV, to: RA, C: 100, Vinit: 690, R: 0.02}
+  - {type: RC, name: lung, from: PA, to: PV, C: 3, Vinit: 33, R: 0.08}
+  - {type: C, name: PV, C: 20, Vinit: 170}
+  - {type: R, name: pulmonary_return, from: PV, to: LA, R: 0.015}

@@ -423,6 +423,30 @@ void regression(const path& examples) {
     }
 }
 
+void yaml_cases(const path& examples) {
+    for (const auto* name : {"mixed", "mixed_r", "liang_biv", "liang_fontan",
+                             "ks_simple", "ks_full", "sharma"}) {
+        const auto base = examples / name;
+        const Network a(load_config(base.string()+".yaml"));
+        const Network b(load_config(base.string()+".json"));
+        check(a.config().title == b.config().title, "YAML title");
+        const double dt = 60.0/a.config().hr/a.config().steps_per_cycle;
+        const auto x = a.step(dt,dt,a.initial());
+        const auto y = b.step(dt,dt,b.initial());
+        for (auto member : {&State::p, &State::v, &State::q, &State::motion, &State::qmean}) {
+            check((x.*member).size() == (y.*member).size(), "YAML dimensions");
+            for (std::size_t i=0; i<(x.*member).size(); ++i)
+                near((x.*member)[i],(y.*member)[i],1e-9);
+        }
+    }
+    const std::string prefix = "hr: 60\nmodules:\n  - {type: C, name: A, C: 1.0e-3, Vinit: 1}\n";
+    near(Network(parse_yaml(prefix)).initial().p[0], 1000);
+    for (const auto* tail : {"hr: 90", "max_cycles: 2.5", "tol: .nan", "tol: '0.1'",
+                             "unknown: 1", "---\nhr: 70", "  - {name: B, name: C}",
+                             "  - &a {name: *a}", "  - {name: C, type: C, C: null, Vinit: 1}"})
+        rejects([&] { parse_yaml(prefix+tail); }, tail);
+}
+
 void invalid_inputs() {
     rejects([] { parse_config("{"); }, "malformed JSON");
     rejects([] { parse_config(R"({"hr":75,"hr":70,"modules":[{"type":"C","name":"A","C":1,"Vinit":1}]})"); },
@@ -478,6 +502,7 @@ int main(int argc, char** argv) {
     run("four example networks", [&] { examples_step(argv[1]); });
     run("periodic examples and bed swap", [&] { regression(argv[1]); });
     run("RK4 literature examples", [&] { rk_examples(argv[1]); });
+    run("YAML configuration", [&] { yaml_cases(argv[1]); });
     run("input rejection", invalid_inputs);
     return failures ? 1 : 0;
 }
