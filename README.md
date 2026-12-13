@@ -2,6 +2,14 @@
 
 EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先用 YAML（兼容 JSON）指定血管、心腔和瓣膜，也可以直接在 C++ 中组装子循环。仓库提供静态库、命令行程序和七套闭环配置，求解时无需 Python。
 
+## 拖拽式 0D 建模
+
+在仓库根目录运行 `make -j4 gui`，浏览器会打开本机建模页面。依赖安装见下方快速开始。图形界面使用 Drawflow、Python 3 和 PyYAML，计算由同一个 C++ 程序完成。支持拖入整颗四腔心、单独心腔、瓣膜和血管，调整参数、导入导出 YAML、保存画布、查看波形和 P–V 环。
+
+[界面使用与四腔心搭建示例](gui/README.md) · [仿真结果预览](gui/screenshots/simulation.png)
+
+![EONCardio0D 拖拽建模界面](gui/screenshots/editor.png)
+
 ## VAL-01～09 验收
 
 [完整结果和逐项证据](validation/val/README.md) · [数值与文献指标](validation/val/evidence/acceptance.csv) · [YAML 验收阈值](validation/val/criteria.yaml)
