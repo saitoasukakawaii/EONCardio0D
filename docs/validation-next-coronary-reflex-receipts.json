@@ -1,0 +1,619 @@
+{
+  "schema_version": 1,
+  "merged_code_commit": "3b6d051cc2231ed28e9d4eee1f59f27adf421533",
+  "scope": "Source-scoped engineering acceptance only; no claim of external independent agents or complete clinical validation.",
+  "records": [
+    {
+      "kind": "coronary",
+      "source_commit": "db34d56042d3d53e952eedff15877e25ab802796",
+      "run_id": 49113440936,
+      "linux_job": 151078245569,
+      "windows_job": 151078245348,
+      "artifact": {
+        "id": 16675647790,
+        "name": "coronary-Linux",
+        "size": 14036875,
+        "expires_at": "2027-03-13T13:08:18Z",
+        "url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49113440936/artifacts/16675647790"
+      },
+      "dependencies": {
+        ".github/workflows/next-coronary.yml": "2dd92546f65389a49964d9a36d1c418bddb879a7",
+        "CMakeLists.txt": "39b7411f478612c202ccfaff6524ee3503522f37",
+        "cmake/Dependencies.cmake": "3a23ac1ef51c8a8aa0aa4b2c77a604a128aee876",
+        "cmake/StageWindows.cmake": "9f5da71f146a7c03cced19a3bf2c6ade84d568ed",
+        "cmake/WindowsApp.cmake": "d780bcaded4fdae737951f1019b72e1837086b2c",
+        "experimental/cardiac-mechanics/replay.cpp": "0a2878bd73f78083530f654470039e150bdf8723",
+        "experimental/coronary/CMakeLists.txt": "0b1f2303e12fda2bae48f9fdf66167154f214420",
+        "experimental/coronary/README.md": "266e9d77e014b64dc68fb5417a9e27064947c85f",
+        "experimental/coronary/test_coronary.cpp": "7668578b0eae90e16a3fce18f0cee41bd7128514",
+        "experimental/coronary/verify.py": "f699c2f9930067367f063660bef96fccf69d91cd",
+        "experimental/dae/include/eoncardio0d/experimental/config_adapter.hpp": "fc45bb0683c5d0d6f175092e7aeb34c7a3f70720",
+        "experimental/hybrid-time/include/eoncardio0d/experimental/hybrid_time.hpp": "4b31cb5b78944896f886fd7b959e8d14696ca588",
+        "experimental/hybrid-time/replay.cpp": "778593ffd5f76489951dead33bfccd056da76f51",
+        "experimental/hybrid/include/eoncardio0d/experimental/area_endpoint.hpp": "649457ae9df31a22b8407cb3cd4c4bfa3b2ec9f6",
+        "experimental/hybrid/include/eoncardio0d/experimental/cardiac_mechanics.hpp": "fab3cfed0615d8f1288ff23fdba3599840c15892",
+        "experimental/hybrid/include/eoncardio0d/experimental/coronary_mechanics.hpp": "e52ecccfae6f47b6cd7dd3e9942528810d1f3ea3",
+        "experimental/hybrid/include/eoncardio0d/experimental/hybrid_network.hpp": "2be102f7bf422df6bc36fc89f294b288146a08e8",
+        "include/eoncardio0d/cardio.hpp": "cb90ff5f59636e5b24b6c4bf655a12504157eca8",
+        "include/eoncardio0d/diagnostics.hpp": "909b78f8f1759d69d929a0bc8bb1a6512d399d2f",
+        "include/eoncardio0d/experimental/feedback.hpp": "8fd0b84c5d355d5744e17a347ca3adad4b111776",
+        "include/eoncardio0d/experimental/implicit.hpp": "f8a19d41f109bb7ca9e4a236a3fd37b9352a8f32",
+        "include/eoncardio0d/experimental/residual_network.hpp": "5b8ffe344ef53f743ebe18d2a8d58bbcce137b25",
+        "include/eoncardio0d/transient.hpp": "290db4012a868bb070d13fd51001bca2b7df76ad",
+        "src/config.cpp": "a0a060fb83790b745629452cd53bbfb75339a02c",
+        "src/coronary.cpp": "1e5d364b054b15f7059003565bbe5e4887647441",
+        "src/main.cpp": "4b2739107a507058881c9b2050fb5a8732a633e7",
+        "src/mynard.cpp": "8fc84dd9f0a4e5de9ebc1470a39519f551bca027",
+        "src/mynard.hpp": "f368a9b357094c5b363883dd74c1995ff7d16b6e",
+        "src/network.cpp": "43a2afe20c9cfec1861a328b610b94fc06d6e25a",
+        "src/rk4.cpp": "6254151c7ec92a5f376d4808e8d26370f5dd9b07",
+        "src/simulation.cpp": "59c75d590ba8e899ec4c2b5167c4f9e018da2375",
+        "validation/mynard/beds.md": "f4e93b859d70a44bb38e1ae537704aa0397c8ad8",
+        "validation/mynard/coronary.yaml": "5ca22b9683831afaf8010b68dd33397b10269ace",
+        "validation/mynard/test_coronary.py": "de4b068387b2f25ea03c42708966a966f44b979a"
+      },
+      "linux_test_log": [
+        "1: steady LV/RV/septum flow 1.5993265993265993 Jacobian max relative 1.7997990875429082e-09",
+        "1: adaptive coronary BDF2 399 BE 2 rejected 4 inventory 2.2737367544323206e-13 local 2.938187887435717e-16",
+        "100% tests passed, 0 tests failed out of 1"
+      ],
+      "windows_test_log": [
+        "2026-12-13T13:10:12.3854564Z 1: steady LV/RV/septum flow 1.5993265993265993 Jacobian max relative 1.7997990875429082e-09",
+        "2026-12-13T13:10:12.3855594Z 1: adaptive coronary BDF2 399 BE 2 rejected 4 inventory 2.2737367544323206e-13 local 2.938187887435717e-16",
+        "2026-12-13T13:10:12.3952409Z 100% tests passed, 0 tests failed out of 1"
+      ],
+      "report": {
+        "scope": "Implicit coronary T17–T19, illustrative reduced 0D circulation; no full paper acceptance",
+        "cases": {
+          "steady": {
+            "summary": {
+              "beats": 2,
+              "steps_per_beat": 500,
+              "dt_s": 0.0016,
+              "beat_error": 0,
+              "periodic": true,
+              "volume_initial_ml": 340.50299999999993,
+              "volume_drift_ml": 0,
+              "max_local_balance_ml": 3.010217942966964e-13,
+              "KG_single_substep_force_residual_N": 0,
+              "max_scaled_residual": 2.0887966911686816e-11,
+              "events": 0,
+              "accepted_substeps": 1000
+            },
+            "max_analytic_error": 2.2165949076224933e-9,
+            "reconstruction": {
+              "max_pressure_error_mmHg": 2.8487079362093937e-10,
+              "max_flow_error_ml_s": 1.3957501820982543e-11,
+              "layers": {
+                "bedLV": {
+                  "min_a_ml": 0.834,
+                  "min_v_ml": 2.667,
+                  "min_Pim_mmHg": 72.83683127780623,
+                  "max_Pim_mmHg": 72.83683127780623
+                },
+                "bedRV": {
+                  "min_a_ml": 0.834,
+                  "min_v_ml": 2.667,
+                  "min_Pim_mmHg": 14.781913580444566,
+                  "max_Pim_mmHg": 14.781913580444566
+                },
+                "bedseptum": {
+                  "min_a_ml": 0.834,
+                  "min_v_ml": 2.667,
+                  "min_Pim_mmHg": 58.3229423881413,
+                  "max_Pim_mmHg": 58.3229423881413
+                }
+              }
+            },
+            "command": [
+              "/home/runner/work/EONCardio0D/EONCardio0D/build-coronary/coronary-be",
+              "results/coronary/steady.json",
+              "results/coronary/steady",
+              "500",
+              "2"
+            ]
+          },
+          "transient_100": {
+            "summary": {
+              "beats": 1,
+              "steps_per_beat": 100,
+              "mode": "fixed",
+              "beat_error": 0,
+              "periodic": false,
+              "attempts": 100,
+              "rejected": 0,
+              "be": 1,
+              "bdf2": 99,
+              "restarts": 0,
+              "events": 0,
+              "zero_area_be": 0,
+              "newton_failures": 0,
+              "max_accepted_estimate": 0,
+              "volume_drift_ml": 2.2737367544323206e-13,
+              "local_balance_ml": 2.896988204881268e-16,
+              "min_dt_s": 0.007999999999999896,
+              "max_dt_s": 0.008000000000000007
+            },
+            "max_storage_error_ml": 0.0002266457140132072,
+            "reconstruction": {
+              "max_pressure_error_mmHg": 1.0658141036401503e-14,
+              "max_flow_error_ml_s": 6.406430941297003e-11,
+              "layers": {
+                "bedLV": {
+                  "min_a_ml": 0.5544752673067662,
+                  "min_v_ml": 2.388595183756758,
+                  "min_Pim_mmHg": 72.83683127572016,
+                  "max_Pim_mmHg": 72.83683127572016
+                },
+                "bedRV": {
+                  "min_a_ml": 0.5544752673067661,
+                  "min_v_ml": 2.388595183756758,
+                  "min_Pim_mmHg": 14.781913580246913,
+                  "max_Pim_mmHg": 14.781913580246913
+                },
+                "bedseptum": {
+                  "min_a_ml": 0.5544752673067662,
+                  "min_v_ml": 2.388595183756758,
+                  "min_Pim_mmHg": 58.32294238683127,
+                  "max_Pim_mmHg": 58.32294238683127
+                }
+              }
+            },
+            "command": [
+              "/home/runner/work/EONCardio0D/EONCardio0D/build-coronary/coronary-time",
+              "results/coronary/transient.json",
+              "results/coronary/transient_100",
+              "fixed",
+              "100",
+              "1",
+              "1e-5"
+            ]
+          },
+          "transient_200": {
+            "summary": {
+              "beats": 1,
+              "steps_per_beat": 200,
+              "mode": "fixed",
+              "beat_error": 0,
+              "periodic": false,
+              "attempts": 200,
+              "rejected": 0,
+              "be": 1,
+              "bdf2": 199,
+              "restarts": 0,
+              "events": 0,
+              "zero_area_be": 0,
+              "newton_failures": 0,
+              "max_accepted_estimate": 0,
+              "volume_drift_ml": 2.2737367544323206e-13,
+              "local_balance_ml": 3.157196726277789e-16,
+              "min_dt_s": 0.0039999999999998925,
+              "max_dt_s": 0.0040000000000000036
+            },
+            "max_storage_error_ml": 0.00006306208818018799,
+            "reconstruction": {
+              "max_pressure_error_mmHg": 1.4210854715202004e-14,
+              "max_flow_error_ml_s": 9.83465775483694e-9,
+              "layers": {
+                "bedLV": {
+                  "min_a_ml": 0.5544718556883454,
+                  "min_v_ml": 2.388581546482668,
+                  "min_Pim_mmHg": 72.83683127572016,
+                  "max_Pim_mmHg": 72.83683127572016
+                },
+                "bedRV": {
+                  "min_a_ml": 0.5544718556883454,
+                  "min_v_ml": 2.388581546482667,
+                  "min_Pim_mmHg": 14.781913580246913,
+                  "max_Pim_mmHg": 14.781913580246913
+                },
+                "bedseptum": {
+                  "min_a_ml": 0.5544718556883454,
+                  "min_v_ml": 2.388581546482668,
+                  "min_Pim_mmHg": 58.32294238683127,
+                  "max_Pim_mmHg": 58.32294238683127
+                }
+              }
+            },
+            "command": [
+              "/home/runner/work/EONCardio0D/EONCardio0D/build-coronary/coronary-time",
+              "results/coronary/transient.json",
+              "results/coronary/transient_200",
+              "fixed",
+              "200",
+              "1",
+              "1e-5"
+            ]
+          },
+          "adaptive": {
+            "summary": {
+              "beats": 1,
+              "steps_per_beat": 100,
+              "mode": "adaptive",
+              "beat_error": 0,
+              "periodic": false,
+              "attempts": 496,
+              "rejected": 4,
+              "be": 2,
+              "bdf2": 491,
+              "restarts": 0,
+              "events": 0,
+              "zero_area_be": 0,
+              "newton_failures": 0,
+              "max_accepted_estimate": 0.8279924826179473,
+              "volume_drift_ml": 2.2737367544323206e-13,
+              "local_balance_ml": 6.076953176781252e-16,
+              "min_dt_s": 0.0000020786047548737585,
+              "max_dt_s": 0.004317232151498707
+            },
+            "max_storage_error_ml": 0.0000011273275594136933,
+            "reconstruction": {
+              "max_pressure_error_mmHg": 1.4210854715202004e-14,
+              "max_flow_error_ml_s": 7.086539799416869e-9,
+              "layers": {
+                "bedLV": {
+                  "min_a_ml": 0.5544696328356672,
+                  "min_v_ml": 2.388576124382886,
+                  "min_Pim_mmHg": 72.83683127572016,
+                  "max_Pim_mmHg": 72.83683127572016
+                },
+                "bedRV": {
+                  "min_a_ml": 0.5544696328356673,
+                  "min_v_ml": 2.388576124382886,
+                  "min_Pim_mmHg": 14.781913580246913,
+                  "max_Pim_mmHg": 14.781913580246913
+                },
+                "bedseptum": {
+                  "min_a_ml": 0.5544696328356672,
+                  "min_v_ml": 2.388576124382886,
+                  "min_Pim_mmHg": 58.32294238683127,
+                  "max_Pim_mmHg": 58.32294238683127
+                }
+              }
+            },
+            "command": [
+              "/home/runner/work/EONCardio0D/EONCardio0D/build-coronary/coronary-time",
+              "results/coronary/transient.json",
+              "results/coronary/adaptive",
+              "adaptive",
+              "100",
+              "1",
+              "1e-5"
+            ]
+          },
+          "closed_10000": {
+            "summary": {
+              "beats": 14,
+              "steps_per_beat": 10000,
+              "dt_s": 0.00008,
+              "beat_error": 0.00009460393444032933,
+              "periodic": true,
+              "volume_initial_ml": 1554.203,
+              "volume_drift_ml": 1.1141310096718371e-11,
+              "max_local_balance_ml": 5.684515358428399e-14,
+              "KG_single_substep_force_residual_N": 0,
+              "max_scaled_residual": 2.8421709430404007e-13,
+              "events": 0,
+              "accepted_substeps": 140000
+            },
+            "reconstruction": {
+              "max_pressure_error_mmHg": 6.039613253960852e-14,
+              "max_flow_error_ml_s": 3.552713678800501e-15,
+              "layers": {
+                "Epi": {
+                  "min_a_ml": 0.7493832103935774,
+                  "min_v_ml": 2.4265833852887355,
+                  "min_Pim_mmHg": 1.7315780466505983,
+                  "max_Pim_mmHg": 36.780329253074555,
+                  "net_ml_per_beat": [
+                    0.9888447242073085,
+                    0.9888500349159842,
+                    0.9888558313600615
+                  ]
+                },
+                "Mid": {
+                  "min_a_ml": 0.6405712644511786,
+                  "min_v_ml": 2.106574854991673,
+                  "min_Pim_mmHg": 3.3675186754550466,
+                  "max_Pim_mmHg": 70.5712337664084,
+                  "net_ml_per_beat": [
+                    0.8450877755226122,
+                    0.845092725529912,
+                    0.8450972828868483
+                  ]
+                },
+                "Endo": {
+                  "min_a_ml": 0.5452398773742729,
+                  "min_v_ml": 1.828199460444713,
+                  "min_Pim_mmHg": 4.987712170209792,
+                  "max_Pim_mmHg": 104.5025820677985,
+                  "net_ml_per_beat": [
+                    0.7164215544819224,
+                    0.7164258376773872,
+                    0.7164280478836861
+                  ]
+                }
+              }
+            },
+            "CO_L_min": 6.233224612126465,
+            "source_sha256": "82c2e10b597a7d16bb5c92264160674cfd1ba306b6c06fcdf424a4b4d1fa7cc9",
+            "command": [
+              "/home/runner/work/EONCardio0D/EONCardio0D/build-coronary/coronary-be",
+              "/home/runner/work/EONCardio0D/EONCardio0D/validation/mynard/coronary.yaml",
+              "results/coronary/closed_10000",
+              "10000",
+              "14"
+            ]
+          },
+          "closed_20000": {
+            "summary": {
+              "beats": 14,
+              "steps_per_beat": 20000,
+              "dt_s": 0.00004,
+              "beat_error": 0.0000944562074542965,
+              "periodic": true,
+              "volume_initial_ml": 1554.203,
+              "volume_drift_ml": 1.5688783605583012e-11,
+              "max_local_balance_ml": 5.684385254167701e-14,
+              "KG_single_substep_force_residual_N": 0,
+              "max_scaled_residual": 3.410605131648481e-13,
+              "events": 0,
+              "accepted_substeps": 280000
+            },
+            "reconstruction": {
+              "max_pressure_error_mmHg": 6.394884621840902e-14,
+              "max_flow_error_ml_s": 3.552713678800501e-15,
+              "layers": {
+                "Epi": {
+                  "min_a_ml": 0.7493816700902769,
+                  "min_v_ml": 2.4265665006742334,
+                  "min_Pim_mmHg": 1.7314040104066248,
+                  "max_Pim_mmHg": 36.780962946256594,
+                  "net_ml_per_beat": [
+                    0.9888413237749354,
+                    0.9888466324142748,
+                    0.9888524267664794
+                  ],
+                  "archived_RK4_inlet_ml": 0.988838
+                },
+                "Mid": {
+                  "min_a_ml": 0.6405635521366514,
+                  "min_v_ml": 2.106536986398315,
+                  "min_Pim_mmHg": 3.3668005936825414,
+                  "max_Pim_mmHg": 70.57264550687796,
+                  "net_ml_per_beat": [
+                    0.8450764073208018,
+                    0.8450813554689908,
+                    0.8450859114612468
+                  ],
+                  "archived_RK4_inlet_ml": 0.845065
+                },
+                "Endo": {
+                  "min_a_ml": 0.5452264956326491,
+                  "min_v_ml": 1.828144506907591,
+                  "min_Pim_mmHg": 4.986485889707544,
+                  "max_Pim_mmHg": 104.50487325584821,
+                  "net_ml_per_beat": [
+                    0.716401325469792,
+                    0.7164056070179671,
+                    0.7164078166015667
+                  ],
+                  "archived_RK4_inlet_ml": 0.716381
+                }
+              }
+            },
+            "CO_L_min": 6.233254484968197,
+            "source_sha256": "82c2e10b597a7d16bb5c92264160674cfd1ba306b6c06fcdf424a4b4d1fa7cc9",
+            "command": [
+              "/home/runner/work/EONCardio0D/EONCardio0D/build-coronary/coronary-be",
+              "/home/runner/work/EONCardio0D/EONCardio0D/validation/mynard/coronary.yaml",
+              "results/coronary/closed_20000",
+              "20000",
+              "14"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "heldt-reflex",
+      "source_commit": "b110a3e91b37f4c9894a8de88025cee9887c93ba",
+      "run_id": 49113958885,
+      "linux_job": 151079875298,
+      "windows_job": 151079875570,
+      "artifact": {
+        "id": 16676236069,
+        "name": "heldt-reflex-reference",
+        "size": 10821956,
+        "expires_at": "2027-03-13T13:13:26Z",
+        "url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49113958885/artifacts/16676236069"
+      },
+      "dependencies": {
+        ".github/workflows/next-heldt-reflex.yml": "86b9d96be1578340ee485cfa6d0a24a5719c5533",
+        "experimental/heldt-reflex/CMakeLists.txt": "d585063469ec9d623dcb19bce0359d296d66e14d",
+        "experimental/heldt-reflex/README.md": "4d576ddcd0b97117ac9a96c64e67a3faf8e37fd8",
+        "experimental/heldt-reflex/include/eoncardio0d/experimental/heldt_reflex.hpp": "7724d230696726ee12478256e8a9e6d7a4cc30ad",
+        "experimental/heldt-reflex/reference.c": "615b3a6363f831984bdd49601fae6d20c40850e3",
+        "experimental/heldt-reflex/replay.cpp": "3019d83fd77fd859048e92f97f10eb1739e458e5",
+        "experimental/heldt-reflex/verify.py": "9b9f3e915af0277fe012bbde89e858ef804316e0"
+      },
+      "linux_test_log": [],
+      "windows_test_log": [],
+      "report": {
+        "scope": "CVSim-21 controller queue and venous-volume remapping only; no full Heldt 2002 closed-loop or tilt validation",
+        "reference_commit": "8ae91dd5e2626c3a08075fc719db1045a596757c",
+        "reference_files": {
+          "main/initial.c": "c6a791e837e1542ebbb910dae1a2ac10bce5f7071ed1a9836b861b8d62267c03",
+          "main/main.h": "408f5668ed70bc220a6d135871272d420d12e73a750c76d9fc9973c63bf3b665",
+          "sim/reflex.c": "574479c7b8a9b907cb729c580c0a82327f2b47d3aee27abac4f2eea5eb7b20ce",
+          "sim/simulator.h": "10bfb3b5a275a7ecd1f079cea95ed222518bd39701573b20303f7cd4b550beea"
+        },
+        "parameters_sha256": "0967931cc52d458d1c552759f15819d657aa830cc7f90d0d49618e96bcf6f85f",
+        "cases": {
+          "off": {
+            "samples": 8192,
+            "duration_s": 80,
+            "max_errors": {
+              "time_s": 0,
+              "hr": 0,
+              "sense": 2.8449465006019636e-14,
+              "C_RV": 0,
+              "C_LV": 0,
+              "R0": 0,
+              "R1": 0,
+              "R2": 0,
+              "R3": 0,
+              "V00": 0,
+              "V01": 0,
+              "V02": 0,
+              "V03": 0,
+              "P0": 0,
+              "P1": 0,
+              "P2": 1.4210854715202004e-14,
+              "P3": 2.4868995751603507e-14
+            },
+            "venous_remap_error_ml": 4.547473508864641e-13,
+            "HR_range_bpm": [
+              70,
+              70
+            ],
+            "input_sha256": "e7e1ec0f93c74bd289cfeef4ff30f6337355f5b8ac6f1185202f267cf759824a"
+          },
+          "arterial": {
+            "samples": 8192,
+            "duration_s": 80,
+            "max_errors": {
+              "time_s": 0,
+              "hr": 4.263256414560601e-14,
+              "sense": 2.8449465006019636e-14,
+              "C_RV": 2.220446049250313e-16,
+              "C_LV": 1.1102230246251565e-16,
+              "R0": 8.881784197001252e-16,
+              "R1": 8.881784197001252e-16,
+              "R2": 8.881784197001252e-16,
+              "R3": 8.881784197001252e-16,
+              "V00": 1.1368683772161603e-13,
+              "V01": 7.105427357601002e-15,
+              "V02": 2.2737367544323206e-13,
+              "V03": 1.1368683772161603e-13,
+              "P0": 1.7763568394002505e-14,
+              "P1": 1.7763568394002505e-15,
+              "P2": 1.9539925233402755e-14,
+              "P3": 2.4868995751603507e-14
+            },
+            "venous_remap_error_ml": 4.547473508864641e-13,
+            "HR_range_bpm": [
+              59.79975692106921,
+              99.21842906189461
+            ],
+            "input_sha256": "462447e1d4dac2c3cb501f9b300db9c8b84c3a311dafc342617750889b11738c"
+          },
+          "cardiopulmonary": {
+            "samples": 8192,
+            "duration_s": 80,
+            "max_errors": {
+              "time_s": 0,
+              "hr": 0,
+              "sense": 2.8449465006019636e-14,
+              "C_RV": 0,
+              "C_LV": 0,
+              "R0": 8.881784197001252e-16,
+              "R1": 8.881784197001252e-16,
+              "R2": 4.440892098500626e-16,
+              "R3": 8.881784197001252e-16,
+              "V00": 1.1368683772161603e-13,
+              "V01": 3.552713678800501e-15,
+              "V02": 2.2737367544323206e-13,
+              "V03": 1.1368683772161603e-13,
+              "P0": 1.7763568394002505e-14,
+              "P1": 1.7763568394002505e-15,
+              "P2": 1.9539925233402755e-14,
+              "P3": 2.4868995751603507e-14
+            },
+            "venous_remap_error_ml": 4.547473508864641e-13,
+            "HR_range_bpm": [
+              70,
+              70
+            ],
+            "input_sha256": "bbd6b32e957c9dce1c1fa3f2d0c28719a4aa05d117c82b672feb40c3d1ec174b"
+          },
+          "both": {
+            "samples": 8192,
+            "duration_s": 80,
+            "max_errors": {
+              "time_s": 0,
+              "hr": 4.263256414560601e-14,
+              "sense": 2.8449465006019636e-14,
+              "C_RV": 2.220446049250313e-16,
+              "C_LV": 1.1102230246251565e-16,
+              "R0": 1.7763568394002505e-15,
+              "R1": 1.7763568394002505e-15,
+              "R2": 1.7763568394002505e-15,
+              "R3": 1.7763568394002505e-15,
+              "V00": 1.1368683772161603e-13,
+              "V01": 1.0658141036401503e-14,
+              "V02": 4.547473508864641e-13,
+              "V03": 2.2737367544323206e-13,
+              "P0": 1.7763568394002505e-14,
+              "P1": 3.552713678800501e-15,
+              "P2": 2.3092638912203256e-14,
+              "P3": 2.842170943040401e-14
+            },
+            "venous_remap_error_ml": 4.547473508864641e-13,
+            "HR_range_bpm": [
+              59.79975692106921,
+              99.21842906189461
+            ],
+            "input_sha256": "d79091e8e508bf4ed0d675911efaf8c013c59d2c655e058ffc70b97674316f14"
+          },
+          "switch": {
+            "samples": 8192,
+            "duration_s": 80,
+            "max_errors": {
+              "time_s": 0,
+              "hr": 4.263256414560601e-14,
+              "sense": 2.8449465006019636e-14,
+              "C_RV": 2.220446049250313e-16,
+              "C_LV": 5.551115123125783e-17,
+              "R0": 1.7763568394002505e-15,
+              "R1": 1.7763568394002505e-15,
+              "R2": 8.881784197001252e-16,
+              "R3": 1.7763568394002505e-15,
+              "V00": 1.1368683772161603e-13,
+              "V01": 7.105427357601002e-15,
+              "V02": 4.547473508864641e-13,
+              "V03": 1.1368683772161603e-13,
+              "P0": 1.7763568394002505e-14,
+              "P1": 1.7763568394002505e-15,
+              "P2": 2.3092638912203256e-14,
+              "P3": 2.4868995751603507e-14
+            },
+            "venous_remap_error_ml": 4.547473508864641e-13,
+            "HR_range_bpm": [
+              59.79975692106921,
+              99.21842906189461
+            ],
+            "input_sha256": "dce99d3aaaac3a41834ea01e7a101be785e94e83a1b6a8e76dac38cbc2841d44"
+          }
+        }
+      }
+    }
+  ],
+  "previous_evidence_reuse": [
+    {
+      "run": 49113440868,
+      "job": 151078245290,
+      "scope": "Five fixed-grid original-input runs reused"
+    },
+    {
+      "run": 49113440884,
+      "job": 151078245516,
+      "scope": "Full Liang BE replays reused"
+    },
+    {
+      "run": 49113440887,
+      "job": 151078245908,
+      "scope": "KS/Mynard BE fixed-window replays reused"
+    }
+  ]
+}
