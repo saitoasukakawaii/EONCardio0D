@@ -79,7 +79,7 @@ function preview(m, hr) {
 
 export function renderInspector(el, graph, id, onChange) {
   const settings = id === null;
-  const data = settings ? graph.settings : graph.nodes.find(n => n.id === id)?.data;
+  let data = settings ? graph.settings : graph.nodes.find(n => n.id === id)?.data;
   if (!data) { el.replaceChildren(); return; }
   const t = data.type, hr = graph.settings.hr;
   const defaults = settings ? solverDefaults : {V0:0, Pext:0, S:0, Slope:0, K:0, Qinit:0};
@@ -113,11 +113,14 @@ export function renderInspector(el, graph, id, onChange) {
       </span></label>`;
   }
 
-  if (settings) {
-    const T = 60/hr, dt = T/current('steps_per_cycle');
-    const derived = Number.isFinite(dt) && dt > 0 ?
+  function derived() {
+    const T = 60/data.hr, dt = T/current('steps_per_cycle');
+    return Number.isFinite(dt) && dt > 0 ?
       `<div class="in-derived"><span>周期 <b>${short(T)} s</b></span><span>步长 <b>${short(dt*1000)} ms</b></span></div>` : '';
-    section('时间离散', ['title','hr','steps_per_cycle'], derived);
+  }
+  if (settings) {
+    section('时间离散', ['title','hr','steps_per_cycle'],
+      '<div class="in-timing">'+derived()+'</div>');
     const methods = ['integrator'];
     if (current('integrator') === 'rk4') methods.push('leaflet_contact');
     section('数值方法', methods);
@@ -131,7 +134,7 @@ export function renderInspector(el, graph, id, onChange) {
     if (t === 'Chamber') {
       const keys = ['activation','Ep','Ea'];
       if (data.activation === 'cosine') keys.push('start','rise','fall');
-      section('心腔弹性', keys, preview(data, hr));
+      section('心腔弹性', keys, '<div class="in-pulse">'+preview(data,hr)+'</div>');
       section('容积与外压', ['Vinit','V0','Pext']);
       section('黏性参数', ['S','Slope'], note('使用 RK4 时，S 和 Slope 均须为零。'));
     } else if (t === 'Junction') {
@@ -185,6 +188,15 @@ export function renderInspector(el, graph, id, onChange) {
       }
     }
     if (key === 'integrator' && raw !== 'rk4') delete next.leaflet_contact;
-    onChange(next);
+    // Commit before the next change event. A delayed redraw can otherwise
+    // overwrite an edit made by rapid Enter/Tab navigation on Windows.
+    data = next;
+    input.value = current(key) ?? '';
+    if (settings) panel.querySelector('.in-timing').innerHTML = derived();
+    else {
+      panel.querySelector('.in-heading-row strong').textContent = nameOf(data);
+      if (t === 'Chamber') panel.querySelector('.in-pulse').innerHTML = preview(data,hr);
+    }
+    onChange(next, key === 'activation' || key === 'integrator');
   });
 }

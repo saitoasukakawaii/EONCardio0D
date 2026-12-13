@@ -162,6 +162,29 @@ class EditorTest(unittest.TestCase):
         p.keyboard.press('Escape')
         self.assertTrue(p.is_hidden('#plot'))
 
+    def test_consecutive_inspector_changes(self):
+        p = self.page
+        # Multiple changes in a single task deterministically catch stale
+        # snapshots, independent of timer resolution or browser speed.
+        p.locator('#fields').evaluate("""panel => {
+            for (const [key,value] of [['Ea','2.5'],['Ep','0.09'],['Vinit','132']]) {
+                const field = panel.querySelector('[name="'+key+'"]');
+                field.value = value;
+                field.dispatchEvent(new Event('change',{bubbles:true}));
+            }
+        }""")
+        cfg = parse_model(self.download('#save'))
+        lv = next(m for m in cfg['modules'] if m['name']=='LV')
+        self.assertEqual([lv['Ea'],lv['Ep'],lv['Vinit']],[2.5,0.09,132])
+        self.assertIn('2.59',p.locator('.in-preview').text_content())
+        p.select_option('[name="activation"]','liang_ventricle')
+        self.assertEqual(p.locator('[name="start"]').count(),0)
+        p.click('#settings')
+        p.fill('[name="hr"]','75')
+        p.press('[name="hr"]','Tab')
+        self.assertEqual(p.evaluate('document.activeElement.name'),'steps_per_cycle')
+        self.assertIn('0.8 s',p.locator('.in-derived').text_content())
+
     def test_examples(self):
         p = self.page
         for name,path in EXAMPLES.items():

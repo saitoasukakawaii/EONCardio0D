@@ -111,7 +111,7 @@ function inspect(reset=true) {
   const scroll = reset ? 0 : fields.scrollTop;
   if (settings || active) {
     const editSettings = settings;
-    renderInspector(fields,graph,editSettings?null:selected,next => {
+    renderInspector(fields,graph,editSettings?null:selected,(next,structureChanged) => {
       const before = editSettings ? graph.settings : active.data;
       if (JSON.stringify(before)===JSON.stringify(next)) return;
       checkpoint();
@@ -124,16 +124,13 @@ function inspect(reset=true) {
         const tile = $('node-'+active.id).querySelector('.drawflow_content_node');
         tile.innerHTML = card(next);
       }
-      const focused = document.activeElement;
-      const name = fields.contains(focused) && focused.name;
-      const replacement = () => {
-        if (settings!==editSettings || (!editSettings && selected!==active.id)) return;
-        const key = fields.contains(document.activeElement) && document.activeElement.name;
+      // Keep input elements stable across ordinary scalar changes, even on
+      // blur. Only these two selectors change the set of visible controls.
+      if (structureChanged) {
+        const name = editSettings ? 'integrator' : 'activation';
         inspect(false);
-        const target = key || name;
-        if (target) fields.querySelector('[name="'+target+'"]')?.focus({preventScroll:true});
-      };
-      setTimeout(replacement,0);
+        fields.querySelector('[name="'+name+'"]')?.focus({preventScroll:true});
+      }
     });
   } else {
     const msg = edge ? `${byId(graph,edge.from).data.name} → ${byId(graph,edge.to).data.name}` :
