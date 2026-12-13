@@ -54,7 +54,7 @@ integrator: rk4
 modules:
  - {type: Chamber, name: LV, Vinit: 50, Ep: 0.1, Ea: 1.0, activation: cosine, start: 0, rise: 0.3, fall: 0.2}
  - {type: C, name: A, Vinit: 100, C: 4}
- - {type: Leaflet, name: AV, from: LV, to: A, CQ: 25, Kp: 150, Kf: 20, max_deg: 75, ref_deg: 75}
+ - {type: Leaflet, name: AV, from: LV, to: A, CQ: 25, Kp: 150, Kf: 20, Kb: 0, Kv: 0, max_deg: 75, ref_deg: 75}
  - {type: R, name: ret, from: A, to: LV, R: 2}
 )YAML");
     HybridNetwork n(cfg);auto s=n.initial();double net=0;
