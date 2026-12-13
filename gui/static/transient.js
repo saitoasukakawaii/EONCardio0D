@@ -11,12 +11,14 @@ function num(id){
 }
 function mode(){
   const backend=$("backend").value,cv=backend==="cvsim21_events",adaptiveBound=backend==="bound_feedback_trapezoid";
-  const hybridFeedback=backend==="hybrid_feedback_be";
+  const adaptiveHybrid=backend==="hybrid_feedback_bdf",hybridFeedback=backend==="hybrid_feedback_be"||adaptiveHybrid;
   const bound=backend==="bound_feedback_be"||adaptiveBound||hybridFeedback;
   $("hybrid-feedback-note").hidden=!hybridFeedback;
   $("cv").hidden=!cv;$("hybrid").hidden=cv;$("bound").hidden=!bound;
-  $("relative-row").hidden=bound&&!adaptiveBound;$("adaptive-row").hidden=bound;
-  $("bound-adaptive").hidden=!adaptiveBound;
+  $("relative-row").hidden=bound&&!adaptiveBound&&!adaptiveHybrid;$("adaptive-row").hidden=bound;
+  $("bound-adaptive").hidden=!adaptiveBound&&!adaptiveHybrid;
+  $("hybrid-adaptive-note").hidden=!adaptiveHybrid;
+  $("bound-absolute-label").textContent=adaptiveHybrid?"绝对容差倍率":"绝对容差 (各通道原单位)";
   for(const el of document.querySelectorAll(".controls input,.controls select,.controls textarea,.controls button"))el.disabled=running;
   $("backend").querySelector('[value="cvsim21_events"]').disabled=!profile;
   $("run").disabled=running||!available||(cv&&!profile);
@@ -36,16 +38,17 @@ function request(){
     const model=JSON.parse($("network").value);
     return {schema_version:1,backend,duration_s,sample_hz,controls:{adaptive:$("adaptive").checked,relative:num("relative")},model};
   }
-  if(backend==="bound_feedback_be"||backend==="bound_feedback_trapezoid"||backend==="hybrid_feedback_be"){
+  if(backend==="bound_feedback_be"||backend==="bound_feedback_trapezoid"||backend==="hybrid_feedback_be"||backend==="hybrid_feedback_bdf"){
     const network=JSON.parse($("network").value),control_dt=num("bound-dt"),max_dt=num("bound-max-dt");
     if(max_dt>control_dt)throw new Error("积分步长上限不得超过控制间隔");
     const controls={control_dt,max_dt};
-    if(backend==="bound_feedback_trapezoid"){
-      controls.min_dt=num("bound-min-dt");controls.relative=num("relative");controls.absolute=num("bound-absolute");
+    if(backend==="bound_feedback_trapezoid"||backend==="hybrid_feedback_bdf"){
+      controls.min_dt=num("bound-min-dt");controls.relative=num("relative");
+      controls[backend==="hybrid_feedback_bdf"?"absolute_factor":"absolute"]=num("bound-absolute");
       if(controls.min_dt>max_dt)throw new Error("积分步长下限不得超过上限");
     }
     const bindings=readBindings();
-    if(backend==="hybrid_feedback_be"&&bindings.some(b=>b.kind==="heart_rate"&&(b.lower<1||b.upper>1000)))
+    if((backend==="hybrid_feedback_be"||backend==="hybrid_feedback_bdf")&&bindings.some(b=>b.kind==="heart_rate"&&(b.lower<1||b.upper>1000)))
       throw new Error("Hybrid 心率上下限须在 1 至 1000 bpm 内");
     return {schema_version:1,backend,duration_s,sample_hz,controls,model:{network,bindings}};
   }

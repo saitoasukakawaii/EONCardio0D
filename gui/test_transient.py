@@ -128,6 +128,22 @@ class Tests(unittest.TestCase):
         self.assertTrue(all(0<=x<=1 for x in a["cardiac_phase"]))
         self.assertTrue(any(e["kind"]=="phase_reset" for e in d["event_preview"]))
         self.assertLess(s["max_balance_error_ml"],1e-7)
+    def test_adaptive_hybrid_feedback(self):
+        c=self.rc();network=c["model"];network["modules"][0]["P"]=80
+        c.update(backend="hybrid_feedback_bdf",duration_s=1,sample_hz=8,
+                 controls={"control_dt":.125,"max_dt":.125,"min_dt":1e-8,"relative":1e-6,"absolute_factor":1e-8},
+                 model={"network":network,"bindings":[{"name":"r","sensor":"S","target":"feed",
+                    "kind":"resistance_scale","setpoint":100,"filter_tau":.1,"gain":.05,"tau":.5,
+                    "delay":.25,"lower":.5,"upper":3}]})
+        d=self.req("/api/transient/run",{"case":c});s=d["summary"];a=d["series"]
+        self.assertEqual(s["backend"],"hybrid_feedback_bdf")
+        self.assertGreater(a["integration_bdf2_steps"][-1],0)
+        self.assertEqual(a["integration_rejected"][-1],s["rejected_steps"])
+        self.assertLessEqual(a["integration_max_defect"][-1],1)
+        self.assertEqual(a["control_tick_count"],list(range(9)))
+        self.assertLess(max(abs(v-1-q) for v,q in zip(a["V_A"],a["I_feed"])),1e-7)
+        for bad in [dict(c["controls"],absolute=1e-8),dict(c["controls"],min_dt=.25),dict(c["controls"],relative=0)]:
+            self.req("/api/transient/run",{"case":dict(c,controls=bad)},400)
     def test_requests_and_shared_slot(self):
         c=self.rc()
         self.req("/api/transient/run",{"case":c},403,{"Origin":"https://elsewhere.test"})
