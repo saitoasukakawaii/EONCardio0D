@@ -1,0 +1,32 @@
+name: NEXT Chugunova Fontan source equation audit
+on:
+  pull_request:
+    paths:
+      - 'validation/literature/chugunova2019/**'
+      - '.github/workflows/next-chugunova-fontan.yml'
+  workflow_dispatch:
+jobs:
+  source-replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy
+      - run: cmake -S validation/literature/chugunova2019 -B build-fontan -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-fontan --config Release
+      - if: runner.os == 'Linux'
+        run: python validation/literature/chugunova2019/verify.py --exe build-fontan/replay --out results-fontan
+      - if: runner.os == 'Windows'
+        run: python validation/literature/chugunova2019/verify.py --exe build-fontan/Release/replay.exe --out results-fontan
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chugunova-fontan-${{ runner.os }}
+          path: results-fontan/
+          if-no-files-found: warn
