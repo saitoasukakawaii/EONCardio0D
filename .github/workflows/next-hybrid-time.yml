@@ -1,0 +1,42 @@
+name: NEXT guarded BDF2 and local defect control
+on:
+  pull_request:
+    paths:
+      - 'experimental/hybrid-time/**'
+      - 'experimental/hybrid/include/**'
+      - '.github/workflows/next-hybrid-time.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  time:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - run: cmake -S experimental/hybrid-time -B build-time -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-time --config Release --target test_hybrid_time hybrid-time-replay --parallel 2
+      - run: ctest --test-dir build-time -C Release -R '^hybrid_time$' --output-on-failure -V
+      - name: New BDF2 original-input literature paths
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install numpy
+          python experimental/hybrid-time/verify.py --exe build-time/hybrid-time-replay --out results/time
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hybrid-time-${{ runner.os }}
+          path: results/time
+          if-no-files-found: warn
