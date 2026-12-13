@@ -59,9 +59,11 @@ def checked_case(case,check_network,*,enforce_budget=True):
         m=check_network(m)
         # Conservative upper estimate for expanded RCR and coronary states.
         columns=12*len(m["modules"])+4
-    elif backend in ("bound_feedback_be","bound_feedback_trapezoid"):
+    elif backend in ("bound_feedback_be","bound_feedback_trapezoid","hybrid_feedback_be"):
         adaptive=backend=="bound_feedback_trapezoid"
         keys=("control_dt","max_dt","attempt_budget")
+        hybrid=backend=="hybrid_feedback_be"
+        if hybrid:keys+=("root_tol",)
         obj(ctl,keys+("min_dt","relative","absolute") if adaptive else keys)
         cadence=number(ctl.get("control_dt",.01),1e-12,1)
         max_dt=number(ctl.get("max_dt",.001),1e-12,cadence)
@@ -88,6 +90,8 @@ def checked_case(case,check_network,*,enforce_budget=True):
             kind=b["kind"]
             if kind not in ("heart_rate","resistance_scale","elastance_scale","unstressed_volume"):
                 raise ValueError("未知反馈执行器")
+            if hybrid and kind!="resistance_scale":
+                raise ValueError("Hybrid 反馈仅支持阻力倍率")
             if kind=="heart_rate" and b["target"]!="heart_rate":
                 raise ValueError("心率目标须为 heart_rate")
             target=(kind,b["target"])
@@ -98,7 +102,7 @@ def checked_case(case,check_network,*,enforce_budget=True):
             number(b["delay"],0,1e12)
             if b["lower"]>b["upper"] or b["lower"]<0 or (kind!="unstressed_volume" and b["lower"]==0):
                 raise ValueError("反馈执行器边界无效")
-        columns=12*len(network["modules"])+8+4*len(bindings)
+        columns=(20 if hybrid else 12)*len(network["modules"])+8+4*len(bindings)
     elif backend=="cvsim21_events":
         obj(ctl,("relative","volume_atol","pressure_atol","control_hz","max_dt","min_dt"))
         obj(m,("parameters","initial_pressure_mmHg","feedback","tilt"),

@@ -129,6 +129,26 @@ Request load(const fs::path& file){
         return {std::make_unique<api::BoundFeedbackSession>(eon::cardio::parse_yaml(YAML::Dump(m["network"])),
             std::move(bindings),c),duration,hz};
     }
+    if(backend=="hybrid_feedback_be"){
+        fields(ctl,{"control_dt","max_dt","root_tol","attempt_budget"});
+        fields(m,{"network","bindings"});
+        if(!m["network"].IsMap()||!m["bindings"].IsSequence()||m["bindings"].size()>256)
+            throw std::invalid_argument("Hybrid feedback requires a network and at most 256 bindings");
+        ex::HybridFeedbackControls c;
+        c.control_dt=val(ctl,"control_dt",c.control_dt);c.max_dt=val(ctl,"max_dt",c.max_dt);
+        c.root_tol=val(ctl,"root_tol",c.root_tol);
+        if(ctl["attempt_budget"])c.attempt_budget=integer(ctl["attempt_budget"],2000000);
+        std::vector<ex::HybridResistanceBinding> bindings;
+        for(const auto& b:m["bindings"]){
+            fields(b,{"name","sensor","target","kind","setpoint","filter_tau","gain","tau","delay","lower","upper"});
+            if(str(b["kind"])!="resistance_scale")throw std::invalid_argument("Hybrid feedback supports resistance_scale only");
+            bindings.push_back({str(b["name"]),str(b["sensor"]),str(b["target"]),
+                num(b["setpoint"]),num(b["filter_tau"]),num(b["gain"]),num(b["tau"]),num(b["delay"]),
+                num(b["lower"]),num(b["upper"])});
+        }
+        return {std::make_unique<api::HybridFeedbackSession>(eon::cardio::parse_yaml(YAML::Dump(m["network"])),
+            std::move(bindings),c),duration,hz};
+    }
     if(backend=="cvsim21_events"){
         fields(ctl,{"relative","volume_atol","pressure_atol","control_hz","max_dt","min_dt"});
         fields(m,{"parameters","initial_pressure_mmHg","feedback","tilt"});

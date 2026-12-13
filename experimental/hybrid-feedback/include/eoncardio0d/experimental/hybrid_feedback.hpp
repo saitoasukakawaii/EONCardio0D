@@ -19,6 +19,10 @@ struct HybridFeedbackControls {
     std::size_t attempt_budget=2000000;
     NewtonOptions newton{};
 };
+struct HybridFeedbackChannel {
+    std::string name;
+    double filtered,observed,applied;
+};
 struct HybridFeedbackStats {
     std::size_t ticks=0,steps=0,events=0;
     double mass_error=0,local_error=0,remap_error=0;
@@ -169,6 +173,11 @@ public:
     double scale(const std::string& name)const{
         for(const auto& b:feedback_)if(b.b.name==name)return b.scale;
         throw std::invalid_argument("Unknown binding");
+    }
+    std::vector<HybridFeedbackChannel> channels()const{
+        std::vector<HybridFeedbackChannel> result;result.reserve(feedback_.size());
+        for(const auto& b:feedback_)result.push_back({b.b.name,b.filtered,b.observed,b.scale});
+        return result;
     }
     const Config& config()const{return cfg_;}
     void advance(double end){
