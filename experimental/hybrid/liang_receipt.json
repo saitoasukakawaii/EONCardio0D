@@ -1,0 +1,227 @@
+{
+  "source_commit": "f53718c5097f4ff67874fff80efa1e009ae20b30",
+  "run": 49109848417,
+  "job": 151066833849,
+  "artifact": 16674407762,
+  "dependencies": {
+    "CMakeLists.txt": "39b7411f478612c202ccfaff6524ee3503522f37",
+    "cmake/Dependencies.cmake": "3a23ac1ef51c8a8aa0aa4b2c77a604a128aee876",
+    "cmake/StageWindows.cmake": "9f5da71f146a7c03cced19a3bf2c6ade84d568ed",
+    "cmake/WindowsApp.cmake": "d780bcaded4fdae737951f1019b72e1837086b2c",
+    "examples/liang_biv.yaml": "9550ddd7675d74d9c2aab3912d3b3bef616e7094",
+    "examples/liang_fontan.yaml": "a1ca216af1df41218c349fed9263e692fb6e9a54",
+    "experimental/dae/include/eoncardio0d/experimental/config_adapter.hpp": "fc45bb0683c5d0d6f175092e7aeb34c7a3f70720",
+    "experimental/hybrid/CMakeLists.txt": "421c6a0f56de5ee1a1cb7108a10b0d8f131ac611",
+    "experimental/hybrid/include/eoncardio0d/experimental/area_endpoint.hpp": "649457ae9df31a22b8407cb3cd4c4bfa3b2ec9f6",
+    "experimental/hybrid/include/eoncardio0d/experimental/hybrid_network.hpp": "5bbac905c8aa10411f50e62b1e800cf7397f8a09",
+    "experimental/hybrid/liang_screen.py": "264813e6d577bc6a79b27f3172403b7db8a261d0",
+    "experimental/hybrid/replay.cpp": "f91b1581bb79ba481e7d13d37b34fa17d1c89391",
+    "include/eoncardio0d/cardio.hpp": "cb90ff5f59636e5b24b6c4bf655a12504157eca8",
+    "include/eoncardio0d/diagnostics.hpp": "909b78f8f1759d69d929a0bc8bb1a6512d399d2f",
+    "include/eoncardio0d/experimental/feedback.hpp": "8fd0b84c5d355d5744e17a347ca3adad4b111776",
+    "include/eoncardio0d/experimental/implicit.hpp": "f8a19d41f109bb7ca9e4a236a3fd37b9352a8f32",
+    "include/eoncardio0d/experimental/residual_network.hpp": "5b8ffe344ef53f743ebe18d2a8d58bbcce137b25",
+    "include/eoncardio0d/transient.hpp": "290db4012a868bb070d13fd51001bca2b7df76ad",
+    "src/config.cpp": "a0a060fb83790b745629452cd53bbfb75339a02c",
+    "src/coronary.cpp": "1e5d364b054b15f7059003565bbe5e4887647441",
+    "src/main.cpp": "4b2739107a507058881c9b2050fb5a8732a633e7",
+    "src/mynard.cpp": "8fc84dd9f0a4e5de9ebc1470a39519f551bca027",
+    "src/mynard.hpp": "f368a9b357094c5b363883dd74c1995ff7d16b6e",
+    "src/network.cpp": "43a2afe20c9cfec1861a328b610b94fc06d6e25a",
+    "src/rk4.cpp": "6254151c7ec92a5f376d4808e8d26370f5dd9b07",
+    "src/simulation.cpp": "59c75d590ba8e899ec4c2b5167c4f9e018da2375",
+    "validation/next/advanced/liang_baseline.json": "ea1749d6512dfe07fd6dbc5644ffdd9e7e5b238e",
+    "validation/next/liang2014_targets.json": "4484c316841f247317d1ba734386d5680541aee1"
+  },
+  "report": {
+    "scope": "New hybrid complementarity BE replay; unchanged original input; no calibration, no phase or pressure adjustment",
+    "cases": {
+      "liang_biv": {
+        "input_sha256": "1bdfa15eed7c2158d03c46de6d9dfd40437aa76beaac5114d449275d00b2733e",
+        "command": [
+          "/home/runner/work/EONCardio0D/EONCardio0D/build-hybrid/hybrid-replay",
+          "/home/runner/work/EONCardio0D/EONCardio0D/examples/liang_biv.yaml",
+          "results/hybrid/liang_biv"
+        ],
+        "summary": {
+          "cycles": 32,
+          "converged": true,
+          "beat_error": 0.0000099226424844885,
+          "dt_s": 0.001,
+          "volume_initial_ml": 1650,
+          "volume_max_drift_ml": 6.139089236967266e-12,
+          "max_scaled_residual": 9.98939819751854e-11,
+          "event_count": 0,
+          "accepted_substeps": 25600
+        },
+        "metrics": [
+          {
+            "metric": "CI_L_min_m2",
+            "published": 3.3,
+            "computed": 2.8415738120411813,
+            "archived_legacy": 2.8415738120409073,
+            "relative_error": -0.13891702665418743,
+            "within_screen": false,
+            "legacy_abs_difference": 2.7400304247748863e-13
+          },
+          {
+            "metric": "SV_ml_m2",
+            "published": 44.2,
+            "computed": 37.88765082721575,
+            "archived_legacy": 37.8876508272121,
+            "relative_error": -0.14281332970100116,
+            "within_screen": false,
+            "legacy_abs_difference": 3.652189661806915e-12
+          },
+          {
+            "metric": "LV_Vmax_ml_m2",
+            "published": 65.6,
+            "computed": 56.39112284088637,
+            "archived_legacy": 56.39112284088214,
+            "relative_error": -0.14037922498648822,
+            "within_screen": false,
+            "legacy_abs_difference": 4.227729277772596e-12
+          },
+          {
+            "metric": "LV_Vmin_ml_m2",
+            "published": 21.4,
+            "computed": 18.50347201367062,
+            "archived_legacy": 18.503472013669978,
+            "relative_error": -0.13535177506212048,
+            "within_screen": false,
+            "legacy_abs_difference": 6.430411758628907e-13
+          },
+          {
+            "metric": "LA_Pmean_mmHg",
+            "published": 7.2,
+            "computed": 5.856867050279008,
+            "archived_legacy": 5.85686705025372,
+            "relative_error": -0.18654624301680447,
+            "within_screen": false,
+            "legacy_abs_difference": 2.5288215965701966e-11
+          },
+          {
+            "metric": "PA_Pmean_mmHg",
+            "published": 15.3,
+            "computed": 12.776593324424303,
+            "archived_legacy": 12.776593324398362,
+            "relative_error": -0.16492854088730052,
+            "within_screen": false,
+            "legacy_abs_difference": 2.5940138925761858e-11
+          },
+          {
+            "metric": "LV_Pmax_mmHg",
+            "published": 118.3,
+            "computed": 103.31778272019218,
+            "archived_legacy": 103.3177827201867,
+            "relative_error": -0.12664596179042953,
+            "within_screen": false,
+            "legacy_abs_difference": 5.4853899200679734e-12
+          },
+          {
+            "metric": "LA_Vmax_ml_m2",
+            "published": 22,
+            "computed": 17.326101796598632,
+            "archived_legacy": 17.326101796566487,
+            "relative_error": -0.21244991833642582,
+            "within_screen": false,
+            "legacy_abs_difference": 3.214495336578693e-11
+          }
+        ]
+      },
+      "liang_fontan": {
+        "input_sha256": "622d3b5bc960e2b1059e2c792154b5a854446acce103aafc8256ba717f5745b6",
+        "command": [
+          "/home/runner/work/EONCardio0D/EONCardio0D/build-hybrid/hybrid-replay",
+          "/home/runner/work/EONCardio0D/EONCardio0D/examples/liang_fontan.yaml",
+          "results/hybrid/liang_fontan"
+        ],
+        "summary": {
+          "cycles": 20,
+          "converged": true,
+          "beat_error": 0.000009779055696300108,
+          "dt_s": 0.001,
+          "volume_initial_ml": 1650,
+          "volume_max_drift_ml": 4.774847184307873e-12,
+          "max_scaled_residual": 9.98456872736142e-11,
+          "event_count": 0,
+          "accepted_substeps": 16000
+        },
+        "metrics": [
+          {
+            "metric": "CI_L_min_m2",
+            "published": 1.8,
+            "computed": 1.7903118155639859,
+            "archived_legacy": 1.7903118155707847,
+            "relative_error": -0.005382324686674532,
+            "within_screen": true,
+            "legacy_abs_difference": 6.798783758199534e-12
+          },
+          {
+            "metric": "SV_ml_m2",
+            "published": 24.1,
+            "computed": 23.87082420751981,
+            "archived_legacy": 23.870824207610465,
+            "relative_error": -0.009509368982580554,
+            "within_screen": true,
+            "legacy_abs_difference": 9.065459494195238e-11
+          },
+          {
+            "metric": "LV_Vmax_ml_m2",
+            "published": 36.2,
+            "computed": 36.23283559270463,
+            "archived_legacy": 36.232835592845944,
+            "relative_error": 0.000907060571951074,
+            "within_screen": true,
+            "legacy_abs_difference": 1.4131273928796872e-10
+          },
+          {
+            "metric": "LV_Vmin_ml_m2",
+            "published": 11,
+            "computed": 12.362011385184802,
+            "archived_legacy": 12.362011385235494,
+            "relative_error": 0.12381921683498201,
+            "within_screen": false,
+            "legacy_abs_difference": 5.069189512596495e-11
+          },
+          {
+            "metric": "LA_Pmean_mmHg",
+            "published": 3.6,
+            "computed": 3.5402796050350904,
+            "archived_legacy": 3.54027960501183,
+            "relative_error": -0.016588998601363796,
+            "within_screen": true,
+            "legacy_abs_difference": 2.326050463352658e-11
+          },
+          {
+            "metric": "PA_Pmean_mmHg",
+            "published": 7.9,
+            "computed": 7.90005808234825,
+            "archived_legacy": 7.900058082341526,
+            "relative_error": 0.000007352195980914189,
+            "within_screen": true,
+            "legacy_abs_difference": 6.723510637129948e-12
+          },
+          {
+            "metric": "LV_Pmax_mmHg",
+            "published": 70.3,
+            "computed": 70.38635521071048,
+            "archived_legacy": 70.38635521096664,
+            "relative_error": 0.0012283813756824961,
+            "within_screen": true,
+            "legacy_abs_difference": 2.561648670962313e-10
+          },
+          {
+            "metric": "LA_Vmax_ml_m2",
+            "published": 11.4,
+            "computed": 11.101493971547058,
+            "archived_legacy": 11.10149397152198,
+            "relative_error": -0.02618473933797744,
+            "within_screen": true,
+            "legacy_abs_difference": 2.5076829501813336e-11
+          }
+        ]
+      }
+    }
+  }
+}
