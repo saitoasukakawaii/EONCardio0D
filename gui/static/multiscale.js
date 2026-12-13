@@ -1,4 +1,4 @@
-import {restoreGraph,defaultSettings} from "./multiscale_model.js";
+import {restoreGraph,defaultSettings,portsFor} from "./multiscale_model.js";
 const $=id=>document.getElementById(id), ns="http://www.w3.org/2000/svg";
 const fetchJson=async(url,options)=>{const r=await fetch(url,options);const j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j;};
 const post=(url,body)=>fetchJson(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -14,7 +14,7 @@ function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").text
 function invalidate(){if(job)return;stop();frames=[];fieldRows=[];interfaceRows=[];$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
 function edge(a,b){
     if(!a||!b||a.node===b.node||!lookup(a.node)||!lookup(b.node))return;
-    if(!catalog[lookup(a.node).type].ports.includes(a.port)||!catalog[lookup(b.node).type].ports.includes(b.port))return;
+    if(!portsFor(lookup(a.node),catalog).includes(a.port)||!portsFor(lookup(b.node),catalog).includes(b.port))return;
     if(graph.edges.some(e=>same(a,e.a)&&same(b,e.b)||same(a,e.b)&&same(b,e.a)))return;
     if(graph.edges.length>=1024){status("连线达到上限");return;}
     graph.edges.push({a,b});first=null;invalidate();render();
@@ -30,9 +30,11 @@ function wires(){
 function render(){
     $("nodes").replaceChildren();
     $("stage").style.minWidth=Math.max(1050,...graph.nodes.map(n=>n.x+190))+"px";
-    $("stage").style.minHeight=Math.max(620,...graph.nodes.map(n=>n.y+100))+"px";
+    $("stage").style.minHeight=Math.max(620,...graph.nodes.map(n=>n.y+Math.max(100,40+portsFor(n,catalog).length*22)))+"px";
     for(const n of graph.nodes){
         const e=document.createElement("div");e.className="node "+style(n.type)+(selected===n.id?" selected":"");e.style.left=n.x+"px";e.style.top=n.y+"px";
+        const ports=portsFor(n,catalog);
+        if(n.type==="Network1D"){e.classList.add("network");e.style.minHeight=Math.max(65,40+ports.length*22)+"px";}
         const b=document.createElement("b"),s=document.createElement("small");b.textContent=n.id;s.textContent=n.type;e.append(b,s);
         e.addEventListener("pointerdown",ev=>{
             if(ev.target.closest("button")||job)return;
@@ -42,9 +44,13 @@ function render(){
             e.onpointermove=m=>{n.x=Math.max(8,Math.min(10000,x+m.clientX-a));n.y=Math.max(8,Math.min(10000,y+m.clientY-b));e.style.left=n.x+"px";e.style.top=n.y+"px";wires();};
             e.onpointerup=e.onpointercancel=()=>{e.onpointermove=null;render();};
         });
-        for(const p of catalog[n.type].ports){
+        for(const [idx,p] of ports.entries()){
             const btn=document.createElement("button"),ep={node:n.id,port:p};
             btn.className="port "+p+(first&&same(first,ep)?" active":"");btn.dataset.node=n.id;btn.dataset.port=p;btn.title=n.id+":"+p;btn.draggable=true;
+            if(n.type==="Network1D"){
+                btn.classList.add("network-port");btn.style.top=(34+idx*22)+"px";
+                const t=document.createElement("span");t.className="network-port-label";t.style.top=(34+idx*22)+"px";t.textContent=p;e.append(t);
+            }
             btn.addEventListener("dragstart",ev=>{if(job){ev.preventDefault();return;}ev.dataTransfer.setData("application/x-eon-port",JSON.stringify(ep));});
             btn.addEventListener("dragover",ev=>{if(!job)ev.preventDefault();});
             btn.addEventListener("drop",ev=>{ev.stopPropagation();ev.preventDefault();if(job)return;try{edge(JSON.parse(ev.dataTransfer.getData("application/x-eon-port")),ep);}catch{}});
@@ -65,17 +71,19 @@ function field(container,k,v,change){
 }
 function inspector(){
     const n=lookup(selected);$("params").replaceChildren();
-    if(n)for(const [k,v] of Object.entries(n.params))field($("params"),k,v,x=>n.params[k]=x);
+    if(n?.type==="Network1D"){$("params").textContent=n.params.config.network.length+" 段血管；外部端口："+portsFor(n,catalog).join(", ")+"。原始配置完整保存在工程中；修改内部参数请重新导入。";}
+    else if(n)for(const [k,v] of Object.entries(n.params))field($("params"),k,v,x=>n.params[k]=x);
     else $("params").textContent="选择模块";
     $("remove").disabled=!n||!!job;$("settings").replaceChildren();
     for(const [k,v] of Object.entries(graph.settings))field($("settings"),k,v,x=>graph.settings[k]=x);
 }
 function add(t,x=40,y=40){
-    if(job||!Object.hasOwn(catalog,t)||graph.nodes.length>=256)return;
+    if(job||!Object.hasOwn(catalog,t)||catalog[t].importOnly||graph.nodes.length>=256)return;
     let k=1;while(lookup(t+k))k++;
     const id=t+k;graph.nodes.push({id,type:t,params:{...catalog[t].defaults},x:Math.max(8,x),y:Math.max(8,y)});selected=id;invalidate();render();
 }
 for(const [t,d] of Object.entries(catalog)){
+    if(d.importOnly)continue;
     const e=document.createElement("button");e.className="palette-item "+style(t);e.textContent=(d.dimension==="1d"?"1D · ":"")+t;e.draggable=true;
     e.addEventListener("dragstart",ev=>ev.dataTransfer.setData("application/x-eon-module",t));
     e.addEventListener("click",()=>add(t,35+graph.nodes.length%5*170,35+Math.floor(graph.nodes.length/5)*100));$("palette").append(e);
@@ -91,9 +99,30 @@ $("new").onclick=()=>{if(!job)restore({version:2,nodes:[],edges:[]});};
 $("example").onclick=async()=>{if(!job)try{restore(await fetchJson("multiscale-"+$("preset").value+".json"));}catch(e){status(e.message);}};
 $("open").onclick=()=>{if(!job)$("file").click();};
 $("file").onchange=async()=>{try{const f=$("file").files[0];if(job||!f)return;if(f.size>1048576)throw Error("工程文件超过 1 MiB");restore(JSON.parse(await f.text()));}catch(e){status(e.message);}finally{$("file").value="";}};
+$("import-network").onclick=()=>{if(!job)$("network-file").click();};
+$("network-file").onchange=async()=>{
+    try{
+        const f=$("network-file").files[0];if(job||!f)return;
+        if(f.size>800000)throw Error("原生网络文件过大");
+        const text=await f.text();
+        const d=await post("/api/multiscale/parse-network",{text});
+        let k=1;while(lookup("Network1D"+k))k++;
+        const n={id:"Network1D"+k,type:"Network1D",params:{config:d.config},x:40+graph.nodes.length%5*170,y:40+Math.floor(graph.nodes.length/5)*100};
+        const ports=portsFor(n,catalog);if(!ports.length)throw Error("没有外部端口");
+        const next={...graph,nodes:[...graph.nodes,n],settings:{...graph.settings}};
+        if(!graph.nodes.length){
+            const b=d.config.blood||{},v=d.config.solver||{};
+            for(const key of ["rho","mu"])if(Number.isFinite(b[key]))next.settings[key]=b[key];
+            if(Number.isFinite(v.Period)&&v.Period>0)next.settings.hr=60/v.Period;
+            if(Number.isFinite(v.Ccfl))next.settings.cfl=v.Ccfl;
+        }
+        graph=restoreGraph(next,catalog);selected=n.id;invalidate();render();
+        status("血管树已封装。请连接其外部端口，并确保全局血液参数、心率和 CFL 一致。求解前编译器将检查所有原生字段。");
+    }catch(e){status(e.message);}finally{$("network-file").value="";}
+};
 $("save").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(graph,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="multiscale.eon";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 $("remove").onclick=()=>{if(job||!selected)return;graph.nodes=graph.nodes.filter(n=>n.id!==selected);graph.edges=graph.edges.filter(e=>e.a.node!==selected&&e.b.node!==selected);first=null;selected=null;invalidate();render();};
-function busy(v){$("run").disabled=v||!available;$("cancel").disabled=!v;for(const id of ["new","example","open","preset"])$(id).disabled=v;inspector();}
+function busy(v){$("run").disabled=v||!available;$("cancel").disabled=!v;for(const id of ["new","example","open","preset","import-network"])$(id).disabled=v;inspector();}
 function parseCSV(raw){const lines=raw.trim().split(/\r?\n/),header=lines.shift().split(",");return lines.filter(Boolean).map(l=>Object.fromEntries(l.split(",").map((v,i)=>[header[i],v])));}
 function options(id,values){$(id).replaceChildren();for(const v of new Set(values)){const op=document.createElement("option");op.value=v;op.textContent=v;$(id).append(op);}}
 function plotSeries(series,x,y,title,xunit="s"){

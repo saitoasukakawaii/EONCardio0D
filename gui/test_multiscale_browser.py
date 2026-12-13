@@ -47,7 +47,7 @@ class MixedBrowser(unittest.TestCase):
                         page.wait_for_function("document.querySelector('#plot polyline')!==null",timeout=15000)
                         self.assertIn("completed",page.locator("#status").inner_text())
                         page.locator("#mode").select_option("profile")
-                        page.locator("#frame").fill("1")
+                        page.locator("#frame").press("ArrowRight")
                         self.assertGreater(page.locator("#plot polyline").count(),0)
                     else:self.assertTrue(page.locator("#run").is_disabled())
                     self.assertFalse(errors,errors);browser.close()

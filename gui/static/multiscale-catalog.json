@@ -130,5 +130,11 @@
       "h0": 0.0005,
       "Pinit": 1000
     }
+  },
+  "Network1D": {
+    "dimension": "1d",
+    "ports": [],
+    "defaults": {},
+    "importOnly": true
   }
 }

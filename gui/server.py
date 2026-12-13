@@ -441,6 +441,13 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length), object_pairs_hook=unique)
             if not isinstance(body, dict):
                 raise ValueError("请求格式错误")
+            if self.path == "/api/multiscale/parse-network":
+                if set(body)!={"text"} or not isinstance(body["text"],str):raise ValueError("Native network requires text")
+                cfg=yaml.load(body["text"],Loader=InputLoader)
+                if not isinstance(cfg,dict) or not isinstance(cfg.get("network"),list):raise ValueError("Expected native 1D network map")
+                try:json.dumps(cfg,allow_nan=False)
+                except (ValueError,TypeError) as e:raise ValueError("Native network must contain finite JSON-compatible data") from e
+                return self.reply({"config":cfg})
             if self.path == "/api/multiscale/jobs":
                 if set(body)!={"graph"}:raise ValueError("Mixed request needs graph")
                 return self.reply(self.server.mixed_jobs.submit(body["graph"]),202)

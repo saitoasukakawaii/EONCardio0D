@@ -2,6 +2,19 @@ export const defaultSettings={hr:75,duration_s:.02,macro_dt_s:.0004,max_0d_dt_s:
 const object=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 const validId=x=>typeof x==="string"&&/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(x)&&!x.startsWith("EON_");
 const require=(ok,msg)=>{if(!ok)throw Error(msg);};
+export function portsFor(n,catalog){
+    if(n.type!=="Network1D")return catalog[n.type].ports;
+    const c=n.params?.config;
+    require(object(c)&&Array.isArray(c.network)&&c.network.length>0&&c.network.length<=256,"无效原生血管树");
+    const degree=new Map();
+    for(const v of c.network){
+        require(object(v)&&Number.isInteger(v.sn)&&Number.isInteger(v.tn)&&v.sn>=1&&v.tn>=1&&v.sn!==v.tn,"无效原生节点编号");
+        for(const j of [v.sn,v.tn])degree.set(j,(degree.get(j)||0)+1);
+    }
+    const ports=[...degree].filter(([,n])=>n===1).map(([j])=>j).sort((a,b)=>a-b);
+    require(ports.length>0&&ports.length<=64,"原生网络需有 1–64 个外部端口");
+    return ports.map(j=>"n"+j);
+}
 function v1(doc,catalog){
     const g=doc.graph;require(object(g)&&Array.isArray(g.nodes)&&Array.isArray(g.edges),"无效 v1 工程");
     require(g.nodes.length<=256&&g.edges.length<=1024,"工程过大");
@@ -35,17 +48,21 @@ export function restoreGraph(doc,catalog){
     require(Object.keys(doc).every(k=>["version","nodes","edges","settings"].includes(k)),"未知工程字段");
     const ids=new Set(),nodes=doc.nodes.map((n,i)=>{
         require(object(n)&&Object.keys(n).every(k=>["id","type","params","x","y"].includes(k))&&Object.hasOwn(catalog,n.type)&&validId(n.id)&&!ids.has(n.id),"无效模块");
-        ids.add(n.id);const params={...catalog[n.type].defaults,...n.params};
+        ids.add(n.id);const params=n.type==="Network1D"?structuredClone(n.params):{...catalog[n.type].defaults,...n.params};
         require(n.params===undefined||object(n.params),"无效参数");
-        require(Object.keys(params).every(k=>Object.hasOwn(catalog[n.type].defaults,k)),"未知参数");
-        require(Object.entries(params).every(([k,v])=>k==="activation"?["liang_ventricle","liang_atrium"].includes(v):Number.isFinite(v)),"无效参数值");
+        if(n.type==="Network1D"){
+            require(object(params)&&Object.keys(params).length===1&&object(params.config),"无效血管树参数");portsFor({type:n.type,params},catalog);
+        }else{
+            require(Object.keys(params).every(k=>Object.hasOwn(catalog[n.type].defaults,k)),"未知参数");
+            require(Object.entries(params).every(([k,v])=>k==="activation"?["liang_ventricle","liang_atrium"].includes(v):Number.isFinite(v)),"无效参数值");
+        }
         const x=n.x??(30+i%5*170),y=n.y??(40+Math.floor(i/5)*100);
         require([x,y].every(v=>Number.isFinite(v)&&v>=0&&v<=10000),"无效坐标");
         return {id:n.id,type:n.type,params,x,y};
     });
     const by=new Map(nodes.map(n=>[n.id,n])),seen=new Set();
     const edges=doc.edges.map(e=>{
-        require(object(e)&&Object.keys(e).length===2&&object(e.a)&&object(e.b)&&e.a.node!==e.b.node&&[e.a,e.b].every(p=>Object.keys(p).length===2&&by.has(p.node)&&catalog[by.get(p.node).type].ports.includes(p.port)),"无效连线");
+        require(object(e)&&Object.keys(e).length===2&&object(e.a)&&object(e.b)&&e.a.node!==e.b.node&&[e.a,e.b].every(p=>Object.keys(p).length===2&&by.has(p.node)&&portsFor(by.get(p.node),catalog).includes(p.port)),"无效连线");
         const key=[e.a.node+":"+e.a.port,e.b.node+":"+e.b.port].sort().join("|");require(!seen.has(key),"重复连线");seen.add(key);
         return {a:{node:e.a.node,port:e.a.port},b:{node:e.b.node,port:e.b.port}};
     });

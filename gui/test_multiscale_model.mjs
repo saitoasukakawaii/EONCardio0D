@@ -1,6 +1,6 @@
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
-import {restoreGraph} from "./static/multiscale_model.js";
+import {restoreGraph,portsFor} from "./static/multiscale_model.js";
 const catalog=JSON.parse(readFileSync(new URL("./static/multiscale-catalog.json",import.meta.url)));
 const demo=JSON.parse(readFileSync(new URL("./static/multiscale-example.json",import.meta.url)));
 const g=restoreGraph(demo,catalog);assert.equal(g.nodes.length,5);assert.equal(g.edges.length,4);
@@ -14,4 +14,7 @@ for(const mutate of [
   x=>x.edges.push(x.edges[0]),
   x=>x.edges[0].a.port="unknown",
 ]){const x=structuredClone(demo);mutate(x);assert.throws(()=>restoreGraph(x,catalog));}
+const wrapped={id:"tree",type:"Network1D",params:{config:{network:[{sn:1,tn:2},{sn:2,tn:3}]}},x:10,y:10};
+const imported=restoreGraph({version:2,nodes:[wrapped],edges:[]},catalog);
+assert.deepEqual(portsFor(imported.nodes[0],catalog),["n1","n3"]);
 console.log("mixed project roundtrip and supported v1 migration PASS");
