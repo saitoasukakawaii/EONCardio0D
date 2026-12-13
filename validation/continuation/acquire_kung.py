@@ -14,9 +14,9 @@ from urllib.parse import urlparse
 import requests
 
 DOI="10.17632/r654xpb8n2.1"
-URL="https://data.mendeley.com/public-api/datasets/r654xpb8n2/files?version=1"
+URL="https://data.mendeley.com/public-api/datasets/r654xpb8n2/files?folder_id=root&version=1"
 MAX_BYTES=150*1024*1024
-ALLOWED={"data.mendeley.com","api.mendeley.com","s3.amazonaws.com","mendeley-data.s3.amazonaws.com","s3-eu-west-1.amazonaws.com","s3.eu-west-1.amazonaws.com","prod-dcd-datasets-public-files-eu-west-1.s3.eu-west-1.amazonaws.com"}
+ALLOWED={"data.mendeley.com","api.mendeley.com","api.data.mendeley.com","s3.amazonaws.com","mendeley-data.s3.amazonaws.com","s3-eu-west-1.amazonaws.com","s3.eu-west-1.amazonaws.com","prod-dcd-datasets-public-files-eu-west-1.s3.eu-west-1.amazonaws.com"}
 def safe_url(url):
     p=urlparse(url)
     return p.scheme=="https" and (p.hostname in ALLOWED or

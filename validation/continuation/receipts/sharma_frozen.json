@@ -1,0 +1,278 @@
+{
+  "source_commit": "32d0255fa443806d515bf02904f24d13924b98a3",
+  "run_id": 49108096438,
+  "job_id": 151061291560,
+  "report": {
+    "scope": "Transfer previously selected disease parameter hypotheses to already frozen joint-fit healthy model; not independent original-parameter validation; no fitting in this run",
+    "healthy_source_sha256": "2a82d262145cf3ff3745e75a29bd938cf1ee6cf3c44645cfa881985b4e8d2c30",
+    "archived_healthy_metrics": "validation/replay/sharma-joint/verified.csv",
+    "cases": {
+      "sharma_s1": {
+        "coarse": {
+          "steps": 40000,
+          "input_sha256": "bd6d689767e3c292117756707a40779fbb1b6191d0b1f11920181ada65fbfb43",
+          "command": [
+            "/home/runner/work/EONCardio0D/EONCardio0D/build-challenges/eon-cardio0d",
+            "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/sharma/sharma_s1_40000/case.json",
+            "--out",
+            "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/sharma/sharma_s1_40000/native",
+            "--diagnostics"
+          ],
+          "convergence": true,
+          "periodic_error": 1.4173055755975034e-8,
+          "volume_drift_ml": 2.9672264645341784e-11,
+          "local_balance_ml": {
+            "LV": 1.4208252629988039e-14,
+            "AO": 8.881784197001252e-16
+          },
+          "metrics": {
+            "AV_net_mL": 77.76066742977817,
+            "LV_stroke_volume_mL": 86.76113871438484,
+            "PP_AO": 37.05554664205741,
+            "dP_peak": 51.780562730505935,
+            "P_LV_max": 151.0601478876607,
+            "Q_AV_peak": 542.3388934554987,
+            "Q_AV_reverse_endpoint_ml": 0.8539171294342478
+          }
+        },
+        "fine": {
+          "steps": 80000,
+          "input_sha256": "50155d4ace20809dab8c6f354837924a18a3f2ee2fad9ba2d5dc21655b4dd911",
+          "command": [
+            "/home/runner/work/EONCardio0D/EONCardio0D/build-challenges/eon-cardio0d",
+            "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/sharma/sharma_s1_80000/case.json",
+            "--out",
+            "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/sharma/sharma_s1_80000/native",
+            "--diagnostics"
+          ],
+          "convergence": true,
+          "periodic_error": 1.4189444478356315e-8,
+          "volume_drift_ml": 4.922640073345974e-11,
+          "local_balance_ml": {
+            "LV": 1.420218109782212e-14,
+            "AO": 8.881784197001252e-16
+          },
+          "metrics": {
+            "AV_net_mL": 77.76062564684682,
+            "LV_stroke_volume_mL": 86.76111072405286,
+            "PP_AO": 37.05553227109611,
+            "dP_peak": 51.78053528628992,
+            "P_LV_max": 151.0600752744573,
+            "Q_AV_peak": 542.3387497329613,
+            "Q_AV_reverse_endpoint_ml": 0.8539211773720882
+          }
+        },
+        "comparisons": [
+          {
+            "metric": "AV_net_mL",
+            "target": 76.16,
+            "archived_original_hypothesis": 75.11070191,
+            "computed": 77.76062564684682,
+            "relative_error": 0.021016618262169384,
+            "within_original_screen": true,
+            "coarse_fine_abs_difference": 0.00004178293134771138,
+            "role": "NOT_USED_FOR_PRIOR_PATHOLOGY_SELECTION"
+          },
+          {
+            "metric": "PP_AO",
+            "target": 36.28,
+            "archived_original_hypothesis": 35.85732921,
+            "computed": 37.05553227109611,
+            "relative_error": 0.02137630295193249,
+            "within_original_screen": true,
+            "coarse_fine_abs_difference": 0.000014370961295639972,
+            "role": "NOT_USED_FOR_PRIOR_PATHOLOGY_SELECTION"
+          },
+          {
+            "metric": "dP_peak",
+            "target": 50,
+            "archived_original_hypothesis": 49.26077598,
+            "computed": 51.78053528628992,
+            "relative_error": 0.035610705725798386,
+            "within_original_screen": true,
+            "coarse_fine_abs_difference": 0.000027444216016192513,
+            "role": "PREVIOUSLY_USED_FOR_PATHOLOGY_SELECTION"
+          }
+        ]
+      },
+      "sharma_s2": {
+        "coarse": {
+          "steps": 40000,
+          "input_sha256": "bbd8f0f890cdc3010d86a40deaf01eabdbec72c4fcf0f9596c6e53ad3cc82728",
+          "command": [
+            "/home/runner/work/EONCardio0D/EONCardio0D/build-challenges/eon-cardio0d",
+            "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/sharma/sharma_s2_40000/case.json",
+            "--out",
+            "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/sharma/sharma_s2_40000/native",
+            "--diagnostics"
+          ],
+          "convergence": true,
+          "periodic_error": 7.888672848788659e-8,
+          "volume_drift_ml": 4.808953235624358e-11,
+          "local_balance_ml": {
+            "LV": 7.105427357601002e-15,
+            "AO": 4.462576141950336e-16
+          },
+          "metrics": {
+            "AV_net_mL": 64.61026682903744,
+            "LV_stroke_volume_mL": 73.64430090050166,
+            "PP_AO": 30.97764620725114,
+            "dP_peak": 38.591054750900796,
+            "P_LV_max": 121.63530220383944,
+            "Q_AV_peak": 468.19922671094844,
+            "Q_AV_reverse_endpoint_ml": 0.8761270328898114
+          }
+        },
+        "fine": {
+          "steps": 80000,
+          "input_sha256": "a512f26829cd25bffe457ba762841f4eff3a3bca5ddbd77e6fe5cc8f144a84bd",
+          "command": [
+            "/home/runner/work/EONCardio0D/EONCardio0D/build-challenges/eon-cardio0d",
+            "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/sharma/sharma_s2_80000/case.json",
+            "--out",
+            "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/sharma/sharma_s2_80000/native",
+            "--diagnostics"
+          ],
+          "convergence": true,
+          "periodic_error": 7.892625397285514e-8,
+          "volume_drift_ml": 2.05773176276125e-11,
+          "local_balance_ml": {
+            "LV": 7.105318937383753e-15,
+            "AO": 4.448210463164903e-16
+          },
+          "metrics": {
+            "AV_net_mL": 64.6102162832293,
+            "LV_stroke_volume_mL": 73.64431225769337,
+            "PP_AO": 30.977626861446055,
+            "dP_peak": 38.59103798288507,
+            "P_LV_max": 121.63522685565219,
+            "Q_AV_peak": 468.19912499342735,
+            "Q_AV_reverse_endpoint_ml": 0.8761368161512425
+          }
+        },
+        "comparisons": [
+          {
+            "metric": "AV_net_mL",
+            "target": 62.79,
+            "archived_original_hypothesis": 62.28568449,
+            "computed": 64.6102162832293,
+            "relative_error": 0.028988951795338558,
+            "within_original_screen": true,
+            "coarse_fine_abs_difference": 0.00005054580813634857,
+            "role": "PREVIOUSLY_USED_FOR_PATHOLOGY_SELECTION"
+          },
+          {
+            "metric": "PP_AO",
+            "target": 35.07,
+            "archived_original_hypothesis": 29.9166628,
+            "computed": 30.977626861446055,
+            "relative_error": -0.11669156368845013,
+            "within_original_screen": false,
+            "coarse_fine_abs_difference": 0.000019345805085890788,
+            "role": "NOT_USED_FOR_PRIOR_PATHOLOGY_SELECTION"
+          },
+          {
+            "metric": "dP_peak",
+            "target": 35,
+            "archived_original_hypothesis": 36.57943554,
+            "computed": 38.59103798288507,
+            "relative_error": 0.10260108522528766,
+            "within_original_screen": false,
+            "coarse_fine_abs_difference": 0.00001676801572614295,
+            "role": "NOT_USED_FOR_PRIOR_PATHOLOGY_SELECTION"
+          }
+        ]
+      },
+      "sharma_s3": {
+        "coarse": {
+          "steps": 40000,
+          "input_sha256": "a08f80bf601ef30a69bfaa63b6e3689465cc19ea8d1cb36968323e00dbf4aba3",
+          "command": [
+            "/home/runner/work/EONCardio0D/EONCardio0D/build-challenges/eon-cardio0d",
+            "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/sharma/sharma_s3_40000/case.json",
+            "--out",
+            "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/sharma/sharma_s3_40000/native",
+            "--diagnostics"
+          ],
+          "convergence": true,
+          "periodic_error": 2.9516798097302183e-8,
+          "volume_drift_ml": 2.751221472863108e-11,
+          "local_balance_ml": {
+            "LV": 7.105427357601002e-15,
+            "AO": 8.881784197001252e-16
+          },
+          "metrics": {
+            "AV_net_mL": 66.40271677611156,
+            "LV_stroke_volume_mL": 75.42328962249638,
+            "PP_AO": 41.315201033330496,
+            "dP_peak": 38.9936970420098,
+            "P_LV_max": 125.92398573209402,
+            "Q_AV_peak": 470.6353823635909,
+            "Q_AV_reverse_endpoint_ml": 0.8722624969894333
+          }
+        },
+        "fine": {
+          "steps": 80000,
+          "input_sha256": "c8f9a5b9f155f81a27dff0dcb8fea690f403e303589f0899626c99d1e09f7b37",
+          "command": [
+            "/home/runner/work/EONCardio0D/EONCardio0D/build-challenges/eon-cardio0d",
+            "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/sharma/sharma_s3_80000/case.json",
+            "--out",
+            "/home/runner/work/EONCardio0D/EONCardio0D/results/continuation/sharma/sharma_s3_80000/native",
+            "--diagnostics"
+          ],
+          "convergence": true,
+          "periodic_error": 2.9277965843870194e-8,
+          "volume_drift_ml": 3.035438567167148e-11,
+          "local_balance_ml": {
+            "LV": 7.105427357601002e-15,
+            "AO": 8.880699994828767e-16
+          },
+          "metrics": {
+            "AV_net_mL": 66.4026827502538,
+            "LV_stroke_volume_mL": 75.42327119168917,
+            "PP_AO": 41.3151894535939,
+            "dP_peak": 38.993696844332106,
+            "P_LV_max": 125.92394264266404,
+            "Q_AV_peak": 470.63538117065303,
+            "Q_AV_reverse_endpoint_ml": 0.872271462781387
+          }
+        },
+        "comparisons": [
+          {
+            "metric": "AV_net_mL",
+            "target": 60.98,
+            "archived_original_hypothesis": 64.03441134,
+            "computed": 66.4026827502538,
+            "relative_error": 0.08892559446136117,
+            "within_original_screen": false,
+            "coarse_fine_abs_difference": 0.00003402585775802436,
+            "role": "NOT_USED_FOR_PRIOR_PATHOLOGY_SELECTION"
+          },
+          {
+            "metric": "PP_AO",
+            "target": 40.64,
+            "archived_original_hypothesis": 39.90171792,
+            "computed": 41.3151894535939,
+            "relative_error": 0.016613913720322282,
+            "within_original_screen": true,
+            "coarse_fine_abs_difference": 0.00001157973659360323,
+            "role": "PREVIOUSLY_USED_FOR_PATHOLOGY_SELECTION"
+          },
+          {
+            "metric": "dP_peak",
+            "target": 30,
+            "archived_original_hypothesis": 36.95320682,
+            "computed": 38.993696844332106,
+            "relative_error": 0.2997898948110702,
+            "within_original_screen": false,
+            "coarse_fine_abs_difference": 1.976776928813706e-7,
+            "role": "NOT_USED_FOR_PRIOR_PATHOLOGY_SELECTION"
+          }
+        ]
+      }
+    },
+    "status": "CALIBRATED_TRANSFER_ONLY",
+    "engineering_pass": true
+  }
+}

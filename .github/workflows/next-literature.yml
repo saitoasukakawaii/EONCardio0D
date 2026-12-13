@@ -15,22 +15,30 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Check frozen numerical evidence
+        id: receipt
+        run: python3 validation/continuation/verify_receipts.py
       - uses: actions/setup-python@v6
+        if: steps.receipt.outputs.reuse != 'true'
         with:
           python-version: '3.12'
       - name: Dependencies
+        if: steps.receipt.outputs.reuse != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
           python -m pip install numpy scipy PyYAML
       - name: Build unchanged native kernel and new protocol driver
+        if: steps.receipt.outputs.reuse != 'true'
         run: |
           cmake -S . -B build-challenges -DCMAKE_BUILD_TYPE=Release
           cmake --build build-challenges --target eon-cardio0d --parallel 2
           c++ -std=c++17 -O3 -Iinclude validation/replay/varanis-diagnosis/run.cpp build-challenges/libeoncardio0d.a -lyaml-cpp -ljsoncpp -o build-challenges/varanis
       - name: Varanis new initial-state perturbations
+        if: steps.receipt.outputs.reuse != 'true'
         run: python validation/continuation/varanis_inventory.py --exe build-challenges/varanis --out results/continuation/varanis
       - name: Sharma frozen pathology transfer at two time resolutions
+        if: steps.receipt.outputs.reuse != 'true'
         run: python validation/continuation/sharma_frozen.py --exe build-challenges/eon-cardio0d --out results/continuation/sharma
       - uses: actions/upload-artifact@v4
         if: always()
