@@ -38,5 +38,7 @@ file(COPY "${SOURCE}/validation/lechuga/cases/" DESTINATION "${APP}/examples"
      FILES_MATCHING PATTERN "ph*.yaml")
 file(COPY "${SOURCE}/validation/mynard/" DESTINATION "${APP}/examples/mynard"
      FILES_MATCHING PATTERN "*.yaml")
+file(COPY "${SOURCE}/validation/replay/arteries/native/" DESTINATION "${APP}/examples/varanis_comparison"
+     FILES_MATCHING PATTERN "*.yaml")
 file(COPY "${LICENSES}" DESTINATION "${APP}")
 configure_file("${SOURCE}/tools/windows/START.txt" "${APP}/START.txt" COPYONLY)

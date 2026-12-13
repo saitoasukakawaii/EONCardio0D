@@ -168,7 +168,8 @@ void expand(Config& cfg, const Object& m) {
                 n.mu_av = m.number("muAV");
             } else if (activation == "cosine") {
                 m.fields({"type","name","Ep","Ea","activation","Pext","V0","Vinit","S","Slope",
-                          "start","rise","fall"});
+                          "start","rise","fall","Pactive"});
+                n.pactive = m.optional("Pactive");
                 n.start = m.number("start");
                 n.rise = m.number("rise");
                 n.fall = m.number("fall");
@@ -190,10 +191,11 @@ void expand(Config& cfg, const Object& m) {
             if (c <= 0 || !std::isfinite(1.0 / c)) m.fail("invalid compliance C");
             n.ep = 1.0 / c;
         }
+        if (type == "C") n.beta=m.optional("beta");
         cfg.nodes.push_back(n);
         if (type == "Chamber") return;
         if (type == "C") {
-            m.fields({"type","name","C","Vinit","V0","Pext"});
+            m.fields({"type","name","C","Vinit","V0","Pext","beta"});
             return;
         }
         if (type == "RCR") {

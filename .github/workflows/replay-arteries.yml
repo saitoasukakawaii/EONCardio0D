@@ -1,0 +1,41 @@
+name: Arterial compliance replay
+on:
+  push:
+    branches: [main]
+    paths: ['validation/replay/arteries/native/*.yaml', 'validation/replay/arteries/*.cpp', 'validation/replay/arteries/*.py', 'validation/replay/arteries/*.yaml', '.github/workflows/replay-arteries.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  varanis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+          python -m pip install numpy==2.2.6 scipy==1.15.3
+          make -j4 build/eon-cardio0d
+          c++ -std=c++17 -Wall -Wextra -O3 -Iinclude validation/replay/arteries/run.cpp build/libeoncardio0d.a -lyaml-cpp -ljsoncpp -o build/arteries
+      - name: Check standalone YAML and CLI outputs
+        run: |
+          build/eon-cardio0d validation/replay/arteries/source_linear.yaml --out results/cli
+          python validation/replay/arteries/check_linear.py results/cli/source_linear.csv
+      - run: build/arteries validation/replay/arteries/native results
+      - name: Verify the twelve full CLI decks on the standard 37-beat grid
+        run: |
+          for f in validation/replay/arteries/native/*.yaml; do
+            echo "$f"
+            build/eon-cardio0d "$f" --out results/cli
+          done
+      - run: python validation/replay/arteries/check.py results
+        if: '!cancelled()'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arterial-compliance
+          path: results

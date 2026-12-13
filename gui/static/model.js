@@ -164,6 +164,15 @@ function checkModule(m, s, fail) {
       if (!(tv > 0 && tv < T && 2*ta < T && ta+0.05 < T)) fail('Liang 激活函数不适用于当前心率');
     } else fail('请选择心腔激活函数 activation');
   }
+  if (t === 'C') {
+    optional.push('beta');
+    if (m.beta && (!rk4 || m.beta*(m.Vinit-(m.V0??0))>=m.C))
+      fail('指数顺应性需要 RK4，且 beta × (Vinit − V0) < C');
+  }
+  if (t === 'Chamber' && m.activation==='cosine') {
+    optional.push('Pactive');
+    if (m.Pactive && (!rk4 || !(m.Ea>0))) fail('主动压源要求 RK4 且 Ea 大于零');
+  }
   if (t === 'Junction') optional.push('Qsource');
   if (t === 'Junction' && rk4) fail('Junction 需要 backward_euler');
   if (['Orifice','Leaflet','Diaphragm','MynardHeart','MynardValve','Bed','CoronaryLayer'].includes(t) && !rk4) fail(t + ' 需要 rk4');

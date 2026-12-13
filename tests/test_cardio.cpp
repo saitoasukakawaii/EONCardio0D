@@ -339,6 +339,26 @@ void junction() {
     near(y.v.at(j), 0);
 }
 
+void nonlinear_storage() {
+    auto cfg=parse_yaml(R"(hr: 60
+integrator: rk4
+modules:
+  - {type: C, name: A, C: 2, beta: 0.02, Vinit: 55, V0: 5, Pext: 3}
+  - {type: Chamber, name: V, activation: cosine, Vinit: 60, Ea: 2, Ep: 0.1, start: 0, rise: 0.25, fall: 0.25, Pactive: 50}
+)");
+    Network net(cfg);
+    auto y=net.initial();
+    near(y.p[0],3+50*std::log(2.));
+    near(y.p[1],6.);
+    auto z=net.step(.25,.25,y);
+    near(z.p[1],176.);
+    cfg.nodes[0].vinit=105;
+    rejects([&]{(void)Network(cfg);},"exponential storage limit");
+    cfg.nodes[0].vinit=55;
+    cfg.rk4=false;
+    rejects([&]{(void)Network(cfg);},"nonlinear storage on backward Euler");
+}
+
 void prescribed_flow() {
     auto cfg=parse_yaml(R"(hr: 60
 steps_per_cycle: 10
@@ -637,6 +657,7 @@ int main(int argc, char** argv) {
     run("floating junctions", floating_junctions);
     run("algebraic junction", junction);
     run("signed junction supply", prescribed_flow);
+    run("exponential compliance and active pressure", nonlinear_storage);
     run("viscoelastic chamber", viscosity);
     run("RCR replacement", [&] { bed_swap(argv[1]); });
     run("four example networks", [&] { examples_step(argv[1]); });

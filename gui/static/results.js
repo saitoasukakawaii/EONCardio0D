@@ -228,6 +228,7 @@ export function renderResults(el, result, graph) {
   }
   refreshCompare();
   if (ventricle==='P_LV' && keys.includes('P_AO')) second.value = 'P_AO';
+  else if (ventricle==='P_LV' && keys.includes('P_AR_SYS')) second.value = 'P_AR_SYS';
   if (ventricle==='P_RV' && keys.includes('P_PA')) second.value = 'P_PA';
   let pv = false;
   function draw() {

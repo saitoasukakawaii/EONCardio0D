@@ -21,6 +21,7 @@ struct Node {
     double start = 0, rise = 0, fall = 0;  // onset also used by the double Hill activation
     double tau1 = 0, tau2 = 0, m1 = 0, m2 = 0;
     double ks = 0, kappa = 0, mu_av = 0;  // s/mL, dimensionless, CGS
+    double beta = 0, pactive = 0; // C(Ptm)=C exp(-beta Ptm), cosine chamber pressure amplitude
     double qsource = 0; // Junction only, signed external supply (mL/s)
 };
 

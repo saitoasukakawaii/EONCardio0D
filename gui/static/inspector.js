@@ -14,6 +14,7 @@ const fields = {
   R:['阻力',resistance], Rp:['近端阻力',resistance], Rd:['远端阻力',resistance],
   K:['二次损失','mmHg·s²/mL²'], C:['顺应性','mL/mmHg'], L:['惯性','mmHg·s²/mL'],
   V0:['零压容积','mL'], Vinit:['初始容积','mL'], P:['规定压力','mmHg'], Pext:['外压','mmHg'], Qinit:['初始流量','mL/s'], Qsource:['外部供流','mL/s'],
+  Pactive:['主动压幅值','mmHg'], beta:['顺应性衰减系数','1/mmHg'],
   Ep:['基础弹性','mmHg/mL'], Ea:['主动幅值','mmHg/mL'], S:['黏性阻力',resistance],
   Slope:['黏性斜率','s/mL'], start:['起始时刻','s'], rise:['上升时间','s'], fall:['回落时间','s'],
   tau1:['收缩时标','s'], tau2:['舒张时标','s'], m1:['上升指数'], m2:['下降指数'],
@@ -119,7 +120,7 @@ export function renderInspector(el, graph, id, onChange) {
   let data = settings ? graph.settings : graph.nodes.find(n => n.id === id)?.data;
   if (!data) { el.replaceChildren(); return; }
   const t = data.type, hr = graph.settings.hr;
-  const defaults = settings ? solverDefaults : {V0:0, Pext:0, S:0, Slope:0, K:0, Qinit:0, Qsource:0};
+  const defaults = settings ? solverDefaults : {V0:0, Pext:0, S:0, Slope:0, K:0, Qinit:0, Qsource:0, Pactive:0, beta:0};
   if (t === 'Valve') defaults.L = 0;
   if (t === 'MynardValve') defaults.zeta0 = 0;
   const current = key => data[key] ?? defaults[key];
@@ -178,7 +179,7 @@ export function renderInspector(el, graph, id, onChange) {
     section('', combined ? ['name','from'] : ['name']);
     if (t === 'Chamber') {
       const keys = ['activation','Ep','Ea'];
-      if (data.activation === 'cosine') keys.push('start','rise','fall');
+      if (data.activation === 'cosine') keys.push('start','rise','fall','Pactive');
       if (['two_hill','mynard'].includes(data.activation)) keys.push('start','tau1','tau2','m1','m2');
       section('心腔弹性', keys, '<div class="in-pulse">'+preview(data,hr)+'</div>');
       if (data.activation === 'mynard') {
@@ -237,6 +238,7 @@ export function renderInspector(el, graph, id, onChange) {
       const keys = t === 'RCR' ? ['Rp','C','Rd'] : [];
       if (t !== 'C' && t !== 'RCR') keys.push('R');
       if (combined || t === 'C') keys.push('C');
+      if (t === 'C') keys.push('beta');
       const inertia = ['RL','RCL','RLC','Valve'].includes(t);
       if (inertia) keys.push('L');
       if (t !== 'C' && t !== 'RCR') keys.push('K');
@@ -260,6 +262,7 @@ export function renderInspector(el, graph, id, onChange) {
       return;
     } else next[key] = input.type === 'number' ? input.valueAsNumber : raw;
     if (key === 'activation' && raw !== data.activation) {
+      delete next.Pactive;
       if (['two_hill','mynard'].includes(data.activation))
         for (const k of ['start','tau1','tau2','m1','m2','Ks','kappa','muAV']) delete next[k];
       if (raw === 'two_hill') {

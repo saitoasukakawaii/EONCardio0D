@@ -131,6 +131,27 @@ class EditorTest(unittest.TestCase):
             p.select_option('[aria-label="主变量"]',channel)
             self.assertEqual(p.input_value('[aria-label="主变量"]'),channel)
 
+    def test_pressure_law_and_flow_source(self):
+        p=self.page
+        root=Path(__file__).resolve().parents[1]
+        for case in [root/"validation/replay/arteries/native/source_nominal.yaml",
+                     root/"examples/verified/vascular/R_RCR.yaml"]:
+            with self.subTest(filename=case.name):
+                p.set_input_files('#file',case)
+                cfg=parse_model(case.read_text(encoding='utf-8'))
+                p.wait_for_function("t => document.querySelector('#examples').title === t",arg=cfg['title'])
+                self.assertEqual(parse_model(self.download('#save')),cfg)
+                with p.expect_response('**/api/run',timeout=95000) as reply:
+                    p.click('#run')
+                result=reply.value.json()
+                self.assertIn('summary',result,str(result)[:220])
+                s=result["summary"]
+                self.assertTrue(s["converged"])
+                self.assertLess(s["volume_max_drift_ml"],1.e-6)
+                if case.stem=='source_nominal':
+                    self.assertAlmostEqual(s["P_AO_mean_mmHg"],86.24,delta=1.)
+                p.wait_for_selector(".res-trace",state="attached")
+
     def test_verified_examples(self):
         p = self.page
         for name, sv, output in [("regazzoni",72.666382,6.321977),("shi_hose_2009",84.448910,5.066935)]:

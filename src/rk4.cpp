@@ -12,14 +12,24 @@ namespace eon::cardio {
 // flow state. All other flows and all pressures are refreshed at every stage.
 State Network::rk_step(double time, double h, const State& old) const {
     const auto evaluate = [&](double t, State& y) {
-        const auto E = elastance(t);
+        auto E = elastance(t);
         State dy;
         dy.v.resize(y.v.size());
         dy.q.resize(y.q.size());
         dy.motion.resize(n_motion_);
         for (std::size_t i = 0; i < y.v.size(); ++i) {
             const auto& u = cfg_.nodes[i];
-            y.p[i] = u.pext + E[i]*(y.v[i]-u.v0);
+            const double v=y.v[i]-u.v0;
+            y.p[i] = u.pext + E[i]*v;
+            if (u.beta>0) {
+                // Invert the integrated exponential compliance at every stage.
+                const double z = u.beta*u.ep*v;
+                if (!(z<1.)) throw std::runtime_error("Exponential C overfilled: "+u.name);
+                y.p[i] = u.pext - std::log1p(-z)/u.beta;
+                E[i] = u.ep/(1.-z);  // tangent for the local stability check
+            }
+            if (u.pactive>0)
+                y.p[i] += u.pactive*((E[i]-u.ep)/u.ea);
         }
         cardiac_pressure(y,E);
         if (!layers_.empty()) coronary_flow(y);

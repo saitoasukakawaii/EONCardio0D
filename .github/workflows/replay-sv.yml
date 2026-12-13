@@ -8,6 +8,7 @@ on:
       - 'validation/replay/sv/*.yaml'
       - 'validation/replay/sv/steady/*.yaml'
       - 'examples/verified/regazzoni.yaml'
+      - 'examples/verified/vascular/*.yaml'
       - 'src/**'
       - 'include/**'
   workflow_dispatch:
@@ -33,6 +34,7 @@ jobs:
           sudo apt-get install -y libeigen3-dev nlohmann-json3-dev libjsoncpp-dev libyaml-cpp-dev python3-yaml
           make -j4
           git -C sv rev-parse HEAD
+          diff -r examples/verified/vascular validation/replay/sv/steady
           cmp examples/verified/regazzoni.yaml validation/replay/sv/regazzoni.yaml
       - name: Check all 24 archived channels
         run: /usr/bin/python3 validation/replay/sv/compare.py --cases sv/tests/cases --eon build/eon-cardio0d --out checks

@@ -104,6 +104,12 @@ Network::Network(Config config) : cfg_(std::move(config)) {
         require(index.emplace(u.name, i).second, "Duplicate pressure node: " + u.name);
         for (double x : {u.ep, u.ea, u.vinit, u.v0, u.pext, u.s, u.slope})
             require(finite(x), "Nonfinite parameter at " + u.name);
+        require(finite(u.beta) && (u.beta==0 || (u.beta>0 && cfg_.rk4 &&
+                u.activation==Activation::passive && u.beta*u.ep*(u.vinit-u.v0)<1)),
+                "Exponential C needs RK4, positive beta and beta*(Vinit-V0)<C: " + u.name);
+        require(finite(u.pactive) && (u.pactive==0 || (cfg_.rk4 &&
+                u.activation==Activation::cosine && u.ea>0 && u.pactive>=0)),
+                "Pactive needs RK4 and a cosine chamber with positive Ea: " + u.name);
         require(finite(u.qsource) && (u.qsource==0 || u.activation==Activation::junction),
                 "External flow requires a Junction: " + u.name);
         if (u.activation == Activation::two_hill) {
