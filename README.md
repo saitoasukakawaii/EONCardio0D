@@ -4,7 +4,7 @@ EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先
 
 [已验证的示例](examples/verified/README.md) · [纯 0D 文献复现结果](validation/replay/README.md) · [29 项研究的来源与适用条件](validation/replay/sources.md)
 
-可从 `examples/verified/shi_hose_2009.yaml` 开始，查看与 Physiome 逐点核对过的四腔闭环。`regazzoni.yaml` 对应 svZeroDSolver 的双 Hill 算例，另有 7 个稳态血管网络。Smith 2004 和 Mynard 2012 单瓣面积对照使用专用 C++ 示例，运行 `make -j4 paper-examples` 构建。Windows 包已包含对应可执行程序。带参数矛盾、需校准或统计偏差超限的结果另列在验证目录。
+可从 `examples/verified/shi_hose_2009.yaml` 开始，查看与 Physiome 逐点核对过的四腔闭环。`regazzoni.yaml` 对应 svZeroDSolver 的双 Hill 算例，另有 7 个稳态血管网络。Smith 2004、Mynard 2012 的六组单瓣面积对照与 [Bjørdalsbakke 体循环六组正向算例](validation/replay/forward-expansion/README.md)使用专用 C++ 程序。Bjørdalsbakke 式（11）含附加流量项，须用 `eon-bjordalsbakke` 运行。按[示例说明](examples/verified/README.md)执行 `make -j4 paper-examples` 构建。Windows 包已包含对应可执行程序。带参数矛盾、需校准或统计偏差超限的结果另列在验证目录。
 
 ## 拖拽式 0D 建模
 

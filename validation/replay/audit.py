@@ -171,6 +171,14 @@ def comparisons():
             ("LV_peak",115,120), ("AV_net",51.7,85.7), ("PP_AO",33.2,52.4)])
         count += sum(0<=number(r[k+"_nrmse"])<=10 for k in ("P","V","Q","PV"))
         require(count==int(r["passed"]),r["scenario"])
+    for r in table("tonini-diagnosis/distance.csv", "case steps", 6):
+        require(r["steps"] in ("3000","6000") and r["case"] in ("baseline","add_PV","remove_PV"), r)
+        require(0<=number(r["drift_ml"])<1e-7 and round(number(r["LV_SV"]),1)==64.1, r)
+        require(0<number(r["distance25"])<number(r["distance2"]),r)
+    for r in table("tonini-diagnosis/transient.csv", "samples", 6):
+        require(close(number(r["samples"])*number(r["h_us"]),750000) and
+                0 < number(r["state_only"]) < number(r["full_eq24"]), r)
+    print("Tonini: 3 allocations x 2 time grids, same rounded LV stroke volume")
     direct = [r for r in table("inverse/comparison.csv", "key", 31) if r["scope"] == "comparison"]
     require(len(direct) == 18, "Tonini independent quantities")
     print("Tonini max absolute %", max(abs(number(r["error_pct"])) for r in direct))

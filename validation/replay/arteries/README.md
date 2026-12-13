@@ -2,6 +2,8 @@
 
 [原文](https://doi.org/10.1007/s11517-026-03638-5) · [表 2–3](https://link.springer.com/content/pdf/10.1007/s11517-026-03638-5.pdf#page=8) · [原表线性配置](native/linear.yaml) · [历史阻力线性配置](native/source_linear.yaml) · [两套各 36 项对照](summary.csv)
 
+[新增的图 9–11 与反流量排查](../varanis-diagnosis/README.md)包含两种阻力、四种扰动、两种静脉初态与两种反流公式。反流时，应按主动脉瓣正向流出减去并联回流支路计算净量。下文表 3 的 CO 按左室容积极差换算。
+
 **结果有条件成立。** 按 2026 年表 2 的肺动脉阻力 $R_6=0.003761$ mmHg·s/mL，六种工况对表 3 的 36 项指标均未达到下文预设容差。保留其余设置，仅将 $R_6$ 改用该文引用的 Avanzolini 等 1988 年表 III 数值 0.03376，36 项全部进入容差。其中五种无反流工况的各项绝对差均小于 0.009（各自单位）。这提示两份参数来源的差异值得作者核对，尚无依据将其表述为正式勘误。
 
 [首轮按原表计算](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49079853486) · [加入历史来源对照](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49080004430) · [原生模型计算](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49080497534) · [12 组完整波形](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49080497534/artifacts/16662300952) · [独立核验误差](numeric.csv)
