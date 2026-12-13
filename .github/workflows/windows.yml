@@ -1,0 +1,51 @@
+name: Windows x64
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'include/**'
+      - 'tests/**'
+      - 'gui/**'
+      - 'examples/**'
+      - 'cmake/**'
+      - 'CMakeLists.txt'
+      - 'tools/windows/**'
+      - '*.cmd'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install test dependencies
+        run: python -m pip install PyYAML==6.0.3 playwright
+      - name: Compile MSVC, test CLI and relocated GUI, then package
+        shell: cmd
+        run: call Build-Windows.cmd -DEON_GUI_TESTS=ON -G "Visual Studio 17 2022"
+      - name: Exercise packaged solver and editor in Chromium
+        shell: pwsh
+        run: |
+          python -m playwright install chromium
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:EON_EXE = (Resolve-Path build-windows/portable/Release/EONCardio0D/eon-cardio0d.exe).Path
+          python -B gui/test_editor.py -v
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Expand-Archive build-windows/portable/Release/EONCardio0D-windows-x64.zip -DestinationPath build-windows/unpacked
+          python tools/windows/smoke.py --bundle build-windows/unpacked/EONCardio0D
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EONCardio0D-windows-x64
+          path: build-windows/portable/Release/EONCardio0D-windows-x64.zip
+          if-no-files-found: error
+          compression-level: 0
