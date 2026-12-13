@@ -39,3 +39,10 @@ test: $(TEST) $(BIN) $(BUILD)/compose_cardio
 	$(BUILD)/compose_cardio
 
 -include $(OBJ:.o=.d) $(BUILD)/main.d $(BUILD)/test_cardio.d
+
+.PHONY: validate validate-numerical
+validate: test
+	python3 -B validation/val/run.py --eon $(BIN)
+
+validate-numerical: test
+	python3 -B validation/val/run.py --eon $(BIN) --numerical-only

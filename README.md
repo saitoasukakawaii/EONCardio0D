@@ -42,7 +42,7 @@ cmake --build build-cmake --parallel 4
 python3 -B validation/literature/run.py --independent
 ```
 
-前 3 条命令直接执行 C++。最后一条使用 Python 3 和 PyYAML 批量运行并独立核验，包括按 KS 论文固定在第 11 拍的两份未收敛快照。三个输入文件分别为 [sharma.json](examples/sharma.yaml)、[ks_simple.json](examples/ks_simple.yaml)、[ks_full.json](examples/ks_full.yaml)。
+前 3 条命令直接执行 C++。最后一条使用 Python 3 和 PyYAML 批量运行并独立核验，包括按 KS 论文固定在第 11 拍的两份未收敛快照。三个输入文件分别为 [sharma.yaml](examples/sharma.yaml)、[ks_simple.yaml](examples/ks_simple.yaml)、[ks_full.yaml](examples/ks_full.yaml)。
 
 ![Sharma 健康工况第 30 拍](validation/literature/sharma.svg)
 
@@ -68,7 +68,7 @@ python3 -B validation/literature/run.py --independent
 
 ## 组合自己的模型
 
-先在 [mixed.json](examples/mixed.yaml) 中查看同名端口的连接关系。全网使用 mmHg、mL、s。箭头按 `from` 到 `to` 规定流量正方向，普通支路允许反向流动。
+先在 [mixed.yaml](examples/mixed.yaml) 中查看同名端口的连接关系。全网使用 mmHg、mL、s。箭头按 `from` 到 `to` 规定流量正方向，普通支路允许反向流动。
 
 | 模块 | 主要参数 | 展开规则 |
 |---|---|---|

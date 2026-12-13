@@ -1,0 +1,24 @@
+# Project thresholds for these particular benchmark inputs. Not clinical limits.
+numerical:
+  volume_drift_mL: 1.0e-7
+  algebraic_and_balance: 1.0e-8
+  net_half_step_mL: 0.1
+  stiff_net_mL: 0.1
+  stiff_pressure_volume_pct: 1
+  stiff_flow_pct: 3
+  stiff_angle_pct: 3
+  reference_pair_pct: 0.25
+  stage_net_change_mL: 0.1
+literature:
+  peak_error_pct: 5
+  curve_nrmse_pct: 10
+  ks_simple: {P_LV_max: 117.4, Q_AV_max: 920.8, Q_MV_max: 744.6, Q_PValve_max: 695.5, Q_TV_max: 665.5}
+  ks_full: {P_LV_max: 102.7, Q_AV_max: 1183.6, Q_MV_max: 851.4, Q_PValve_max: 879.4, Q_TV_max: 911.4, KG_left_min_mm: -29.1}
+  sharma_ranges:
+    P_LV_max: [115, 120]
+    AV_net_mL: [51.7, 85.7]
+    PP_AO: [33.2, 52.4]
+  # Only the comparative performance of calibrated cases, not validation.
+  sharma_s1: {AV_net_mL: 76.16, PP_AO: 36.28, dP_peak: 50}
+  sharma_s2: {AV_net_mL: 62.79, PP_AO: 35.07, dP_peak: 35}
+  sharma_s3: {AV_net_mL: 60.98, PP_AO: 40.64, dP_peak: 30}
