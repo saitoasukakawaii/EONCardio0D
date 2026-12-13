@@ -38,7 +38,7 @@ def main():
     assert max(abs(float(r["V_A"])-100-float(r["I_AV"])+float(r["I_ret"])) for r in rl)<1e-7
     with (a.out/"leaf/events.csv").open(newline="") as f:events=list(csv.DictReader(f))
     assert len(events)==ml["event_count"] and all(e["subject"]=="AV" for e in events)
-    for label,bad in [("hr",dict(b,kind="heart_rate",target="heart_rate")),
+    for label,bad in [("bad_hr_bounds",dict(b,kind="heart_rate",target="heart_rate")),
                       ("bad_v0",dict(b,kind="unstressed_volume",target="S")),
                       ("bad_target",dict(b,target="missing"))]:
         solve(label,dict(c,model=dict(c["model"],bindings=[bad])),False)
@@ -61,7 +61,32 @@ def main():
     with (a.out/"multi/events.csv").open(newline="") as f:ev=list(csv.DictReader(f))
     assert [(e["subject"],e["kind"],float(e["time_s"])) for e in ev]==[
        ("feedback_e","elastance_latch",1.),("feedback_e","elastance_latch",2.)]
-    report={"scope":"hybrid feedback transient API", "control_error":ctrl,"rc_incidence_ml":ledger,
+    rate=dict(generic,duration_s=3,model=dict(generic["model"],bindings=[
+        dict(b,name="hr",kind="heart_rate",target="heart_rate",gain=1.,lower=40,upper=120)]))
+    mr,rr=solve("rate",rate)
+    cycles=0.;old_hr=60.;roots=[];phase_error=0.;rate_error=0.
+    for i,row in enumerate(rr):
+        t=float(row["time_s"])
+        if i:
+            nxt=cycles+.125*old_hr/60
+            k=math.floor(cycles)+1
+            if k<=nxt:roots.append(t-.125+(k-cycles)*60/old_hr)
+            cycles=nxt
+        phase=cycles-math.floor(cycles)
+        expected_hr=60+20*(-math.expm1(-max(0,t-.375)/.5))
+        phase_error=max(phase_error,abs(float(row["cardiac_phase"])-phase))
+        rate_error=max(rate_error,abs(float(row["HR_signal"])-expected_hr))
+        assert int(float(row["beat_count"]))==len(roots)
+        assert int(float(row["control_tick_count"]))==i
+        assert abs(float(row["feedback_hr_applied"])-expected_hr)<1e-11
+        activation=(1-math.cos(math.pi*phase/.3))/2 if phase<.3 else (1+math.cos(math.pi*(phase-.3)/.2))/2 if phase<.5 else 0
+        assert abs(float(row["P_LV"])-(.1+activation)*(float(row["V_LV"])-5))<1e-7
+        old_hr=expected_hr
+    assert phase_error<1e-11 and rate_error<1e-11
+    with (a.out/"rate/events.csv").open(newline="") as f:actual=[float(e["time_s"]) for e in csv.DictReader(f) if e["kind"]=="phase_reset"]
+    assert len(actual)==len(roots) and max(abs(x-y) for x,y in zip(actual,roots))<1e-10
+    assert {q["name"]:q["unit"] for q in mr["channels"]}["feedback_hr_command"]=="bpm"
+    report={"scope":"hybrid feedback transient API","variable_rate_phase_error":phase_error,"variable_rate_hr_error_bpm":rate_error, "control_error":ctrl,"rc_incidence_ml":ledger,
             "leaf_events":ml["event_count"],"leaf_balance_ml":ml["max_balance_error_ml"]}
     (a.out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
     print("EON_HYBRID_INTERFACE_REPORT "+json.dumps(report))

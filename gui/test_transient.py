@@ -121,7 +121,13 @@ class Tests(unittest.TestCase):
         self.assertLess(max(abs(v-100-f+r) for v,f,r in zip(a["V_A"],a["I_AV"],a["I_ret"])),1e-7)
         self.assertLess(s["max_balance_error_ml"],1e-7)
         c["model"]["bindings"][0].update(kind="heart_rate",target="heart_rate")
-        self.req("/api/transient/run",{"case":c},400)
+        self.req("/api/transient/run",{"case":c},400) # bounds exclude nominal HR
+        c["model"]["bindings"][0].update(lower=40,upper=120,gain=.2)
+        d=self.req("/api/transient/run",{"case":c});a=d["series"];s=d["summary"]
+        self.assertGreater(max(abs(h-60) for h in a["HR_signal"]),1e-5)
+        self.assertTrue(all(0<=x<=1 for x in a["cardiac_phase"]))
+        self.assertTrue(any(e["kind"]=="phase_reset" for e in d["event_preview"]))
+        self.assertLess(s["max_balance_error_ml"],1e-7)
     def test_requests_and_shared_slot(self):
         c=self.rc()
         self.req("/api/transient/run",{"case":c},403,{"Origin":"https://elsewhere.test"})

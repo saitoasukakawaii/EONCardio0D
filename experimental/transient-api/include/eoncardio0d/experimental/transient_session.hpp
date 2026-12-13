@@ -205,7 +205,7 @@ public:
         return {solver_.initial_inventory(),solver_.inventory(),solver_.external_net(),a.mass_error,a.steps,a.rejected,events_.size()};
     }
 };
-// Fixed-HR sampled multi-effector feedback with the complete supported hybrid
+// Sampled multi-effector feedback with the complete supported hybrid
 // residual, including leaflet events and coronary constitutive rows.
 class HybridFeedbackSession final:public Session {
     HybridFeedbackNetwork solver_;
@@ -228,13 +228,15 @@ public:
         for(const auto& b:branches_)channels_.push_back({"I_"+b.name,"mL"});
         channels_.push_back({"HR_signal","bpm"});
         channels_.push_back({"control_tick_count","1"});
+        channels_.push_back({"cardiac_phase","1"});
+        channels_.push_back({"beat_count","1"});
         for(const auto& b:solver_.channels()){
             if(b.name.empty()||b.name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos)
                 throw std::invalid_argument("Feedback binding name must be an identifier");
             const std::string p="feedback_"+b.name+"_";
             channels_.push_back({p+"filtered","mmHg"});
             channels_.push_back({p+"observed","mmHg"});
-            const std::string u=b.kind==HybridEffector::unstressed_volume?"mL":"1";
+            const std::string u=b.kind==HybridEffector::heart_rate?"bpm":b.kind==HybridEffector::unstressed_volume?"mL":"1";
             channels_.push_back({p+"applied",u});
             channels_.push_back({p+"command",u});
         }
@@ -250,7 +252,8 @@ public:
         Snapshot x{s.time_s,{}};
         for(auto i:indices_)x.values.push_back(s.x[i]);
         const auto& q=solver_.transport_ml();x.values.insert(x.values.end(),q.begin(),q.end());
-        x.values.insert(x.values.end(),{solver_.config().hr,static_cast<double>(solver_.stats().ticks)});
+        x.values.insert(x.values.end(),{solver_.heart_rate(),static_cast<double>(solver_.stats().ticks),
+            solver_.cardiac_phase(),static_cast<double>(solver_.beat_count())});
         for(const auto& b:solver_.channels())x.values.insert(x.values.end(),{b.filtered,b.observed,b.applied,b.command});
         const double inv=solver_.inventory_ml(),ext=solver_.external_ml();
         x.values.insert(x.values.end(),{inv,ext,inv-ext-solver_.initial_inventory_ml()});return x;
