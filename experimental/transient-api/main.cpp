@@ -138,11 +138,15 @@ Request load(const fs::path& file){
         c.control_dt=val(ctl,"control_dt",c.control_dt);c.max_dt=val(ctl,"max_dt",c.max_dt);
         c.root_tol=val(ctl,"root_tol",c.root_tol);
         if(ctl["attempt_budget"])c.attempt_budget=integer(ctl["attempt_budget"],2000000);
-        std::vector<ex::HybridResistanceBinding> bindings;
+        std::vector<ex::HybridFeedbackBinding> bindings;
         for(const auto& b:m["bindings"]){
             fields(b,{"name","sensor","target","kind","setpoint","filter_tau","gain","tau","delay","lower","upper"});
-            if(str(b["kind"])!="resistance_scale")throw std::invalid_argument("Hybrid feedback supports resistance_scale only");
-            bindings.push_back({str(b["name"]),str(b["sensor"]),str(b["target"]),
+            const auto kind=str(b["kind"]);ex::HybridEffector effector;
+            if(kind=="resistance_scale")effector=ex::HybridEffector::resistance_scale;
+            else if(kind=="elastance_scale")effector=ex::HybridEffector::elastance_scale;
+            else if(kind=="unstressed_volume")effector=ex::HybridEffector::unstressed_volume;
+            else throw std::invalid_argument("Hybrid feedback does not support this effector");
+            bindings.push_back({str(b["name"]),str(b["sensor"]),str(b["target"]),effector,
                 num(b["setpoint"]),num(b["filter_tau"]),num(b["gain"]),num(b["tau"]),num(b["delay"]),
                 num(b["lower"]),num(b["upper"])});
         }

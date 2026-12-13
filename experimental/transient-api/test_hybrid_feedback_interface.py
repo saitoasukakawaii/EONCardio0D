@@ -16,7 +16,7 @@ def main():
        {"type":"R","name":"feed","from":"S","to":"A","R":3}]},"bindings":[b]}}
     m,rows=solve("rc",c)
     assert m["backend"]=="hybrid_feedback_be" and m["event_count"]==0 and len(rows)==17
-    assert "feedback_r_command" not in rows[0]
+    assert all(r["feedback_r_command"]==r["feedback_r_applied"] for r in rows)
     ctrl=ledger=0.
     for i,r in enumerate(rows):
         t=float(r["time_s"])
@@ -39,10 +39,28 @@ def main():
     with (a.out/"leaf/events.csv").open(newline="") as f:events=list(csv.DictReader(f))
     assert len(events)==ml["event_count"] and all(e["subject"]=="AV" for e in events)
     for label,bad in [("hr",dict(b,kind="heart_rate",target="heart_rate")),
-                      ("v0",dict(b,kind="unstressed_volume",target="A")),
+                      ("bad_v0",dict(b,kind="unstressed_volume",target="S")),
                       ("bad_target",dict(b,target="missing"))]:
         solve(label,dict(c,model=dict(c["model"],bindings=[bad])),False)
     solve("budget",dict(c,controls=dict(c["controls"],attempt_budget=1)),False)
+    generic=dict(c,model={"network":{"hr":60,"modules":[
+       {"type":"Pressure","name":"S","P":80},{"type":"C","name":"A","C":2,"Vinit":10,"V0":5},
+       {"type":"Chamber","name":"LV","Vinit":50,"V0":5,"Ep":.1,"Ea":1.,"activation":"cosine",
+        "start":0,"rise":.3,"fall":.2},{"type":"R","name":"feed","from":"S","to":"A","R":3},
+       {"type":"R","name":"ret","from":"A","to":"LV","R":5}]},
+       "bindings":[dict(b,name="e",kind="elastance_scale",target="LV"),
+                   dict(b,name="v",kind="unstressed_volume",target="A",gain=-.1,lower=0,upper=10)]})
+    mg,rg=solve("multi",generic)
+    units={q["name"]:q["unit"] for q in mg["channels"]}
+    assert units["feedback_v_applied"]=="mL" and units["feedback_e_command"]=="1"
+    assert abs(float(rg[7]["feedback_e_applied"])-1)<1e-14
+    assert abs(float(rg[8]["feedback_e_applied"])-(2-math.exp(-1)))<1e-12
+    assert abs(float(rg[8]["feedback_e_command"])-(2-math.exp(-1.25)))<1e-12
+    assert max(abs(float(r["V_A"])-10-float(r["I_feed"])+float(r["I_ret"])) for r in rg)<1e-7
+    assert max(abs(float(r["V_LV"])-50-float(r["I_ret"])) for r in rg)<1e-7
+    with (a.out/"multi/events.csv").open(newline="") as f:ev=list(csv.DictReader(f))
+    assert [(e["subject"],e["kind"],float(e["time_s"])) for e in ev]==[
+       ("feedback_e","elastance_latch",1.),("feedback_e","elastance_latch",2.)]
     report={"scope":"hybrid feedback transient API", "control_error":ctrl,"rc_incidence_ml":ledger,
             "leaf_events":ml["event_count"],"leaf_balance_ml":ml["max_balance_error_ml"]}
     (a.out/"report.json").write_text(json.dumps(report,indent=2)+"\n")

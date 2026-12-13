@@ -91,4 +91,48 @@ void coronary(){
     near(n.stats().remap_error,0,0,"Coronary conserved reset");
     std::cout<<"Coronary scale "<<scale<<" mid flow "<<expected<<" balance "<<n.stats().mass_error<<'\n';
 }
-int main(){port();leaf();coronary();}
+void effectors(){
+    const auto cfg=parse_yaml(R"YAML(hr: 60
+modules:
+ - {type: Pressure, name: S, P: 80}
+ - {type: C, name: A, C: 2, Vinit: 10, V0: 5}
+ - {type: Chamber, name: LV, Vinit: 50, V0: 5, Ep: 0.1, Ea: 1, activation: cosine, start: 0, rise: 0.3, fall: 0.2}
+ - {type: R, name: feed, from: S, to: A, R: 3}
+ - {type: R, name: ret, from: A, to: LV, R: 5}
+)YAML");
+    HybridFeedbackControls ctl;ctl.control_dt=.125;ctl.max_dt=.005;
+    const HybridFeedbackBinding e{"e","S","LV",HybridEffector::elastance_scale,100,.1,.05,.5,.25,.5,3};
+    const HybridFeedbackBinding v{"v","S","A",HybridEffector::unstressed_volume,100,.1,-.1,.5,.25,0,10};
+    auto n=HybridFeedbackNetwork::with_effectors(cfg,{e,v},ctl);
+    n.advance(.875);auto copy=n.clone();
+    const double previous=2-std::exp(-1.);
+    near(n.channels()[0].command,previous,1e-12,"Inotropy command before latch");
+    near(n.applied("e"),1,0,"No systolic update");
+    near(n.applied("v"),5-2*(1-std::exp(-1.)),1e-12,"Passive V0 response");
+    n.advance(1.);copy->advance(1.);
+    near(n.applied("e"),previous,1e-12,"Latch old command at coincident tick");
+    near(n.channels()[0].command,2-std::exp(-1.25),1e-12,"New command pending");
+    check(n.state().value.x==copy->state().value.x,"Multi-effector clone");
+    check(n.stats().latch_count==1&&n.events().size()==1,"Actual latch event");
+    near(n.events()[0].t,1,1e-14,"Latch event time");
+    n.advance(1.125);
+    const auto& x=n.state().value.x;const double f=.5*(1-std::cos(3.14159265358979323846*.125/.3));
+    near(x[n.dof("P_LV")],(.1+previous*f)*(x[n.dof("V_LV")]-5),1e-7,"Active pressure law");
+    near(x[n.dof("P_A")],(x[n.dof("V_A")]-n.applied("v"))/2,1e-7,"V0 pressure law");
+    near(x[n.dof("V_A")]-10,n.transport_ml()[0]-n.transport_ml()[1],1e-7,"V0 incidence");
+    near(x[n.dof("V_LV")]-50,n.transport_ml()[1],1e-7,"Inotropy incidence");
+    near(n.stats().remap_error,0,0,"Differential continuity");
+    near(n.stats().max_latch_pressure_jump,0,1e-7,"Relaxed pressure continuity");
+    bool rejected=false;auto bad=e;bad.target="A";
+    try{(void)HybridFeedbackNetwork::with_effectors(cfg,{bad},ctl);}catch(const std::invalid_argument&){rejected=true;}
+    check(rejected,"Passive inotropy accepted");
+    rejected=false;bad=v;bad.target="LV";
+    try{(void)HybridFeedbackNetwork::with_effectors(cfg,{bad},ctl);}catch(const std::invalid_argument&){rejected=true;}
+    check(rejected,"Active V0 target accepted");
+    rejected=false;bad=e;bad.name="duplicate";
+    try{(void)HybridFeedbackNetwork::with_effectors(cfg,{e,bad},ctl);}catch(const std::invalid_argument&){rejected=true;}
+    check(rejected,"Duplicate inotropy accepted");
+    std::cout<<"EON_HYBRID_EFFECTORS latch "<<previous<<" V0 "<<n.applied("v")
+             <<" jump "<<n.stats().max_latch_pressure_jump<<" balance "<<n.stats().mass_error<<'\n';
+}
+int main(){port();leaf();coronary();effectors();}
