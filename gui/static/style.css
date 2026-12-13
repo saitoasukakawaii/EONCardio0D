@@ -130,8 +130,8 @@ details+details{margin-top:6px;padding-top:2px;border-top:1px solid #edf1f6}
 #warnings p{margin:5px 0}
 #results{background:white;flex:none;border-top:1px solid var(--line)}
 .result-bar{height:43px;border:0;padding:0 7px}
-#toggle{flex:1;justify-content:flex-start;font-weight:590;gap:9px;color:var(--ink)}
-#result-info{font-size:11px;color:#74839b;font-weight:400}
+#toggle{flex:1;min-width:0;justify-content:flex-start;font-weight:590;gap:9px;color:var(--ink)}
+#result-info{white-space:normal;line-height:1.25;text-align:left;overflow-wrap:anywhere;font-size:11px;color:#74839b;font-weight:400}
 #plot{height:clamp(245px,34vh,390px)}
 #results.full{position:fixed;inset:5vh 5vw;box-shadow:0 0 0 100vmax #0b1a345e,0 16px 40px #1f365528;z-index:9;border-radius:12px;padding:5px}
 #results.full #plot{height:calc(100% - 45px)}
