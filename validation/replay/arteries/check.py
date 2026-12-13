@@ -23,7 +23,8 @@ T = np.linspace(0.,30.,30000)
 INIT = [71.112,8.88,70.52,67.34,3.33,105.52,13.42,.786,13.40,23.84,11.30,112.76]
 
 
-def ref(case):
+def ref(case, original_r6):
+    r6=.03376 if original_r6 else .003761
     k = {"compliant":.010, "stiff":.040, "arteriosclerosis":.04025}.get(case,.023)
     scale = .9996 if case=="arteriosclerosis" else 1.47
     def ode(t,x):
@@ -39,7 +40,7 @@ def ref(case):
         mv=max(l-left,0)/.003751
         cn=scale*math.exp(-.023*80 if case=="linear" else -k*p)
         return [(av-q)/cn,(p-.0675*q-u)/.0008251,(q-v)/1.46,(u-v-r)/.0036,
-                (v-tv)/20,tv-pv,(pv-c)/.09,(b-.003761*c-d)/.0007501,
+                (v-tv)/20,tv-pv,(pv-c)/.09,(b-r6*c-d)/.0007501,
                 (c-e)/2.67,(d-.1013*e-l)/.00308,(e-mv)/46.7,mv-av]
     sol=solve_ivp(ode,(0,30),INIT,t_eval=T,rtol=1e-9,atol=1e-11,method="DOP853")
     if not sol.success:
@@ -61,25 +62,27 @@ def main(out):
     with (out/"summary.csv").open("w",newline="") as f:
         writer=csv.writer(f)
         writer.writerow(["case","metric","EON","DOP853","target","delta","limit","in_range"])
-        for label,goal in PAPER.items():
-            data=np.loadtxt(out/(label+".csv"),delimiter=",",skiprows=1)
-            if data.shape!=(30000,13) or not np.all(np.isfinite(data)):
-                raise ValueError(label)
-            np.testing.assert_allclose(data[:,0],T,rtol=0,atol=1e-12)
-            x=data[:,1:]
-            np.testing.assert_allclose(x[0],INIT,rtol=0,atol=1e-10)
-            z=ref(label)
-            error=np.max(np.abs(x-z),axis=0)
-            a=measures(x)
-            b=measures(z)
-            delta=a-goal
-            ok=np.abs(delta)<=PAPER_LIMIT
-            for line in zip(METRICS,a,b,goal,delta,PAPER_LIMIT,ok):
-                writer.writerow([label,*line])
-            print("RESULT",json.dumps(dict(case=label,eon=a.tolist(),ref=b.tolist(),
-                  diff=delta.tolist(),passed=int(ok.sum()),peak=error.tolist())),flush=True)
-            np.testing.assert_array_less(error,[.1,.8,.1,.8,.1,.1,.1,.8,.1,.8,.1,.1])
-            np.testing.assert_allclose(a,b,rtol=0,atol=.04)
+        for case,goal in PAPER.items():
+            for original_r6 in [False,True]:
+                label=("source_" if original_r6 else "")+case
+                data=np.loadtxt(out/(label+".csv"),delimiter=",",skiprows=1)
+                if data.shape!=(30000,13) or not np.all(np.isfinite(data)):
+                    raise ValueError(label)
+                np.testing.assert_allclose(data[:,0],T,rtol=0,atol=1e-12)
+                x=data[:,1:]
+                np.testing.assert_allclose(x[0],INIT,rtol=0,atol=1e-10)
+                z=ref(case,original_r6)
+                error=np.max(np.abs(x-z),axis=0)
+                a=measures(x)
+                b=measures(z)
+                delta=a-goal
+                ok=np.abs(delta)<=PAPER_LIMIT
+                for line in zip(METRICS,a,b,goal,delta,PAPER_LIMIT,ok):
+                    writer.writerow([label,*line])
+                print("RESULT",json.dumps(dict(case=label,eon=a.tolist(),ref=b.tolist(),
+                      diff=delta.tolist(),passed=int(ok.sum()),peak=error.tolist())),flush=True)
+                np.testing.assert_array_less(error,[.1,.8,.1,.8,.1,.1,.1,.8,.1,.8,.1,.1])
+                np.testing.assert_allclose(a,b,rtol=0,atol=.04)
 
 
 if __name__=="__main__":

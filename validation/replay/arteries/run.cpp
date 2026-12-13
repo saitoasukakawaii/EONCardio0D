@@ -13,7 +13,10 @@ using namespace eon::cardio;
 
 struct Case { const char* name; double a, b, reflux; };
 
-void run(Config cfg, const Case& c, const std::filesystem::path& out) {
+void run(Config cfg, const Case& c, const std::filesystem::path& out, bool original_r6) {
+    const std::string name=(original_r6?"source_":"")+std::string(c.name);
+    // Secondary diagnostic only: Avanzolini (1988), Table III, PAR R6.
+    if (original_r6) cfg.branches.at(5).r=.03376;
     if (cfg.nodes.at(0).name!="AO" || cfg.branches.at(0).name!="AV")
         throw std::invalid_argument("Unexpected fixture layout");
     if (c.reflux>0) {
@@ -38,7 +41,7 @@ void run(Config cfg, const Case& c, const std::filesystem::path& out) {
     auto volume = [&](){return std::accumulate(y.v.begin(),y.v.end(),0.0);};
     const double initial = volume();
     double drift=0;
-    std::ofstream f(out/(std::string(c.name)+".csv"));
+    std::ofstream f(out/(name+".csv"));
     f.exceptions(std::ios::failbit|std::ios::badbit);
     f << std::setprecision(15)
       << "t,Pao,Qsa,Psys,Qsv,Pra,Vrv,Ppa,Qpa,Ppul,Qpv,Pla,Vlv\n";
@@ -67,7 +70,7 @@ void run(Config cfg, const Case& c, const std::filesystem::path& out) {
         drift=std::max(drift,std::abs(volume()-initial));
         if (i%stride==0) write(i*dt);
     }
-    std::cout << c.name << " drift_mL " << drift << '\n';
+    std::cout << name << " drift_mL " << drift << '\n';
     if (drift>1e-7) throw std::runtime_error("Volume drift");
 }
 
@@ -78,5 +81,8 @@ int main(int argc,char** argv) {
     for (const auto& c : std::array<Case,6>{{
             {"linear",0,0,0},{"nominal",1.47,.023,0},{"compliant",1.47,.01,0},
             {"stiff",1.47,.04,0},{"reflux",1.47,.023,.05},
-            {"arteriosclerosis",1.47*.68,.023*1.75,0}}}) run(cfg,c,argv[2]);
+            {"arteriosclerosis",1.47*.68,.023*1.75,0}}}) {
+        run(cfg,c,argv[2],false);
+        run(cfg,c,argv[2],true);
+    }
 }
