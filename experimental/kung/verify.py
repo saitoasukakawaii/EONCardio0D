@@ -43,10 +43,15 @@ def summarize(x,hr):
     end=x[-1,32]; y=x[x[:,32]>=end-4*60/hr]
     return dict(zip(METRICS,map(float,[hr,.06*y[:,25].mean(),y[:,3].mean(),y[:,22].mean(),y[:,28].mean(),.06*y[:,24].mean(),.06*y[:,21].mean()])))
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--exe",type=Path,required=True);p.add_argument("--patient",choices=["A","B"],required=True);p.add_argument("--out",type=Path,required=True);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--exe",type=Path,required=True);p.add_argument("--patient",choices=["A","B"],required=True);p.add_argument("--out",type=Path,required=True);p.add_argument("--source-archive",type=Path);a=p.parse_args()
     out=a.out.resolve();out.mkdir(parents=True,exist_ok=False)
-    acquire(out/"source")
-    raw=(out/"source/download_00.bin").read_bytes()
+    if a.source_archive is None:
+        acquire(out/"source")
+        raw=(out/"source/download_00.bin").read_bytes()
+    else:
+        raw=a.source_archive.read_bytes()
+        (out/"source").mkdir()
+        (out/"source/download_00.bin").write_bytes(raw)
     if hashlib.sha256(raw).hexdigest()!=PIN:raise ValueError("unreviewed source archive changed")
     z=zipfile.ZipFile(io.BytesIO(raw));reports={}
     weight,height=(50,150) if a.patient=="A" else (75,180)

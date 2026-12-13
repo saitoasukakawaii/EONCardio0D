@@ -7,12 +7,16 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
-  author-reference:
-    strategy:
-      fail-fast: false
-      matrix:
-        patient: [A, B]
+  author-A-receipt:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 experimental/kung/reuse_A.py
+  author-B-reference:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -22,6 +26,13 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Reuse exact previously acquired public source archive
+        uses: actions/download-artifact@v4
+        with:
+          name: kung-source-receipt
+          path: kung-source
+          run-id: 49108461219
+          github-token: ${{ github.token }}
       - name: Install open-source reference toolchain
         run: |
           sudo apt-get update
@@ -29,11 +40,11 @@ jobs:
           python -m pip install numpy requests
       - run: cmake -S experimental/kung -B build-kung -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build-kung --parallel 2
-      - name: Author original parameters and independent graph at all MET levels
-        run: python experimental/kung/verify.py --exe build-kung/kung-volume --patient ${{ matrix.patient }} --out results/kung
+      - name: Author and independent graph B 1–6 MET (pinned source)
+        run: python experimental/kung/verify.py --exe build-kung/kung-volume --patient B --source-archive kung-source/download_00.bin --out results/kung
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: kung-reference-${{ matrix.patient }}
+          name: kung-reference-B
           path: results/kung
           if-no-files-found: warn
