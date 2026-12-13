@@ -111,6 +111,62 @@ def verified():
     return area
 
 
+def sinus():
+    path = "sharma-sinus/"
+    digitized = table(path+"fig2a.csv", "x", 58)
+    samples = table(path+"measured.csv", "case phase_s", 116)
+    summary = {r["case"]:r for r in table(path+"cross.csv","case",5)}
+    extrema = table(path+"extrema.csv","case pair",25)
+    numerical = table(path+"verified.csv","case",2)
+    for r in numerical:
+        key = r["case"]
+        require(key in ("original","volume") and 0<=number(r["max_mmHg"])<=.05 and
+                abs(number(r["Radau_closed_ms"])-number(r["EON_closed_ms"]))<=.1 and
+                0<=number(r["balance_ml"])<1e-9 and 0<=number(r["drift_ml"])<1e-7,r)
+        group = [s for s in samples if s["case"]==key]
+        require(len(group)==58,key)
+        deltas, local, valley, crest = [], [], [], []
+        for source, sample in zip(digitized,group):
+            t = (number(source["x"])-116.67)/494.26
+            ref = (580.48-number(source["y"]))/3.2358
+            error = number(sample["eon_mmHg"])-ref
+            section = source["region"]
+            require(section==sample["region"] and close(t,sample["phase_s"]) and
+                    close(ref,sample["paper_mmHg"]) and close(error,sample["difference_mmHg"]),sample)
+            if section!="overlap":
+                deltas.append(error)
+            if section in ("crest","trough"):
+                local.append(error)
+                (valley if section=="trough" else crest).append((t,ref))
+        require(len(deltas)==57 and len(valley)==len(crest)==5,key)
+        def rms(a):
+            return math.sqrt(sum(v*v for v in a)/len(a))
+        item = summary[key]
+        require(close(rms(deltas),item["rmse"]) and close(rms(local),item["oscillation_rmse"]) and
+                close(sum(deltas)/len(deltas),item["bias"]),item)
+        events = sorted([e for e in extrema if e["case"]==key],key=lambda e:int(e["pair"]))
+        require(len(events)==5,key)
+        timing, swing = [], []
+        for e,(t0,p0),(t1,p1) in zip(events,valley,crest):
+            rise = number(e["peak_mmHg"])-number(e["valley_mmHg"])
+            timing.extend([1000*(number(e["valley_s"])-t0),1000*(number(e["peak_s"])-t1)])
+            swing.append(abs(rise-(p1-p0)))
+            require(close(rise,e["rise_mmHg"]),e)
+        period = 250*(number(events[-1]["valley_s"])-number(events[0]["valley_s"]))
+        ref_period = 250*(valley[-1][0]-valley[0][0])
+        worst = max(map(abs,timing))
+        ok = rms(deltas)<=2 and worst<=3 and abs(period-ref_period)<=1 and max(swing)<=1
+        require(close(period,item["period_ms"]) and close(worst,item["max_timing_ms"]) and
+                close(sum(timing)/10,item["lag_ms"]) and close(max(swing),item["max_swing_error"]) and
+                int(ok)==int(item["match"]),item)
+        print("Sharma Psas",key,"RMSE",round(rms(deltas),4),"mmHg, timing",round(worst,3),"ms, within screen",ok)
+    for e in table(path+"matrix.csv","case",5):
+        require(0<=number(e["Psas"])<.001 and 0<=number(e["display_max_mmHg"])<.05,e)
+    require(summary["volume"]["match"]=="1","Sharma fitted control")
+    # A match on the adjusted case can never clear a failure on the published inputs.
+    return summary["original"]["match"]=="1"
+
+
 def comparisons():
     ks = table("ks2006b/targets.csv", "case metric", 19)
     for r in ks:
@@ -184,13 +240,14 @@ def comparisons():
     print("Tonini max absolute %", max(abs(number(r["error_pct"])) for r in direct))
     circ = read("circadapt/summary.json")["EON"]
     print("EON-only multistart within 0.1:", circ["mean_within_0.1"], "/", circ["attempted"])
-    return all(groups[False]) and all(int(r["passed"]) for r in ks) and all(
+    healthy = sinus()
+    return healthy and all(groups[False]) and all(int(r["passed"]) for r in ks) and all(
         abs(number(r["mean_pct"])) <= 5 and abs(number(r["sd_pct"])) <= 20 for r in af)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--strict", action="store_true", help="also require every KS, AF, printed R6 and Fig. 4 target")
+    p.add_argument("--strict", action="store_true", help="also require every KS, AF, printed R6 and Fig. 4 target plus the baseline Sharma sinus pressure screen")
     args = p.parse_args()
     areas = verified()
     print("Mynard area:", areas)
