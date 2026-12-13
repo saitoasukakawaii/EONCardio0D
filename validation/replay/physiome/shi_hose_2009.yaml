@@ -1,0 +1,24 @@
+# Physiome exposure c49d416ae3a5132882e6ea7479ba50f5, ModelMain.cellml
+# mmHg, mL, s. The two venous pressure states use V = 100 + C*P.
+title: Shi and Hose 2009 - PMR closed cardiovascular model
+hr: 60
+integrator: rk4
+steps_per_cycle: 40000
+min_cycles: 5
+max_cycles: 100
+tol: 0.0001
+modules:
+  - {type: Chamber, name: LA, Ep: 0.15, Ea: 0.10, Pext: 1, V0: 4, Vinit: 20, activation: cosine, start: 0.92, rise: 0.045, fall: 0.045}
+  - {type: Chamber, name: LV, Ep: 0.10, Ea: 2.40, Pext: 1, V0: 5, Vinit: 500, activation: cosine, start: 0, rise: 0.30, fall: 0.15}
+  - {type: Chamber, name: RA, Ep: 0.15, Ea: 0.10, Pext: 1, V0: 4, Vinit: 20, activation: cosine, start: 0.92, rise: 0.045, fall: 0.045}
+  - {type: Chamber, name: RV, Ep: 0.10, Ea: 1.05, Pext: 1, V0: 10, Vinit: 500, activation: cosine, start: 0, rise: 0.30, fall: 0.15}
+  - {type: Orifice, name: AV, from: LV, to: AO, CQ: 350}
+  - {type: Orifice, name: MV, from: LA, to: LV, CQ: 400}
+  - {type: Orifice, name: PValve, from: RV, to: PA, CQ: 350}
+  - {type: Orifice, name: TV, from: RA, to: RV, CQ: 400}
+  - {type: RCL, name: AO, from: AO, to: SA, C: 0.08, Vinit: 8, R: 0.003, L: 0.000062, Qinit: 0}
+  - {type: RCL, name: SA, from: SA, to: SV, C: 1.6, Vinit: 160, R: 1.07, L: 0.0017, Qinit: 0}
+  - {type: RC, name: SV, from: SV, to: RA, C: 20.5, V0: 100, Vinit: 100, R: 0.075}
+  - {type: RCL, name: PA, from: PA, to: PAT, C: 0.18, Vinit: 5.4, R: 0.002, L: 0.000052, Qinit: 0}
+  - {type: RCL, name: PAT, from: PAT, to: PV, C: 3.8, Vinit: 114, R: 0.31, L: 0.0017, Qinit: 0}
+  - {type: RC, name: PV, from: PV, to: LA, C: 20.5, V0: 100, Vinit: 100, R: 0.0006}

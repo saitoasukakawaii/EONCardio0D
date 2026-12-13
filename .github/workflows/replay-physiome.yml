@@ -21,3 +21,10 @@ jobs:
           python-version: '3.12'
       - name: Inspect public model revision
         run: python validation/replay/physiome/reference.py
+      - name: Build EON and run the unadjusted PMR case
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+          make -j4
+          build/eon-cardio0d validation/replay/physiome/shi_hose_2009.yaml --out results
+          head -n 1 results/shi_hose_2009.csv
