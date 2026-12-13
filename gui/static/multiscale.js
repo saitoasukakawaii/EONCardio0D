@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id), ns="http://www.w3.org/2000/svg";
 const fetchJson=async(url,options)=>{const r=await fetch(url,options);const j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j;};
 const post=(url,body)=>fetchJson(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
 const catalog=await fetchJson("multiscale-catalog.json");
-let graph={version:2,nodes:[],edges:[],settings:{...defaultSettings}},selected=null,selectedEdge=null,first=null,job=null,available=false,fieldRows=[],interfaceRows=[],frames=[],timer=null;
+let graph={version:2,nodes:[],edges:[],settings:{...defaultSettings}},selected=null,selectedEdge=null,first=null,job=null,available=false,compilerAvailable=false,checking=false,compiled=null,compiledSnapshot=null,fieldRows=[],interfaceRows=[],lumpedRows=[],frames=[],timer=null;
 const status=s=>{$("status").textContent=s;};
 const lookup=id=>graph.nodes.find(n=>n.id===id);
 const same=(a,b)=>a.node===b.node&&a.port===b.port;
@@ -11,7 +11,7 @@ const portEl=p=>[...document.querySelectorAll(".port")].find(b=>b.dataset.node==
 const style=t=>({"0d":"zero","1d":"one",topology:"topology"})[catalog[t].dimension];
 const svg=(tag,attrs)=>{const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e;};
 function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="播放空间传播";}
-function invalidate(){if(job)return;stop();frames=[];fieldRows=[];interfaceRows=[];$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
+function invalidate(){if(job)return;stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
 function edge(a,b){
     if(!a||!b||a.node===b.node||!lookup(a.node)||!lookup(b.node))return;
     if(!portsFor(lookup(a.node),catalog).includes(a.port)||!portsFor(lookup(b.node),catalog).includes(b.port))return;
@@ -147,7 +147,38 @@ $("save").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(gr
 $("remove").onclick=()=>{if(job||!selected)return;graph.nodes=graph.nodes.filter(n=>n.id!==selected);graph.edges=graph.edges.filter(e=>e.a.node!==selected&&e.b.node!==selected);first=null;selected=null;selectedEdge=null;invalidate();render();};
 $("remove-edge").onclick=deleteEdge;
 window.addEventListener("keydown",e=>{if(e.key==="Delete"&&selectedEdge&&!e.target.closest("input,textarea,select,button,[contenteditable]")){e.preventDefault();deleteEdge();}});
-function busy(v){$("run").disabled=v||!available;$("cancel").disabled=!v;for(const id of ["new","example","open","preset","import-network"])$(id).disabled=v;inspector();}
+function busy(v){$("run").disabled=v||!available||checking;$("check").disabled=v||!compilerAvailable||checking;$("manifest").disabled=v||!compiled;$("cancel").disabled=!v;for(const id of ["new","example","open","preset","import-network"])$(id).disabled=v;inspector();}
+function physicalSnapshot(){
+    return JSON.stringify({version:graph.version,settings:graph.settings,nodes:graph.nodes.map(({id,type,params})=>({id,type,params})),edges:graph.edges});
+}
+function compileSummary(m){
+    const lines=["原生求解域 "+m.domains.length+" · 耦合接口 "+m.junctions.length];
+    for(const [i,d] of m.domains.entries()){
+        const labels=d.dimension==="0d"?d.config.modules.map(n=>n.name):d.dimension==="1d"?d.config.network.map(n=>n.label):[d.config.name];
+        lines.push("域 "+i+" ["+d.dimension+"] · "+labels.join(", "));
+        lines.push("  端口："+d.ports.map((p,k)=>k+"="+p).join(", "));
+    }
+    for(const j of m.junctions)lines.push(j.name+" : "+j.ports.map(p=>"域 "+p.model+" / 端口 "+p.port).join(" ↔ "));
+    return lines.join("\n");
+}
+$("check").onclick=async()=>{
+    if(job||checking)return;
+    const snapshot=physicalSnapshot();checking=true;busy(false);compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;
+    try{
+        const r=await post("/api/multiscale/compile",{graph});
+        if(snapshot!==physicalSnapshot()){status("拓扑已修改，请重新检查");return;}
+        compiled=r.manifest;compiledSnapshot=snapshot;
+        $("compile-summary").textContent=compileSummary(compiled);
+        $("compile-details").hidden=false;$("compile-details").open=true;
+        status("拓扑编译通过（不是数值收敛判据）");
+    }catch(e){status("拓扑检查失败："+e.message);}
+    finally{checking=false;busy(false);}
+};
+$("manifest").onclick=()=>{
+    if(job||!compiled||compiledSnapshot!==physicalSnapshot())return;
+    const url=URL.createObjectURL(new Blob([JSON.stringify(compiled,null,2)],{type:"application/json"}));
+    const a=document.createElement("a");a.href=url;a.download="multiscale-manifest.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 function parseCSV(raw){const lines=raw.trim().split(/\r?\n/),header=lines.shift().split(",");return lines.filter(Boolean).map(l=>Object.fromEntries(l.split(",").map((v,i)=>[header[i],v])));}
 function options(id,values){$(id).replaceChildren();for(const v of new Set(values)){const op=document.createElement("option");op.value=v;op.textContent=v;$(id).append(op);}}
 function plotSeries(series,x,y,title,xunit="s"){
@@ -189,6 +220,41 @@ $("play").onclick=()=>{
     timer=setInterval(()=>{$("frame").value=(Number($("frame").value)+1)%frames.length;fieldPlot();},150);
 };
 $("show-interface").onclick=()=>{stop();const q=$("interface-quantity").value;plotSeries([{name:$("junction").value,rows:interfaceRows.filter(r=>r.junction===$("junction").value)}],"time_s",q,$("junction").value+" · "+q);};
+const quantityUnits={pressure_pa:[1/133.322387415,"mmHg"],volume_m3:[1e6,"mL"],flow_m3_s:[1e6,"mL/s"]};
+const lumpedKey=r=>JSON.stringify([r.domain,r.name,r.quantity]);
+const pvKey=r=>JSON.stringify([r.domain,r.name]);
+function labeledOptions(id,items){
+    $(id).replaceChildren();for(const [value,label] of items){
+        const op=document.createElement("option");op.value=value;op.textContent=label;$(id).append(op);
+    }
+}
+function configureLumped(){
+    const channels=new Map(),stored=new Map();
+    for(const r of lumpedRows){
+        if(!quantityUnits[r.quantity])continue;
+        channels.set(lumpedKey(r),r.name+" · "+r.quantity+" [域 "+r.domain+"]");
+        if(r.quantity==="volume_m3"&&Number(r.value_si)>0)stored.set(pvKey(r),r.name+" [域 "+r.domain+"]");
+    }
+    labeledOptions("lumped-channel",channels);
+    labeledOptions("pv-node",stored);
+    $("show-lumped").disabled=!channels.size;$("show-pv").disabled=!stored.size;
+}
+$("show-lumped").onclick=()=>{
+    stop();const selected=$("lumped-channel").value;if(!selected)return;
+    const [domain,name,q]=JSON.parse(selected),[scale,unit]=quantityUnits[q];
+    const rows=lumpedRows.filter(r=>lumpedKey(r)===selected&&r.value_si!=="").map(r=>({...r,display:Number(r.value_si)*scale}));
+    plotSeries([{name,rows}],"time_s","display",name+" · "+q+" ("+unit+")");
+};
+$("show-pv").onclick=()=>{
+    stop();const selected=$("pv-node").value;if(!selected)return;
+    const [domain,name]=JSON.parse(selected),byTime=new Map();
+    for(const r of lumpedRows){
+        if(pvKey(r)!==selected||!["pressure_pa","volume_m3"].includes(r.quantity)||r.value_si==="")continue;
+        const a=byTime.get(r.time_s)||{t:Number(r.time_s)};a[r.quantity]=Number(r.value_si);byTime.set(r.time_s,a);
+    }
+    const rows=[...byTime.values()].sort((a,b)=>a.t-b.t).filter(r=>Number.isFinite(r.volume_m3)&&Number.isFinite(r.pressure_pa)).map(r=>({v:r.volume_m3*1e6,p:r.pressure_pa/133.322387415}));
+    plotSeries([{name,rows}],"v","p",name+" · P–V (mmHg / mL)","mL");
+};
 async function getResults(info){
     $("links").replaceChildren();
     for(const [name,url] of Object.entries(info.files)){
@@ -196,7 +262,7 @@ async function getResults(info){
     }
     // Bound the interactive parse; full raw files remain downloadable.
     const csv=async name=>{const r=await fetch(info.files[name]);if(!r.ok)throw Error("结果已过期");const raw=await r.text();if(raw.length>8*1024*1024)throw Error("结果过大，请下载 CSV 后处理");return raw;};
-    fieldRows=parseCSV(await csv("fields.csv"));interfaceRows=parseCSV(await csv("interfaces.csv"));options("vessel",fieldRows.map(r=>r.vessel));options("junction",interfaceRows.map(r=>r.junction));$("plot-controls").hidden=false;configureFrames();fieldPlot();
+    fieldRows=parseCSV(await csv("fields.csv"));interfaceRows=parseCSV(await csv("interfaces.csv"));lumpedRows=parseCSV(await csv("lumped.csv"));configureLumped();options("vessel",fieldRows.map(r=>r.vessel));options("junction",interfaceRows.map(r=>r.junction));$("plot-controls").hidden=false;configureFrames();fieldPlot();
 }
 async function poll(id){
     if(job!==id)return;
@@ -209,10 +275,10 @@ async function poll(id){
         setTimeout(()=>poll(id),400);
     }catch(e){status(e.message+"；状态查询重试");if(job===id)setTimeout(()=>poll(id),2000);}
 }
-$("run").onclick=async()=>{if(job)return;invalidate();job="submitting";busy(true);$("cancel").disabled=true;try{const d=await post("/api/multiscale/jobs",{graph});job=d.id;busy(true);poll(job);}catch(e){status(e.message);job=null;busy(false);}};
+$("run").onclick=async()=>{if(job||checking)return;invalidate();job="submitting";busy(true);$("cancel").disabled=true;try{const d=await post("/api/multiscale/jobs",{graph});job=d.id;busy(true);poll(job);}catch(e){status(e.message);job=null;busy(false);}};
 $("cancel").onclick=async()=>{if(!job||job==="submitting")return;try{await post("/api/multiscale/jobs/"+job+"/cancel",{});}catch(e){status(e.message);}};
 window.addEventListener("resize",wires);
-try{const d=await fetchJson("/api/multiscale");available=d.available;status(available?"原生混合求解器已配置":"可编辑工程；原生求解器尚未配置（见 GUI README）");}catch(e){status(e.message);}
+try{const d=await fetchJson("/api/multiscale");available=d.available;compilerAvailable=d.compiler_available;status(available?"原生混合求解器已配置":"可编辑工程；原生求解器尚未配置（见 GUI README）");}catch(e){status(e.message);}
 let handoff=null;
 try{
     handoff=sessionStorage.getItem("eon-multiscale-handoff-v1");

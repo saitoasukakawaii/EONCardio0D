@@ -6,6 +6,8 @@
 #include <deque>
 #include <limits>
 #include <stdexcept>
+#include <vector>
+#include <utility>
 
 namespace eon::cardio::experimental {
 
@@ -26,6 +28,30 @@ public:
     double value() const noexcept {return value_;}
     double time_s() const noexcept {return time_;}
     std::size_t pending() const noexcept {return pending_.size();}
+    // The immutable law parameters are checked by the owning model's
+    // configuration identity. This is the mutable causal history only.
+    struct Snapshot {
+        double time,value,target;
+        std::vector<std::pair<double,double>> pending;
+    };
+    Snapshot snapshot()const{
+        Snapshot s{time_,value_,target_,{}};
+        for(const auto& x:pending_)s.pending.emplace_back(x.time,x.target);
+        return s;
+    }
+    void restore(const Snapshot& s){
+        const auto valid=[&](double v){return std::isfinite(v)&&v>=lo_&&v<=hi_;};
+        if(!std::isfinite(s.time)||!valid(s.value)||!valid(s.target))
+            throw std::invalid_argument("Invalid delayed effector snapshot");
+        std::deque<Change> queue;
+        double previous=s.time;
+        for(const auto& p:s.pending){
+            if(!std::isfinite(p.first)||p.first<=s.time||p.first<previous||!valid(p.second))
+                throw std::invalid_argument("Invalid delayed effector queue");
+            queue.push_back({p.first,p.second});previous=p.first;
+        }
+        pending_.swap(queue);time_=s.time;value_=s.value;target_=s.target;
+    }
     // Advance with the previously observed signal, then register the newly
     // sampled target. The target measured at t cannot affect any t'<t.
     double advance(double t,double new_target) {

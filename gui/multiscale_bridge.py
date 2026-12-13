@@ -32,16 +32,50 @@ class Jobs:
         self.closed=False
 
     @property
-    def available(self):
-        return bool(self.compiler and self.compiler.is_file() and self.runner and self.runner.is_file()
-                    and os.access(self.runner,os.X_OK) and self.python and self.python.is_file()
+    def compiler_available(self):
+        return bool(self.compiler and self.compiler.is_file() and self.python and self.python.is_file()
                     and os.access(self.python,os.X_OK))
 
-    def submit(self,graph):
-        if not self.available:raise RuntimeError("Configure EON_MULTISCALE_COMPILER and EON_MULTISCALE_EXE")
+    @property
+    def available(self):
+        return bool(self.compiler_available and self.runner and self.runner.is_file()
+                    and os.access(self.runner,os.X_OK))
+
+    @staticmethod
+    def encode_graph(graph):
         if not isinstance(graph,dict) or graph.get("version")!=2:raise ValueError("Expected version 2 graph")
         content=json.dumps(graph,allow_nan=False)
         if len(content.encode())>1048576:raise ValueError("Graph exceeds 1 MiB")
+        return content
+
+    def compile_preview(self,graph):
+        """Use the same authoritative compiler as the real run; no solver call."""
+        if not self.compiler_available:raise ValueError("Configure EON_MULTISCALE_COMPILER first")
+        content=self.encode_graph(graph)
+        with self.lock:
+            if self.closed:raise RuntimeError("Job manager closed")
+            if not self.slot.acquire(blocking=False):raise ValueError("Another simulation is running")
+        try:
+            with tempfile.TemporaryDirectory(prefix="eon-compile-") as folder:
+                root=Path(folder)
+                (root/"graph.json").write_text(content,encoding="utf-8")
+                job={"root":root,"cancel":threading.Event(),"progress":"compiling"}
+                try:
+                    self.process(job,[self.python,"-I",self.compiler,root/"graph.json","--out",root/"manifest.json"],time.monotonic()+10)
+                except RuntimeError as e:
+                    raise ValueError(str(e)[:2000]) from e
+                f=root/"manifest.json"
+                if not f.is_file() or f.stat().st_size>2*1024*1024:
+                    raise ValueError("Invalid or oversized compiled manifest")
+                manifest=json.loads(f.read_text(encoding="utf-8"))
+                if not isinstance(manifest,dict) or manifest.get("version")!=1 or not isinstance(manifest.get("domains"),list) or not isinstance(manifest.get("junctions"),list):
+                    raise ValueError("Invalid compiled manifest shape")
+                return manifest
+        finally:self.slot.release()
+
+    def submit(self,graph):
+        if not self.available:raise RuntimeError("Configure EON_MULTISCALE_COMPILER and EON_MULTISCALE_EXE")
+        content=self.encode_graph(graph)
         with self.lock:
             if self.closed:raise RuntimeError("Job manager closed")
             if not self.slot.acquire(blocking=False):raise ValueError("Another simulation is running")

@@ -11,7 +11,7 @@ add_subdirectory(../../.. cardio0d EXCLUDE_FROM_ALL)
 add_subdirectory("${EON_COUPLING_SOURCE_DIR}" coupling EXCLUDE_FROM_ALL)
 add_executable(test_hybrid_native_1d test_hybrid_native_1d.cpp)
 target_include_directories(test_hybrid_native_1d PRIVATE
-  ../../../experimental/hybrid-feedback/include ../../../experimental/hybrid/include ../../../experimental/dae/include)
+  ../../../experimental/hybrid-feedback/include ../../../experimental/hybrid/include ../../../experimental/dae/include ../../../experimental/hybrid-time/include)
 target_link_libraries(test_hybrid_native_1d PRIVATE EON::Cardio0D EON::CardioCoupling1D)
 target_compile_features(test_hybrid_native_1d PRIVATE cxx_std_20)
 add_test(NAME hybrid_native_1d COMMAND test_hybrid_native_1d "${CMAKE_CURRENT_BINARY_DIR}/native_hybrid_1d.csv")

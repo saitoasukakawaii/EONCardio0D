@@ -49,6 +49,13 @@ class MixedBrowser(unittest.TestCase):
                     page.locator("#new").click();self.assertEqual(page.locator(".node").count(),0)
                     page.locator("#file").set_input_files(dl.value.path())
                     expect(page.locator(".node")).to_have_count(5)
+                    if os.environ.get("EON_MULTISCALE_COMPILER"):
+                        expect(page.locator("#check")).to_be_enabled()
+                        page.locator("#check").click()
+                        expect(page.locator("#compile-summary")).to_contain_text("原生求解域 3")
+                        expect(page.locator("#manifest")).to_be_enabled()
+                        with page.expect_download() as manifest:page.locator("#manifest").click()
+                        self.assertEqual(manifest.value.suggested_filename,"multiscale-manifest.json")
                     if os.environ.get("EON_MULTISCALE_EXE"):
                         self.assertTrue(page.locator("#run").is_enabled())
                         page.locator("#run").click()
@@ -58,7 +65,21 @@ class MixedBrowser(unittest.TestCase):
                         page.locator("#mode").select_option("profile")
                         page.locator("#frame").press("ArrowRight")
                         self.assertGreater(page.locator("#plot polyline").count(),0)
+                        page.locator("#show-lumped").click()
+                        expect(page.locator("#plot polyline").first).to_be_visible()
                     else:self.assertTrue(page.locator("#run").is_disabled())
+                    # Real YAML import exposes actual terminal node IDs and retains graph.
+                    page.locator("#new").click()
+                    page.locator("#network-file").set_input_files({
+                        "name":"tree.yaml","mimeType":"application/yaml",
+                        "buffer":b"blood: {rho: 1060, mu: 0.004, sigma: 0.5}\nsolver: {Period: 0.8, Ccfl: 0.5}\nnetwork:\n  - {label: root, sn: 1, tn: 2, L: 0.1, M: 20, R0: 0.003, E: 700000, h0: 0.0003, Pd: 10000, inlet: external}\n  - {label: distal, sn: 2, tn: 3, L: 0.1, M: 20, R0: 0.003, E: 700000, h0: 0.0003, Pd: 10000, outletType: external}\n"})
+                    expect(page.locator(".node.network")).to_have_count(1)
+                    expect(page.locator('[data-port="n1"]')).to_have_count(1)
+                    expect(page.locator('[data-port="n3"]')).to_have_count(1)
+                    if os.environ.get("EON_MULTISCALE_COMPILER"):
+                        page.locator("#check").click()
+                        expect(page.locator("#status")).to_contain_text("拓扑检查失败")
+                        expect(page.locator("#manifest")).to_be_disabled()
                     self.assertFalse(errors,errors);browser.close()
             finally:server.shutdown();worker.join()
 if __name__=="__main__":unittest.main()

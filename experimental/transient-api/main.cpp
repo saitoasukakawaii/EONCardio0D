@@ -129,14 +129,18 @@ Request load(const fs::path& file){
         return {std::make_unique<api::BoundFeedbackSession>(eon::cardio::parse_yaml(YAML::Dump(m["network"])),
             std::move(bindings),c),duration,hz};
     }
-    if(backend=="hybrid_feedback_be"){
-        fields(ctl,{"control_dt","max_dt","root_tol","attempt_budget"});
+    if(backend=="hybrid_feedback_be"||backend=="hybrid_feedback_bdf"){
+        const bool adaptive=backend=="hybrid_feedback_bdf";
+        if(adaptive)fields(ctl,{"control_dt","max_dt","min_dt","relative","absolute_factor","root_tol","attempt_budget"});
+        else fields(ctl,{"control_dt","max_dt","root_tol","attempt_budget"});
         fields(m,{"network","bindings"});
         if(!m["network"].IsMap()||!m["bindings"].IsSequence()||m["bindings"].size()>256)
             throw std::invalid_argument("Hybrid feedback requires a network and at most 256 bindings");
         ex::HybridFeedbackControls c;
         c.control_dt=val(ctl,"control_dt",c.control_dt);c.max_dt=val(ctl,"max_dt",c.max_dt);
         c.root_tol=val(ctl,"root_tol",c.root_tol);
+        if(adaptive){c.adaptive=true;c.min_dt=val(ctl,"min_dt",c.min_dt);
+            c.relative=val(ctl,"relative",c.relative);c.absolute_factor=val(ctl,"absolute_factor",c.absolute_factor);}
         if(ctl["attempt_budget"])c.attempt_budget=integer(ctl["attempt_budget"],2000000);
         std::vector<ex::HybridFeedbackBinding> bindings;
         for(const auto& b:m["bindings"]){
@@ -145,6 +149,7 @@ Request load(const fs::path& file){
             if(kind=="resistance_scale")effector=ex::HybridEffector::resistance_scale;
             else if(kind=="elastance_scale")effector=ex::HybridEffector::elastance_scale;
             else if(kind=="unstressed_volume")effector=ex::HybridEffector::unstressed_volume;
+            else if(kind=="heart_rate")effector=ex::HybridEffector::heart_rate;
             else throw std::invalid_argument("Hybrid feedback does not support this effector");
             bindings.push_back({str(b["name"]),str(b["sensor"]),str(b["target"]),effector,
                 num(b["setpoint"]),num(b["filter_tau"]),num(b["gain"]),num(b["tau"]),num(b["delay"]),

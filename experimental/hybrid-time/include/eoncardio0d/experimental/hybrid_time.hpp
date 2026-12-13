@@ -15,6 +15,10 @@ struct TimeControls {
     std::size_t max_attempts=2000000;
     unsigned max_halvings=8;
     NewtonOptions newton{};
+    // A conservative external parameter remap can leave a seated leaflet
+    // with an impending release. Admit only this initial state; accepted
+    // steps must still pass the original mode-feasibility test.
+    bool allow_initial_contact_release=false;
 };
 struct TimeStats {
     std::size_t attempts=0,rejected=0,be=0,bdf2=0,restarts=0,
@@ -39,6 +43,7 @@ class HybridTimeIntegrator {
     Vector total_net_,total_forward_,total_reverse_;
     double proposed_,inventory0_;
     bool zero_area_=false;
+    TimeFunction activation_time_;
     TimeStats stats_;
 
     struct Coeff {double a,c;};
@@ -69,6 +74,7 @@ class HybridTimeIntegrator {
     // A known activation knot is another history break, even if the
     // pressure and flow signs do not change. We do not smooth the waveform.
     bool clock_knot(double t0,double t1)const{
+        if(activation_time_){t0=activation_time_(t0);t1=activation_time_(t1);}
         const double T=60/net_.cfg_.hr;
         const auto crosses=[&](double offset){
             const auto index=[&](double t){return std::floor((t-offset)/T+1e-12);};
@@ -98,7 +104,7 @@ class HybridTimeIntegrator {
         }
         return false;
     }
-    bool feasible(const State& s)const{
+    bool feasible(const State& s,bool initial_release=false)const{
         const auto& x=s.value.x;
         for(const auto& z:net_.diodes_)if(x[z.q]<-1e-8)return false;
         for(const auto& m:net_.mynard_)if(x[m.z]<-1e-12||x[m.z]>1+1e-12)return false;
@@ -108,8 +114,8 @@ class HybridTimeIntegrator {
             if(angle<l.e.min_angle||angle>l.e.stop)return false;
             if(m==HybridNetwork::Mode::free&&
                 ((angle==l.e.min_angle&&w<0)||(angle==l.e.stop&&w>0)))return false;
-            if(m==HybridNetwork::Mode::lower&&(std::abs(w)>1e-8||a>0))return false;
-            if(m==HybridNetwork::Mode::upper&&(std::abs(w)>1e-8||a<0))return false;
+            if(m==HybridNetwork::Mode::lower&&(std::abs(w)>1e-8||(!initial_release&&a>0)))return false;
+            if(m==HybridNetwork::Mode::upper&&(std::abs(w)>1e-8||(!initial_release&&a<0)))return false;
         }
         for(const auto& n:net_.cfg_.nodes)if(n.slope!=0&&n.s+n.slope*x[net_.dof("P_"+n.name)]< -1e-12)return false;
         return implicit_detail::finite(x);
@@ -231,8 +237,11 @@ class HybridTimeIntegrator {
         else {older_.reset();++stats_.restarts;}
     }
 public:
-    HybridTimeIntegrator(const HybridNetwork& net,const State& initial,TimeControls c={})
-        :net_(net),c_(c),current_(initial),proposed_(c.initial_dt),inventory0_(net.invariant(initial)){
+    // Optional clock is used solely for activation-knot detection. The
+    // residual must already use the same immutable nominal-age mapping.
+    HybridTimeIntegrator(const HybridNetwork& net,const State& initial,TimeControls c={},TimeFunction activation_time={})
+        :net_(net),c_(c),current_(initial),proposed_(c.initial_dt),inventory0_(net.invariant(initial)),
+         activation_time_(std::move(activation_time)){
         if(!implicit_detail::finite({c.relative,c.absolute_factor,c.initial_dt,c.min_dt,c.max_dt,c.root_tol})||
            !(c.relative>0&&c.absolute_factor>0&&c.min_dt>0&&c.initial_dt>=c.min_dt&&c.max_dt>=c.initial_dt&&c.root_tol>0)||
            !c.max_attempts||c.max_halvings>20)
@@ -240,7 +249,7 @@ public:
         for(const auto& m:net_.mynard_)if(m.e.dynamic_valve->amin==0)zero_area_=true;
         implicit_detail::state_dimensions(net_.model_,initial.value);
         if(initial.modes.size()!=net_.leaves_.size())throw std::invalid_argument("Invalid mode state");
-        if(!feasible(initial))throw std::invalid_argument("Inadmissible initial state");
+        if(!feasible(initial,c.allow_initial_contact_release))throw std::invalid_argument("Inadmissible initial state");
         const auto n=net_.cfg_.branches.size();
         total_net_.assign(n,0);total_forward_=total_reverse_=total_net_;
     }

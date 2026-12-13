@@ -205,7 +205,7 @@ public:
         return {solver_.initial_inventory(),solver_.inventory(),solver_.external_net(),a.mass_error,a.steps,a.rejected,events_.size()};
     }
 };
-// Fixed-HR sampled multi-effector feedback with the complete supported hybrid
+// Sampled multi-effector feedback with the complete supported hybrid
 // residual, including leaflet events and coronary constitutive rows.
 class HybridFeedbackSession final:public Session {
     HybridFeedbackNetwork solver_;
@@ -215,9 +215,10 @@ class HybridFeedbackSession final:public Session {
     std::vector<Event> events_;
     std::vector<std::size_t> indices_;
     std::size_t next_event_=0;
+    bool adaptive_;
 public:
     HybridFeedbackSession(Config cfg,std::vector<HybridFeedbackBinding> bindings,HybridFeedbackControls ctl)
-        :solver_(HybridFeedbackNetwork::with_effectors(std::move(cfg),std::move(bindings),ctl)){
+        :solver_(HybridFeedbackNetwork::with_effectors(std::move(cfg),std::move(bindings),ctl)),adaptive_(ctl.adaptive){
         for(const auto& n:solver_.config().nodes)nodes_.push_back({n.name,n.activation==Activation::junction?"junction":
             n.activation==Activation::pressure?"pressure_boundary":"storage"});
         for(const auto& b:solver_.config().branches)branches_.push_back({canonical_branch(b.name),b.from,b.to});
@@ -228,13 +229,18 @@ public:
         for(const auto& b:branches_)channels_.push_back({"I_"+b.name,"mL"});
         channels_.push_back({"HR_signal","bpm"});
         channels_.push_back({"control_tick_count","1"});
+        channels_.push_back({"cardiac_phase","1"});
+        channels_.push_back({"beat_count","1"});
+        if(adaptive_)for(const auto* n:{"integration_be_steps","integration_bdf2_steps","integration_restarts",
+            "integration_zero_area_be_steps","integration_rejected","integration_max_defect"})
+            channels_.push_back({n,"1"});
         for(const auto& b:solver_.channels()){
             if(b.name.empty()||b.name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=std::string::npos)
                 throw std::invalid_argument("Feedback binding name must be an identifier");
             const std::string p="feedback_"+b.name+"_";
             channels_.push_back({p+"filtered","mmHg"});
             channels_.push_back({p+"observed","mmHg"});
-            const std::string u=b.kind==HybridEffector::unstressed_volume?"mL":"1";
+            const std::string u=b.kind==HybridEffector::heart_rate?"bpm":b.kind==HybridEffector::unstressed_volume?"mL":"1";
             channels_.push_back({p+"applied",u});
             channels_.push_back({p+"command",u});
         }
@@ -244,13 +250,17 @@ public:
     const std::vector<NodeInfo>& nodes()const override{return nodes_;}
     const std::vector<BranchInfo>& branches()const override{return branches_;}
     const std::vector<Event>& events()const override{require_usable();return events_;}
-    std::string backend()const override{return "hybrid_feedback_be";}
+    std::string backend()const override{return adaptive_?"hybrid_feedback_bdf":"hybrid_feedback_be";}
     Snapshot sample()const override{
         require_usable();const auto& s=solver_.state().value;
         Snapshot x{s.time_s,{}};
         for(auto i:indices_)x.values.push_back(s.x[i]);
         const auto& q=solver_.transport_ml();x.values.insert(x.values.end(),q.begin(),q.end());
-        x.values.insert(x.values.end(),{solver_.config().hr,static_cast<double>(solver_.stats().ticks)});
+        x.values.insert(x.values.end(),{solver_.heart_rate(),static_cast<double>(solver_.stats().ticks),
+            solver_.cardiac_phase(),static_cast<double>(solver_.beat_count())});
+        if(adaptive_){const auto& a=solver_.stats();x.values.insert(x.values.end(),{
+            static_cast<double>(a.be),static_cast<double>(a.bdf2),static_cast<double>(a.restarts),
+            static_cast<double>(a.zero_area_be),static_cast<double>(a.rejected),a.max_accepted_estimate});}
         for(const auto& b:solver_.channels())x.values.insert(x.values.end(),{b.filtered,b.observed,b.applied,b.command});
         const double inv=solver_.inventory_ml(),ext=solver_.external_ml();
         x.values.insert(x.values.end(),{inv,ext,inv-ext-solver_.initial_inventory_ml()});return x;
@@ -270,7 +280,7 @@ public:
     Statistics statistics()const override{
         require_usable();const auto& a=solver_.stats();
         return {solver_.initial_inventory_ml(),solver_.inventory_ml(),solver_.external_ml(),
-            a.mass_error,a.steps,0,events_.size()};
+            a.mass_error,a.steps,a.rejected,events_.size()};
     }
 };
 class CVSimSession final:public Session {
