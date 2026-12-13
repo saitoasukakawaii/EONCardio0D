@@ -2,7 +2,6 @@
 from source import get, fitz, FIG, pixels
 import hashlib
 import numpy as np
-from collections import Counter
 
 
 def image():
@@ -15,25 +14,35 @@ def image():
     return rgb
 
 
-def diagnose(rgb):
+def read(rgb):
     r,g,b=rgb.transpose(2,0,1)
-    for panel,x,top,bottom in (("a",46,39,220),("b",389,39,220),("c",46,231,414),("d",389,231,414)):
-        # Tick marks are on the short outboard strip before the vertical axis.
-        print("TICKS",panel,[(j,int(r[j,x-4:x].mean())) for j in range(top,bottom)
-              if r[j,x-4:x].mean()<235])
-        print("LABEL",panel,np.where((r[top:bottom,x-24:x-6]<150).sum(1)>1)[0]+top)
-        for lab,mask in (("red",r-b>36),("blue",b-r>36)):
-            seg=mask[top:bottom,x+1:x+285]
-            yy,xx=np.where(seg)
-            if len(xx):
-                print("BOUNDS",panel,lab,xx.min()+x+1,xx.max()+x+1,yy.min()+top,yy.max()+top)
-                print("CENTERS",panel,lab,Counter(map(tuple,rgb[top:bottom,x+1:x+285][seg].tolist())).most_common(4))
-                for j in range(2,144,4):
-                    rows=np.flatnonzero(seg[:,j])+top
-                    if len(rows):
-                        print("LINE",panel,lab,j+1+x,rows[0],rows[-1])
-    print("XMARKS",np.where((r[415:419,:].mean(0)<214))[0])
+    # Only chart interiors, excluding panel letters, legends, axes and labels.
+    # The last (stiff) line is visible over all four panels.
+    for panel,left,lo,hi in (("a",47,46,219),("b",390,46,219),
+                             ("c",47,239,411),("d",390,239,411)):
+        for x in range(left,left+282):
+            yy=np.where((r-b)[lo:hi,x]>36)[0]+lo
+            if len(yy):
+                yield panel,40,x,yy[0],yy[-1]
+    # Sample the visible blue lines near the extrema only. No interpolation
+    # through occlusion, no assignment by closeness to any simulation.
+    for case,color in [(10,(48,83,102)),(23,(12,34,63))]:
+        ink=np.abs(rgb-color).max(axis=2)<=7
+        for offset in (0,141):
+            for start,end,lo,hi in ((47,62,198,217),(78,103,60,101)):
+                for x in range(start+offset,end+offset):
+                    yy=np.where(ink[lo:hi,x])[0]+lo
+                    if len(yy):
+                        yield "a",case,x,yy[0],yy[-1]
 
 
 if __name__=="__main__":
-    diagnose(image())
+    rgb=image()
+    print("POINT panel,b_milli,x,y_top,y_bottom")
+    for row in read(rgb):
+        print("POINT",",".join(map(str,row)))
+    # Small, monochrome tick-label check for the four ordinate scales.
+    for x,y in [(46,77),(389,51),(46,265),(389,270),(389,403)]:
+        print("AXIS",x,y)
+        for line in rgb[y-6:y+7,x-26:x-5,0]:
+            print("LABEL","".join("#" if n<150 else "+" if n<230 else "." for n in line))

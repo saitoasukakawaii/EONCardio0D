@@ -18,6 +18,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: python3 -m pip install PyMuPDF==1.26.6 numpy==2.2.6
-      - run: python3 validation/replay/varanis-figure/source.py
-      - if: hashFiles('validation/replay/varanis-figure/read.py') != ''
-        run: python3 validation/replay/varanis-figure/read.py
+      - run: python3 validation/replay/varanis-figure/read.py
