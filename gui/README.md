@@ -160,7 +160,7 @@ Windows 使用 Release/eon-transient.exe。可通过 --transient-profile 指定�
 
 ## 实验性 0D–1D 工作台（MULTISCALE-GUI）
 
-从原有 GUI 顶栏选择“0D–1D 工作台”，支持拖放模块、双端点连线、参数编辑、v2 工程保存和重新打开。有限的纯 0D v1 模块可迁移为混合草稿；遇到不支持的本构、RC/RCL 组合模块或力学依赖则明确拒绝，原始 v1 工程仍由原工作台处理。旧周期收敛设置不会被当作新瞬态计算设置。真实原生求解需要独立构建 [EONCardioCoupling PR #17](https://github.com/saitoasukakawaii/EONCardioCoupling/pull/17)，并确认其 CI 验证通过。
+从原有 GUI 顶栏选择“0D–1D 工作台”或“转入 0D–1D”（复制当前画布，不修改原工程），支持拖放模块、双端点连线、参数编辑、v2 工程保存和重新打开。有限的纯 0D v1 模块可迁移为混合草稿；RC/RCL/RLC 按原生方程拆为入口 C 与出口 R/RL，省略 V0 时保留原生零默认值；遇到不支持的本构、未支持的力学依赖则明确拒绝，原始 v1 工程仍由原工作台处理。旧周期收敛设置不会被当作新瞬态计算设置。真实原生求解需要独立构建 [EONCardioCoupling PR #17](https://github.com/saitoasukakawaii/EONCardioCoupling/pull/17)，并确认其 CI 验证通过。
 
 ```sh
 export EON_MULTISCALE_COMPILER=/absolute/EONCardioCoupling/tools/multiscale_graph.py
@@ -170,3 +170,5 @@ python3 gui/server.py
 Windows 可使用对应环境变量；若当前 Python 不可作为子进程，显式提供 EON_MULTISCALE_PYTHON。没有真实求解器时仍可离线编辑，计算按钮禁用。任务与原 0D 计算共用并发锁，支持取消与真实进度、600 秒及 64 MiB 输出保护。结果只在成功退出及完整文件收据后开放下载。空间后处理支持原生弹性管壁压力、面积、流量、最多四个单元探针、逐帧空间分布和传播动画，另可显示接口残差及 Newton 迭代。不会使用近似压力或合成数据。黏弹性总压力尚未验收。Windows 打包阶段包含新桥接代码和网页资源，但混合求解器跨平台联合发布未验收。
 
 支持普通弹性动脉、平衡重构渐缩动脉、静脉，以及显式外部端口的 YAML/JSON 血管树封装。树导入仅接受明确支持的原生参数及拓扑，且需匹配全局血液和求解设置。简单顺应性和 Liang 心腔可通过直接压力驱动储血模型与 1D 端口连接，不插入虚构阻力；原生 BE 对比、混合直接储血算例及联合浏览器 CI 尚待通过。内置四个算例均为合成回归案例，不代表文献波形复现或临床验收。
+
+连线可点击选中后删除，或者在右侧连接管理列表选择并删除；列表适用于相邻、重叠或复杂分叉模块。直接转入的旧工程若包含不支持的生理反馈或力学参数，明确拒绝迁移，不自动删除方程。

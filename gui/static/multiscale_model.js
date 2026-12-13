@@ -15,28 +15,71 @@ export function portsFor(n,catalog){
     require(ports.length>0&&ports.length<=64,"原生网络需有 1–64 个外部端口");
     return ports.map(j=>"n"+j);
 }
+// A legacy RC/RCL/RLC consists of an inlet storage plus an outlet R/RL.
+// Preserve native default values and reject unrepresented nonzero physics.
 function v1(doc,catalog){
     const g=doc.graph;require(object(g)&&Array.isArray(g.nodes)&&Array.isArray(g.edges),"无效 v1 工程");
     require(g.nodes.length<=256&&g.edges.length<=1024,"工程过大");
-    const map=new Map(),nodes=[],edges=[];
+    require(g.feedback===undefined||(Array.isArray(g.feedback)&&g.feedback.length===0),"旧模型含生理反馈，不能静默删除");
+    require(Object.keys(g).every(k=>["nodes","edges","settings","feedback"].includes(k)),"未知旧工程字段");
+    const combined=new Set(["RC","RCL","RLC"]), reserved=new Set(),map=new Map(),nodes=[],edges=[];
+    const checkName=x=>require(validId(x),"旧模块名或压力节点名不兼容："+x);
+    for(const n of g.nodes){
+        const d=n?.data;
+        require(object(d)&&typeof d.type==="string"&&Number.isInteger(n.id)&&n.id>0&&Number.isFinite(n.x)&&Number.isFinite(n.y),"无效旧模块");
+        checkName(d.name);
+        require(combined.has(d.type)||(Object.hasOwn(catalog,d.type)&&catalog[d.type].dimension!=="1d"),"旧模型含尚不支持的类型："+d.type);
+        const name=combined.has(d.type)?d.from:d.name;checkName(name);
+        require(!reserved.has(name),"重复旧模块或压力节点名称："+name);reserved.add(name);
+    }
+    const unique=name=>{
+        if(!reserved.has(name)){reserved.add(name);return name;}
+        for(let i=1;i<1000;i++){const suffix="_branch"+i,k=name.slice(0,64-suffix.length)+suffix;if(!reserved.has(k)){reserved.add(k);return k;}}
+        throw Error("无法分配唯一支路名称");
+    };
+    function checkFields(d,allowed,zero=[]){
+        for(const [k,v] of Object.entries(d)){
+            if(["type","name",...allowed].includes(k))continue;
+            if(zero.includes(k)&&v===0)continue;
+            throw Error("旧模块含未支持参数："+d.name+"."+k);
+        }
+    }
+    function add(id,type,params,x,y){nodes.push({id,type,params,x,y});return {node:id,port:"p"};}
+    const link=(a,b)=>edges.push({a:{...a},b:{...b}});
     for(const n of g.nodes){
         const d=n.data;
-        require(object(d)&&Object.hasOwn(catalog,d.type)&&catalog[d.type].dimension!=="1d","旧模型含尚不支持的类型："+d?.type);
-        require(validId(d.name)&&!map.has(n.id),"旧模块名或 ID 不兼容");
-        // Refuse unsupported physical parameters, including mechanical references.
-        const p={};for(const [k,v] of Object.entries(d)){
-            if(["name","type"].includes(k))continue;
-            if(d.type==="Junction"&&k==="Qsource"&&v===0)continue;
-            require(Object.hasOwn(catalog[d.type].defaults,k),"旧模块含未支持参数："+d.name+"."+k);
-            p[k]=v;
+        require(!map.has(n.id),"重复旧模块 ID");
+        if(combined.has(d.type)){
+            const inertia=d.type!=="RC";
+            checkFields(d,["from","C","Vinit","V0","R",...(inertia?["L"]:[])],["Pext","K",...(inertia?["Qinit"]:[])]);
+            require(["C","Vinit","R",...(inertia?["L"]:[])].every(k=>Number.isFinite(d[k])),"组合血管缺少原生参数："+d.name);
+            const p=add(d.from,"C",{C:d.C,Vinit:d.Vinit,V0:d.V0??0},n.x,n.y);
+            const id=unique(d.name),type=inertia?"RL":"R",params={R:d.R};
+            if(inertia)params.L=d.L;
+            add(id,type,params,n.x+205,n.y+85);
+            link(p,{node:id,port:"in"});
+            map.set(n.id,{input:p,output:{node:id,port:"out"}});
+        }else{
+            const defaults=catalog[d.type].defaults,ports=catalog[d.type].ports;
+            const zero={Chamber:["Pext","S","Slope"],C:["Pext","beta"],R:["K"],RL:["K","Qinit"],Valve:["L","K","Qinit"],RCR:["Pext","V0"],Junction:["Qsource"]}[d.type]??[];
+            checkFields(d,Object.keys(defaults),zero);
+            const required={Chamber:["Ep","Ea","Vinit","activation"],C:["C","Vinit"],Pressure:["P"],R:["R"],RL:["R","L"],Valve:["R"],RCR:["Rp","Rd","C","Vinit"],Junction:[]}[d.type];
+            require(required.every(k=>Object.hasOwn(d,k)),"旧模块缺少原生参数："+d.name);
+            const p={};for(const k of Object.keys(defaults))if(Object.hasOwn(d,k))p[k]=d[k];
+            // In the upstream parser, absent V0 is zero even for Chamber.
+            if(d.type==="C"||d.type==="Chamber")p.V0=d.V0??0;
+            add(d.name,d.type,p,n.x,n.y);
+            map.set(n.id,{input:{node:d.name,port:ports.length===1?"p":"in"},output:{node:d.name,port:ports.length===1?"p":"out"}});
         }
-        nodes.push({id:d.name,type:d.type,params:p,x:n.x,y:n.y});map.set(n.id,{id:d.name,ports:catalog[d.type].ports});
     }
     for(const e of g.edges){
         const a=map.get(e.from),b=map.get(e.to);require(a&&b&&e.port===1,"旧连线不兼容");
-        edges.push({a:{node:a.id,port:a.ports.length===1?"p":"out"},b:{node:b.id,port:b.ports.length===1?"p":"in"}});
+        link(a.output,b.input);
     }
-    // Old periodic convergence settings cannot be silently mapped to a transient.
+    // Legacy canvas panning may leave negative coordinates. Translate layout
+    // only; never change equations or introduce a hidden physical element.
+    const dx=Math.max(0,20-Math.min(20,...nodes.map(n=>n.x))),dy=Math.max(0,20-Math.min(20,...nodes.map(n=>n.y)));
+    for(const n of nodes){n.x+=dx;n.y+=dy;}
     const settings={...defaultSettings};
     for(const k of ["hr","integrator"])if(g.settings&&Object.hasOwn(g.settings,k))settings[k]=g.settings[k];
     return {version:2,nodes,edges,settings};

@@ -18,3 +18,24 @@ const wrapped={id:"tree",type:"Network1D",params:{config:{network:[{sn:1,tn:2},{
 const imported=restoreGraph({version:2,nodes:[wrapped],edges:[]},catalog);
 assert.deepEqual(portsFor(imported.nodes[0],catalog),["n1","n3"]);
 console.log("mixed project roundtrip and supported v1 migration PASS");
+
+
+const legacy={version:1,graph:{settings:{hr:75,integrator:"backward_euler"},nodes:[
+  {id:1,x:-30,y:-20,data:{type:"Chamber",name:"LV",Ep:.056,Ea:2.87,Vinit:125,activation:"liang_ventricle"}},
+  {id:2,x:160,y:0,data:{type:"Valve",name:"AV",R:.01}},
+  {id:3,x:350,y:0,data:{type:"RCL",name:"aorta",from:"AO",C:1.2,Vinit:90,R:.04,L:.001}},
+  {id:4,x:540,y:0,data:{type:"RC",name:"return",from:"SV",C:100,Vinit:690,R:.02}},
+],edges:[{from:1,to:2,port:1},{from:2,to:3,port:1},{from:3,to:4,port:1},{from:4,to:1,port:1}]}};
+const converted=restoreGraph(legacy,catalog);
+assert.equal(converted.nodes.length,6);
+assert.equal(converted.edges.length,6);
+assert.equal(converted.nodes.find(n=>n.id==="LV").params.V0,0);
+assert.deepEqual(converted.nodes.find(n=>n.id==="AO").params,{C:1.2,Vinit:90,V0:0});
+assert.equal(converted.nodes.find(n=>n.id==="aorta").type,"RL");
+assert.equal(converted.nodes.find(n=>n.id==="return").type,"R");
+assert.ok(converted.nodes.every(n=>n.x>=0&&n.y>=0));
+assert.ok(converted.edges.some(e=>e.a.node==="AO"&&e.b.node==="aorta"));
+assert.ok(converted.edges.some(e=>e.a.node==="aorta"&&e.b.node==="SV"));
+const bad=structuredClone(legacy);bad.graph.nodes[2].data.K=0.2;assert.throws(()=>restoreGraph(bad,catalog),/未支持参数/);
+const feedback=structuredClone(legacy);feedback.graph.feedback=[{}];assert.throws(()=>restoreGraph(feedback,catalog),/反馈/);
+console.log("legacy RC/RCL expansion and fail-closed feedback migration passed");
