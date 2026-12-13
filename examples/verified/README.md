@@ -63,3 +63,22 @@ build/eon-valves2012 < examples/verified/mynard_pulmonary_mitral.csv > valves.cs
 ```
 
 Windows 的 cmd.exe 下运行 `eon-valves2012.exe < examples\verified\mynard_pulmonary_mitral.csv > valves.csv`。逐行比较 `observed_cm2` 与 `eon128_cm2` 即可。`eon64_cm2` 用于检查子步数的影响。输入为读图压差，结论仅覆盖这些时间窗内的开度及面积，不外推到流量、完整循环或重度主动脉瓣狭窄。
+
+### Bjørdalsbakke 体循环的六组正向计算
+
+[六个输入](bjordalsbakke/)和[对照方程、误差与复算说明](../../validation/replay/forward-expansion/README.md)。同一程序输出 6 组 × 2 个步长 × 100 个第 5 拍采样点。原作者后续公开程序的两个默认工况用于核查代码，不作为健康值。其余四组为同一参数下比较两种流出项的成对实验。**使用专用程序运行整个目录。** 单独把 `eq11.yaml` 交给普通 CLI 或界面会漏掉从体动脉向体静脉转移的额外流量。
+
+```sh
+make -j4 paper-examples
+build/eon-bjordalsbakke examples/verified/bjordalsbakke > systemic.csv
+python3 validation/replay/forward-expansion/results/check.py systemic.csv
+```
+
+Windows 便携包在 cmd.exe 下运行 `eon-bjordalsbakke.exe examples\verified\bjordalsbakke > systemic.csv`。查看 `substeps=128` 的 `pao` 和 `vlv`，分别为主动脉压和左室容积。第 5 拍按原程序固定截取，未作稳态推断。
+
+| 同参数组合 | 后续程序的流出压力 | 2023 年公式的流出压力 | 公式减程序的收缩压差 |
+|---|---|---|---:|
+| 开环 | control | eq15 | −1.772 mmHg |
+| 闭环 | closed_control | eq11 | −2.760 mmHg |
+
+逐点参考由作者后续代码及独立的原方程积分给出，验收限见[核验脚本](../../validation/replay/forward-expansion/results/check.py)。本例只验证给定参数的前向解，未使用纵向队列或估计患者参数。

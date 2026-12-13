@@ -1,0 +1,48 @@
+name: Bjordalsbakke forward equations and reference implementations
+on:
+  push:
+    branches: [validation/forward-expansion]
+    paths:
+      - 'validation/replay/forward-expansion/*.cpp'
+      - 'validation/replay/forward-expansion/*.py'
+      - 'validation/replay/forward-expansion/*.yaml'
+      - '.github/workflows/replay-forward-expansion.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SRC: validation/replay/forward-expansion
+      UPSTREAM: https://raw.githubusercontent.com/nilibjo/NLB_P3_ExaminingTemporalChanges/9ba1edb3bf4433f03769eeee5f8cd7bf5c9dc659/PaperResults_CODE/Models
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare fixed upstream source and dependencies
+        run: |
+          mkdir -p ref out
+          for file in scipy_vewk3_MVP.py scipy_vewk3_openloop.py; do
+            curl -fsSL --retry 3 "$UPSTREAM/$file" -o "ref/$file"
+          done
+          sudo apt-get update -qq
+          sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+          python3 -m pip install -q numpy==2.2.6 scipy==1.15.3 matplotlib==3.10.3
+      - name: Compile and run EON
+        run: |
+          make -j4 build/libeoncardio0d.a
+          g++ -std=c++17 -Wall -Wextra -O3 -Iinclude "$SRC/forward.cpp" build/libeoncardio0d.a -ljsoncpp -lyaml-cpp -o build/forward
+          build/forward "$SRC" > out/eon.csv 2> out/volume.txt || { cat out/volume.txt; exit 1; }
+          cat out/volume.txt
+      - name: Validate versus authors and independent Eqs. 11 and 15
+        run: |
+          set -o pipefail
+          python3 "$SRC/compare.py" out ref | tee out/summary.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bjordalsbakke-forward
+          path: out/

@@ -83,7 +83,12 @@ def test_bundle(folder, work, editor=False):
                   for r in samples)/(area*n) <= .05, "Mynard Figs. 6-7 area mismatch " + name)
             check(all(abs(float(r["eon64_cm2"])-float(r["eon128_cm2"])) <= 1.e-4
                       for r in samples), "Mynard pressure subdivision mismatch " + name)
-        print("Packaged Smith, Mynard (Figs. 4, 6, 7) and Tonini paper cases OK")
+        with (work/"systemic.csv").open("wb") as output:
+            subprocess.run([str(app/"eon-bjordalsbakke.exe"), "examples/verified/bjordalsbakke"],
+                           cwd=app, env=env, stdout=output, check=True, timeout=90)
+        subprocess.run([sys.executable, str(ROOT/"validation/replay/forward-expansion/results/check.py"),
+                        str(work/"systemic.csv")], cwd=work, check=True, timeout=30)
+        print("Packaged Smith, Mynard (Figs. 4, 6, 7), Tonini and Bjordalsbakke cases OK")
     proc = subprocess.Popen([str(app / "EONCardio0D-GUI.exe"), "--no-browser", "--port", "0"],
                             cwd=work, env=env, stdout=subprocess.PIPE)
     try:

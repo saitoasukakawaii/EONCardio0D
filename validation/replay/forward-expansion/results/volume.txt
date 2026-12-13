@@ -1,0 +1,6 @@
+DRIFT closed 64 1.02318e-12 mL
+DRIFT closed 128 2.6148e-12 mL
+DRIFT closed_control 64 5.68434e-13 mL
+DRIFT closed_control 128 2.67164e-12 mL
+DRIFT eq11 64 3.46745e-12 mL
+DRIFT eq11 128 3.06954e-12 mL

@@ -101,7 +101,13 @@ def verified():
         require(abs(loss-number(r["mae_over_amax"])) < 1e-7 and loss<=.05, key)
         require(all(0 <= number(v["eon128_cm2"]) <= maximum+1e-8 and
                     abs(number(v["eon128_cm2"])-number(v["eon64_cm2"])) <= 1e-4 for v in data), key)
-    print("Verified examples: 9 YAML, Smith, Mynard Fig. 4 normal opening and mild stenosis, Figs. 6-7")
+    import subprocess
+    import sys
+    for key in ("open", "closed", "control", "eq15", "closed_control", "eq11"):
+        example_matches("forward-expansion/"+key+".yaml", "bjordalsbakke/"+key+".yaml")
+    frozen = ROOT/"forward-expansion"/"results"
+    subprocess.run([sys.executable, str(frozen/"check.py"), str(frozen/"eon.csv")], check=True)
+    print("Verified examples: 9 general YAML, Smith, Mynard Fig. 4 (two windows) and Figs. 6-7, 6 Bjordalsbakke cases")
     return area
 
 

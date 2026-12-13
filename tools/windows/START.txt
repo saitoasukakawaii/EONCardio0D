@@ -49,3 +49,7 @@ Mynard 2012 图 6、7 的肺动脉瓣和二尖瓣共四例，仅检查给定压�
 在 cmd.exe 中运行
   eon-valves2012.exe < examples\verified\mynard_pulmonary_mitral.csv > valves.csv
 输出 observed_cm2 是论文读图值，eon128_cm2 是计算值，单位均为平方厘米。
+
+Bjørdalsbakke 体循环开环和闭环正向计算共六例。在 cmd.exe 中运行
+  eon-bjordalsbakke.exe examples\verified\bjordalsbakke > systemic.csv
+查看 substeps=128 的第 5 拍。eq11 必须使用此专用程序，单独打开 YAML 会漏掉附加流量。

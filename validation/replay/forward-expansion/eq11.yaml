@@ -1,0 +1,12 @@
+# Run via forward.cpp to include the additional Eq. 11 runoff operator.
+# Bjordalsbakke forward study. See README for Ea normalization and Eq. 15 mapping.
+hr: 73
+integrator: rk4
+steps_per_cycle: 12672
+modules:
+  - {type: Chamber, name: LV, activation: two_hill, Ep: 0.055, Ea: 2.9450728886127093, Pext: -4, Vinit: 100, start: 0, tau1: 0.2832, tau2: 0.4749264, m1: 1.32, m2: 21.9}
+  - {type: C, name: SA, C: 1, Vinit: 100}
+  - {type: C, name: SV, C: 15, Vinit: 80}
+  - {type: Valve, name: AV, from: LV, to: SA, R: 0.1}
+  - {type: Valve, name: MV, from: SV, to: LV, R: 0.02}
+  - {type: R, name: SYS, from: SA, to: SV, R: 1}
