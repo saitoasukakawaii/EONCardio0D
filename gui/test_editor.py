@@ -132,6 +132,14 @@ class EditorTest(unittest.TestCase):
         self.assertIn('自由壁',p.inner_text('.in-legend'))
         p.locator('.drawflow-node').filter(has_text='四腔耦合').click()
         self.assertEqual(p.locator('.in-pair b').all_text_contents(),['LA','LV','RA','RV'])
+        screenshot = os.environ.get("EON_SCREENSHOT")
+        if screenshot:
+            # Include the entire 0D loop and the live four-port inspector.
+            p.set_viewport_size({"width":1820, "height":1120})
+            p.click('#fit')
+            p.mouse.move(0,0)
+            p.evaluate("document.fonts.ready.then(() => true)")
+            p.screenshot(path=screenshot, animations="disabled", caret="hide")
         p.click('#show-mechanical')
         self.assertEqual(p.locator('.mechanical:visible').count(),0)
         self.assertEqual(parse_model(self.download('#save')),expected)
