@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "source_commit": "2ae9216aa97d7e6d45018c206d7d0ffb05de72b3",
+  "merged_commit": "64765b84cb966bd5e7e8ca8c43e15ba034234b89",
+  "run": 49117069920,
+  "job": 151089668716,
+  "artifact": 16678215291,
+  "dependencies": {
+    ".github/workflows/next-cvsim21-independent.yml": "9307de1110731036fe04b94ffa066131cc759ec4",
+    "docs/validation-next-cvsim21-events-receipt.json": "82636867cbc4f5fc8e2391a2c8373651c5d0e9df",
+    "experimental/cvsim21-events/verify.py": "0ecb0b75883276f3b625d37794f3e4201b087ef8",
+    "experimental/cvsim21-independent/README.md": "1ca81508a8b722c8ee4e45bb0bc2bb778fd774dd",
+    "experimental/cvsim21-independent/controller.c": "cce93d3e1107df4d4dcaa4248dbeec7cd5f405b5",
+    "experimental/cvsim21-independent/verify_closed.py": "de4ad284df4f12c76a517c1536daa755ac7bea35",
+    "experimental/cvsim21/receipt.json": "d8f4aae7edfc4b15dbca6b879ca191c7303cb762"
+  },
+  "report": {
+    "scope": "Independent full closed-loop NEW continuous policy: Python DOP853 + live original C reflex; no native forcing or clock used for integration",
+    "reference_commit": "8ae91dd5e2626c3a08075fc719db1045a596757c",
+    "parameter_sha256": "0967931cc52d458d1c552759f15819d657aa830cc7f90d0d49618e96bcf6f85f",
+    "initial_sha256": "3b51d3cb67264bc5d603acfab374b98f672acc4cd0cf604e313df53c2ec59e14",
+    "native_producing_commit": "a82a413526046b48a9667d7e316835fb3f82c2a9",
+    "native_artifact": 16677282510,
+    "source_reflex_sha256": "574479c7b8a9b907cb729c580c0a82327f2b47d3aee27abac4f2eea5eb7b20ce",
+    "native_wave_sha256": "1d25c956093e12bb39693377c478ae916ddd2b1fedcc3d748cda13d0ac31aff1",
+    "native_event_sha256": "9f84b186cff72a081f393a1e76752d1243b7ce2be68ec665ff1dc72da96f2a69",
+    "duration_s": 70,
+    "samples": 17921,
+    "events": {
+      "atrial": 85,
+      "ventricular": 86
+    },
+    "scores": {
+      "pressure_rms_mmHg": 0.007336762380465498,
+      "volume_rms_ml": 0.004009341193344936,
+      "flow_rms_ml_s": 0.1345194690610309,
+      "hr_rms_bpm": 0.00047057600143279345,
+      "pressure_max_mmHg": 0.03203674236331722,
+      "volume_max_ml": 0.018336445190101358,
+      "flow_max_ml_s": 3.57918415962542,
+      "event_time_max_s": 0.00002407068701160142
+    },
+    "limits": {
+      "pressure_rms_mmHg": 0.05,
+      "volume_rms_ml": 0.05,
+      "flow_rms_ml_s": 1.5,
+      "hr_rms_bpm": 0.02,
+      "pressure_max_mmHg": 1,
+      "volume_max_ml": 0.5,
+      "flow_max_ml_s": 60,
+      "event_time_max_s": 0.0005
+    },
+    "reference": {
+      "rhs_evaluations": 1582146,
+      "segments": 18435,
+      "max_inventory_error_ml": 4.729372449219227e-11,
+      "max_event_pressure_jump_mmHg": 0,
+      "max_venous_remap_error_mmHg": 3.907985046680551e-14
+    },
+    "all_pass": true,
+    "historical_source_strict_status": "FAILED_ALL_FIVE_RESOLUTIONS"
+  }
+}
