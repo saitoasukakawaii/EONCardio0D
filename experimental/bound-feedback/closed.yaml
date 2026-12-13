@@ -1,0 +1,24 @@
+duration_s: 12
+sample_hz: 100
+network:
+  hr: 70
+  modules:
+    - {type: Chamber, name: LV, Ep: 0.10319917440660475, Ea: 2.3968008255933952, V0: 15, Vinit: 136.91132009709173, Pext: -4, activation: cosine, start: 0.12, rise: 0.30, fall: 0.15}
+    - {type: C, name: SA, C: 2, V0: 715, Vinit: 914.7740355065199}
+    - {type: C, name: SV, C: 100, V0: 2500, Vinit: 3207.3420590504875}
+    - {type: Chamber, name: RV, Ep: 0.05184033177812338, Ea: 0.7173904374526458, V0: 15, Vinit: 122.66117188973718, Pext: -4, activation: cosine, start: 0.12, rise: 0.30, fall: 0.15}
+    - {type: C, name: PA, C: 3.4, V0: 90, Vinit: 157.66657507044982, Pext: -4}
+    - {type: C, name: PV, C: 9, V0: 490, Vinit: 610.6448383857138, Pext: -4}
+    - {type: Valve, name: AV, from: LV, to: SA, R: 0.006}
+    - {type: R, name: SYS, from: SA, to: SV, R: 1}
+    - {type: Valve, name: TV, from: SV, to: RV, R: 0.04}
+    - {type: Valve, name: PUL, from: RV, to: PA, R: 0.006}
+    - {type: R, name: LUNG, from: PA, to: PV, R: 0.07}
+    - {type: Valve, name: MV, from: PV, to: LV, R: 0.006}
+feedback:
+  control_dt: 0.01
+  bindings:
+    - {name: chronotropy, sensor: SA, target: heart_rate, kind: heart_rate, setpoint: 100, filter_tau: 0.5, gain: 0.8, tau: 1.2, delay: 0.2, lower: 45, upper: 140}
+    - {name: vascular, sensor: SA, target: SYS, kind: resistance_scale, setpoint: 100, filter_tau: 0.5, gain: 0.012, tau: 2, delay: 0.4, lower: 0.5, upper: 2.5}
+    - {name: inotropy, sensor: SA, target: LV, kind: elastance_scale, setpoint: 100, filter_tau: 0.5, gain: 0.012, tau: 1.5, delay: 0.4, lower: 0.5, upper: 2}
+    - {name: venous, sensor: SA, target: SV, kind: unstressed_volume, setpoint: 100, filter_tau: 0.5, gain: -5, tau: 4, delay: 0.6, lower: 2100, upper: 2800}

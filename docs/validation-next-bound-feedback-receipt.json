@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "scope": "Named generic first-order feedback with fixed-step BE, synthetic six-volume independent DOP853 and analytic delayed response. No published physiological or clinical acceptance.",
+  "producing_commit": "ca64c9a3c6361a7ff1ceb0877d3e13f209d9898b",
+  "merged_commit": "adbf09b0791cb798a7d017772c7a443b029b661d",
+  "run_id": 49124863186,
+  "dependencies": {
+    ".github/workflows/next-bound-feedback.yml": "40e01625942959d22b16a3070c493984ff8ac5ea",
+    "CMakeLists.txt": "39b7411f478612c202ccfaff6524ee3503522f37",
+    "cmake/Dependencies.cmake": "3a23ac1ef51c8a8aa0aa4b2c77a604a128aee876",
+    "experimental/bound-feedback/CMakeLists.txt": "d0d9ad062d1d3414f7d80301565ca39f3b8f707e",
+    "experimental/bound-feedback/README.md": "0263eb1e6fa04e6a83fd6ea21361b30c3b11768a",
+    "experimental/bound-feedback/closed.yaml": "9f0279411b053e2a2771afa080e97a5cd9a13e92",
+    "experimental/bound-feedback/include/eoncardio0d/experimental/bound_feedback.hpp": "7669405e705960eb853a3244a71588c495e093e5",
+    "experimental/bound-feedback/replay.cpp": "a06ae33dd3ecbd7de6f9ba8fee18a1852cf38d92",
+    "experimental/bound-feedback/test_bound.cpp": "84d87243e80125987f4d1aac0a50634e5805bf1c",
+    "experimental/bound-feedback/verify.py": "11f893b338093123cd0e4df6a4ef6d05943c0180",
+    "experimental/dae/include/eoncardio0d/experimental/config_adapter.hpp": "fc45bb0683c5d0d6f175092e7aeb34c7a3f70720",
+    "include/eoncardio0d/cardio.hpp": "cb90ff5f59636e5b24b6c4bf655a12504157eca8",
+    "include/eoncardio0d/diagnostics.hpp": "909b78f8f1759d69d929a0bc8bb1a6512d399d2f",
+    "include/eoncardio0d/experimental/feedback.hpp": "8fd0b84c5d355d5744e17a347ca3adad4b111776",
+    "include/eoncardio0d/experimental/implicit.hpp": "f8a19d41f109bb7ca9e4a236a3fd37b9352a8f32",
+    "include/eoncardio0d/experimental/residual_network.hpp": "5b8ffe344ef53f743ebe18d2a8d58bbcce137b25",
+    "include/eoncardio0d/transient.hpp": "290db4012a868bb070d13fd51001bca2b7df76ad",
+    "src/config.cpp": "a0a060fb83790b745629452cd53bbfb75339a02c",
+    "src/coronary.cpp": "1e5d364b054b15f7059003565bbe5e4887647441",
+    "src/main.cpp": "4b2739107a507058881c9b2050fb5a8732a633e7",
+    "src/mynard.cpp": "8fc84dd9f0a4e5de9ebc1470a39519f551bca027",
+    "src/mynard.hpp": "f368a9b357094c5b363883dd74c1995ff7d16b6e",
+    "src/network.cpp": "43a2afe20c9cfec1861a328b610b94fc06d6e25a",
+    "src/rk4.cpp": "6254151c7ec92a5f376d4808e8d26370f5dd9b07",
+    "src/simulation.cpp": "59c75d590ba8e899ec4c2b5167c4f9e018da2375"
+  },
+  "jobs": [
+    {
+      "name": "bound (windows-2022)",
+      "job_id": 151114245352,
+      "conclusion": "success"
+    },
+    {
+      "name": "bound (ubuntu-24.04)",
+      "job_id": 151114245559,
+      "conclusion": "success"
+    }
+  ],
+  "artifact": 16680233028,
+  "analytic_error": 8.881784197001252e-16,
+  "report": {
+    "scope": "Named generic first-order feedback; synthetic six-compartment model, no clinical or paper acceptance",
+    "cases": {
+      "coarse": {
+        "summary": {
+          "steps": 12013,
+          "control_ticks": 1200,
+          "beats": 13,
+          "max_inventory_error_ml": 2.637534635141492e-11,
+          "max_local_balance_ml": 2.2733204207980862e-13,
+          "max_remap_volume_error_ml": 0,
+          "max_beat_pressure_jump_mmHg": 0
+        },
+        "scores": {
+          "pressure_rms_mmHg": 0.418184309755466,
+          "volume_rms_ml": 0.3630843360918854,
+          "flow_rms_ml_s": 9.153380807625897,
+          "hr_rms_bpm": 0.010219371264580118,
+          "incidence_error_ml": 3.115019353572279e-11
+        }
+      },
+      "fine": {
+        "summary": {
+          "steps": 24013,
+          "control_ticks": 1200,
+          "beats": 13,
+          "max_inventory_error_ml": 2.000888343900442e-11,
+          "max_local_balance_ml": 2.2738061433713597e-13,
+          "max_remap_volume_error_ml": 0,
+          "max_beat_pressure_jump_mmHg": 0
+        },
+        "scores": {
+          "pressure_rms_mmHg": 0.2087046477950467,
+          "volume_rms_ml": 0.18164451488569983,
+          "flow_rms_ml_s": 4.703422002825985,
+          "hr_rms_bpm": 0.005102815023200527,
+          "incidence_error_ml": 1.5688783605583012e-11
+        }
+      }
+    },
+    "limits": {
+      "pressure_rms_mmHg": 1.5,
+      "volume_rms_ml": 1.5,
+      "flow_rms_ml_s": 30,
+      "hr_rms_bpm": 0.5
+    }
+  },
+  "historical_source_strict_status": "FAILED_ALL_FIVE_RESOLUTIONS"
+}

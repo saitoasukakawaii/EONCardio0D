@@ -60,6 +60,10 @@ class BrowserTests(unittest.TestCase):
         page.fill("#duration","2")
         self.assertTrue(page.is_hidden("#output"))
         page.locator('header a').click();page.wait_for_url(self.url)
-        expect(page.locator("#title")).to_contain_text("混合血管闭环",timeout=20000)
+        # The editor restores its original model title, not the transient
+        # menu's localized display alias. Verify the actual graph export.
+        expect(page.locator("#title")).to_have_text(expected["title"],timeout=20000)
+        with page.expect_download() as d:page.click("#save")
+        self.assertEqual(bridge.parse_model(d.value.path().read_text(encoding="utf-8")),expected)
         self.assertEqual(errors,[])
 if __name__=="__main__":unittest.main()
