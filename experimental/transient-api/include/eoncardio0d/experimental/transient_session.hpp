@@ -205,7 +205,7 @@ public:
         return {solver_.initial_inventory(),solver_.inventory(),solver_.external_net(),a.mass_error,a.steps,a.rejected,events_.size()};
     }
 };
-// Fixed-HR sampled resistance feedback with the complete supported hybrid
+// Fixed-HR sampled multi-effector feedback with the complete supported hybrid
 // residual, including leaflet events and coronary constitutive rows.
 class HybridFeedbackSession final:public Session {
     HybridFeedbackNetwork solver_;

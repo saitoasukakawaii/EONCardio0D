@@ -119,12 +119,12 @@ class HybridFeedbackNetwork {
     void latch(){
         Config next=cfg_;
         std::vector<std::pair<std::size_t,double>> before;
-        std::vector<std::size_t> changed;
+        std::vector<std::pair<std::size_t,double>> changed;
         for(std::size_t i=0;i<feedback_.size();++i){
             auto& b=feedback_[i];
             if(b.b.kind!=HybridEffector::elastance_scale||b.applied==b.command)continue;
             const auto p=net_->dof("P_"+cfg_.nodes.at(b.target).name);
-            before.emplace_back(p,state_.value.x[p]);changed.push_back(i);
+            before.emplace_back(p,state_.value.x[p]);changed.emplace_back(i,b.applied);
             b.applied=b.command;apply(next,b);
         }
         if(!changed.empty()){
@@ -134,9 +134,9 @@ class HybridFeedbackNetwork {
                 stats_.max_latch_pressure_jump=std::max(stats_.max_latch_pressure_jump,jump);
                 if(jump>1e-7)throw SolveFailure("Relaxed elastance latch pressure discontinuity");
             }
-            for(auto i:changed){
-                const auto& b=feedback_[i];const double t=state_.value.time_s;
-                events_.push_back({"feedback_"+b.b.name,"elastance_latch",t,t,t,b.applied,b.applied});
+            for(const auto& entry:changed){
+                const auto& b=feedback_[entry.first];const double t=state_.value.time_s;
+                events_.push_back({"feedback_"+b.b.name,"elastance_latch",t,t,t,entry.second,b.applied});
                 ++stats_.events;
             }
         }
@@ -184,8 +184,11 @@ class HybridFeedbackNetwork {
             state_=a.state;
             // Only an actual scheduled boundary may fire the latch.
             // Coalesce numerically coincident controller/beat boundaries.
-            if(has_latched_&&(target==beat||(target==control&&std::abs(control-beat)<=eps)))latch();
-            if(std::abs(target-control)<=eps)controller();
+            if(has_latched_){
+                const bool coalesced=std::abs(control-beat)<=eps&&(target==control||target==beat);
+                if(target==beat||coalesced)latch();
+                if(target==control||coalesced)controller();
+            }else if(std::abs(target-control)<=eps)controller();
         }
     }
     std::size_t pressure_index(const std::string& name)const{

@@ -115,6 +115,8 @@ modules:
     check(n.state().value.x==copy->state().value.x,"Multi-effector clone");
     check(n.stats().latch_count==1&&n.events().size()==1,"Actual latch event");
     near(n.events()[0].t,1,1e-14,"Latch event time");
+    near(n.events()[0].before,1,0,"Latch old applied value");
+    near(n.events()[0].after,previous,1e-12,"Latch new applied value");
     n.advance(1.125);
     const auto& x=n.state().value.x;const double f=.5*(1-std::cos(3.14159265358979323846*.125/.3));
     near(x[n.dof("P_LV")],(.1+previous*f)*(x[n.dof("V_LV")]-5),1e-7,"Active pressure law");
@@ -132,6 +134,17 @@ modules:
     rejected=false;bad=e;bad.name="duplicate";
     try{(void)HybridFeedbackNetwork::with_effectors(cfg,{e,bad},ctl);}catch(const std::invalid_argument&){rejected=true;}
     check(rejected,"Duplicate inotropy accepted");
+    // Noncoincident control/beat: use only the last completed controller
+    // sample, not the future one. Clone retains the beat and delay queues.
+    ctl.control_dt=.12;
+    auto noncoincident=HybridFeedbackNetwork::with_effectors(cfg,{e},ctl);
+    noncoincident.advance(.96);
+    const double command=noncoincident.channels()[0].command;
+    auto trial=noncoincident.clone();
+    noncoincident.advance(1.);trial->advance(1.);
+    near(noncoincident.applied("e"),command,1e-12,"Noncoincident latch");
+    check(noncoincident.stats().ticks==8&&noncoincident.stats().latch_count==1,"No future tick");
+    check(noncoincident.state().value.x==trial->state().value.x,"Noncoincident clone");
     std::cout<<"EON_HYBRID_EFFECTORS latch "<<previous<<" V0 "<<n.applied("v")
              <<" jump "<<n.stats().max_latch_pressure_jump<<" balance "<<n.stats().mass_error<<'\n';
 }
