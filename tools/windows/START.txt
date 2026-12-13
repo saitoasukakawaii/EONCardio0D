@@ -25,3 +25,16 @@ Mynard 四腔耦合
 从左上角示例菜单选择 Mynard 四腔耦合。洋红色虚线表示力学关系。
 可通过“打开”载入 examples\mynard 下的通用床、双入口肝床和三层冠脉床 YAML。
 这些示例使用纯 0D 负载，供研究和数值验证。
+
+已验证的公开模型
+GUI 菜单最上方提供 Shi & Hose 和 Regazzoni 四腔闭环。
+examples\verified\vascular 提供与 svZeroDSolver 和解析解核对过的 7 个血管网络。
+examples\varanis_comparison 保留两套参数。source_ 前缀使用 1988 年阻力，
+其余文件使用 2026 年论文表 2 的原始阻力。两套输入的结果有明显差异。
+
+专用命令行算例
+在解压后的程序目录运行以下命令。输出保留在当前目录。
+  .\eon-smith2004.exe smith.csv
+  .\eon-tonini2025.exe examples\tonini_driver\tonini.yaml 6000 2822.5978639519935 tonini.csv
+Smith 验证了四个心动周期。Tonini 健康模型使用论文搏出量估算初始体静脉储量，
+它的 YAML 需要专用程序。请勿将该文件导入普通 GUI。

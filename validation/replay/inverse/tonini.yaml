@@ -1,0 +1,30 @@
+# Tonini et al. 2025, Table 1, Eq. 18. Driver-specific ToniniValve, not CLI input.
+# Four blood volumes, six C*P storage volumes, four initial inertial flows (all zero).
+# Heart phase times in seconds for T=0.75 s. Initial inventory inferred by replay.py.
+title: Tonini healthy reference
+hr: 80
+steps_per_cycle: 3000
+max_cycles: 25
+modules:
+  - {type: Chamber, name: LA, activation: cosine, Ea: 0.38, Ep: 0.27, V0: 2.31, Vinit: 16, start: 0.5625, rise: 0.075, fall: 0.60}
+  - {type: Chamber, name: LV, activation: cosine, Ea: 2.70, Ep: 0.069, V0: 3.54, Vinit: 106, start: 0, rise: 0.19875, fall: 0.30}
+  - {type: C, name: SA, C: 1.33, Vinit: 94.43}
+  - {type: C, name: SC, C: 0.28, Vinit: 11.2}
+  - {type: C, name: SV, C: 75, Vinit: 2850}
+  - {type: Chamber, name: RA, activation: cosine, Ea: 0.13, Ep: 0.20, V0: 3.54, Vinit: 26, start: 0.60, rise: 0.075, fall: 0.525}
+  - {type: Chamber, name: RV, activation: cosine, Ea: 0.43, Ep: 0.041, V0: 8.41, Vinit: 122, start: 0, rise: 0.225, fall: 0.30}
+  - {type: C, name: PA, C: 6.0, Vinit: 96}
+  # C_PC = 5.78 + 0.049, oxygenated and nonoxygenated branches in parallel.
+  - {type: C, name: PC, C: 5.829, Vinit: 78.6915}
+  - {type: C, name: PV, C: 13.18, Vinit: 158.16}
+  - {type: ToniniValve, name: MV, from: LA, to: LV}
+  - {type: ToniniValve, name: AV, from: LV, to: SA}
+  - {type: ToniniValve, name: TV, from: RA, to: RV}
+  - {type: ToniniValve, name: PValve, from: RV, to: PA}
+  - {type: RL, name: art, from: SA, to: SC, R: 0.59, L: 0.00021}
+  - {type: R, name: cap, from: SC, to: SV, R: 0.022}
+  - {type: RL, name: ven, from: SV, to: RA, R: 0.36, L: 0.000021}
+  - {type: RL, name: part, from: PA, to: PC, R: 0.071, L: 0.000021}
+  - {type: R, name: pcap, from: PC, to: PV, R: 0.018}
+  - {type: R, name: shunt, from: PC, to: PV, R: 0.35}
+  - {type: RL, name: pven, from: PV, to: LA, R: 0.038, L: 0.000021}

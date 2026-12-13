@@ -1,6 +1,6 @@
 # EONCardio0D 可视化建模
 
-在本机浏览器中拖入心脏、瓣膜和血管，连接端口，编辑参数，直接调用仓库中的 C++17 求解器。首次打开时载入 Sharma 四腔心闭环。点击左上方的模型名称，可切换 12 个内置模型。Lechuga 的 4 个肺循环算例来自论文图 4 的重新拟合，定压 RA、LA 是开放边界，详见[复算说明](../validation/lechuga/README.md)。
+在本机浏览器中拖入心脏、瓣膜和血管，连接端口，编辑参数，直接调用仓库中的 C++17 求解器。首次打开时载入 Sharma 四腔心闭环。点击左上方的模型名称，可切换 14 个内置模型。Lechuga 的 4 个肺循环算例来自论文图 4 的重新拟合，定压 RA、LA 是开放边界，详见[复算说明](../validation/lechuga/README.md)。
 
 ![四腔心闭环与左室时变弹性](screenshots/editor.png)
 
@@ -53,6 +53,12 @@ python3 gui/server.py --eon build-cmake/eon-cardio0d
 
 切换到 **KS · 房室耦合** 可查看两对房室相互作用。Left 连接 LA 与 LV，Right 连接 RA 与 RV。每对有两条力学连线，对应 YAML 的 `atrium` 和 `ventricle`。血流仍分别经过二尖瓣和三尖瓣。Sharma 示例和拖入的四腔心默认只显示血流与共用周期。
 
+## 已验证的公开模型
+
+从内置模型列表顶部选择 [Shi & Hose 或 Regazzoni](../examples/verified/README.md)，可从四腔压力、容积及瓣口流量复查闭环。独立双 Hill 心腔按给定时标和指数激活。**Mynard 双 Hill** 另有间隔与心包耦合，需关联四腔力学模块。
+
+通过“打开”可载入 `examples/verified/vascular` 的七个恒流网络。在 `C` 元件填写正的 `beta` 可启用指数型顺应性，`C` 此时表示零跨壁压下的顺应性。余弦激活心腔的 `Pactive` 可设置与激活同步的压力源。两者均使用 RK4。Windows 包的 `examples/varanis_comparison` 保留两套肺动脉阻力，详见[原文参数差异](../validation/replay/arteries/README.md)。
+
 ## Mynard 四腔耦合
 
 左上角选择 **Mynard · 四腔耦合** 即可打开[纯 0D 示例](../examples/mynard.yaml)。中央模块用洋红双向虚线连接四个心腔。左上 LA、右上 LV、右下 RA、左下 RV 是独立的力学端口。流量仍通过蓝灰色实线连接的瓣膜和血管。选择中央模块可核对四个端口的实际心腔名称，并编辑指数心包约束参数。
@@ -69,7 +75,7 @@ python3 gui/server.py --eon build-cmake/eon-cardio0d
 | Valve、Orifice、Leaflet | 放在两个压力节点之间。分别表示单向瓣、孔口瓣和动态瓣叶。 |
 | R、RL、RCR | 各有一个上游压力节点和一个下游压力节点。RCR 的中间压力节点封装在内部。 |
 | RC、RCL | 自带入口储血节点和出口支路。出口直接接下游压力节点。导入也接受 RLC 别名。 |
-| Junction | 无储血的分叉节点，只接线性纯阻力支路。 |
+| Junction | 无储血的分叉节点。可接正阻力和附加二次损失。`Qsource` 为外部供流，正值流入，负值流出。 |
 | Pressure | 给定压力 P（mmHg），用于开环入口或出口。定压边界不储血，容积守恒检查会扣除边界累计净流入量。 |
 | MynardHeart | 四腔耦合，四个端口按 la、lv、ra、rv 关联四个不同的 Mynard 心腔。 |
 | MynardValve | 变面积瓣，设置面积、长度、密度、开闭系数及初始开度和流量。 |

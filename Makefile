@@ -10,7 +10,16 @@ OBJ := $(addprefix $(BUILD)/,network.o mynard.o coronary.o rk4.o config.o simula
 BIN := $(BUILD)/eon-cardio0d
 TEST := $(BUILD)/test_cardio
 
-.PHONY: all test
+.DEFAULT_GOAL := all
+.PHONY: all test paper-examples
+
+paper-examples: $(BUILD)/eon-smith2004 $(BUILD)/eon-tonini2025
+
+$(BUILD)/eon-smith2004: validation/replay/disease/smith.cpp $(LIB)
+	$(CXX) $(CPPFLAGS) -Iinclude $(CXXFLAGS) -std=c++17 $(LDFLAGS) $^ $(JSON_LIBS) $(YAML_LIBS) $(LDLIBS) -o $@
+
+$(BUILD)/eon-tonini2025: validation/replay/inverse/forward.cpp $(LIB)
+	$(CXX) $(CPPFLAGS) -Iinclude $(YAML_CFLAGS) $(CXXFLAGS) -std=c++17 $(LDFLAGS) $^ $(JSON_LIBS) $(YAML_LIBS) $(LDLIBS) -o $@
 all: $(LIB) $(BIN) $(BUILD)/compose_cardio
 
 $(BUILD):

@@ -46,6 +46,22 @@ def test_bundle(folder, work, editor=False):
     # No developer tools, PYTHONPATH or project directory on the DLL/module path.
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("PYTHON")}
     env.update(PATH=os.path.join(os.environ["SystemRoot"], "System32"), TEMP=str(work), TMP=str(work))
+    if editor:
+        # Use the binaries in the actual extracted ZIP with portable relative paths.
+        subprocess.run([str(app/"eon-smith2004.exe"), "smith.csv"], cwd=app, env=env,
+                       check=True, timeout=90)
+        with (app/"smith.csv").open() as f:
+            smith=list(csv.DictReader(f))
+        check(len(smith)==12000 and
+              abs(sum(float(r["Q_AV"]) for r in smith[-3000:])*.00025-65.835314)<.005,
+              "Smith beat 4 differs from the validated case")
+        subprocess.run([str(app/"eon-tonini2025.exe"),"examples/tonini_driver/tonini.yaml",
+                        "6000","2822.5978639519935","tonini.csv"], cwd=app, env=env,
+                       check=True, timeout=90)
+        with (app/"tonini.csv").open() as f:
+            vol=[float(r["V_LV"]) for r in csv.DictReader(f) if int(r["beat"])==25]
+        check(len(vol)==6000 and abs(max(vol)-min(vol)-64.10143)<.005, "Tonini SV mismatch")
+        print("Packaged Smith and Tonini paper cases OK")
     proc = subprocess.Popen([str(app / "EONCardio0D-GUI.exe"), "--no-browser", "--port", "0"],
                             cwd=work, env=env, stdout=subprocess.PIPE)
     try:
