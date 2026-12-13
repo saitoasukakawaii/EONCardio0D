@@ -37,12 +37,21 @@ def read(rgb):
 
 
 if __name__=="__main__":
+    from pathlib import Path
+    import argparse
+    import csv
+    import sys
+
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check",action="store_true",help="compare all coordinates with the archive")
+    args=parser.parse_args()
     rgb=image()
-    print("POINT panel,b_milli,x,y_top,y_bottom")
-    for row in read(rgb):
-        print("POINT",",".join(map(str,row)))
-    # Small, monochrome tick-label check for the four ordinate scales.
-    for x,y in [(46,77),(389,51),(46,265),(389,270),(389,403)]:
-        print("AXIS",x,y)
-        for line in rgb[y-6:y+7,x-26:x-5,0]:
-            print("LABEL","".join("#" if n<150 else "+" if n<230 else "." for n in line))
+    rows=[["panel","b_milli","x","y_top","y_bottom"]]
+    rows.extend([list(map(str,r)) for r in read(rgb)])
+    if args.check:
+        with Path(__file__).with_name("observations.csv").open(newline="") as f:
+            if rows!=list(csv.reader(f)):
+                raise ValueError("Digitized coordinates changed")
+        print("Confirmed",len(rows)-1,"measurements on the pinned raster")
+    else:
+        csv.writer(sys.stdout,lineterminator="\n").writerows(rows)

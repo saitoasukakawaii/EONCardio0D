@@ -1,5 +1,6 @@
 """Locate Fig. 13 and report geometric calibration data only. No page redistribution."""
 import hashlib
+import sys
 import os
 from pathlib import Path
 import urllib.request
@@ -22,7 +23,7 @@ def get(url, file):
             if not data.startswith((b"%PDF",b"\x89PNG",b"\xff\xd8")):
                 raise ValueError("Unexpected figure format")
         path.write_bytes(data)
-    print("SOURCE",file,hashlib.sha256(path.read_bytes()).hexdigest(),flush=True)
+    print("SOURCE",file,hashlib.sha256(path.read_bytes()).hexdigest(),flush=True,file=sys.stderr)
     return path
 
 
