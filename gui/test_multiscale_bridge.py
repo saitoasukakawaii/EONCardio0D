@@ -7,7 +7,7 @@ from threading import BoundedSemaphore
 import time
 import unittest
 from unittest.mock import patch
-from multiscale_bridge import Jobs
+from multiscale_bridge import Jobs, PERIODIC_FILES
 
 class BridgeTests(unittest.TestCase):
     def test_unavailable(self):
@@ -39,4 +39,34 @@ class BridgeTests(unittest.TestCase):
                     b=j.submit({"version":2})["id"];j.cancel(b);self.assertEqual(terminal(b)["status"],"cancelled")
                     self.assertIsNone(j.file(b,"fields.csv"))
                 finally:j.close()
+    def test_periodic_result_contract(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)
+            for name in PERIODIC_FILES:(p/name).write_text("fixture\n")
+            meta={"converged":False,"cycles":1,"max_cycles":1,"stable_cycles":0,
+                  "required_stable_cycles":2,"worst_scaled_error":None,"previous_available":False}
+            (p/"periodic.json").write_text(json.dumps(meta))
+            (p/"complete.json").write_text(json.dumps({"status":"completed","mode":"periodic","converged":False}))
+            files,summary=Jobs.completed_files(p,True)
+            self.assertEqual(files,PERIODIC_FILES);self.assertFalse(summary["converged"])
+            meta.update(cycles=2,max_cycles=2,previous_available=True)
+            (p/"periodic.json").write_text(json.dumps(meta))
+            with self.assertRaises(RuntimeError):Jobs.completed_files(p,True)
+            (p/"periodic_previous.csv").write_text("fixture\n")
+            self.assertIn("periodic_previous.csv",Jobs.completed_files(p,True)[0])
+            with self.assertRaises(RuntimeError):Jobs.completed_files(p,False)
+
+    def test_verbose_native_console_is_bounded(self):
+        import threading
+        with tempfile.TemporaryDirectory() as d:
+            j=Jobs(BoundedSemaphore(1))
+            state={"root":Path(d),"cancel":threading.Event(),"progress":"running"}
+            # Much larger than the test file budget; console is not a result.
+            with patch("multiscale_bridge.MAX_OUTPUT",1024):
+                j.process(state,[sys.executable,"-c","import sys; sys.stdout.write('x'*2000000+'\\nprogress 3/3\\n');sys.stdout.flush()"],time.monotonic()+10)
+                self.assertEqual(state["progress"],"progress 3/3")
+                self.assertFalse(list(Path(d).iterdir()))
+            j.close()
+
 if __name__=="__main__":unittest.main()

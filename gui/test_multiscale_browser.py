@@ -80,6 +80,30 @@ class MixedBrowser(unittest.TestCase):
                         page.locator("#check").click()
                         expect(page.locator("#status")).to_contain_text("拓扑检查失败")
                         expect(page.locator("#manifest")).to_be_disabled()
+                    # Load the real closed-loop preset, cap at two beats,
+                    # and check that completed-but-not-converged is explicit.
+                    page.locator("#preset").select_option("periodic_closed_loop")
+                    page.locator("#example").click()
+                    expect(page.locator("#periodic-toggle")).to_have_value("periodic")
+                    page.locator('[data-setting="max_cycles"]').fill("2")
+                    page.locator('[data-setting="max_cycles"]').press("Tab")
+                    if os.environ.get("EON_MULTISCALE_COMPILER"):
+                        page.locator("#check").click()
+                        expect(page.locator("#status")).to_contain_text("拓扑编译通过")
+                    if os.environ.get("EON_MULTISCALE_EXE"):
+                        page.locator("#run").click()
+                        expect(page.locator("#periodic-summary")).to_contain_text("未收敛",timeout=180000)
+                        expect(page.locator('#links a[download="periodic_previous.csv"]')).to_be_visible()
+                        expect(page.locator("#plot polyline")).to_have_count(2,timeout=15000)
+                        page.locator("#periodic-error").click()
+                        expect(page.locator("#plot polyline")).to_have_count(2)
+                        # Native labels, rather than guessed graph module indexes.
+                        lv=page.locator("#periodic-pv-node option").filter(has_text="LV [域").first
+                        page.locator("#periodic-pv-node").select_option(value=lv.get_attribute("value"))
+                        page.locator("#periodic-pv").click()
+                        expect(page.locator("#plot polyline")).to_have_count(2)
+                        page.locator("#periodic-space").click()
+                        expect(page.locator("#plot polyline")).to_have_count(2)
                     self.assertFalse(errors,errors);browser.close()
             finally:server.shutdown();worker.join()
 if __name__=="__main__":unittest.main()

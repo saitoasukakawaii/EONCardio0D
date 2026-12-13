@@ -1,9 +1,9 @@
-import {restoreGraph,defaultSettings,portsFor} from "./multiscale_model.js";
+import {restoreGraph,defaultSettings,defaultPeriodic,portsFor} from "./multiscale_model.js";
 const $=id=>document.getElementById(id), ns="http://www.w3.org/2000/svg";
 const fetchJson=async(url,options)=>{const r=await fetch(url,options);const j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j;};
 const post=(url,body)=>fetchJson(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
 const catalog=await fetchJson("multiscale-catalog.json");
-let graph={version:2,nodes:[],edges:[],settings:{...defaultSettings}},selected=null,selectedEdge=null,first=null,job=null,available=false,compilerAvailable=false,checking=false,compiled=null,compiledSnapshot=null,fieldRows=[],interfaceRows=[],lumpedRows=[],frames=[],timer=null;
+let graph={version:2,nodes:[],edges:[],settings:{...defaultSettings}},selected=null,selectedEdge=null,first=null,job=null,available=false,compilerAvailable=false,checking=false,compiled=null,compiledSnapshot=null,fieldRows=[],interfaceRows=[],lumpedRows=[],frames=[],timer=null,periodicData=null;
 const status=s=>{$("status").textContent=s;};
 const lookup=id=>graph.nodes.find(n=>n.id===id);
 const same=(a,b)=>a.node===b.node&&a.port===b.port;
@@ -11,7 +11,7 @@ const portEl=p=>[...document.querySelectorAll(".port")].find(b=>b.dataset.node==
 const style=t=>({"0d":"zero","1d":"one",topology:"topology"})[catalog[t].dimension];
 const svg=(tag,attrs)=>{const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e;};
 function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="播放空间传播";}
-function invalidate(){if(job)return;stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
+function invalidate(){if(job)return;stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
 function edge(a,b){
     if(!a||!b||a.node===b.node||!lookup(a.node)||!lookup(b.node))return;
     if(!portsFor(lookup(a.node),catalog).includes(a.port)||!portsFor(lookup(b.node),catalog).includes(b.port))return;
@@ -78,8 +78,8 @@ function field(container,k,v,change){
     const label=document.createElement("label");label.textContent=k;let input;
     if(k==="integrator"||k==="activation"){
         input=document.createElement("select");for(const a of k==="integrator"?["backward_euler","rk4"]:["liang_ventricle","liang_atrium"]){const op=document.createElement("option");op.value=a;op.textContent=a;input.append(op);}
-    }else{input=document.createElement("input");input.type="number";input.step=k==="M"||k==="field_stride"?"1":"any";}
-    input.value=v;input.disabled=!!job;
+    }else{input=document.createElement("input");input.type="number";input.step=["M","field_stride","phases","max_cycles","consecutive"].includes(k)?"1":"any";}
+    input.dataset.setting=k;input.value=v;input.disabled=!!job;
     input.addEventListener("change",()=>{const val=input.type==="number"?input.valueAsNumber:input.value;if(input.type==="number"&&!Number.isFinite(val)){input.value=v;return;}change(val);invalidate();});
     label.append(input);container.append(label);
 }
@@ -98,7 +98,25 @@ function inspector(){
     }
     $("remove-edge").disabled=!!job||!graph.edges.some(e=>edgeKey(e)===selectedEdge);
     $("settings").replaceChildren();
-    for(const [k,v] of Object.entries(graph.settings))field($("settings"),k,v,x=>graph.settings[k]=x);
+    const mode=document.createElement("select");mode.id="periodic-toggle";mode.disabled=!!job;
+    for(const [v,t] of [["transient","固定时长瞬态"],["periodic","自动周期收敛"]]){
+        const op=document.createElement("option");op.value=v;op.textContent=t;mode.append(op);
+    }
+    mode.value=graph.settings.periodic?"periodic":"transient";
+    mode.addEventListener("change",()=>{
+        if(mode.value==="periodic")graph.settings.periodic={...defaultPeriodic};
+        else delete graph.settings.periodic;
+        invalidate();inspector();
+    });
+    const modeLabel=document.createElement("label");modeLabel.textContent="求解模式";modeLabel.append(mode);$("settings").append(modeLabel);
+    for(const [k,v] of Object.entries(graph.settings)){
+        if(k==="periodic"||graph.settings.periodic&&["duration_s","field_stride"].includes(k))continue;
+        field($("settings"),k,v,x=>graph.settings[k]=x);
+    }
+    if(graph.settings.periodic){
+        const title=document.createElement("p");title.textContent="周期设置（SI 绝对容差，比较同一心动相位）";$("settings").append(title);
+        for(const [k,v] of Object.entries(graph.settings.periodic))field($("settings"),k,v,x=>graph.settings.periodic[k]=x);
+    }
 }
 function add(t,x=40,y=40){
     if(job||!Object.hasOwn(catalog,t)||catalog[t].importOnly||graph.nodes.length>=256)return;
@@ -255,6 +273,69 @@ $("show-pv").onclick=()=>{
     const rows=[...byTime.values()].sort((a,b)=>a.t-b.t).filter(r=>Number.isFinite(r.volume_m3)&&Number.isFinite(r.pressure_pa)).map(r=>({v:r.volume_m3*1e6,p:r.pressure_pa/133.322387415}));
     plotSeries([{name,rows}],"v","p",name+" · P–V (mmHg / mL)","mL");
 };
+const periodicUnits={...quantityUnits,area_m2:[1e6,"mm²"],interface_pressure_pa:[1/133.322387415,"mmHg"],interface_inward_flow_m3_s:[1e6,"mL/s"]};
+const periodicKey=r=>JSON.stringify([r.domain,r.object]);
+function periodicBeats(){
+    return periodicData.previous.length?[["上一拍",periodicData.previous],["末拍",periodicData.last]]:[["末拍",periodicData.last]];
+}
+function periodicTrace(){
+    if(!periodicData)return;stop();
+    const c=periodicData.channels.find(r=>r.channel===$("periodic-channel").value);
+    if(!c)return;
+    const [scale,unit]=periodicUnits[c.kind]||[1,c.kind];
+    plotSeries(periodicBeats().map(([name,rows])=>({name,rows:rows.map(r=>({phase:r.phase_s,value:r[c.channel]===""?"":Number(r[c.channel])*scale}))})),"phase","value",c.object+" · "+c.kind+" ("+unit+")");
+}
+function periodicPV(){
+    if(!periodicData)return;stop();
+    const key=$("periodic-pv-node").value;
+    const p=periodicData.channels.find(r=>periodicKey(r)===key&&r.cell===""&&r.kind==="pressure_pa");
+    const v=periodicData.channels.find(r=>periodicKey(r)===key&&r.cell===""&&r.kind==="volume_m3");
+    if(!p||!v)return;
+    plotSeries(periodicBeats().map(([name,rows])=>({name,rows:rows.map(r=>({p:Number(r[p.channel])/133.322387415,v:Number(r[v.channel])*1e6}))})),"v","p",p.object+" · P–V (mmHg / mL)","mL");
+}
+function periodicSpace(){
+    if(!periodicData)return;stop();
+    const key=$("periodic-vessel").value,q=$("periodic-quantity").value;
+    const cs=periodicData.channels.filter(r=>periodicKey(r)===key&&r.kind===q&&r.cell!==""&&!/_prev_a_\d+$/.test(r.channel)).sort((a,b)=>Number(a.cell)-Number(b.cell));
+    if(!cs.length)return;
+    const phase=Number($("periodic-frame").value),[scale,unit]=periodicUnits[q];
+    const series=periodicBeats().map(([name,rows])=>({name,rows:cs.map(c=>({x:c.x_m,y:Number(rows[phase]?.[c.channel])*scale}))}));
+    plotSeries(series,"x","y",cs[0].object+" · "+q+" ("+unit+") · phase "+(periodicData.last[phase]?.phase_s||"")+" s","m");
+}
+$("periodic-trace").onclick=periodicTrace;$("periodic-channel").onchange=periodicTrace;
+$("periodic-pv").onclick=periodicPV;$("periodic-space").onclick=periodicSpace;
+$("periodic-frame").oninput=periodicSpace;
+$("periodic-error").onclick=()=>{
+    if(!periodicData)return;stop();
+    const rows=periodicData.history.filter(r=>r.worst_scaled_error!=="");
+    if(!rows.length)return;
+    plotSeries([{name:"误差",rows:rows.map(r=>({cycle:r.cycle,error:r.worst_scaled_error}))},
+        {name:"达标阈值",rows:[{cycle:rows[0].cycle,error:1},{cycle:rows.at(-1).cycle,error:1}]}],"cycle","error","最大归一化周期误差（≤1 达标）","拍");
+};
+async function getPeriodicResults(info,csv){
+    const meta=await fetchJson(info.files["periodic.json"]);
+    $("periodic-summary").textContent=(meta.converged?"已达到周期收敛":"计算完成 · 未收敛")+" · "+meta.cycles+"/"+meta.max_cycles+" 拍 · 连续达标 "+meta.stable_cycles+"/"+meta.required_stable_cycles+" · 最大归一化误差 "+(meta.worst_scaled_error===null?"首拍无比较":Number(meta.worst_scaled_error).toPrecision(5))+" · 净体积残差 "+Number(meta.global_budget_m3).toExponential(3)+" m³";
+    status("completed · "+(meta.converged?"已达到周期收敛":"达到拍数上限，未收敛"));
+    $("periodic-controls").hidden=false;
+    const [channels,labels,last,history,previous]=await Promise.all([
+        csv("periodic_channels.csv"),csv("periodic_labels.csv"),csv("periodic_last.csv"),csv("periodic_history.csv"),
+        info.files["periodic_previous.csv"]?csv("periodic_previous.csv"):Promise.resolve(null)]);
+    const labelMap=new Map(parseCSV(labels).map(r=>[r.channel,r]));
+    const all=parseCSV(channels).map(r=>({...r,...labelMap.get(r.channel)}));
+    periodicData={channels:all,last:parseCSV(last),history:parseCSV(history),previous:previous?parseCSV(previous):[]};
+    labeledOptions("periodic-channel",all.map(c=>[c.channel,c.object+" · "+c.kind+(c.cell!==""?" · cell "+c.cell:"")+(c.domain!==""?" [域 "+c.domain+"]":"")]));
+    const stored=new Map(),vessels=new Map();
+    for(const r of all){
+        if(r.cell!==""&&r.x_m!=="")vessels.set(periodicKey(r),r.object+" [域 "+r.domain+"]");
+        if(r.cell===""&&r.kind==="volume_m3"&&periodicData.last.some(v=>Number(v[r.channel])>0))
+            stored.set(periodicKey(r),r.object+" [域 "+r.domain+"]");
+    }
+    labeledOptions("periodic-pv-node",stored);labeledOptions("periodic-vessel",vessels);
+    $("periodic-pv").disabled=!stored.size;$("periodic-space").disabled=!vessels.size;
+    $("periodic-error").disabled=periodicData.history.length<2;
+    $("periodic-frame").max=Math.max(0,periodicData.last.length-1);$("periodic-frame").value=0;
+    periodicTrace();
+}
 async function getResults(info){
     $("links").replaceChildren();
     for(const [name,url] of Object.entries(info.files)){
@@ -262,6 +343,7 @@ async function getResults(info){
     }
     // Bound the interactive parse; full raw files remain downloadable.
     const csv=async name=>{const r=await fetch(info.files[name]);if(!r.ok)throw Error("结果已过期");const raw=await r.text();if(raw.length>8*1024*1024)throw Error("结果过大，请下载 CSV 后处理");return raw;};
+    if(info.summary?.mode==="periodic"){await getPeriodicResults(info,csv);return;}
     fieldRows=parseCSV(await csv("fields.csv"));interfaceRows=parseCSV(await csv("interfaces.csv"));lumpedRows=parseCSV(await csv("lumped.csv"));configureLumped();options("vessel",fieldRows.map(r=>r.vessel));options("junction",interfaceRows.map(r=>r.junction));$("plot-controls").hidden=false;configureFrames();fieldPlot();
 }
 async function poll(id){
