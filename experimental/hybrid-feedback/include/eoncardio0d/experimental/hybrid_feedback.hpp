@@ -1,5 +1,5 @@
 #pragma once
-#include <eoncardio0d/experimental/hybrid_network.hpp>
+#include <eoncardio0d/experimental/hybrid_time.hpp>
 #include <eoncardio0d/experimental/feedback.hpp>
 #include <memory>
 #include <set>
@@ -27,6 +27,8 @@ struct HybridFeedbackControls {
     double control_dt=.01,max_dt=.001,root_tol=1e-9;
     std::size_t attempt_budget=2000000;
     NewtonOptions newton{};
+    bool adaptive=false;
+    double min_dt=1e-8,relative=1e-4,absolute_factor=1e-6;
 };
 struct HybridFeedbackChannel {
     std::string name;
@@ -41,6 +43,8 @@ struct HybridFeedbackStats {
     double max_latch_pressure_jump=0;
     std::size_t zero_area_remaps=0;
     double max_zero_area_history_error=0;
+    std::size_t attempts=0,rejected=0,be=0,bdf2=0,restarts=0,zero_area_be=0;
+    double max_accepted_estimate=0;
 };
 
 class HybridFeedbackNetwork {
@@ -92,15 +96,18 @@ class HybridFeedbackNetwork {
     // Physical times, rates, contact localization and flux quadrature in
     // HybridNetwork::advance are untouched. Other time-dependent owners
     // are explicitly excluded from the variable-HR subset.
-    void install_clock(HybridNetwork& model)const{
-        if(!has_rate_)return;
+    TimeFunction activation_clock()const{
+        if(!has_rate_)return {};
         const double anchor=clock_time_,phase=phase_anchor_,rate=hr_,nominal=60./cfg_.hr;
-        const auto age=[anchor,phase,rate,nominal](double t){
+        return [anchor,phase,rate,nominal](double t){
             const double p=phase+(t-anchor)*(rate/60.);
             if(!std::isfinite(p)||p< -1e-10||p>1.+1e-10)
                 throw SolveFailure("Activation time outside current cardiac interval");
             return nominal*std::clamp(p,0.,1.);
         };
+    }
+    void install_clock(HybridNetwork& model)const{
+        const auto age=activation_clock();if(!age)return;
         auto residual=std::move(model.model_.residual);
         auto jacobian=std::move(model.model_.jacobian);
         model.model_.residual=[residual=std::move(residual),age](double t,const Vector& x,const Vector& d){
@@ -216,14 +223,35 @@ class HybridFeedbackNetwork {
     }
     void integrate(double end){
         while(state_.value.time_s<end){
-            if(stats_.steps>=c_.attempt_budget)throw SolveFailure("Hybrid feedback step budget");
+            if(stats_.steps>=c_.attempt_budget||stats_.attempts>=c_.attempt_budget)
+                throw SolveFailure("Hybrid feedback step/attempt budget");
             const double t=state_.value.time_s,control=static_cast<double>(tick_)*c_.control_dt;
             const double beat=has_rate_?clock_time_+(1.-phase_anchor_)*60./hr_:
                 has_latched_?static_cast<double>(beat_)*(60./cfg_.hr):std::numeric_limits<double>::infinity();
             const double boundary=std::min({control,end,beat});
-            const double target=boundary-t<=c_.max_dt+eps?boundary:t+c_.max_dt;
+            // A high-order history never crosses a control remap, phase
+            // reset, external port jump or requested output boundary.
+            const double target=c_.adaptive?boundary:(boundary-t<=c_.max_dt+eps?boundary:t+c_.max_dt);
             if(!(target>t))throw SolveFailure("Unrepresentable hybrid feedback step");
-            const auto a=net_->advance(state_,target,c_.root_tol,8,c_.newton);
+            HybridNetwork::Advance a;TimeStats time_stats;
+            if(c_.adaptive){
+                TimeControls ctl;
+                ctl.adaptive=true;ctl.initial_dt=c_.max_dt;ctl.max_dt=c_.max_dt;ctl.min_dt=c_.min_dt;
+                ctl.relative=c_.relative;ctl.absolute_factor=c_.absolute_factor;
+                ctl.root_tol=c_.root_tol;ctl.newton=c_.newton;
+                ctl.max_attempts=c_.attempt_budget-stats_.attempts;
+                ctl.allow_initial_contact_release=true;
+                HybridTimeIntegrator driver(*net_,state_,ctl,activation_clock());
+                auto z=driver.advance(target);
+                time_stats=z.stats;
+                a.state=std::move(z.state);a.net_ml=std::move(z.net_ml);a.events=std::move(z.events);
+                a.substeps=time_stats.be+time_stats.bdf2;
+            }else{
+                a=net_->advance(state_,target,c_.root_tol,8,c_.newton);
+                time_stats.attempts=1;time_stats.be=a.substeps;
+                if(std::any_of(cfg_.branches.begin(),cfg_.branches.end(),[](const Branch& b){
+                    return b.dynamic_valve&&b.dynamic_valve->amin==0;}))time_stats.zero_area_be=a.substeps;
+            }
             if(a.substeps>c_.attempt_budget-stats_.steps)throw SolveFailure("Hybrid feedback substep budget");
             double local=0.;
             for(const auto& n:cfg_.nodes)if(n.activation!=Activation::pressure&&n.activation!=Activation::junction){
@@ -232,14 +260,29 @@ class HybridFeedbackNetwork {
                     const auto& b=cfg_.branches[j];
                     in+=((b.to==n.name?1.:0.)-(b.from==n.name?1.:0.))*a.net_ml[j];
                 }
+                // The KG diaphragm transfers equal/opposite blood volume
+                // in addition to branch transport. Its displacement is the
+                // conservative coordinate for both BE and BDF2.
+                for(const auto& d:cfg_.diaphragms){
+                    const auto k=net_->dof("KG_m_"+d.name);
+                    in+=((d.ventricle==n.name?1.:0.)-(d.atrium==n.name?1.:0.))*
+                        1e6*d.area*(a.state.value.x[k]-state_.value.x[k]);
+                }
                 local=std::max(local,std::abs(a.state.value.x[v]-state_.value.x[v]-in));
             }
             const double mass=std::abs(net_->invariant(a.state)-initial_);
-            if(!implicit_detail::finite({mass,local})||mass>1e-7||local>1e-7)
+            const double interval_drift=std::abs(net_->invariant(state_)-initial_)+time_stats.max_inventory_drift;
+            local=std::max(local,time_stats.max_local_balance);
+            if(!implicit_detail::finite({mass,local,interval_drift})||mass>1e-7||local>1e-7||interval_drift>1e-7)
                 throw SolveFailure("Hybrid feedback conservation audit");
             for(std::size_t j=0;j<transport_.size();++j)transport_[j]+=a.net_ml[j];
             stats_.steps+=a.substeps;stats_.events+=a.events.size();
-            stats_.mass_error=std::max(stats_.mass_error,mass);
+            stats_.mass_error=std::max({stats_.mass_error,mass,interval_drift});
+            stats_.attempts+=time_stats.attempts;stats_.rejected+=time_stats.rejected;
+            stats_.be+=time_stats.be;stats_.bdf2+=time_stats.bdf2;
+            stats_.zero_area_be+=time_stats.zero_area_be;
+            stats_.restarts+=time_stats.restarts+(c_.adaptive?std::size_t{1}:std::size_t{0});
+            stats_.max_accepted_estimate=std::max(stats_.max_accepted_estimate,time_stats.max_accepted_estimate);
             stats_.local_error=std::max(stats_.local_error,local);
             events_.insert(events_.end(),a.events.begin(),a.events.end());
             state_=a.state;
@@ -271,6 +314,9 @@ class HybridFeedbackNetwork {
         if(!implicit_detail::finite({c.control_dt,c.max_dt,c.root_tol})||
            !(c.max_dt>0&&c.control_dt>=c.max_dt&&c.control_dt<=1&&c.root_tol>0&&c.attempt_budget))
             throw std::invalid_argument("Invalid hybrid feedback controls");
+        if(c.adaptive&&(!implicit_detail::finite({c.min_dt,c.relative,c.absolute_factor})||
+            !(c.min_dt>0&&c.min_dt<=c.max_dt&&c.relative>0&&c.relative<1&&c.absolute_factor>0)))
+            throw std::invalid_argument("Invalid adaptive hybrid feedback controls");
         std::set<std::string> names;std::set<std::pair<HybridEffector,std::size_t>> targets;
         for(auto b:bindings){
             if(b.name.empty()||!names.insert(b.name).second||
