@@ -76,7 +76,7 @@ int main(int argc,char** argv){
     const int feedback=!strcmp(argv[1],"both")||!strcmp(argv[1],"tilt-both");
     if(!enabled&&!feedback&&strcmp(argv[1],"off"))return 2;
     const int denom=atoi(argv[2]),seconds=atoi(argv[3]);
-    if((denom!=2048&&denom!=4096)||seconds<1||seconds>44)return 2;
+    if((denom!=2048&&denom!=4096&&denom!=8192&&denom!=16384&&denom!=32768)||seconds<1||seconds>44)return 2;
     p.vec[91]=60;p.vec[92]=4;p.vec[94]=30;
     queue_reset();makeImp(&imp,&p);
     int beats=0;const double h=1./denom;header();row(&d,&c,&p,beats);

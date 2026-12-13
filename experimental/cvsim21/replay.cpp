@@ -64,7 +64,7 @@ int main(int argc,char** argv){
         const bool feedback=mode=="both"||mode=="tilt-both"||mode=="recovery";
         if(!tilt&&!feedback&&mode!="off")throw std::invalid_argument("mode");
         const int denom=std::stoi(argv[4]),seconds=std::stoi(argv[5]);
-        if((denom!=2048&&denom!=4096)||seconds<1||seconds>120)throw std::invalid_argument("grid");
+        if((denom!=2048&&denom!=4096&&denom!=8192&&denom!=16384&&denom!=32768)||seconds<1||seconds>120)throw std::invalid_argument("grid");
         cv::TiltSchedule schedule;schedule.enabled=tilt;
         cv::Model model(p,pressure,schedule,feedback,feedback);
         for(std::size_t i=0;i<21;++i)if(i!=12&&std::abs(model.volume()[i]-initial[i])>1e-8)

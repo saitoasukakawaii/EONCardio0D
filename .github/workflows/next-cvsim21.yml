@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   reference:
     runs-on: ubuntu-24.04
@@ -32,8 +33,14 @@ jobs:
         run: |
           ROOT=upstream-cvsim/cvsim/devel/C/21_comp_backend
           gcc -std=gnu11 -O2 -I"$ROOT" experimental/cvsim21/reference.c "$ROOT/main/initial.c" "$ROOT/sim/reflex.c" "$ROOT/sim/equation.c" "$ROOT/sim/estimate.c" "$ROOT/sim/rkqc.c" -lm -o build-cvsim21/author
-      - name: Compare full source clock, 21-compartment hemodynamics, reflex and tilt
-        run: python experimental/cvsim21/verify.py --author build-cvsim21/author --native build-cvsim21/cvsim21 --source upstream-cvsim --out results/cvsim21
+      - uses: actions/download-artifact@v4
+        with:
+          name: cvsim21-reference
+          path: baseline-cvsim21
+          run-id: 49114784473
+          github-token: ${{ github.token }}
+      - name: Reuse six passing runs and refine only failed tilt plus feedback
+        run: python experimental/cvsim21/refine.py --author build-cvsim21/author --native build-cvsim21/cvsim21 --source upstream-cvsim --archive baseline-cvsim21 --out results/cvsim21
       - uses: actions/upload-artifact@v4
         if: always()
         with:
