@@ -1,0 +1,1212 @@
+{
+  "schema_version": 1,
+  "merged_code_commit": "4efe2f5548174491294c841a5bca4f977d4766c2",
+  "scope": "Actual engineering tests and scoped original publication reproduction; no independent external agents",
+  "records": [
+    {
+      "kind": "kung-full-table3",
+      "source_commit": "7c8c227aa879470679988c2513f9319af7197523",
+      "run": 49110101473,
+      "job": 151067811596,
+      "artifacts": [
+        {
+          "id": 16674681869,
+          "name": "kung-full-table3",
+          "size": 5615,
+          "expires_at": "2027-03-13T12:34:06Z",
+          "url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49110101473/artifacts/16674681869"
+        }
+      ],
+      "dependencies": {
+        ".github/workflows/next-kung.yml": "d1ae9b8444434182871013e96b51587c983f8f96",
+        "experimental/kung/CMakeLists.txt": "0fd97714c980e7f9f1e9d9aee3633847305c1a54",
+        "experimental/kung/README.md": "59a9d693767a474f039c490ed9d4f863a927690f",
+        "experimental/kung/receipt_A.json": "598d0cfb37feede0a521cc2b08fe35d25abb3d90",
+        "experimental/kung/receipt_B.json": "038567b6d1931aa6c26930f3eba92335c99f9eca",
+        "experimental/kung/reuse_A.py": "7509c519208bcf5dc7fd0e6cb144433e73ce7050",
+        "experimental/kung/reuse_B.py": "73503cd0a505b131802cddd83f3c6062da2d3f51",
+        "experimental/kung/score_table3.py": "63b0da2cb387adad14ef6bf5f0c8fdc065ea44a8",
+        "experimental/kung/table3_original.json": "9ec0315160263708400fc7524028cc56a015dbc9",
+        "experimental/kung/verify.py": "9656eae5e1309c651f6cb4d76fdab0ce0f8fe6c4",
+        "experimental/kung/volume.cpp": "23a0c30ba780030d6bfab33166e985c8dbe7b658"
+      },
+      "report": {
+        "scope": "Original public source and table3, archived waveform postprocessing only",
+        "source": {
+          "doi": "10.1115/1.4027271",
+          "archive_doi": "10.17632/r654xpb8n2.1",
+          "pdf_sha256": "55409bad9bcf22e79e0c01bef1ad82ede6bd38f2907ec56e82fa5862791b0fff",
+          "page": 6,
+          "table": 3,
+          "transcription": "Visually checked full table in official archive PDF, not inferred from computed values."
+        },
+        "cases": [
+          {
+            "patient": "A",
+            "MET": 1,
+            "producing_run": 49109081743,
+            "producing_artifact": 16673558487,
+            "numerical_pass": true,
+            "stressed_volume_drift_ml": 2.2282620193436742e-11,
+            "EF_mean_of_per_cycle_ratios": 0.5226922158473636,
+            "author_EF_mean_of_per_cycle_ratios": 0.5226906163820181,
+            "metrics": {
+              "HR": {
+                "paper": 80,
+                "computed": 79.875209697,
+                "author": 79.875209697,
+                "relative_error": -0.0015598787874999687,
+                "within_5pct": true
+              },
+              "CO_L_min": {
+                "paper": 3.54,
+                "computed": 3.5447669801048685,
+                "author": 3.5447664471057885,
+                "relative_error": 0.001346604549397945,
+                "within_5pct": true
+              },
+              "SV_ml": {
+                "paper": 45,
+                "computed": 44.978341375685204,
+                "author": 44.977999999999994,
+                "relative_error": -0.0004813027625509836,
+                "within_5pct": true
+              },
+              "EF": {
+                "paper": 0.523,
+                "computed": 0.5228479075766819,
+                "author": 0.5228463276244006,
+                "relative_error": -0.00029080769276890184,
+                "within_5pct": true
+              },
+              "Pao_mmHg": {
+                "paper": 89.7,
+                "computed": 89.65610695906436,
+                "author": 89.65610179640717,
+                "relative_error": -0.0004893315600406067,
+                "within_5pct": true
+              },
+              "Psa_mmHg": {
+                "paper": 8,
+                "computed": 8.001191030929443,
+                "author": 8.001190785096474,
+                "relative_error": 0.0001488788661803131,
+                "within_5pct": true
+              },
+              "Ppul_mmHg": {
+                "paper": 12.3,
+                "computed": 12.256612989136693,
+                "author": 12.256624750499004,
+                "relative_error": -0.0035273992571794865,
+                "within_5pct": true
+              },
+              "Qsvc_L_min": {
+                "paper": 1.48,
+                "computed": 1.4811234139527611,
+                "author": 1.4811234530938124,
+                "relative_error": 0.00075906348159549,
+                "within_5pct": true
+              },
+              "Qivc_L_min": {
+                "paper": 2.07,
+                "computed": 2.0703615232203263,
+                "author": 2.070361814650698,
+                "relative_error": 0.00017464889870844047,
+                "within_5pct": true
+              },
+              "O2_extraction": {
+                "paper": 0.049,
+                "computed": 0.04936854833680007,
+                "author": 0.049368555759966376,
+                "relative_error": 0.0075213946285728195,
+                "within_5pct": true
+              }
+            }
+          },
+          {
+            "patient": "A",
+            "MET": 2,
+            "producing_run": 49109081743,
+            "producing_artifact": 16673558487,
+            "numerical_pass": true,
+            "stressed_volume_drift_ml": 1.4779288903810084e-11,
+            "EF_mean_of_per_cycle_ratios": 0.5726255567419269,
+            "author_EF_mean_of_per_cycle_ratios": 0.5726250464724025,
+            "metrics": {
+              "HR": {
+                "paper": 98,
+                "computed": 98.447038923,
+                "author": 98.447038923,
+                "relative_error": 0.004561621663265347,
+                "within_5pct": true
+              },
+              "CO_L_min": {
+                "paper": 4.64,
+                "computed": 4.635728323294704,
+                "author": 4.635729874538745,
+                "relative_error": -0.0009206199795895875,
+                "within_5pct": true
+              },
+              "SV_ml": {
+                "paper": 47.1,
+                "computed": 47.09926272298385,
+                "author": 47.09925,
+                "relative_error": -0.000015653439833340776,
+                "within_5pct": true
+              },
+              "EF": {
+                "paper": 0.574,
+                "computed": 0.5735562124090059,
+                "author": 0.573555723728163,
+                "relative_error": -0.0007731491132301205,
+                "within_5pct": true
+              },
+              "Pao_mmHg": {
+                "paper": 94.3,
+                "computed": 94.31888156838525,
+                "author": 94.31884050840509,
+                "relative_error": 0.00020022872094638267,
+                "within_5pct": true
+              },
+              "Psa_mmHg": {
+                "paper": 7.8,
+                "computed": 7.76991089172785,
+                "author": 7.769912432964328,
+                "relative_error": -0.003857577983608973,
+                "within_5pct": true
+              },
+              "Ppul_mmHg": {
+                "paper": 12.8,
+                "computed": 12.834750110852568,
+                "author": 12.834746904469045,
+                "relative_error": 0.0027148524103568494,
+                "within_5pct": true
+              },
+              "Qsvc_L_min": {
+                "paper": 1.56,
+                "computed": 1.5589086489951904,
+                "author": 1.5589086297662977,
+                "relative_error": -0.0006995839774420753,
+                "within_5pct": true
+              },
+              "Qivc_L_min": {
+                "paper": 3.08,
+                "computed": 3.079202989812109,
+                "author": 3.079202524944649,
+                "relative_error": -0.00025876954152304066,
+                "within_5pct": true
+              },
+              "O2_extraction": {
+                "paper": 0.076,
+                "computed": 0.07550054179000035,
+                "author": 0.07550051652542093,
+                "relative_error": -0.006571818552627007,
+                "within_5pct": true
+              }
+            }
+          },
+          {
+            "patient": "A",
+            "MET": 3,
+            "producing_run": 49109081743,
+            "producing_artifact": 16673558487,
+            "numerical_pass": true,
+            "stressed_volume_drift_ml": 2.3646862246096134e-11,
+            "EF_mean_of_per_cycle_ratios": 0.6183123268757129,
+            "author_EF_mean_of_per_cycle_ratios": 0.6183094966913025,
+            "metrics": {
+              "HR": {
+                "paper": 111,
+                "computed": 111.25301305,
+                "author": 111.25301305,
+                "relative_error": 0.0022793968468468595,
+                "within_5pct": true
+              },
+              "CO_L_min": {
+                "paper": 5.4,
+                "computed": 5.402104366926894,
+                "author": 5.402105966635773,
+                "relative_error": 0.00038969757905427116,
+                "within_5pct": true
+              },
+              "SV_ml": {
+                "paper": 48.5,
+                "computed": 48.499540076565154,
+                "author": 48.49925,
+                "relative_error": -0.000009482957419537641,
+                "within_5pct": true
+              },
+              "EF": {
+                "paper": 0.62,
+                "computed": 0.620789024996675,
+                "author": 0.6207864141178405,
+                "relative_error": 0.001272620962379012,
+                "within_5pct": true
+              },
+              "Pao_mmHg": {
+                "paper": 95.7,
+                "computed": 95.66862614480448,
+                "author": 95.66865430954587,
+                "relative_error": -0.00032783547748715947,
+                "within_5pct": true
+              },
+              "Psa_mmHg": {
+                "paper": 8.5,
+                "computed": 8.509239569949221,
+                "author": 8.509237798424467,
+                "relative_error": 0.0010870082293201744,
+                "within_5pct": true
+              },
+              "Ppul_mmHg": {
+                "paper": 14,
+                "computed": 13.996000961303963,
+                "author": 13.996001621872104,
+                "relative_error": -0.00028564562114552494,
+                "within_5pct": true
+              },
+              "Qsvc_L_min": {
+                "paper": 1.56,
+                "computed": 1.5625403782140646,
+                "author": 1.5625402486932345,
+                "relative_error": 0.001628447573118308,
+                "within_5pct": true
+              },
+              "Qivc_L_min": {
+                "paper": 3.84,
+                "computed": 3.836215919885885,
+                "author": 3.836212328869323,
+                "relative_error": -0.00098543752971747,
+                "within_5pct": true
+              },
+              "O2_extraction": {
+                "paper": 0.097,
+                "computed": 0.09718434971641576,
+                "author": 0.0971843209375158,
+                "relative_error": 0.001900512540368604,
+                "within_5pct": true
+              }
+            }
+          },
+          {
+            "patient": "A",
+            "MET": 4,
+            "producing_run": 49109081743,
+            "producing_artifact": 16673558487,
+            "numerical_pass": true,
+            "stressed_volume_drift_ml": 2.6147972675971687e-11,
+            "EF_mean_of_per_cycle_ratios": 0.6588378426547258,
+            "author_EF_mean_of_per_cycle_ratios": 0.658841026390438,
+            "metrics": {
+              "HR": {
+                "paper": 121,
+                "computed": 121.337014443,
+                "author": 121.337014443,
+                "relative_error": 0.002785243330578613,
+                "within_5pct": true
+              },
+              "CO_L_min": {
+                "paper": 6.08,
+                "computed": 6.071208087808743,
+                "author": 6.071208166750884,
+                "relative_error": -0.0014460381893515173,
+                "within_5pct": true
+              },
+              "SV_ml": {
+                "paper": 50,
+                "computed": 50.02487612651352,
+                "author": 50.025000000000006,
+                "relative_error": 0.0004975225302703556,
+                "within_5pct": true
+              },
+              "EF": {
+                "paper": 0.661,
+                "computed": 0.6618372106345044,
+                "author": 0.6618404203295839,
+                "relative_error": 0.0012665818978885302,
+                "within_5pct": true
+              },
+              "Pao_mmHg": {
+                "paper": 96.6,
+                "computed": 96.61271168608539,
+                "author": 96.61270035371399,
+                "relative_error": 0.0001315909532648707,
+                "within_5pct": true
+              },
+              "Psa_mmHg": {
+                "paper": 9.4,
+                "computed": 9.353017423323598,
+                "author": 9.353016837594744,
+                "relative_error": -0.0049981464549364585,
+                "within_5pct": true
+              },
+              "Ppul_mmHg": {
+                "paper": 15.2,
+                "computed": 15.157562789966663,
+                "author": 15.157553663466397,
+                "relative_error": -0.0027919217127194695,
+                "within_5pct": true
+              },
+              "Qsvc_L_min": {
+                "paper": 1.56,
+                "computed": 1.5590985027746629,
+                "author": 1.559098966750884,
+                "relative_error": -0.0005778828367546396,
+                "within_5pct": true
+              },
+              "Qivc_L_min": {
+                "paper": 4.51,
+                "computed": 4.513302083378714,
+                "author": 4.513302890510358,
+                "relative_error": 0.0007321692635731125,
+                "within_5pct": true
+              },
+              "O2_extraction": {
+                "paper": 0.115,
+                "computed": 0.11529830469913085,
+                "author": 0.11529830319994079,
+                "relative_error": 0.0025939539054855576,
+                "within_5pct": true
+              }
+            }
+          },
+          {
+            "patient": "A",
+            "MET": 5,
+            "producing_run": 49109081743,
+            "producing_artifact": 16673558487,
+            "numerical_pass": true,
+            "stressed_volume_drift_ml": 1.000444171950221e-11,
+            "EF_mean_of_per_cycle_ratios": 0.7032259364458171,
+            "author_EF_mean_of_per_cycle_ratios": 0.7032228587434286,
+            "metrics": {
+              "HR": {
+                "paper": 130,
+                "computed": 129.784062594,
+                "author": 129.784062594,
+                "relative_error": -0.0016610569692306898,
+                "within_5pct": true
+              },
+              "CO_L_min": {
+                "paper": 6.98,
+                "computed": 6.986231508177033,
+                "author": 6.9862325740540525,
+                "relative_error": 0.0008927662144746495,
+                "within_5pct": true
+              },
+              "SV_ml": {
+                "paper": 55.6,
+                "computed": 55.61741256156667,
+                "author": 55.61725,
+                "relative_error": 0.00031317556774568267,
+                "within_5pct": true
+              },
+              "EF": {
+                "paper": 0.704,
+                "computed": 0.7038995095707782,
+                "author": 0.7038962758197153,
+                "relative_error": -0.00014274208696274382,
+                "within_5pct": true
+              },
+              "Pao_mmHg": {
+                "paper": 100,
+                "computed": 100.02223392460505,
+                "author": 100.02220162162162,
+                "relative_error": 0.00022233924605052913,
+                "within_5pct": true
+              },
+              "Psa_mmHg": {
+                "paper": 9.3,
+                "computed": 9.257405534126931,
+                "author": 9.257397879675677,
+                "relative_error": -0.004580050093878407,
+                "within_5pct": true
+              },
+              "Ppul_mmHg": {
+                "paper": 15.6,
+                "computed": 15.582835630662117,
+                "author": 15.582838432432434,
+                "relative_error": -0.0011002800857616846,
+                "within_5pct": true
+              },
+              "Qsvc_L_min": {
+                "paper": 1.62,
+                "computed": 1.6161472841335562,
+                "author": 1.616147717296216,
+                "relative_error": -0.0023782196706443326,
+                "within_5pct": true
+              },
+              "Qivc_L_min": {
+                "paper": 5.38,
+                "computed": 5.3788404074278,
+                "author": 5.378841364086487,
+                "relative_error": -0.0002155376528252262,
+                "within_5pct": true
+              },
+              "O2_extraction": {
+                "paper": 0.125,
+                "computed": 0.1252463504789179,
+                "author": 0.12524633137030605,
+                "relative_error": 0.001970803831343293,
+                "within_5pct": true
+              }
+            }
+          },
+          {
+            "patient": "A",
+            "MET": 6,
+            "producing_run": 49109081743,
+            "producing_artifact": 16673558487,
+            "numerical_pass": true,
+            "stressed_volume_drift_ml": 3.637978807091713e-11,
+            "EF_mean_of_per_cycle_ratios": 0.7290894950353637,
+            "author_EF_mean_of_per_cycle_ratios": 0.7290892640378195,
+            "metrics": {
+              "HR": {
+                "paper": 137,
+                "computed": 137.120512704,
+                "author": 137.120512704,
+                "relative_error": 0.000879654773722649,
+                "within_5pct": true
+              },
+              "CO_L_min": {
+                "paper": 7.91,
+                "computed": 7.907073267196203,
+                "author": 7.907067854940034,
+                "relative_error": -0.0003700041471298432,
+                "within_5pct": true
+              },
+              "SV_ml": {
+                "paper": 57.8,
+                "computed": 57.8108084299502,
+                "author": 57.81075,
+                "relative_error": 0.00018699705796199062,
+                "within_5pct": true
+              },
+              "EF": {
+                "paper": 0.733,
+                "computed": 0.7325654987347346,
+                "author": 0.7325643695284907,
+                "relative_error": -0.0005927711668012314,
+                "within_5pct": true
+              },
+              "Pao_mmHg": {
+                "paper": 103,
+                "computed": 102.97536738959808,
+                "author": 102.97534151913193,
+                "relative_error": -0.0002391515573002545,
+                "within_5pct": true
+              },
+              "Psa_mmHg": {
+                "paper": 9.3,
+                "computed": 9.285434329507979,
+                "author": 9.285434749571674,
+                "relative_error": -0.0015662011281744048,
+                "within_5pct": true
+              },
+              "Ppul_mmHg": {
+                "paper": 16.1,
+                "computed": 16.05925162819293,
+                "author": 16.059259737292976,
+                "relative_error": -0.002530954770625593,
+                "within_5pct": true
+              },
+              "Qsvc_L_min": {
+                "paper": 1.66,
+                "computed": 1.662652596668649,
+                "author": 1.6626526327264421,
+                "relative_error": 0.0015979498003910741,
+                "within_5pct": true
+              },
+              "Qivc_L_min": {
+                "paper": 6.24,
+                "computed": 6.241578685817918,
+                "author": 6.241574140159909,
+                "relative_error": 0.0002529945221021457,
+                "within_5pct": true
+              },
+              "O2_extraction": {
+                "paper": 0.133,
+                "computed": 0.13279249660631046,
+                "author": 0.1327925875005613,
+                "relative_error": -0.0015601758924026488,
+                "within_5pct": true
+              }
+            }
+          },
+          {
+            "patient": "B",
+            "MET": 1,
+            "producing_run": 49109557696,
+            "producing_artifact": 16673783736,
+            "numerical_pass": true,
+            "stressed_volume_drift_ml": 1.4779288903810084e-11,
+            "EF_mean_of_per_cycle_ratios": 0.5136503556451435,
+            "author_EF_mean_of_per_cycle_ratios": 0.5136570433360301,
+            "metrics": {
+              "HR": {
+                "paper": 72,
+                "computed": 72.175399521,
+                "author": 72.175399521,
+                "relative_error": 0.0024361044583334213,
+                "within_5pct": true
+              },
+              "CO_L_min": {
+                "paper": 4.68,
+                "computed": 4.682892908473804,
+                "author": 4.682892443776307,
+                "relative_error": 0.000618142836282809,
+                "within_5pct": true
+              },
+              "SV_ml": {
+                "paper": 65.2,
+                "computed": 65.237942381551,
+                "author": 65.23975,
+                "relative_error": 0.0005819383673464351,
+                "within_5pct": true
+              },
+              "EF": {
+                "paper": 0.514,
+                "computed": 0.5141777146650147,
+                "author": 0.5141854129769016,
+                "relative_error": 0.00034574837551493154,
+                "within_5pct": true
+              },
+              "Pao_mmHg": {
+                "paper": 87.8,
+                "computed": 87.77343847533446,
+                "author": 87.77346632591701,
+                "relative_error": -0.0003025230599719153,
+                "within_5pct": true
+              },
+              "Psa_mmHg": {
+                "paper": 7.4,
+                "computed": 7.417110285951543,
+                "author": 7.417115453998798,
+                "relative_error": 0.002312200804262643,
+                "within_5pct": true
+              },
+              "Ppul_mmHg": {
+                "paper": 11.6,
+                "computed": 11.60198418118047,
+                "author": 11.601985868911607,
+                "relative_error": 0.00017105010176465818,
+                "within_5pct": true
+              },
+              "Qsvc_L_min": {
+                "paper": 1.95,
+                "computed": 1.953318599343329,
+                "author": 1.9533180757666864,
+                "relative_error": 0.0017018458170918738,
+                "within_5pct": true
+              },
+              "Qivc_L_min": {
+                "paper": 2.73,
+                "computed": 2.735240669821316,
+                "author": 2.735240775393265,
+                "relative_error": 0.0019196592752073194,
+                "within_5pct": true
+              },
+              "O2_extraction": {
+                "paper": 0.056,
+                "computed": 0.05605509353523762,
+                "author": 0.05605509909775309,
+                "relative_error": 0.0009838131292432273,
+                "within_5pct": true
+              }
+            }
+          },
+          {
+            "patient": "B",
+            "MET": 2,
+            "producing_run": 49109557696,
+            "producing_artifact": 16673783736,
+            "numerical_pass": true,
+            "stressed_volume_drift_ml": 1.6370904631912708e-11,
+            "EF_mean_of_per_cycle_ratios": 0.5464093394109717,
+            "author_EF_mean_of_per_cycle_ratios": 0.546407676814521,
+            "metrics": {
+              "HR": {
+                "paper": 89,
+                "computed": 88.95694162,
+                "author": 88.95694162,
+                "relative_error": -0.0004838020224720019,
+                "within_5pct": true
+              },
+              "CO_L_min": {
+                "paper": 6.22,
+                "computed": 6.215606966727355,
+                "author": 6.215607045572434,
+                "relative_error": -0.0007062754457627385,
+                "within_5pct": true
+              },
+              "SV_ml": {
+                "paper": 69.9,
+                "computed": 69.87134428756562,
+                "author": 69.87100000000001,
+                "relative_error": -0.0004099529675878344,
+                "within_5pct": true
+              },
+              "EF": {
+                "paper": 0.548,
+                "computed": 0.547696207508842,
+                "author": 0.5476959927490804,
+                "relative_error": -0.0005543658597775281,
+                "within_5pct": true
+              },
+              "Pao_mmHg": {
+                "paper": 93.3,
+                "computed": 93.29351447268557,
+                "author": 93.29352982586144,
+                "relative_error": -0.0000695126185897843,
+                "within_5pct": true
+              },
+              "Psa_mmHg": {
+                "paper": 6.8,
+                "computed": 6.815350587934309,
+                "author": 6.815349528158578,
+                "relative_error": 0.002257439402104211,
+                "within_5pct": true
+              },
+              "Ppul_mmHg": {
+                "paper": 11.9,
+                "computed": 11.877239035013451,
+                "author": 11.877240570581696,
+                "relative_error": -0.0019126861333235157,
+                "within_5pct": true
+              },
+              "Qsvc_L_min": {
+                "paper": 2.09,
+                "computed": 2.0896466990278313,
+                "author": 2.089646458688403,
+                "relative_error": -0.00016904352735336303,
+                "within_5pct": true
+              },
+              "Qivc_L_min": {
+                "paper": 4.13,
+                "computed": 4.132122547531812,
+                "author": 4.1321243395064835,
+                "relative_error": 0.0005139340270730042,
+                "within_5pct": true
+              },
+              "O2_extraction": {
+                "paper": 0.084,
+                "computed": 0.08446480010888194,
+                "author": 0.08446479903744454,
+                "relative_error": 0.005533334629546749,
+                "within_5pct": true
+              }
+            }
+          },
+          {
+            "patient": "B",
+            "MET": 3,
+            "producing_run": 49109557696,
+            "producing_artifact": 16673783736,
+            "numerical_pass": true,
+            "stressed_volume_drift_ml": 2.319211489520967e-11,
+            "EF_mean_of_per_cycle_ratios": 0.5721058313159026,
+            "author_EF_mean_of_per_cycle_ratios": 0.5720965960773177,
+            "metrics": {
+              "HR": {
+                "paper": 101,
+                "computed": 100.528445499,
+                "author": 100.528445499,
+                "relative_error": -0.0046688564455446,
+                "within_5pct": true
+              },
+              "CO_L_min": {
+                "paper": 7.31,
+                "computed": 7.305479766485471,
+                "author": 7.305474379396983,
+                "relative_error": -0.000618362997883537,
+                "within_5pct": true
+              },
+              "SV_ml": {
+                "paper": 72.6,
+                "computed": 72.5928826586692,
+                "author": 72.59025,
+                "relative_error": -0.00009803500455640712,
+                "within_5pct": true
+              },
+              "EF": {
+                "paper": 0.575,
+                "computed": 0.5748255512713043,
+                "author": 0.574817266983525,
+                "relative_error": -0.00030338909338378794,
+                "within_5pct": true
+              },
+              "Pao_mmHg": {
+                "paper": 95.1,
+                "computed": 95.13455799181712,
+                "author": 95.13461474036852,
+                "relative_error": 0.0003633858235239096,
+                "within_5pct": true
+              },
+              "Psa_mmHg": {
+                "paper": 7.3,
+                "computed": 7.25607383769108,
+                "author": 7.25607501356784,
+                "relative_error": -0.006017282508071209,
+                "within_5pct": true
+              },
+              "Ppul_mmHg": {
+                "paper": 12.8,
+                "computed": 12.78849826099339,
+                "author": 12.788496775544388,
+                "relative_error": -0.0008985733598915191,
+                "within_5pct": true
+              },
+              "Qsvc_L_min": {
+                "paper": 2.11,
+                "computed": 2.1148050867964687,
+                "author": 2.1148047677135673,
+                "relative_error": 0.002277292320601365,
+                "within_5pct": true
+              },
+              "Qivc_L_min": {
+                "paper": 5.19,
+                "computed": 5.18648305530148,
+                "author": 5.186481503620604,
+                "relative_error": -0.0006776386702351811,
+                "within_5pct": true
+              },
+              "O2_extraction": {
+                "paper": 0.108,
+                "computed": 0.10779579509791065,
+                "author": 0.10779587458699741,
+                "relative_error": -0.0018907861304569007,
+                "within_5pct": true
+              }
+            }
+          },
+          {
+            "patient": "B",
+            "MET": 4,
+            "producing_run": 49109557696,
+            "producing_artifact": 16673783736,
+            "numerical_pass": true,
+            "stressed_volume_drift_ml": 2.5011104298755527e-11,
+            "EF_mean_of_per_cycle_ratios": 0.5935068903187852,
+            "author_EF_mean_of_per_cycle_ratios": 0.5935018549477606,
+            "metrics": {
+              "HR": {
+                "paper": 110,
+                "computed": 109.640369363,
+                "author": 109.640369363,
+                "relative_error": -0.003269369427272628,
+                "within_5pct": true
+              },
+              "CO_L_min": {
+                "paper": 8.1,
+                "computed": 8.100763573268416,
+                "author": 8.10075618328767,
+                "relative_error": 0.00009426830474290604,
+                "within_5pct": true
+              },
+              "SV_ml": {
+                "paper": 74.5,
+                "computed": 74.46933426771041,
+                "author": 74.46825,
+                "relative_error": -0.0004116205676455431,
+                "within_5pct": true
+              },
+              "EF": {
+                "paper": 0.596,
+                "computed": 0.5960382159517982,
+                "author": 0.5960346256153594,
+                "relative_error": 0.00006412072449357709,
+                "within_5pct": true
+              },
+              "Pao_mmHg": {
+                "paper": 95.2,
+                "computed": 95.19612537786222,
+                "author": 95.19614520547947,
+                "relative_error": -0.00004069981237175835,
+                "within_5pct": true
+              },
+              "Psa_mmHg": {
+                "paper": 8.2,
+                "computed": 8.238682225236525,
+                "author": 8.238686331506848,
+                "relative_error": 0.004717344541039781,
+                "within_5pct": true
+              },
+              "Ppul_mmHg": {
+                "paper": 14,
+                "computed": 14.025425041615183,
+                "author": 14.025423881278538,
+                "relative_error": 0.0018160744010844443,
+                "within_5pct": true
+              },
+              "Qsvc_L_min": {
+                "paper": 2.09,
+                "computed": 2.086680376283518,
+                "author": 2.086680070547945,
+                "relative_error": -0.0015883367064506437,
+                "within_5pct": true
+              },
+              "Qivc_L_min": {
+                "paper": 6.03,
+                "computed": 6.031484276638745,
+                "author": 6.031484963972603,
+                "relative_error": 0.0002461486963092341,
+                "within_5pct": true
+              },
+              "O2_extraction": {
+                "paper": 0.13,
+                "computed": 0.12961741081604686,
+                "author": 0.1296175290605846,
+                "relative_error": -0.002942993722716558,
+                "within_5pct": true
+              }
+            }
+          },
+          {
+            "patient": "B",
+            "MET": 5,
+            "producing_run": 49109557696,
+            "producing_artifact": 16673783736,
+            "numerical_pass": true,
+            "stressed_volume_drift_ml": 1.0231815394945443e-11,
+            "EF_mean_of_per_cycle_ratios": 0.6112239898527504,
+            "author_EF_mean_of_per_cycle_ratios": 0.6112165691061744,
+            "metrics": {
+              "HR": {
+                "paper": 117,
+                "computed": 117.273138996,
+                "author": 117.273138996,
+                "relative_error": 0.002334521333333228,
+                "within_5pct": true
+              },
+              "CO_L_min": {
+                "paper": 8.78,
+                "computed": 8.77702730006588,
+                "author": 8.777040969726562,
+                "relative_error": -0.0003385763022915045,
+                "within_5pct": true
+              },
+              "SV_ml": {
+                "paper": 75.4,
+                "computed": 75.40201473720776,
+                "author": 75.3995,
+                "relative_error": 0.000026720652622769236,
+                "within_5pct": true
+              },
+              "EF": {
+                "paper": 0.615,
+                "computed": 0.6150409849730252,
+                "author": 0.6150330223361878,
+                "relative_error": 0.00006664223256125368,
+                "within_5pct": true
+              },
+              "Pao_mmHg": {
+                "paper": 94.6,
+                "computed": 94.63520650360013,
+                "author": 94.6351845703125,
+                "relative_error": 0.000372161771671653,
+                "within_5pct": true
+              },
+              "Psa_mmHg": {
+                "paper": 9.5,
+                "computed": 9.472980167815257,
+                "author": 9.472976839550782,
+                "relative_error": -0.0028441928615519085,
+                "within_5pct": true
+              },
+              "Ppul_mmHg": {
+                "paper": 15.4,
+                "computed": 15.388171373523186,
+                "author": 15.388169677734375,
+                "relative_error": -0.0007680926283646361,
+                "within_5pct": true
+              },
+              "Qsvc_L_min": {
+                "paper": 2.04,
+                "computed": 2.037877260087675,
+                "author": 2.0378769234990237,
+                "relative_error": -0.001040558780551537,
+                "within_5pct": true
+              },
+              "Qivc_L_min": {
+                "paper": 6.74,
+                "computed": 6.74391521935633,
+                "author": 6.743914629404297,
+                "relative_error": 0.0005808930795740963,
+                "within_5pct": true
+              },
+              "O2_extraction": {
+                "paper": 0.149,
+                "computed": 0.1495381015836818,
+                "author": 0.149537868687981,
+                "relative_error": 0.0036114200247101547,
+                "within_5pct": true
+              }
+            }
+          },
+          {
+            "patient": "B",
+            "MET": 6,
+            "producing_run": 49109557696,
+            "producing_artifact": 16673783736,
+            "numerical_pass": true,
+            "stressed_volume_drift_ml": 1.3415046851150692e-11,
+            "EF_mean_of_per_cycle_ratios": 0.6246032323447248,
+            "author_EF_mean_of_per_cycle_ratios": 0.6246092988352024,
+            "metrics": {
+              "HR": {
+                "paper": 124,
+                "computed": 123.902370015,
+                "author": 123.902370015,
+                "relative_error": -0.0007873385887096074,
+                "within_5pct": true
+              },
+              "CO_L_min": {
+                "paper": 9.62,
+                "computed": 9.641332992124166,
+                "author": 9.641335659442724,
+                "relative_error": 0.002217566748873967,
+                "within_5pct": true
+              },
+              "SV_ml": {
+                "paper": 77.8,
+                "computed": 77.81310121588996,
+                "author": 77.81450000000001,
+                "relative_error": 0.00016839609113050713,
+                "within_5pct": true
+              },
+              "EF": {
+                "paper": 0.629,
+                "computed": 0.6289775053879062,
+                "author": 0.6289815989576196,
+                "relative_error": -0.00003576249935421938,
+                "within_5pct": true
+              },
+              "Pao_mmHg": {
+                "paper": 95.5,
+                "computed": 95.49284690553615,
+                "author": 95.49285345717236,
+                "relative_error": -0.00007490151271039025,
+                "within_5pct": true
+              },
+              "Psa_mmHg": {
+                "paper": 10.2,
+                "computed": 10.151472631431757,
+                "author": 10.151479599587203,
+                "relative_error": -0.004757585153749244,
+                "within_5pct": true
+              },
+              "Ppul_mmHg": {
+                "paper": 16.3,
+                "computed": 16.316109215311812,
+                "author": 16.316120536635708,
+                "relative_error": 0.0009882954179025738,
+                "within_5pct": true
+              },
+              "Qsvc_L_min": {
+                "paper": 2.04,
+                "computed": 2.0364337751036263,
+                "author": 2.036432996346749,
+                "relative_error": -0.0017481494590066982,
+                "within_5pct": true
+              },
+              "Qivc_L_min": {
+                "paper": 7.61,
+                "computed": 7.612713374409613,
+                "author": 7.612712922291021,
+                "relative_error": 0.000356553798897874,
+                "within_5pct": true
+              },
+              "O2_extraction": {
+                "paper": 0.164,
+                "computed": 0.16335915389361508,
+                "author": 0.16335910869957576,
+                "relative_error": -0.0039075982096642425,
+                "within_5pct": true
+              }
+            }
+          }
+        ],
+        "passed": 120,
+        "total": 120,
+        "max_abs_relative_error": 0.0075213946285728195
+      },
+      "coupled_test_log": []
+    },
+    {
+      "kind": "mynard-zero-area-linux",
+      "source_commit": "430551dea768d1b1129ee2c7bda3537027462bf6",
+      "run": 49110179107,
+      "job": 151067882050,
+      "artifacts": [
+        {
+          "id": 16674801059,
+          "name": "zero-area-Linux",
+          "size": 31184,
+          "expires_at": "2027-03-13T12:34:55Z",
+          "url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49110179107/artifacts/16674801059"
+        }
+      ],
+      "dependencies": {
+        ".github/workflows/next-zero-area.yml": "ae70b3a6538a007c6dc329b6ade507116282db18",
+        "CMakeLists.txt": "39b7411f478612c202ccfaff6524ee3503522f37",
+        "cmake/Dependencies.cmake": "3a23ac1ef51c8a8aa0aa4b2c77a604a128aee876",
+        "cmake/StageWindows.cmake": "9f5da71f146a7c03cced19a3bf2c6ade84d568ed",
+        "cmake/WindowsApp.cmake": "d780bcaded4fdae737951f1019b72e1837086b2c",
+        "experimental/dae/include/eoncardio0d/experimental/config_adapter.hpp": "fc45bb0683c5d0d6f175092e7aeb34c7a3f70720",
+        "experimental/hybrid/include/eoncardio0d/experimental/area_endpoint.hpp": "649457ae9df31a22b8407cb3cd4c4bfa3b2ec9f6",
+        "experimental/hybrid/include/eoncardio0d/experimental/hybrid_network.hpp": "5bbac905c8aa10411f50e62b1e800cf7397f8a09",
+        "experimental/zero-area/CMakeLists.txt": "ae9c3796b769d2b040b89f55054fc6c6cae88520",
+        "experimental/zero-area/README.md": "423257108114727ae9bf67145dad6f7c8bb0ef76",
+        "experimental/zero-area/replay.cpp": "55cf35d6194a638c3de59dca0246a48bd2a167dc",
+        "experimental/zero-area/test_zero_area.cpp": "195529f8f99f1e1afa82a88a105cf7026302ff80",
+        "experimental/zero-area/verify.py": "5eeb82ef52edee1a369a60d8cd2d69ae2a722521",
+        "include/eoncardio0d/cardio.hpp": "cb90ff5f59636e5b24b6c4bf655a12504157eca8",
+        "include/eoncardio0d/diagnostics.hpp": "909b78f8f1759d69d929a0bc8bb1a6512d399d2f",
+        "include/eoncardio0d/experimental/feedback.hpp": "8fd0b84c5d355d5744e17a347ca3adad4b111776",
+        "include/eoncardio0d/experimental/implicit.hpp": "f8a19d41f109bb7ca9e4a236a3fd37b9352a8f32",
+        "include/eoncardio0d/experimental/residual_network.hpp": "5b8ffe344ef53f743ebe18d2a8d58bbcce137b25",
+        "include/eoncardio0d/transient.hpp": "290db4012a868bb070d13fd51001bca2b7df76ad",
+        "src/config.cpp": "a0a060fb83790b745629452cd53bbfb75339a02c",
+        "src/coronary.cpp": "1e5d364b054b15f7059003565bbe5e4887647441",
+        "src/main.cpp": "4b2739107a507058881c9b2050fb5a8732a633e7",
+        "src/mynard.cpp": "8fc84dd9f0a4e5de9ebc1470a39519f551bca027",
+        "src/mynard.hpp": "f368a9b357094c5b363883dd74c1995ff7d16b6e",
+        "src/network.cpp": "43a2afe20c9cfec1861a328b610b94fc06d6e25a",
+        "src/rk4.cpp": "6254151c7ec92a5f376d4808e8d26370f5dd9b07",
+        "src/simulation.cpp": "59c75d590ba8e899ec4c2b5167c4f9e018da2375",
+        "validation/replay/mynard2012/fig4.csv": "dfb4ba4288209a05edf2d0921572a88a6d07d077",
+        "validation/replay/mynard2012/fig5.csv": "edfdcab7d5cf9738f8f56c1a2d7c172abdf02817",
+        "validation/replay/mynard2012/score.py": "f13712bf3976fca8fc6448c910ee48569cfc1b32"
+      },
+      "report": {
+        "scope": "Original prescribed-gradient component; no new full-circulation validation; severe discrepancy preserved",
+        "cases": {
+          "normal": {
+            "samples": 59,
+            "amax_cm2": 6.8,
+            "normalized_area_MAE": 0.005418234468305622,
+            "original_area_screen": true,
+            "exact_opening_error_cm2": 3.552713678800501e-15,
+            "substep_area_change_cm2": 1.687538997430238e-14,
+            "substep_flow_change_ml_s": 0.2601220449957964,
+            "flow_scope": "Not scored against paper; no published flow targets in Fig.4"
+          },
+          "mild": {
+            "samples": 162,
+            "amax_cm2": 3.4,
+            "normalized_area_MAE": 0.006610298830135072,
+            "original_area_screen": true,
+            "exact_opening_error_cm2": 7.549516567451064e-15,
+            "substep_area_change_cm2": 7.72715225139109e-14,
+            "substep_flow_change_ml_s": 0.16819063274988366,
+            "flow_scope": "Not scored against paper; no published flow targets in Fig.4",
+            "fig5_zeta_MAE": 0.004619202589098752
+          },
+          "severe": {
+            "samples": 204,
+            "amax_cm2": 1.02,
+            "normalized_area_MAE": 0.23051395984041473,
+            "original_area_screen": false,
+            "exact_opening_error_cm2": 2.7200464103316335e-15,
+            "substep_area_change_cm2": 2.886579864025407e-15,
+            "substep_flow_change_ml_s": 0.21743210238196298,
+            "flow_scope": "Not scored against paper; no published flow targets in Fig.4",
+            "fig5_zeta_MAE": 0.009120148483406774
+          }
+        }
+      },
+      "coupled_test_log": [
+        "1: coupled: forward 28.185323273260646 reverse 26.343202845446154 mass drift 2.2737367544323206e-13 graph 9.978506909646967e-11"
+      ]
+    },
+    {
+      "kind": "mynard-zero-area-windows",
+      "source_commit": "430551dea768d1b1129ee2c7bda3537027462bf6",
+      "run": 49110179107,
+      "job": 151067882305,
+      "artifacts": [
+        {
+          "id": 16674697265,
+          "name": "zero-area-Windows",
+          "size": 31225,
+          "expires_at": "2027-03-13T12:34:55Z",
+          "url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49110179107/artifacts/16674697265"
+        }
+      ],
+      "dependencies": {
+        ".github/workflows/next-zero-area.yml": "ae70b3a6538a007c6dc329b6ade507116282db18",
+        "CMakeLists.txt": "39b7411f478612c202ccfaff6524ee3503522f37",
+        "cmake/Dependencies.cmake": "3a23ac1ef51c8a8aa0aa4b2c77a604a128aee876",
+        "cmake/StageWindows.cmake": "9f5da71f146a7c03cced19a3bf2c6ade84d568ed",
+        "cmake/WindowsApp.cmake": "d780bcaded4fdae737951f1019b72e1837086b2c",
+        "experimental/dae/include/eoncardio0d/experimental/config_adapter.hpp": "fc45bb0683c5d0d6f175092e7aeb34c7a3f70720",
+        "experimental/hybrid/include/eoncardio0d/experimental/area_endpoint.hpp": "649457ae9df31a22b8407cb3cd4c4bfa3b2ec9f6",
+        "experimental/hybrid/include/eoncardio0d/experimental/hybrid_network.hpp": "5bbac905c8aa10411f50e62b1e800cf7397f8a09",
+        "experimental/zero-area/CMakeLists.txt": "ae9c3796b769d2b040b89f55054fc6c6cae88520",
+        "experimental/zero-area/README.md": "423257108114727ae9bf67145dad6f7c8bb0ef76",
+        "experimental/zero-area/replay.cpp": "55cf35d6194a638c3de59dca0246a48bd2a167dc",
+        "experimental/zero-area/test_zero_area.cpp": "195529f8f99f1e1afa82a88a105cf7026302ff80",
+        "experimental/zero-area/verify.py": "5eeb82ef52edee1a369a60d8cd2d69ae2a722521",
+        "include/eoncardio0d/cardio.hpp": "cb90ff5f59636e5b24b6c4bf655a12504157eca8",
+        "include/eoncardio0d/diagnostics.hpp": "909b78f8f1759d69d929a0bc8bb1a6512d399d2f",
+        "include/eoncardio0d/experimental/feedback.hpp": "8fd0b84c5d355d5744e17a347ca3adad4b111776",
+        "include/eoncardio0d/experimental/implicit.hpp": "f8a19d41f109bb7ca9e4a236a3fd37b9352a8f32",
+        "include/eoncardio0d/experimental/residual_network.hpp": "5b8ffe344ef53f743ebe18d2a8d58bbcce137b25",
+        "include/eoncardio0d/transient.hpp": "290db4012a868bb070d13fd51001bca2b7df76ad",
+        "src/config.cpp": "a0a060fb83790b745629452cd53bbfb75339a02c",
+        "src/coronary.cpp": "1e5d364b054b15f7059003565bbe5e4887647441",
+        "src/main.cpp": "4b2739107a507058881c9b2050fb5a8732a633e7",
+        "src/mynard.cpp": "8fc84dd9f0a4e5de9ebc1470a39519f551bca027",
+        "src/mynard.hpp": "f368a9b357094c5b363883dd74c1995ff7d16b6e",
+        "src/network.cpp": "43a2afe20c9cfec1861a328b610b94fc06d6e25a",
+        "src/rk4.cpp": "6254151c7ec92a5f376d4808e8d26370f5dd9b07",
+        "src/simulation.cpp": "59c75d590ba8e899ec4c2b5167c4f9e018da2375",
+        "validation/replay/mynard2012/fig4.csv": "dfb4ba4288209a05edf2d0921572a88a6d07d077",
+        "validation/replay/mynard2012/fig5.csv": "edfdcab7d5cf9738f8f56c1a2d7c172abdf02817",
+        "validation/replay/mynard2012/score.py": "f13712bf3976fca8fc6448c910ee48569cfc1b32"
+      },
+      "report": {
+        "scope": "Original prescribed-gradient component; no new full-circulation validation; severe discrepancy preserved",
+        "cases": {
+          "normal": {
+            "samples": 59,
+            "amax_cm2": 6.8,
+            "normalized_area_MAE": 0.005418234468305622,
+            "original_area_screen": true,
+            "exact_opening_error_cm2": 3.552713678800501e-15,
+            "substep_area_change_cm2": 1.687538997430238e-14,
+            "substep_flow_change_ml_s": 0.2601220449956827,
+            "flow_scope": "Not scored against paper; no published flow targets in Fig.4"
+          },
+          "mild": {
+            "samples": 162,
+            "amax_cm2": 3.4,
+            "normalized_area_MAE": 0.006610298830135072,
+            "original_area_screen": true,
+            "exact_opening_error_cm2": 7.993605777301127e-15,
+            "substep_area_change_cm2": 7.72715225139109e-14,
+            "substep_flow_change_ml_s": 0.16819063274988366,
+            "flow_scope": "Not scored against paper; no published flow targets in Fig.4",
+            "fig5_zeta_MAE": 0.004619202589098752
+          },
+          "severe": {
+            "samples": 204,
+            "amax_cm2": 1.02,
+            "normalized_area_MAE": 0.23051395984041473,
+            "original_area_screen": false,
+            "exact_opening_error_cm2": 2.7200464103316335e-15,
+            "substep_area_change_cm2": 2.886579864025407e-15,
+            "substep_flow_change_ml_s": 0.21743210238210509,
+            "flow_scope": "Not scored against paper; no published flow targets in Fig.4",
+            "fig5_zeta_MAE": 0.009120148483406776
+          }
+        }
+      },
+      "coupled_test_log": [
+        "1: coupled: forward 28.185323273260639 reverse 26.34320284544615 mass drift 2.2737367544323206e-13 graph 9.978684545330907e-11"
+      ]
+    }
+  ],
+  "unchanged_failures": "All prior historical strict paper criteria and failures retained; severe Mynard original area remains failed.",
+  "notes": "The previous registry.json is the historical inventory; this current evidence supplement adds scoped results without mutating pinned historical inputs. Raw CI artifacts may expire; source hashes and reports are persisted."
+}
