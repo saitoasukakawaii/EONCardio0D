@@ -1,0 +1,45 @@
+name: NEXT hybrid network complementarity and events
+on:
+  pull_request:
+    paths:
+      - 'experimental/hybrid/**'
+      - '.github/workflows/next-hybrid.yml'
+      - 'experimental/dae/include/**'
+      - 'include/eoncardio0d/**'
+      - 'src/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hybrid:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - name: Configure
+        run: cmake -S experimental/hybrid -B build-hybrid -DCMAKE_BUILD_TYPE=Release
+      - name: Strict hybrid build
+        run: cmake --build build-hybrid --config Release --target hybrid-replay test_hybrid --parallel 2
+      - name: Analytic diode and area, coupled contacts, Liang first-beat compatibility
+        run: ctest --test-dir build-hybrid -C Release -R '^hybrid_network$' --output-on-failure
+      - name: Native Liang original input verification of new backend
+        if: runner.os == 'Linux'
+        run: python experimental/hybrid/liang_screen.py --exe build-hybrid/hybrid-replay --out results/hybrid
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hybrid-literature-${{ runner.os }}
+          path: results/hybrid
+          if-no-files-found: warn
