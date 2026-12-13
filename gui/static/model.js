@@ -266,7 +266,7 @@ function assertValid(graph) {
 export function toConfig(graph) {
   assertValid(graph);
   const {nodes, edges, settings} = graph;
-  const labels = new Map(nodes.map(n => [n.id,label(n.data)]));
+  const labels = new Map(nodes.filter(n=>isStorage(n.data.type)).map(n => [n.id,label(n.data)]));
   const modules = nodes.map(({id, data}) => {
     const m = {...data};
     const source = port => labels.get(edges.find(e => e.to === id && e.port === port).from);
