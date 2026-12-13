@@ -19,7 +19,7 @@ results={(r["quantity"],r["source"]):r for r in load(HERE/"wave.csv")}
 fig,axes=plt.subplots(2,2,figsize=(13,8.4))
 fig.subplots_adjust(left=.083, right=.966, bottom=.136, top=.78,wspace=.19,hspace=.55)
 fig.text(.053,.923,"Varanis 2026   /   图 13 的两拍波形对照",fontsize=21,weight="bold",color=ink)
-fig.text(.053,.876,"肺循环刚度系数  0.040 mmHg⁻¹      ·      同一相位采样      ·      无压力平移",color=grey,fontsize=12)
+fig.text(.053,.876,"肺循环刚度系数  0.040 (1/mmHg)      ·      同一相位采样      ·      无压力平移",color=grey,fontsize=12)
 legend=[Line2D([],[],marker="o",markerfacecolor="white",markeredgecolor=ink,lw=0,markersize=5,label="论文曲线估读"),
         Line2D([],[],color=colors["table"],ls="--",lw=2,label="EON   表 2 阻力"),
         Line2D([],[],color=colors["history"],lw=2.5,label="EON   历史阻力")]
