@@ -93,13 +93,17 @@ Request load(const fs::path& file){
         if(!m.IsMap())throw std::invalid_argument("Hybrid model requires standard EON network mapping");
         return {std::make_unique<api::HybridSession>(eon::cardio::parse_yaml(YAML::Dump(m)),c),duration,hz};
     }
-    if(backend=="bound_feedback_be"){
-        fields(ctl,{"control_dt","max_dt","attempt_budget"});
+    if(backend=="bound_feedback_be"||backend=="bound_feedback_trapezoid"){
+        const bool adaptive=backend=="bound_feedback_trapezoid";
+        if(adaptive)fields(ctl,{"control_dt","max_dt","min_dt","relative","absolute","attempt_budget"});
+        else fields(ctl,{"control_dt","max_dt","attempt_budget"});
         fields(m,{"network","bindings"});
         if(!m["network"].IsMap()||!m["bindings"].IsSequence()||m["bindings"].size()>256)
             throw std::invalid_argument("Feedback model requires a network mapping and at most 256 bindings");
         bf::Controls c;
         c.control_dt=val(ctl,"control_dt",c.control_dt);c.max_dt=val(ctl,"max_dt",c.max_dt);
+        if(adaptive){c.integration=bf::Integration::adaptive_trapezoid;c.min_dt=val(ctl,"min_dt",c.min_dt);
+            c.relative=val(ctl,"relative",c.relative);c.absolute=val(ctl,"absolute",c.absolute);}
         if(ctl["attempt_budget"])c.attempt_budget=integer(ctl["attempt_budget"],2000000);
         std::vector<bf::Binding> bindings;
         for(const auto& b:m["bindings"]){
