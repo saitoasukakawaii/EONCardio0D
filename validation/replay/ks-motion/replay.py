@@ -1,6 +1,7 @@
 """KS 2006a. Identify three effective force coefficients and run free closed loops."""
 import csv
 import json
+import re
 import subprocess
 import sys
 from itertools import product
@@ -92,18 +93,25 @@ def identify(label, modules, diagnostics):
     return dict(zip(["Ke","Ksta","Kstv"], map(float, coeff))), p
 
 
-def run(label, cfg, coeff, steps, symmetric):
-    tag = f"{label}_{'both' if symmetric else 'left'}_{steps}"
+def run(label, cfg, coeff, steps, symmetric, damping, failures):
+    tag = f"{label}_{'both' if symmetric else 'left'}_{steps}_{damping}"
     cfg["steps_per_cycle"] = steps
     modules = {m["name"]: m for m in cfg["modules"]}
     for side in (["Left", "Right"] if symmetric else ["Left"]):
         modules[side].update(coeff)
+        if damping != "published":
+            ratio = {"subcritical": .1, "critical": 1.0}[damping]
+            modules[side]["Kf"] = float(2*ratio*np.sqrt(modules[side]["mass"]*coeff["Ke"]))
     path = OUT / (tag+".yaml")
     path.write_text(yaml.safe_dump(cfg, sort_keys=False))
     r = subprocess.run([ROOT/"build/eon-cardio0d", path, "--out", OUT],
                        text=True, capture_output=True)
     if r.returncode not in (0, 2):
-        raise RuntimeError(tag + r.stderr)
+        match = re.search(r"Invalid RK4 state at t=([0-9]+[.][0-9]+)", r.stderr)
+        if not match:
+            raise RuntimeError(tag + r.stderr)
+        failures.append(dict(case=tag, Kf=modules["Left"]["Kf"], invalid_at_s=match[1]))
+        return None
     status = json.loads(r.stdout)
     wave = path.with_suffix(".csv")
     y = np.genfromtxt(wave, names=True, delimiter=",")
@@ -111,10 +119,13 @@ def run(label, cfg, coeff, steps, symmetric):
     if status["cycles"] != 11 or not drift < LIMIT["numerical"]["volume_drift_mL"] or (
             len(y) != steps or not all(np.isfinite(y[k]).all() for k in y.dtype.names)):
         raise ValueError(tag)
-    err = []
+    err, residual = [], []
     for a,b in FIT+TEST:
         row, rhs, scale = weak(a,b,modules,y)
         err.append(abs(row @ [coeff[k] for k in ("Ke","Ksta","Kstv")] - rhs)/scale)
+        if (a,b) in TEST:
+            row, rhs, scale = weak(a,b,modules)
+            residual.append(1000*abs(row @ [coeff[k] for k in ("Ke","Ksta","Kstv")] - rhs)/coeff["Ke"])
     x = 1000*y["KG_m_Left"]
     held = TX >= 1/steps
     for a, b in FIT:
@@ -125,7 +136,7 @@ def run(label, cfg, coeff, steps, symmetric):
     curves = []
     compare(tag, OBS, wave, curves, [])
     lim = LIMIT["literature"]
-    return dict(case=tag, **peaks, peaks_in_limit=sum(
+    return dict(case=tag, Kf=modules["Left"]["Kf"], max_window_residual_mm=max(residual), **peaks, peaks_in_limit=sum(
         100*abs(peaks[k]/ref-1) <= lim["peak_error_pct"] for k,ref in lim["ks_full"].items()),
         **{c["channel"]+"_nrmse_pct": c["nrmse_pct"] for c in curves},
         curves_in_limit=sum(c["nrmse_pct"] <= lim["curve_nrmse_pct"] for c in curves),
@@ -134,22 +145,27 @@ def run(label, cfg, coeff, steps, symmetric):
         drift_ml=drift, weak_closure_mmhg=max(err), converged=status["converged"])
 
 
-def save(name, rows):
+def save(name, rows, columns=None):
     with (OUT/(name+".csv")).open("w", newline="") as f:
-        w = csv.DictWriter(f, list(rows[0]), lineterminator="\n")
+        w = csv.DictWriter(f, columns or list(rows[0]), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
 
 
 def main():
     OUT.mkdir(exist_ok=True, parents=True)
-    diagnostics, fits, results = [], [], []
+    diagnostics, fits, results, failures = [], [], [], []
     for label, path in SOURCES.items():
         cfg = yaml.safe_load(path.read_text())
         coeff, p = identify(label, {m["name"]: m for m in cfg["modules"]}, diagnostics)
         fits.append(p)
-        for symmetric, steps in product((True, False), (10000, 20000)):
-            results.append(run(label, yaml.safe_load(path.read_text()), coeff, steps, symmetric))
+        for symmetric, steps, damping in product((True, False), (10000, 20000),
+                                                 ("published", "subcritical", "critical")):
+            result = run(label, yaml.safe_load(path.read_text()), coeff, steps, symmetric,
+                         damping, failures)
+            if result is not None:
+                results.append(result)
+    save("failures", failures, ("case","Kf","invalid_at_s"))
     save("coefficients", fits)
     save("windows", diagnostics)
     save("predictions", results)

@@ -31,9 +31,11 @@ def check(directory):
     fit = read("coefficients", ["source"])
     win = read("windows", ["source","start_s"])
     preds = read("predictions", ["case"])
+    failures = read("failures", ["case"])
+    require(not set(failures) & set(preds), "failure overlap")
     sources = ("table", "simple_transfer")
     require(set(fit) == {(s,) for s in sources}, "sources")
-    require(len(win)==14 and len(preds)==8, "case coverage")
+    require(len(win)==14 and len(preds)+len(failures)==24, "case coverage")
     for s in sources:
         p = fit[s,]
         for k in ("Ke", "Ksta", "Kstv", "ratio"):
@@ -51,8 +53,12 @@ def check(directory):
                 - float(w["E_LV"])*float(p["Kstv"]))/float(p["Ke"])
             require(abs(residual-float(w["residual_mm"])) < 1e-8, w)
             require((w["role"]=="fit" and abs(residual)<1e-8) or w["role"]=="test", w)
-        for side, n in product(("both","left"), (10000,20000)):
-            key = f"{s}_{side}_{n}"
+        for side, n, damping in product(("both","left"), (10000,20000),
+                                        ("published","subcritical","critical")):
+            key = f"{s}_{side}_{n}_{damping}"
+            if (key,) in failures:
+                require(0 < float(failures[key,]["invalid_at_s"]) <= 11, key)
+                continue
             row = preds[key,]
             require(0<=float(row["drift_ml"])<limits["numerical"]["volume_drift_mL"], key)
             a = sum(100*abs(float(row[k])/ref-1) <= lit["peak_error_pct"]
@@ -61,7 +67,7 @@ def check(directory):
                     for k in ("P_LV","V_LV","Q_AV","PV_phase"))
             require(a==int(row["peaks_in_limit"]) and b==int(row["curves_in_limit"]), key)
             require(row["converged"] in {"True", "False"}, key)
-    print("KS motion: 2 fits, 14 windows, 8 forward simulations checked")
+    print("KS motion: 2 fits, 14 windows,", len(preds), "complete,", len(failures), "failed")
 
 
 if __name__ == "__main__":
