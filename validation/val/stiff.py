@@ -35,7 +35,7 @@ def read_beat(waves, case):
     return report, signals
 
 
-def hemodynamics(t, y, dynamic):
+def hemodynamics(t, y, dynamic, av_vortex=7.):
     # Chamber volumes, vascular pressures and four arterial flows are states.
     la, lv, ra, rv, ao, sa, sv, pa, pat, pv, qa, qs, qp, qt = y[:14]
     ev = (.5 * (1 - math.cos(math.pi*t/.30)) if t < .30 else
@@ -55,7 +55,7 @@ def hemodynamics(t, y, dynamic):
             # Equivalent area law expressed using half angles.
             area = (math.sin(theta/2) / math.sin(STOP/2))**4
             q = cq * area * math.copysign(math.sqrt(abs(delta)), delta)
-            kv = 3.5 if i % 2 == 0 else 7
+            kv = 3.5 if i % 2 == 0 else (av_vortex if i == 1 else 7.)
             torque.append((5500*delta+2*q)*math.cos(theta)
                           - 50*speed - kv*max(q, 0.)*math.sin(2*theta))
         else:
@@ -66,14 +66,14 @@ def hemodynamics(t, y, dynamic):
     return pressures, flows, torque
 
 
-def guards(mode):
+def guards(mode, av_vortex=7.):
     # mode -1 and +1 mean held at the lower and upper stop, 0 means free.
     # With positive inward gaps, every event is a descending zero crossing.
     events, changes = [], []
     for i, side in enumerate(mode):
         if side:
             def release(t, y, i=i, side=side):
-                return side * hemodynamics(t, y, True)[2][i]
+                return side * hemodynamics(t, y, True, av_vortex)[2][i]
             events.append(release)
             changes.append((i, 0))
         else:
@@ -93,7 +93,7 @@ def guards(mode):
     return events, changes
 
 
-def integrate(wave, dynamic, method):
+def integrate(wave, dynamic, method, *, av_vortex=7.):
     t = wave["phase_s"]
     state_names = (["V_"+n for n in NODES[:4]] + ["P_"+n for n in NODES[4:]]
                    + ["Q_"+n for n in INERTIAL])
@@ -103,14 +103,14 @@ def integrate(wave, dynamic, method):
     y = np.array([wave[k][0] for k in state_names] + [0.])
     mode, events_log = [], []
     if dynamic:
-        torque = hemodynamics(t[0], y, True)[2]
+        torque = hemodynamics(t[0], y, True, av_vortex)[2]
         for i, acceleration in enumerate(torque):
             theta, speed = y[14+i], y[18+i]
             mode.append(-1 if theta == 0 and speed == 0 and acceleration <= 0 else
                         1 if theta == STOP and speed == 0 and acceleration >= 0 else 0)
 
     def rhs(time, state):
-        p, q, torque = hemodynamics(time, state, dynamic)
+        p, q, torque = hemodynamics(time, state, dynamic, av_vortex)
         mv, av, tv, pulmonic, qa, qs, qsv, qp, qt, qpv = q
         ao, sa, sv, pa, pat, pv = p[4:]
         return [qpv-mv, mv-av, qsv-tv, tv-pulmonic,
@@ -124,7 +124,7 @@ def integrate(wave, dynamic, method):
     z = np.empty((len(y), len(t)))
     start, pos, nfev = t[0], 0, 0
     while start < t[-1]:
-        events, changes = guards(mode)
+        events, changes = guards(mode, av_vortex)
         sol = solve_ivp(rhs, (start, t[-1]), y, method=method, max_step=HMAX,
                         rtol=RTOL, atol=ATOL, events=events or None, dense_output=True)
         if not sol.success:
@@ -147,7 +147,7 @@ def integrate(wave, dynamic, method):
                 y[14+i], y[18+i] = (STOP if side == 1 else 0.), 0.
                 # Inertia can drive a leaflet into a stop after its torque has
                 # reversed. Evaluate the torque with the *post-impact* speed.
-                if side * hemodynamics(end, y, True)[2][i] < 0:
+                if side * hemodynamics(end, y, True, av_vortex)[2][i] < 0:
                     mode[i] = 0
                     events_log.append([VALVES[i], "release", float(end)])
             if pos and t[pos-1] == end:
@@ -156,7 +156,7 @@ def integrate(wave, dynamic, method):
         raise ValueError("Incomplete reference trajectory")
     if dynamic and (z[14:18].min() < -1e-8 or z[14:18].max() > STOP+1e-8):
         raise ValueError("Undetected leaflet impact")
-    p, q, _ = zip(*(hemodynamics(x, state, dynamic) for x, state in zip(t, z.T)))
+    p, q, _ = zip(*(hemodynamics(x, state, dynamic, av_vortex) for x, state in zip(t, z.T)))
     signals = dict(zip(state_names, z[:-1]))
     signals.update(zip(("P_"+n for n in NODES), np.asarray(p).T))
     signals.update(zip(("Q_"+n for n in VALVES+NODES[4:]), np.asarray(q).T))

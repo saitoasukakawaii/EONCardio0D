@@ -1,0 +1,34 @@
+name: Check shipped Sharma sinus waves
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'examples/sharma*.yaml'
+      - 'validation/replay/sharma-sinus/*.py'
+      - 'validation/replay/sharma-sinus/fig2a.csv'
+      - 'validation/replay/sharma-sinus/cross.csv'
+      - 'validation/replay/sharma-sinus/waves.csv'
+      - 'validation/val/stiff.py'
+      - 'src/rk4.cpp'
+      - 'src/network.cpp'
+      - 'gui/server.py'
+      - '.github/workflows/verify-sharma-sinus.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libjsoncpp-dev libyaml-cpp-dev python3-numpy python3-scipy python3-yaml
+          make -j4 build/eon-cardio0d
+          /usr/bin/python3 -u validation/replay/sharma-sinus/verify.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-sinus
+          path: results/sinus
