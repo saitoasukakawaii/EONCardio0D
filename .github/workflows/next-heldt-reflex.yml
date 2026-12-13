@@ -1,0 +1,50 @@
+name: NEXT Heldt CVSim-21 reflex reference
+on:
+  pull_request:
+    paths:
+      - 'experimental/heldt-reflex/**'
+      - '.github/workflows/next-heldt-reflex.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: MIT-LCP/cvsim
+          ref: 8ae91dd5e2626c3a08075fc719db1045a596757c
+          path: upstream-cvsim
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy
+      - run: cmake -S experimental/heldt-reflex -B build-heldt -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-heldt --parallel 2
+      - name: Compile unchanged official C reference
+        run: |
+          ROOT=upstream-cvsim/cvsim/devel/C/21_comp_backend
+          gcc -std=gnu11 -O2 -I"$ROOT" experimental/heldt-reflex/reference.c "$ROOT/main/initial.c" "$ROOT/sim/reflex.c" -lm -o build-heldt/author-reflex
+      - name: Five prescribed pressure protocols and conservative venous remapping
+        run: python experimental/heldt-reflex/verify.py --author build-heldt/author-reflex --native build-heldt/heldt-reflex --source upstream-cvsim --out results/heldt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: heldt-reflex-reference
+          path: results/heldt
+          if-no-files-found: warn
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: cmake -S experimental/heldt-reflex -B build-heldt -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-heldt --config Release --parallel 2
