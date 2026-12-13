@@ -152,6 +152,7 @@ struct Step {
     double leakage=0;
 };
 class Model {
+    friend class SourcePressureModel; // audit-only pressure formulation; no volume path change
     Parameters p_;
     TiltSchedule tilt_;
     HeldtReflex feedback_;

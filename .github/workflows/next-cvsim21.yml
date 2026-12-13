@@ -17,30 +17,26 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/checkout@v6
-        with:
-          repository: MIT-LCP/cvsim
-          ref: 8ae91dd5e2626c3a08075fc719db1045a596757c
-          path: upstream-cvsim
-          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: python -m pip install numpy
       - run: cmake -S experimental/cvsim21 -B build-cvsim21 -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build-cvsim21 --parallel 2
-      - name: Unmodified official C backend
-        run: |
-          ROOT=upstream-cvsim/cvsim/devel/C/21_comp_backend
-          gcc -std=gnu11 -O2 -I"$ROOT" experimental/cvsim21/reference.c "$ROOT/main/initial.c" "$ROOT/sim/reflex.c" "$ROOT/sim/equation.c" "$ROOT/sim/estimate.c" "$ROOT/sim/rkqc.c" -lm -o build-cvsim21/author
       - uses: actions/download-artifact@v4
         with:
           name: cvsim21-reference
           path: baseline-cvsim21
           run-id: 49114784473
           github-token: ${{ github.token }}
-      - name: Reuse six passing runs and refine only failed tilt plus feedback
-        run: python experimental/cvsim21/refine.py --author build-cvsim21/author --native build-cvsim21/cvsim21 --source upstream-cvsim --archive baseline-cvsim21 --out results/cvsim21
+      - uses: actions/download-artifact@v4
+        with:
+          name: cvsim21-reference
+          path: refined-cvsim21
+          run-id: 49115007025
+          github-token: ${{ github.token }}
+      - name: Source pressure coordinate comparator and archived volume checks
+        run: python experimental/cvsim21/pressure_audit.py --native build-cvsim21/pressure-comparator --baseline baseline-cvsim21 --refinement refined-cvsim21 --out results/cvsim21
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -56,3 +52,23 @@ jobs:
           persist-credentials: false
       - run: cmake -S experimental/cvsim21 -B build-cvsim21 -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build-cvsim21 --config Release --parallel 2
+  strict-volume-tilt-receipt:
+    # Retain a RED strict waveform criterion until the conservative
+    # source comparison is actually closed. Engineering CI is separate.
+    runs-on: ubuntu-24.04
+    needs: reference
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cvsim21-reference
+          path: receipt
+      - name: Enforce unchanged conservative tilt waveform criterion
+        run: |
+          python3 - <<'PY'
+          import json
+          with open("receipt/report.json") as f: r=json.load(f)
+          values=list(r["cases"]["tilt-both"].values())
+          assert len(values)>=5
+          if not (values[-1]["within_limits"] and values[-2]["within_limits"]):
+              raise SystemExit("Strict volume tilt+reflex waveform criterion remains FAILED")
+          PY
