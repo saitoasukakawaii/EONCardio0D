@@ -222,6 +222,10 @@ class EditorTest(unittest.TestCase):
                 self.assertAlmostEqual(s['CO_L_min'],output,delta=.0002)
                 p.wait_for_selector('.res-ok')
                 self.assertEqual(p.locator('.res-trace').count(),2)
+                if name=="cvsim6":
+                    label=p.locator(".res-plot svg").get_attribute("aria-label")
+                    self.assertIn("P_LV",label)
+                    self.assertIn("P_SA",label)
 
     def test_mynard_heart(self):
         p = self.page

@@ -240,6 +240,7 @@ export function renderResults(el, result, graph) {
   refreshCompare();
   if (ventricle==='P_LV' && keys.includes('P_AO')) second.value = 'P_AO';
   else if (ventricle==='P_LV' && keys.includes('P_AR_SYS')) second.value = 'P_AR_SYS';
+  else if (ventricle==='P_LV' && keys.includes('P_SA')) second.value = 'P_SA';
   if (ventricle==='P_RV' && keys.includes('P_PA')) second.value = 'P_PA';
   const detail = result.closure;
   const zoom = html('button','mode','关瓣放大');
