@@ -167,4 +167,6 @@ export EON_MULTISCALE_COMPILER=/absolute/EONCardioCoupling/tools/multiscale_grap
 export EON_MULTISCALE_EXE=/absolute/EONCardioCoupling/build/eon-multiscale
 python3 gui/server.py
 ```
-Windows 可使用对应环境变量；若当前 Python 不可作为子进程，显式提供 EON_MULTISCALE_PYTHON。没有真实求解器时仍可离线编辑，计算按钮禁用。任务与原 0D 计算共用并发锁，支持取消与真实进度、600 秒及 64 MiB 输出保护。结果只在成功退出及完整文件收据后开放下载。空间后处理当前仅支持单元面积和流量以及接口压力。不会使用近似压力或合成数据。Windows 打包阶段包含新桥接代码和网页资源，但混合求解器跨平台联合发布未验收。
+Windows 可使用对应环境变量；若当前 Python 不可作为子进程，显式提供 EON_MULTISCALE_PYTHON。没有真实求解器时仍可离线编辑，计算按钮禁用。任务与原 0D 计算共用并发锁，支持取消与真实进度、600 秒及 64 MiB 输出保护。结果只在成功退出及完整文件收据后开放下载。空间后处理支持原生弹性管壁压力、面积、流量、最多四个单元探针、逐帧空间分布和传播动画，另可显示接口残差及 Newton 迭代。不会使用近似压力或合成数据。黏弹性总压力尚未验收。Windows 打包阶段包含新桥接代码和网页资源，但混合求解器跨平台联合发布未验收。
+
+支持普通弹性动脉、平衡重构渐缩动脉、静脉，以及显式外部端口的 YAML/JSON 血管树封装。树导入仅接受明确支持的原生参数及拓扑，且需匹配全局血液和求解设置。简单顺应性和 Liang 心腔可通过直接压力驱动储血模型与 1D 端口连接，不插入虚构阻力；原生 BE 对比、混合直接储血算例及联合浏览器 CI 尚待通过。内置四个算例均为合成回归案例，不代表文献波形复现或临床验收。
