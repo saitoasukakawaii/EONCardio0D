@@ -1,0 +1,55 @@
+name: NEXT Kung author source and independent volume verification
+on:
+  pull_request:
+    paths:
+      - 'experimental/kung/**'
+      - '.github/workflows/next-kung.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  author-A-receipt:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 experimental/kung/reuse_A.py
+  author-B-receipt:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 experimental/kung/reuse_B.py
+  full-table3:
+    needs: [author-A-receipt, author-B-receipt]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: kung-reference-A
+          path: archive-A
+          run-id: 49109081743
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: kung-reference-B
+          path: archive-B
+          run-id: 49109557696
+          github-token: ${{ github.token }}
+      - run: python -m pip install numpy
+      - run: python experimental/kung/score_table3.py --a archive-A --b archive-B --out results/kung-table3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kung-full-table3
+          path: results/kung-table3
+          if-no-files-found: warn
