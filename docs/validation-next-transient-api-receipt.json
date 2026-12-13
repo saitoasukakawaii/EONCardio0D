@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "scope": "Unified transient session adapter, actual RC and one-second native CVSim prefix. Not a new long waveform or literature validation.",
+  "producing_commit": "4190f5d267f48984b0b26060e59692bd308c9bdb",
+  "alignment_commit": "1f03c532e40949a16001d20d8e1a9b06d683efcb",
+  "merged_commit": "a7e50cffb1ea132b9f027fce2c198bd12585b6af",
+  "run_id": 49118482994,
+  "dependencies": {
+    ".github/workflows/next-transient-api.yml": "0ed9484934f66bcca85107de1433d09c69d8a153",
+    "CMakeLists.txt": "39b7411f478612c202ccfaff6524ee3503522f37",
+    "cmake/Dependencies.cmake": "3a23ac1ef51c8a8aa0aa4b2c77a604a128aee876",
+    "cmake/StageWindows.cmake": "9f5da71f146a7c03cced19a3bf2c6ade84d568ed",
+    "cmake/WindowsApp.cmake": "d780bcaded4fdae737951f1019b72e1837086b2c",
+    "experimental/cvsim21-events/include/eoncardio0d/experimental/event_clock.hpp": "907e2e3ce602de53494ce5d0e957599846f0757e",
+    "experimental/cvsim21-events/include/eoncardio0d/experimental/event_graph.hpp": "fbf4dd7e7799ef4eca8459457c8296107589b9f9",
+    "experimental/cvsim21-events/include/eoncardio0d/experimental/event_volume.hpp": "6324cdd88855188c0d960d7915c46f09d723eda1",
+    "experimental/cvsim21/include/eoncardio0d/experimental/cvsim21.hpp": "db17ad52391a80df7ae34a3390b2dda463ab84a6",
+    "experimental/cvsim21/include/eoncardio0d/experimental/source_pressure.hpp": "394914ca21f708b621e9497aad56785191e6a9bb",
+    "experimental/dae/include/eoncardio0d/experimental/config_adapter.hpp": "fc45bb0683c5d0d6f175092e7aeb34c7a3f70720",
+    "experimental/heldt-reflex/include/eoncardio0d/experimental/heldt_reflex.hpp": "7724d230696726ee12478256e8a9e6d7a4cc30ad",
+    "experimental/hybrid-time/include/eoncardio0d/experimental/hybrid_time.hpp": "4b31cb5b78944896f886fd7b959e8d14696ca588",
+    "experimental/hybrid/include/eoncardio0d/experimental/area_endpoint.hpp": "649457ae9df31a22b8407cb3cd4c4bfa3b2ec9f6",
+    "experimental/hybrid/include/eoncardio0d/experimental/cardiac_mechanics.hpp": "fab3cfed0615d8f1288ff23fdba3599840c15892",
+    "experimental/hybrid/include/eoncardio0d/experimental/coronary_mechanics.hpp": "e52ecccfae6f47b6cd7dd3e9942528810d1f3ea3",
+    "experimental/hybrid/include/eoncardio0d/experimental/hybrid_network.hpp": "2be102f7bf422df6bc36fc89f294b288146a08e8",
+    "experimental/transient-api/CMakeLists.txt": "4856623dadf21de70aec8f1434edcd3e85004984",
+    "experimental/transient-api/README.md": "ab46be094903a2f0e524a754ee596af306973c51",
+    "experimental/transient-api/cases/cvsim21.json": "4b478bb82e020dbc90fe4702d99d06c40c76699d",
+    "experimental/transient-api/cases/rc.yaml": "8865b4e0eda0c752eb1e9af8ee1b9948b1d04934",
+    "experimental/transient-api/include/eoncardio0d/experimental/transient_session.hpp": "7947ca7895aac5942072d41fa555354af3e67d74",
+    "experimental/transient-api/main.cpp": "6a2d66aea90ec3d2c7b32eda0ed74261cffff55e",
+    "experimental/transient-api/test_interface.py": "0d6ca9fed314476aa8e3c1aa5e38ae775320d3dd",
+    "experimental/transient-api/test_session.cpp": "de1346ee68d5f22aae26666423aaa619a1bc32aa",
+    "include/eoncardio0d/cardio.hpp": "cb90ff5f59636e5b24b6c4bf655a12504157eca8",
+    "include/eoncardio0d/diagnostics.hpp": "909b78f8f1759d69d929a0bc8bb1a6512d399d2f",
+    "include/eoncardio0d/experimental/feedback.hpp": "8fd0b84c5d355d5744e17a347ca3adad4b111776",
+    "include/eoncardio0d/experimental/implicit.hpp": "f8a19d41f109bb7ca9e4a236a3fd37b9352a8f32",
+    "include/eoncardio0d/experimental/residual_network.hpp": "5b8ffe344ef53f743ebe18d2a8d58bbcce137b25",
+    "include/eoncardio0d/transient.hpp": "290db4012a868bb070d13fd51001bca2b7df76ad",
+    "src/config.cpp": "a0a060fb83790b745629452cd53bbfb75339a02c",
+    "src/coronary.cpp": "1e5d364b054b15f7059003565bbe5e4887647441",
+    "src/main.cpp": "4b2739107a507058881c9b2050fb5a8732a633e7",
+    "src/mynard.cpp": "8fc84dd9f0a4e5de9ebc1470a39519f551bca027",
+    "src/mynard.hpp": "f368a9b357094c5b363883dd74c1995ff7d16b6e",
+    "src/network.cpp": "43a2afe20c9cfec1861a328b610b94fc06d6e25a",
+    "src/rk4.cpp": "6254151c7ec92a5f376d4808e8d26370f5dd9b07",
+    "src/simulation.cpp": "59c75d590ba8e899ec4c2b5167c4f9e018da2375"
+  },
+  "jobs": [
+    {
+      "job_id": 151094138245,
+      "name": "api (ubuntu-24.04)",
+      "conclusion": "success",
+      "report": {
+        "scope": "Unified interface only; no new 70 s reproduction",
+        "rc_analytic_max_volume_error_ml": 8.74355601254706e-8,
+        "cvsim_prefix_max_channel_difference": 0,
+        "rc_samples": 129,
+        "cvsim_samples": 257,
+        "cv_summary": {
+          "schema_version": 1,
+          "backend": "cvsim21_events",
+          "status": "completed_transient",
+          "time_basis": "absolute_seconds",
+          "initial_sample_included": true,
+          "duration_s": 1,
+          "initial_inventory_ml": 5149.999999999998,
+          "final_inventory_ml": 5150.000000000001,
+          "external_net_ml": 0,
+          "max_balance_error_ml": 5.4569682106375694e-12,
+          "accepted_steps": 836,
+          "rejected_steps": 49,
+          "event_count": 3
+        },
+        "invalid_requests_rejected": 7
+      },
+      "fault_test": "2026-12-13T14:04:18.1774143Z 1: Session partial-failure isolation and invalid-time recovery passed",
+      "artifact": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49118482994/artifacts/16677774003"
+    },
+    {
+      "job_id": 151094138502,
+      "name": "api (windows-2022)",
+      "conclusion": "success",
+      "report": {
+        "scope": "Unified interface only; no new 70 s reproduction",
+        "rc_analytic_max_volume_error_ml": 8.74355601254706e-8,
+        "cvsim_prefix_max_channel_difference": 1.6994761153910076e-10,
+        "rc_samples": 129,
+        "cvsim_samples": 257,
+        "cv_summary": {
+          "schema_version": 1,
+          "backend": "cvsim21_events",
+          "status": "completed_transient",
+          "time_basis": "absolute_seconds",
+          "initial_sample_included": true,
+          "duration_s": 1,
+          "initial_inventory_ml": 5149.999999999998,
+          "final_inventory_ml": 5150.000000000004,
+          "external_net_ml": 0,
+          "max_balance_error_ml": 6.366462912410498e-12,
+          "accepted_steps": 836,
+          "rejected_steps": 49,
+          "event_count": 3
+        },
+        "invalid_requests_rejected": 7
+      },
+      "fault_test": "2026-12-13T14:05:32.8079250Z 1: Session partial-failure isolation and invalid-time recovery passed",
+      "artifact": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49118482994/artifacts/16678576296"
+    }
+  ],
+  "prior_native": {
+    "run": 49116469395,
+    "artifact": 16677282510
+  },
+  "source_params": {
+    "run": 49114784473,
+    "artifact": 16676228495
+  },
+  "historical_source_strict_status": "FAILED_ALL_FIVE_RESOLUTIONS"
+}
