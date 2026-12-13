@@ -1,0 +1,1360 @@
+{
+  "schema_version": 1,
+  "baseline": "01d285332ca03dda19558f3aeb7b230e3ce13f57",
+  "merged_head": "c89a4a20027965c69cfb87118c2127f5a075f880",
+  "scope": "Actual single-session development and independent numerical references; not independent external agent or clinical validation",
+  "reports": [
+    {
+      "kind": "hybrid",
+      "run": 49108067841,
+      "job": 151061197214,
+      "source_commit": "03a22392768d9662ee5c66a879b49740a85e95dc",
+      "artifacts": [
+        "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49108067841/artifacts/16673891189"
+      ],
+      "dependencies": [
+        {
+          "path": "CMakeLists.txt",
+          "blob": "39b7411f478612c202ccfaff6524ee3503522f37"
+        },
+        {
+          "path": "cmake/Dependencies.cmake",
+          "blob": "3a23ac1ef51c8a8aa0aa4b2c77a604a128aee876"
+        },
+        {
+          "path": "cmake/StageWindows.cmake",
+          "blob": "9f5da71f146a7c03cced19a3bf2c6ade84d568ed"
+        },
+        {
+          "path": "cmake/WindowsApp.cmake",
+          "blob": "d780bcaded4fdae737951f1019b72e1837086b2c"
+        },
+        {
+          "path": "examples/liang_biv.json",
+          "blob": "becea876a6af0257c433fb7e6b623f327b7295dc"
+        },
+        {
+          "path": "examples/liang_biv.yaml",
+          "blob": "9550ddd7675d74d9c2aab3912d3b3bef616e7094"
+        },
+        {
+          "path": "examples/liang_fontan.json",
+          "blob": "4c5e0e4b65f34149fb6bdabd72ce222db7c47509"
+        },
+        {
+          "path": "examples/liang_fontan.yaml",
+          "blob": "a1ca216af1df41218c349fed9263e692fb6e9a54"
+        },
+        {
+          "path": "experimental/dae/CMakeLists.txt",
+          "blob": "6a2f0a0294aa9ccb6ce373288166f5460421d159"
+        },
+        {
+          "path": "experimental/dae/README.md",
+          "blob": "b5abfd88934c1e37739a927334fc82e469d3c6b0"
+        },
+        {
+          "path": "experimental/dae/include/eoncardio0d/experimental/config_adapter.hpp",
+          "blob": "fc45bb0683c5d0d6f175092e7aeb34c7a3f70720"
+        },
+        {
+          "path": "experimental/dae/main.cpp",
+          "blob": "51e75398195da93162e36472969c5e6484442b4f"
+        },
+        {
+          "path": "experimental/dae/synthetic_loop.json",
+          "blob": "8b86b587e0e3f86c37993c5d6db45a6e79e74574"
+        },
+        {
+          "path": "experimental/dae/test_adapter.cpp",
+          "blob": "3bf765effe4b5a8f2d3dbf133806d729fb795324"
+        },
+        {
+          "path": "experimental/dae/verify_independent.py",
+          "blob": "af0c88e11c24e835ef7279189dc77a49ff9d38aa"
+        },
+        {
+          "path": "experimental/hybrid/CMakeLists.txt",
+          "blob": "421c6a0f56de5ee1a1cb7108a10b0d8f131ac611"
+        },
+        {
+          "path": "experimental/hybrid/README.md",
+          "blob": "8d537fa0c8ae2384e1cbf43bfa005afafed358b3"
+        },
+        {
+          "path": "experimental/hybrid/include/eoncardio0d/experimental/hybrid_network.hpp",
+          "blob": "097fb54ba3289b86b3edfabd6142dbea2f2c2993"
+        },
+        {
+          "path": "experimental/hybrid/liang_screen.py",
+          "blob": "264813e6d577bc6a79b27f3172403b7db8a261d0"
+        },
+        {
+          "path": "experimental/hybrid/replay.cpp",
+          "blob": "f91b1581bb79ba481e7d13d37b34fa17d1c89391"
+        },
+        {
+          "path": "experimental/hybrid/test_hybrid.cpp",
+          "blob": "36c72ba4a6c21da1d63aeb0ea1aceb676318cc22"
+        },
+        {
+          "path": "include/eoncardio0d/cardio.hpp",
+          "blob": "cb90ff5f59636e5b24b6c4bf655a12504157eca8"
+        },
+        {
+          "path": "include/eoncardio0d/diagnostics.hpp",
+          "blob": "909b78f8f1759d69d929a0bc8bb1a6512d399d2f"
+        },
+        {
+          "path": "include/eoncardio0d/experimental/feedback.hpp",
+          "blob": "8fd0b84c5d355d5744e17a347ca3adad4b111776"
+        },
+        {
+          "path": "include/eoncardio0d/experimental/implicit.hpp",
+          "blob": "f8a19d41f109bb7ca9e4a236a3fd37b9352a8f32"
+        },
+        {
+          "path": "include/eoncardio0d/experimental/residual_network.hpp",
+          "blob": "5b8ffe344ef53f743ebe18d2a8d58bbcce137b25"
+        },
+        {
+          "path": "include/eoncardio0d/transient.hpp",
+          "blob": "290db4012a868bb070d13fd51001bca2b7df76ad"
+        },
+        {
+          "path": "src/config.cpp",
+          "blob": "a0a060fb83790b745629452cd53bbfb75339a02c"
+        },
+        {
+          "path": "src/coronary.cpp",
+          "blob": "1e5d364b054b15f7059003565bbe5e4887647441"
+        },
+        {
+          "path": "src/main.cpp",
+          "blob": "4b2739107a507058881c9b2050fb5a8732a633e7"
+        },
+        {
+          "path": "src/mynard.cpp",
+          "blob": "8fc84dd9f0a4e5de9ebc1470a39519f551bca027"
+        },
+        {
+          "path": "src/mynard.hpp",
+          "blob": "f368a9b357094c5b363883dd74c1995ff7d16b6e"
+        },
+        {
+          "path": "src/network.cpp",
+          "blob": "43a2afe20c9cfec1861a328b610b94fc06d6e25a"
+        },
+        {
+          "path": "src/rk4.cpp",
+          "blob": "6254151c7ec92a5f376d4808e8d26370f5dd9b07"
+        },
+        {
+          "path": "src/simulation.cpp",
+          "blob": "59c75d590ba8e899ec4c2b5167c4f9e018da2375"
+        },
+        {
+          "path": "validation/next/README.md",
+          "blob": "a83da2468a00f741bfa3a34f3167f1e4a899cec9"
+        },
+        {
+          "path": "validation/next/advanced/CMakeLists.txt",
+          "blob": "70aa44afaace75a932b454694b0b4bfe382438a9"
+        },
+        {
+          "path": "validation/next/advanced/README.md",
+          "blob": "de6e381ec28e4b187abea8b67c6c12a86b6a9cee"
+        },
+        {
+          "path": "validation/next/advanced/inventory_protocol.json",
+          "blob": "541b37c44b7e5af78cc9bf3964458cbe8b144c1d"
+        },
+        {
+          "path": "validation/next/advanced/ks_conjugate.py",
+          "blob": "a32e3dfea8869cdf1be683466fa928eea60ae71d"
+        },
+        {
+          "path": "validation/next/advanced/liang_baseline.json",
+          "blob": "ea1749d6512dfe07fd6dbc5644ffdd9e7e5b238e"
+        },
+        {
+          "path": "validation/next/advanced/liang_inventory.py",
+          "blob": "30aad16d5eff0255a8cf2628ab5f6e8e6064fde5"
+        },
+        {
+          "path": "validation/next/advanced/literature_protocols.md",
+          "blob": "49a0571f999c87c321af144d70ac8c733dba3ade"
+        },
+        {
+          "path": "validation/next/advanced/literature_receipt.json",
+          "blob": "41139ef4a56200ac2f22e93d24042db8a1e85712"
+        },
+        {
+          "path": "validation/next/advanced/results.md",
+          "blob": "ea36229685325262db5745a9f13d54f86ee98100"
+        },
+        {
+          "path": "validation/next/advanced/reuse_literature.py",
+          "blob": "ff9c4b21afad9af89626a25a10c5acc060995a73"
+        },
+        {
+          "path": "validation/next/check_impact.py",
+          "blob": "dee7a3b65147dfc7b740331b6e3acb6fa9aa05ae"
+        },
+        {
+          "path": "validation/next/check_registry.py",
+          "blob": "2480547acb9f6b1490b2f47d5c5ff8b32ad28d28"
+        },
+        {
+          "path": "validation/next/diagnose_archives.py",
+          "blob": "c6ba9af945f43207d190b8c714b1b4ffbe5550c9"
+        },
+        {
+          "path": "validation/next/identification.py",
+          "blob": "a7e083a1972a20d42e52692a906ab0790351af45"
+        },
+        {
+          "path": "validation/next/liang2014_screen.py",
+          "blob": "1ffc3dd79c52cd88f8f2fbb8e6ebea9da58d5dd1"
+        },
+        {
+          "path": "validation/next/liang2014_targets.json",
+          "blob": "4484c316841f247317d1ba734386d5680541aee1"
+        },
+        {
+          "path": "validation/next/linear_reference.py",
+          "blob": "afeae6ea8ae02a3990a2767bab6663a412dd8e0a"
+        },
+        {
+          "path": "validation/next/registry.json",
+          "blob": "869e7117d9b515684eaaf8f4d2dcf6c81e0c7d32"
+        },
+        {
+          "path": "validation/next/smoke_diagnostics.py",
+          "blob": "4fdf6a67c838e76b63e43ee3a22456ed4a795e15"
+        },
+        {
+          "path": "validation/next/source_audit.md",
+          "blob": "0e3dbcff0cf4edd66597f121bfdb9db411bff8ff"
+        },
+        {
+          "path": "validation/next/tasks.json",
+          "blob": "c21394f140e9df92dac536350516bce4b545bcbe"
+        },
+        {
+          "path": "validation/next/test_identification.py",
+          "blob": "b7612736a9082593f6be78003d6eddec17b99c3e"
+        },
+        {
+          "path": "validation/next/test_reference.py",
+          "blob": "cc325c92eb67685f1ea90c228ca8812b02869c4a"
+        }
+      ],
+      "report": {
+        "scope": "New hybrid complementarity BE replay; unchanged original input; no calibration, no phase or pressure adjustment",
+        "cases": {
+          "liang_biv": {
+            "input_sha256": "1bdfa15eed7c2158d03c46de6d9dfd40437aa76beaac5114d449275d00b2733e",
+            "command": [
+              "/home/runner/work/EONCardio0D/EONCardio0D/build-hybrid/hybrid-replay",
+              "/home/runner/work/EONCardio0D/EONCardio0D/examples/liang_biv.yaml",
+              "results/hybrid/liang_biv"
+            ],
+            "summary": {
+              "cycles": 32,
+              "converged": true,
+              "beat_error": 0.0000099226424844885,
+              "dt_s": 0.001,
+              "volume_initial_ml": 1650,
+              "volume_max_drift_ml": 6.139089236967266e-12,
+              "max_scaled_residual": 9.98939819751854e-11,
+              "event_count": 0,
+              "accepted_substeps": 25600
+            },
+            "metrics": [
+              {
+                "metric": "CI_L_min_m2",
+                "published": 3.3,
+                "computed": 2.8415738120411813,
+                "archived_legacy": 2.8415738120409073,
+                "relative_error": -0.13891702665418743,
+                "within_screen": false,
+                "legacy_abs_difference": 2.7400304247748863e-13
+              },
+              {
+                "metric": "SV_ml_m2",
+                "published": 44.2,
+                "computed": 37.88765082721575,
+                "archived_legacy": 37.8876508272121,
+                "relative_error": -0.14281332970100116,
+                "within_screen": false,
+                "legacy_abs_difference": 3.652189661806915e-12
+              },
+              {
+                "metric": "LV_Vmax_ml_m2",
+                "published": 65.6,
+                "computed": 56.39112284088637,
+                "archived_legacy": 56.39112284088214,
+                "relative_error": -0.14037922498648822,
+                "within_screen": false,
+                "legacy_abs_difference": 4.227729277772596e-12
+              },
+              {
+                "metric": "LV_Vmin_ml_m2",
+                "published": 21.4,
+                "computed": 18.50347201367062,
+                "archived_legacy": 18.503472013669978,
+                "relative_error": -0.13535177506212048,
+                "within_screen": false,
+                "legacy_abs_difference": 6.430411758628907e-13
+              },
+              {
+                "metric": "LA_Pmean_mmHg",
+                "published": 7.2,
+                "computed": 5.856867050279008,
+                "archived_legacy": 5.85686705025372,
+                "relative_error": -0.18654624301680447,
+                "within_screen": false,
+                "legacy_abs_difference": 2.5288215965701966e-11
+              },
+              {
+                "metric": "PA_Pmean_mmHg",
+                "published": 15.3,
+                "computed": 12.776593324424303,
+                "archived_legacy": 12.776593324398362,
+                "relative_error": -0.16492854088730052,
+                "within_screen": false,
+                "legacy_abs_difference": 2.5940138925761858e-11
+              },
+              {
+                "metric": "LV_Pmax_mmHg",
+                "published": 118.3,
+                "computed": 103.31778272019218,
+                "archived_legacy": 103.3177827201867,
+                "relative_error": -0.12664596179042953,
+                "within_screen": false,
+                "legacy_abs_difference": 5.4853899200679734e-12
+              },
+              {
+                "metric": "LA_Vmax_ml_m2",
+                "published": 22,
+                "computed": 17.326101796598632,
+                "archived_legacy": 17.326101796566487,
+                "relative_error": -0.21244991833642582,
+                "within_screen": false,
+                "legacy_abs_difference": 3.214495336578693e-11
+              }
+            ]
+          },
+          "liang_fontan": {
+            "input_sha256": "622d3b5bc960e2b1059e2c792154b5a854446acce103aafc8256ba717f5745b6",
+            "command": [
+              "/home/runner/work/EONCardio0D/EONCardio0D/build-hybrid/hybrid-replay",
+              "/home/runner/work/EONCardio0D/EONCardio0D/examples/liang_fontan.yaml",
+              "results/hybrid/liang_fontan"
+            ],
+            "summary": {
+              "cycles": 20,
+              "converged": true,
+              "beat_error": 0.000009779055696300108,
+              "dt_s": 0.001,
+              "volume_initial_ml": 1650,
+              "volume_max_drift_ml": 4.774847184307873e-12,
+              "max_scaled_residual": 9.98456872736142e-11,
+              "event_count": 0,
+              "accepted_substeps": 16000
+            },
+            "metrics": [
+              {
+                "metric": "CI_L_min_m2",
+                "published": 1.8,
+                "computed": 1.7903118155639859,
+                "archived_legacy": 1.7903118155707847,
+                "relative_error": -0.005382324686674532,
+                "within_screen": true,
+                "legacy_abs_difference": 6.798783758199534e-12
+              },
+              {
+                "metric": "SV_ml_m2",
+                "published": 24.1,
+                "computed": 23.87082420751981,
+                "archived_legacy": 23.870824207610465,
+                "relative_error": -0.009509368982580554,
+                "within_screen": true,
+                "legacy_abs_difference": 9.065459494195238e-11
+              },
+              {
+                "metric": "LV_Vmax_ml_m2",
+                "published": 36.2,
+                "computed": 36.23283559270463,
+                "archived_legacy": 36.232835592845944,
+                "relative_error": 0.000907060571951074,
+                "within_screen": true,
+                "legacy_abs_difference": 1.4131273928796872e-10
+              },
+              {
+                "metric": "LV_Vmin_ml_m2",
+                "published": 11,
+                "computed": 12.362011385184802,
+                "archived_legacy": 12.362011385235494,
+                "relative_error": 0.12381921683498201,
+                "within_screen": false,
+                "legacy_abs_difference": 5.069189512596495e-11
+              },
+              {
+                "metric": "LA_Pmean_mmHg",
+                "published": 3.6,
+                "computed": 3.5402796050350904,
+                "archived_legacy": 3.54027960501183,
+                "relative_error": -0.016588998601363796,
+                "within_screen": true,
+                "legacy_abs_difference": 2.326050463352658e-11
+              },
+              {
+                "metric": "PA_Pmean_mmHg",
+                "published": 7.9,
+                "computed": 7.90005808234825,
+                "archived_legacy": 7.900058082341526,
+                "relative_error": 0.000007352195980914189,
+                "within_screen": true,
+                "legacy_abs_difference": 6.723510637129948e-12
+              },
+              {
+                "metric": "LV_Pmax_mmHg",
+                "published": 70.3,
+                "computed": 70.38635521071048,
+                "archived_legacy": 70.38635521096664,
+                "relative_error": 0.0012283813756824961,
+                "within_screen": true,
+                "legacy_abs_difference": 2.561648670962313e-10
+              },
+              {
+                "metric": "LA_Vmax_ml_m2",
+                "published": 11.4,
+                "computed": 11.101493971547058,
+                "archived_legacy": 11.10149397152198,
+                "relative_error": -0.02618473933797744,
+                "within_screen": true,
+                "legacy_abs_difference": 2.5076829501813336e-11
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "kind": "control-linux",
+      "run": 49108298301,
+      "job": 151061931058,
+      "source_commit": "789823571870622e90530639e0008449401bedef",
+      "artifacts": [
+        "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49108298301/artifacts/16673668358"
+      ],
+      "dependencies": [
+        {
+          "path": "CMakeLists.txt",
+          "blob": "39b7411f478612c202ccfaff6524ee3503522f37"
+        },
+        {
+          "path": "cmake/Dependencies.cmake",
+          "blob": "3a23ac1ef51c8a8aa0aa4b2c77a604a128aee876"
+        },
+        {
+          "path": "cmake/StageWindows.cmake",
+          "blob": "9f5da71f146a7c03cced19a3bf2c6ade84d568ed"
+        },
+        {
+          "path": "cmake/WindowsApp.cmake",
+          "blob": "d780bcaded4fdae737951f1019b72e1837086b2c"
+        },
+        {
+          "path": "experimental/control/CMakeLists.txt",
+          "blob": "0bc37ecc522f9a15a7bdf470c613be6f4969f19f"
+        },
+        {
+          "path": "experimental/control/README.md",
+          "blob": "e317b64fbb9e1ed28fe203c8d86413cbc43f3da8"
+        },
+        {
+          "path": "experimental/control/replay.cpp",
+          "blob": "3da69aa2e39bd02c829c6efcaba0711c17b013f9"
+        },
+        {
+          "path": "experimental/control/verify.py",
+          "blob": "5df03203585293030f09de997feb07753af408d8"
+        },
+        {
+          "path": "experimental/control/viewer.html",
+          "blob": "d64fb15d6e8237a3af9c58848b383c2f0291d0ca"
+        },
+        {
+          "path": "include/eoncardio0d/cardio.hpp",
+          "blob": "cb90ff5f59636e5b24b6c4bf655a12504157eca8"
+        },
+        {
+          "path": "include/eoncardio0d/diagnostics.hpp",
+          "blob": "909b78f8f1759d69d929a0bc8bb1a6512d399d2f"
+        },
+        {
+          "path": "include/eoncardio0d/experimental/feedback.hpp",
+          "blob": "8fd0b84c5d355d5744e17a347ca3adad4b111776"
+        },
+        {
+          "path": "include/eoncardio0d/experimental/implicit.hpp",
+          "blob": "f8a19d41f109bb7ca9e4a236a3fd37b9352a8f32"
+        },
+        {
+          "path": "include/eoncardio0d/experimental/residual_network.hpp",
+          "blob": "5b8ffe344ef53f743ebe18d2a8d58bbcce137b25"
+        },
+        {
+          "path": "include/eoncardio0d/transient.hpp",
+          "blob": "290db4012a868bb070d13fd51001bca2b7df76ad"
+        },
+        {
+          "path": "src/config.cpp",
+          "blob": "a0a060fb83790b745629452cd53bbfb75339a02c"
+        },
+        {
+          "path": "src/coronary.cpp",
+          "blob": "1e5d364b054b15f7059003565bbe5e4887647441"
+        },
+        {
+          "path": "src/main.cpp",
+          "blob": "4b2739107a507058881c9b2050fb5a8732a633e7"
+        },
+        {
+          "path": "src/mynard.cpp",
+          "blob": "8fc84dd9f0a4e5de9ebc1470a39519f551bca027"
+        },
+        {
+          "path": "src/mynard.hpp",
+          "blob": "f368a9b357094c5b363883dd74c1995ff7d16b6e"
+        },
+        {
+          "path": "src/network.cpp",
+          "blob": "43a2afe20c9cfec1861a328b610b94fc06d6e25a"
+        },
+        {
+          "path": "src/rk4.cpp",
+          "blob": "6254151c7ec92a5f376d4808e8d26370f5dd9b07"
+        },
+        {
+          "path": "src/simulation.cpp",
+          "blob": "59c75d590ba8e899ec4c2b5167c4f9e018da2375"
+        }
+      ],
+      "report": {
+        "scope": "synthetic feedback and pump engineering verification; not Ursino/Heldt/device-specific physical validation",
+        "cases": {
+          "fixed": {
+            "max_abs_difference": 8.328044032168691e-9,
+            "errors": {
+              "t_s": 0,
+              "phase": 5.728750807065808e-14,
+              "hr_used": 0,
+              "R_used": 0,
+              "contract_used": 0,
+              "V0_used": 0,
+              "speed_rpm": 0,
+              "supply_ml_s": 0,
+              "filtered_P": 1.9753088054130785e-12,
+              "hr_next": 0,
+              "R_next": 0,
+              "contract_next": 0,
+              "V0_next": 0,
+              "external_net_ml": 1.9539925233402755e-13,
+              "V_LV": 6.187406142998952e-11,
+              "P_LV": 6.747313818777911e-11,
+              "V_SA": 4.672529030358419e-11,
+              "P_SA": 2.3348434297076892e-11,
+              "V_SV": 1.000444171950221e-11,
+              "P_SV": 1.0036416142611415e-13,
+              "V_RV": 3.2656544135534205e-11,
+              "P_RV": 1.368505309073953e-11,
+              "V_PA": 2.7711166694643907e-11,
+              "P_PA": 8.15170153600775e-12,
+              "V_PV": 5.67297320230864e-11,
+              "P_PV": 6.304290423031489e-12,
+              "Q_AV": 8.328044032168691e-9,
+              "Q_SYS": 2.3320012587646488e-11,
+              "Q_TV": 3.109528190492483e-10,
+              "Q_PUL": 1.9423822550379555e-9,
+              "Q_LUNG": 1.1003464805980911e-10,
+              "Q_MV": 5.459526164486306e-9
+            },
+            "inventory_drift_ml": 2.091837814077735e-11,
+            "HR_range": [
+              70,
+              70
+            ],
+            "pump_flow_range_ml_s": null
+          },
+          "feedback": {
+            "max_abs_difference": 5.839134686880243e-8,
+            "errors": {
+              "t_s": 0,
+              "phase": 3.9623859748871837e-13,
+              "hr_used": 4.362732397567015e-12,
+              "R_used": 3.2085445411667024e-14,
+              "contract_used": 8.348877145181177e-14,
+              "V0_used": 1.6052581486292183e-10,
+              "speed_rpm": 0,
+              "supply_ml_s": 0,
+              "filtered_P": 1.3343992577574681e-11,
+              "hr_next": 4.362732397567015e-12,
+              "R_next": 3.219646771412954e-14,
+              "contract_next": 8.348877145181177e-14,
+              "V0_next": 1.6052581486292183e-10,
+              "external_net_ml": 1.9184653865522705e-13,
+              "V_LV": 4.4067860471841414e-10,
+              "P_LV": 4.6506443140970077e-10,
+              "V_SA": 3.185505192959681e-10,
+              "P_SA": 1.5928947050269926e-10,
+              "V_SV": 7.185008144006133e-11,
+              "P_SV": 1.6182610806936282e-12,
+              "V_RV": 2.3669599613640457e-10,
+              "P_RV": 1.0269474159940728e-10,
+              "V_PA": 1.8923174138762988e-10,
+              "P_PA": 5.565325977840985e-11,
+              "V_PV": 4.256435204297304e-10,
+              "P_PV": 4.728839542167407e-11,
+              "Q_AV": 5.839134686880243e-8,
+              "Q_SYS": 1.6125056845339714e-10,
+              "Q_TV": 2.353992556436424e-9,
+              "Q_PUL": 1.3669865239762657e-8,
+              "Q_LUNG": 7.741363106106292e-10,
+              "Q_MV": 3.968682449340122e-8
+            },
+            "inventory_drift_ml": 1.4551915228366852e-11,
+            "HR_range": [
+              66.58413309627018,
+              70.15133948024952
+            ],
+            "pump_flow_range_ml_s": null
+          },
+          "pump": {
+            "max_abs_difference": 1.1624656082176443e-7,
+            "errors": {
+              "t_s": 0,
+              "phase": 5.728750807065808e-14,
+              "hr_used": 0,
+              "R_used": 0,
+              "contract_used": 0,
+              "V0_used": 0,
+              "speed_rpm": 0,
+              "supply_ml_s": 0,
+              "filtered_P": 2.4449775537505047e-10,
+              "hr_next": 0,
+              "R_next": 0,
+              "contract_next": 0,
+              "V0_next": 0,
+              "external_net_ml": 1.8118839761882555e-13,
+              "V_LV": 3.121485292467696e-9,
+              "P_LV": 6.5736998067222885e-9,
+              "V_SA": 3.0506726034218445e-9,
+              "P_SA": 1.5253505125656375e-9,
+              "V_SV": 4.4155967771075666e-10,
+              "P_SV": 4.416911281168723e-12,
+              "V_RV": 3.225864020350855e-11,
+              "P_RV": 1.7635670701565687e-11,
+              "V_PA": 1.0575718079053331e-10,
+              "P_PA": 3.1107560971577186e-11,
+              "V_PV": 4.3644377001328394e-10,
+              "P_PV": 4.849276535878744e-11,
+              "Q_AV": 1.1624656082176443e-7,
+              "Q_SYS": 1.5232899386319332e-9,
+              "Q_TV": 2.7782220968219917e-10,
+              "Q_PUL": 3.5485214766595163e-9,
+              "Q_LUNG": 5.352660537027987e-10,
+              "Q_MV": 5.598334151812878e-8,
+              "Q_PUMP": 2.5650336965554743e-8
+            },
+            "inventory_drift_ml": 1.546140993013978e-11,
+            "HR_range": [
+              70,
+              70
+            ],
+            "pump_flow_range_ml_s": [
+              -128.7809425999956,
+              340.0623168982712
+            ]
+          },
+          "combined": {
+            "max_abs_difference": 6.923952255988297e-7,
+            "errors": {
+              "t_s": 0,
+              "phase": 1.1694645252191549e-11,
+              "hr_used": 2.866968884518428e-10,
+              "R_used": 3.255173908200959e-12,
+              "contract_used": 3.898992240181087e-12,
+              "V0_used": 8.722054190002382e-10,
+              "speed_rpm": 0,
+              "supply_ml_s": 0,
+              "filtered_P": 6.885443326609675e-10,
+              "hr_next": 2.866968884518428e-10,
+              "R_next": 3.255173908200959e-12,
+              "contract_next": 3.898992240181087e-12,
+              "V0_next": 8.722054190002382e-10,
+              "external_net_ml": 1.9184653865522705e-13,
+              "V_LV": 1.1561525070646894e-8,
+              "P_LV": 1.9863378497575468e-8,
+              "V_SA": 8.740016710362397e-9,
+              "P_SA": 4.3700083551811986e-9,
+              "V_SV": 3.0595401767641306e-9,
+              "P_SV": 2.2925661369299632e-11,
+              "V_RV": 6.948127406758431e-9,
+              "P_RV": 2.736779691758784e-9,
+              "V_PA": 5.966057869954966e-9,
+              "P_PA": 1.754727918523713e-9,
+              "V_PV": 1.0417466000944842e-8,
+              "P_PV": 1.1575025382626336e-9,
+              "Q_AV": 6.827258687280846e-7,
+              "Q_SYS": 4.738865300168982e-9,
+              "Q_TV": 6.758161641071125e-8,
+              "Q_PUL": 3.403643802357692e-7,
+              "Q_LUNG": 2.2556108092430804e-8,
+              "Q_MV": 6.923952255988297e-7,
+              "Q_PUMP": 4.5906290324637666e-8
+            },
+            "inventory_drift_ml": 1.8189894035458565e-11,
+            "HR_range": [
+              62.54941202456784,
+              70.12229560174477
+            ],
+            "pump_flow_range_ml_s": [
+              -127.74834882917068,
+              337.080114356053
+            ]
+          }
+        },
+        "pump_identification": {
+          "train": [
+            [
+              2500,
+              -40
+            ],
+            [
+              2500,
+              20
+            ],
+            [
+              2500,
+              100
+            ],
+            [
+              3500,
+              -40
+            ],
+            [
+              3500,
+              20
+            ],
+            [
+              3500,
+              100
+            ]
+          ],
+          "held_out": [
+            [
+              3000,
+              -70
+            ],
+            [
+              3000,
+              0
+            ],
+            [
+              3000,
+              70
+            ],
+            [
+              3000,
+              120
+            ]
+          ],
+          "rank": 3,
+          "fit": [
+            89.99999999999999,
+            0.12000000000000123,
+            0.0005999999999999756
+          ],
+          "held_out_max_mmHg": 1.9895196601282805e-13
+        }
+      }
+    },
+    {
+      "kind": "control-windows",
+      "run": 49108298301,
+      "job": 151061931240,
+      "source_commit": "789823571870622e90530639e0008449401bedef",
+      "artifacts": [
+        "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49108298301/artifacts/16673424406",
+        "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49108298301/artifacts/16673494120"
+      ],
+      "dependencies": [
+        {
+          "path": "CMakeLists.txt",
+          "blob": "39b7411f478612c202ccfaff6524ee3503522f37"
+        },
+        {
+          "path": "cmake/Dependencies.cmake",
+          "blob": "3a23ac1ef51c8a8aa0aa4b2c77a604a128aee876"
+        },
+        {
+          "path": "cmake/StageWindows.cmake",
+          "blob": "9f5da71f146a7c03cced19a3bf2c6ade84d568ed"
+        },
+        {
+          "path": "cmake/WindowsApp.cmake",
+          "blob": "d780bcaded4fdae737951f1019b72e1837086b2c"
+        },
+        {
+          "path": "experimental/control/CMakeLists.txt",
+          "blob": "0bc37ecc522f9a15a7bdf470c613be6f4969f19f"
+        },
+        {
+          "path": "experimental/control/README.md",
+          "blob": "e317b64fbb9e1ed28fe203c8d86413cbc43f3da8"
+        },
+        {
+          "path": "experimental/control/replay.cpp",
+          "blob": "3da69aa2e39bd02c829c6efcaba0711c17b013f9"
+        },
+        {
+          "path": "experimental/control/verify.py",
+          "blob": "5df03203585293030f09de997feb07753af408d8"
+        },
+        {
+          "path": "experimental/control/viewer.html",
+          "blob": "d64fb15d6e8237a3af9c58848b383c2f0291d0ca"
+        },
+        {
+          "path": "include/eoncardio0d/cardio.hpp",
+          "blob": "cb90ff5f59636e5b24b6c4bf655a12504157eca8"
+        },
+        {
+          "path": "include/eoncardio0d/diagnostics.hpp",
+          "blob": "909b78f8f1759d69d929a0bc8bb1a6512d399d2f"
+        },
+        {
+          "path": "include/eoncardio0d/experimental/feedback.hpp",
+          "blob": "8fd0b84c5d355d5744e17a347ca3adad4b111776"
+        },
+        {
+          "path": "include/eoncardio0d/experimental/implicit.hpp",
+          "blob": "f8a19d41f109bb7ca9e4a236a3fd37b9352a8f32"
+        },
+        {
+          "path": "include/eoncardio0d/experimental/residual_network.hpp",
+          "blob": "5b8ffe344ef53f743ebe18d2a8d58bbcce137b25"
+        },
+        {
+          "path": "include/eoncardio0d/transient.hpp",
+          "blob": "290db4012a868bb070d13fd51001bca2b7df76ad"
+        },
+        {
+          "path": "src/config.cpp",
+          "blob": "a0a060fb83790b745629452cd53bbfb75339a02c"
+        },
+        {
+          "path": "src/coronary.cpp",
+          "blob": "1e5d364b054b15f7059003565bbe5e4887647441"
+        },
+        {
+          "path": "src/main.cpp",
+          "blob": "4b2739107a507058881c9b2050fb5a8732a633e7"
+        },
+        {
+          "path": "src/mynard.cpp",
+          "blob": "8fc84dd9f0a4e5de9ebc1470a39519f551bca027"
+        },
+        {
+          "path": "src/mynard.hpp",
+          "blob": "f368a9b357094c5b363883dd74c1995ff7d16b6e"
+        },
+        {
+          "path": "src/network.cpp",
+          "blob": "43a2afe20c9cfec1861a328b610b94fc06d6e25a"
+        },
+        {
+          "path": "src/rk4.cpp",
+          "blob": "6254151c7ec92a5f376d4808e8d26370f5dd9b07"
+        },
+        {
+          "path": "src/simulation.cpp",
+          "blob": "59c75d590ba8e899ec4c2b5167c4f9e018da2375"
+        }
+      ],
+      "report": {
+        "scope": "synthetic feedback and pump engineering verification; not Ursino/Heldt/device-specific physical validation",
+        "cases": {
+          "fixed": {
+            "max_abs_difference": 8.328044032168691e-9,
+            "errors": {
+              "t_s": 0,
+              "phase": 5.728750807065808e-14,
+              "hr_used": 0,
+              "R_used": 0,
+              "contract_used": 0,
+              "V0_used": 0,
+              "speed_rpm": 0,
+              "supply_ml_s": 0,
+              "filtered_P": 1.9895196601282805e-12,
+              "hr_next": 0,
+              "R_next": 0,
+              "contract_next": 0,
+              "V0_next": 0,
+              "external_net_ml": 1.9539925233402755e-13,
+              "V_LV": 6.187406142998952e-11,
+              "P_LV": 6.747313818777911e-11,
+              "V_SA": 4.672529030358419e-11,
+              "P_SA": 2.3348434297076892e-11,
+              "V_SV": 1.000444171950221e-11,
+              "P_SV": 1.0036416142611415e-13,
+              "V_RV": 3.2656544135534205e-11,
+              "P_RV": 1.368505309073953e-11,
+              "V_PA": 2.7711166694643907e-11,
+              "P_PA": 8.15170153600775e-12,
+              "V_PV": 5.67297320230864e-11,
+              "P_PV": 6.304290423031489e-12,
+              "Q_AV": 8.328044032168691e-9,
+              "Q_SYS": 2.3320012587646488e-11,
+              "Q_TV": 3.109528190492483e-10,
+              "Q_PUL": 1.9423822550379555e-9,
+              "Q_LUNG": 1.1003464805980911e-10,
+              "Q_MV": 5.459526164486306e-9
+            },
+            "inventory_drift_ml": 2.091837814077735e-11,
+            "HR_range": [
+              70,
+              70
+            ],
+            "pump_flow_range_ml_s": null
+          },
+          "feedback": {
+            "max_abs_difference": 5.839643790750415e-8,
+            "errors": {
+              "t_s": 0,
+              "phase": 3.9679370900103095e-13,
+              "hr_used": 4.490630090003833e-12,
+              "R_used": 3.2862601528904634e-14,
+              "contract_used": 8.537615059367454e-14,
+              "V0_used": 1.609805622138083e-10,
+              "speed_rpm": 0,
+              "supply_ml_s": 0,
+              "filtered_P": 1.34718902700115e-11,
+              "hr_next": 4.490630090003833e-12,
+              "R_next": 3.297362383136715e-14,
+              "contract_next": 8.537615059367454e-14,
+              "V0_next": 1.609805622138083e-10,
+              "external_net_ml": 1.9184653865522705e-13,
+              "V_LV": 4.410338760862942e-10,
+              "P_LV": 4.6499337713612476e-10,
+              "V_SA": 3.183231456205249e-10,
+              "P_SA": 1.5917578366497764e-10,
+              "V_SV": 7.09405867382884e-11,
+              "P_SV": 1.6324719354088302e-12,
+              "V_RV": 2.369517915212782e-10,
+              "P_RV": 1.028457319307563e-10,
+              "V_PA": 1.8906121113104746e-10,
+              "P_PA": 5.560707450058544e-11,
+              "V_PV": 4.263256414560601e-10,
+              "P_PV": 4.736477876576828e-11,
+              "Q_AV": 5.839643790750415e-8,
+              "Q_SYS": 1.610658273420995e-10,
+              "Q_TV": 2.356904005296201e-9,
+              "Q_PUL": 1.3660255149261502e-8,
+              "Q_LUNG": 7.738236718068947e-10,
+              "Q_MV": 3.973460138695373e-8
+            },
+            "inventory_drift_ml": 1.6370904631912708e-11,
+            "HR_range": [
+              66.58413309627018,
+              70.15133948024952
+            ],
+            "pump_flow_range_ml_s": null
+          },
+          "pump": {
+            "max_abs_difference": 1.1624656082176443e-7,
+            "errors": {
+              "t_s": 0,
+              "phase": 5.728750807065808e-14,
+              "hr_used": 0,
+              "R_used": 0,
+              "contract_used": 0,
+              "V0_used": 0,
+              "speed_rpm": 0,
+              "supply_ml_s": 0,
+              "filtered_P": 2.4449775537505047e-10,
+              "hr_next": 0,
+              "R_next": 0,
+              "contract_next": 0,
+              "V0_next": 0,
+              "external_net_ml": 1.8118839761882555e-13,
+              "V_LV": 3.121485292467696e-9,
+              "P_LV": 6.5736998067222885e-9,
+              "V_SA": 3.0506726034218445e-9,
+              "P_SA": 1.5253505125656375e-9,
+              "V_SV": 4.4155967771075666e-10,
+              "P_SV": 4.416911281168723e-12,
+              "V_RV": 3.225864020350855e-11,
+              "P_RV": 1.7635670701565687e-11,
+              "V_PA": 1.0575718079053331e-10,
+              "P_PA": 3.1107560971577186e-11,
+              "V_PV": 4.3644377001328394e-10,
+              "P_PV": 4.849276535878744e-11,
+              "Q_AV": 1.1624656082176443e-7,
+              "Q_SYS": 1.5232899386319332e-9,
+              "Q_TV": 2.7782220968219917e-10,
+              "Q_PUL": 3.5485214766595163e-9,
+              "Q_LUNG": 5.352660537027987e-10,
+              "Q_MV": 5.598334151812878e-8,
+              "Q_PUMP": 2.5650336965554743e-8
+            },
+            "inventory_drift_ml": 1.546140993013978e-11,
+            "HR_range": [
+              70,
+              70
+            ],
+            "pump_flow_range_ml_s": [
+              -128.7809425999956,
+              340.0623168982712
+            ]
+          },
+          "combined": {
+            "max_abs_difference": 6.92802601065523e-7,
+            "errors": {
+              "t_s": 0,
+              "phase": 1.1702749880271313e-11,
+              "hr_used": 2.866471504603396e-10,
+              "R_used": 3.2541747074787963e-12,
+              "contract_used": 3.898104061761387e-12,
+              "V0_used": 8.726601663511246e-10,
+              "speed_rpm": 0,
+              "supply_ml_s": 0,
+              "filtered_P": 6.897380444570445e-10,
+              "hr_next": 2.866471504603396e-10,
+              "R_next": 3.2541747074787963e-12,
+              "contract_next": 3.898104061761387e-12,
+              "V0_next": 8.726601663511246e-10,
+              "external_net_ml": 1.9184653865522705e-13,
+              "V_LV": 1.1569724733817566e-8,
+              "P_LV": 1.9894571323675336e-8,
+              "V_SA": 8.75638761499431e-9,
+              "P_SA": 4.378193807497155e-9,
+              "V_SV": 3.062723408220336e-9,
+              "P_SV": 2.2953194900310336e-11,
+              "V_RV": 6.953072784199321e-9,
+              "P_RV": 2.7386857226474604e-9,
+              "V_PA": 5.969980065856362e-9,
+              "P_PA": 1.7558825504693232e-9,
+              "V_PV": 1.0424287211208139e-8,
+              "P_PV": 1.1582610426330575e-9,
+              "Q_AV": 6.829690519793985e-7,
+              "Q_SYS": 4.74754813239997e-9,
+              "Q_TV": 6.762655823874808e-8,
+              "Q_PUL": 3.4059441844647154e-7,
+              "Q_LUNG": 2.2571413182959077e-8,
+              "Q_MV": 6.92802601065523e-7,
+              "Q_PUMP": 4.5984961616341025e-8
+            },
+            "inventory_drift_ml": 1.8189894035458565e-11,
+            "HR_range": [
+              62.54941202456784,
+              70.12229560174477
+            ],
+            "pump_flow_range_ml_s": [
+              -127.74834882917068,
+              337.080114356053
+            ]
+          }
+        },
+        "pump_identification": {
+          "train": [
+            [
+              2500,
+              -40
+            ],
+            [
+              2500,
+              20
+            ],
+            [
+              2500,
+              100
+            ],
+            [
+              3500,
+              -40
+            ],
+            [
+              3500,
+              20
+            ],
+            [
+              3500,
+              100
+            ]
+          ],
+          "held_out": [
+            [
+              3000,
+              -70
+            ],
+            [
+              3000,
+              0
+            ],
+            [
+              3000,
+              70
+            ],
+            [
+              3000,
+              120
+            ]
+          ],
+          "rank": 3,
+          "fit": [
+            90,
+            0.12000000000000258,
+            0.0005999999999999699
+          ],
+          "held_out_max_mmHg": 1.4210854715202004e-13
+        }
+      }
+    },
+    {
+      "kind": "kung-acquisition",
+      "run": 49108461219,
+      "job": 151062460660,
+      "source_commit": "f3a9b82d5162197649e57cfb6aa5a66ded206557",
+      "artifacts": [
+        "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49108461219/artifacts/16674030765"
+      ],
+      "dependencies": [
+        {
+          "path": "CMakeLists.txt",
+          "blob": "39b7411f478612c202ccfaff6524ee3503522f37"
+        },
+        {
+          "path": "cmake/Dependencies.cmake",
+          "blob": "3a23ac1ef51c8a8aa0aa4b2c77a604a128aee876"
+        },
+        {
+          "path": "cmake/StageWindows.cmake",
+          "blob": "9f5da71f146a7c03cced19a3bf2c6ade84d568ed"
+        },
+        {
+          "path": "cmake/WindowsApp.cmake",
+          "blob": "d780bcaded4fdae737951f1019b72e1837086b2c"
+        },
+        {
+          "path": "include/eoncardio0d/cardio.hpp",
+          "blob": "cb90ff5f59636e5b24b6c4bf655a12504157eca8"
+        },
+        {
+          "path": "include/eoncardio0d/diagnostics.hpp",
+          "blob": "909b78f8f1759d69d929a0bc8bb1a6512d399d2f"
+        },
+        {
+          "path": "include/eoncardio0d/experimental/feedback.hpp",
+          "blob": "8fd0b84c5d355d5744e17a347ca3adad4b111776"
+        },
+        {
+          "path": "include/eoncardio0d/experimental/implicit.hpp",
+          "blob": "f8a19d41f109bb7ca9e4a236a3fd37b9352a8f32"
+        },
+        {
+          "path": "include/eoncardio0d/experimental/residual_network.hpp",
+          "blob": "5b8ffe344ef53f743ebe18d2a8d58bbcce137b25"
+        },
+        {
+          "path": "include/eoncardio0d/transient.hpp",
+          "blob": "290db4012a868bb070d13fd51001bca2b7df76ad"
+        },
+        {
+          "path": "src/config.cpp",
+          "blob": "a0a060fb83790b745629452cd53bbfb75339a02c"
+        },
+        {
+          "path": "src/coronary.cpp",
+          "blob": "1e5d364b054b15f7059003565bbe5e4887647441"
+        },
+        {
+          "path": "src/main.cpp",
+          "blob": "4b2739107a507058881c9b2050fb5a8732a633e7"
+        },
+        {
+          "path": "src/mynard.cpp",
+          "blob": "8fc84dd9f0a4e5de9ebc1470a39519f551bca027"
+        },
+        {
+          "path": "src/mynard.hpp",
+          "blob": "f368a9b357094c5b363883dd74c1995ff7d16b6e"
+        },
+        {
+          "path": "src/network.cpp",
+          "blob": "43a2afe20c9cfec1861a328b610b94fc06d6e25a"
+        },
+        {
+          "path": "src/rk4.cpp",
+          "blob": "6254151c7ec92a5f376d4808e8d26370f5dd9b07"
+        },
+        {
+          "path": "src/simulation.cpp",
+          "blob": "59c75d590ba8e899ec4c2b5167c4f9e018da2375"
+        },
+        {
+          "path": "validation/continuation/README.md",
+          "blob": "fb311d54703fbd9858cbb23501063c5375a349ac"
+        },
+        {
+          "path": "validation/continuation/acquire_kung.py",
+          "blob": "59d33a440becd231e3b08e80990a3d4bc8f61322"
+        },
+        {
+          "path": "validation/continuation/protocol.json",
+          "blob": "bf921ad83e21a3a46eeff76485d3bd92859542d3"
+        },
+        {
+          "path": "validation/continuation/receipts/dependencies.json",
+          "blob": "58b044a5ca257e87f7fbf6e5aba5392bdd133bb3"
+        },
+        {
+          "path": "validation/continuation/receipts/sharma_frozen.json",
+          "blob": "e7c4e5465273e217cccc52a97e887c829c06089b"
+        },
+        {
+          "path": "validation/continuation/receipts/varanis_inventory.json",
+          "blob": "58a02bc69bf1328f2a0f98fc2f1b131a3fb19807"
+        },
+        {
+          "path": "validation/continuation/sharma_frozen.py",
+          "blob": "00ffefe2250d6d897680ba1bc28c40b3283e4d45"
+        },
+        {
+          "path": "validation/continuation/varanis_inventory.py",
+          "blob": "e5d140efdde17dfed38fe691ed8201f91299e4c5"
+        },
+        {
+          "path": "validation/continuation/verify_receipts.py",
+          "blob": "815830e5145b5cfa36bfb92ef539f72dc37f7166"
+        }
+      ],
+      "report": {
+        "doi": "10.17632/r654xpb8n2.1",
+        "metadata_url": "https://data.mendeley.com/public-api/datasets/r654xpb8n2/files?folder_id=root&version=1",
+        "source_execution": false,
+        "license": "CC BY 4.0 per public dataset landing page",
+        "status": "ACQUIRED_NOT_EXECUTED",
+        "files": [
+          {
+            "source_name": "Fontan_Exercise_Sim.zip",
+            "bytes": 5725734,
+            "sha256": "feb51bd97be04fd31534bab9cf890ed53af0ca73c0b076e4fbea850bd467aa94",
+            "download_host": "data.mendeley.com",
+            "publisher_sha256": "feb51bd97be04fd31534bab9cf890ed53af0ca73c0b076e4fbea850bd467aa94",
+            "local_name": "download_00.bin",
+            "members": [
+              {
+                "path": "Fontan_Exercise_Sim/",
+                "bytes": 0,
+                "crc32": "00000000"
+              },
+              {
+                "path": "Fontan_Exercise_Sim/2014_Exercise_LPN.pdf",
+                "bytes": 5699557,
+                "crc32": "a88c8bae"
+              },
+              {
+                "path": "Fontan_Exercise_Sim/PlotResults.m",
+                "bytes": 3068,
+                "crc32": "776eed45"
+              },
+              {
+                "path": "Fontan_Exercise_Sim/ReadMe.txt",
+                "bytes": 1140,
+                "crc32": "05bd0afc"
+              },
+              {
+                "path": "Fontan_Exercise_Sim/calcPatient.m",
+                "bytes": 1914,
+                "crc32": "0a4154b6"
+              },
+              {
+                "path": "Fontan_Exercise_Sim/calcPatient1.m",
+                "bytes": 8832,
+                "crc32": "a89b6248"
+              },
+              {
+                "path": "Fontan_Exercise_Sim/calcresis.m",
+                "bytes": 1691,
+                "crc32": "e90e3b2d"
+              },
+              {
+                "path": "Fontan_Exercise_Sim/exerLPN_diagram.png",
+                "bytes": 353713,
+                "crc32": "46a66fb6"
+              },
+              {
+                "path": "Fontan_Exercise_Sim/ref_params.csv",
+                "bytes": 3518,
+                "crc32": "eeba9bf1"
+              },
+              {
+                "path": "Fontan_Exercise_Sim/rk4.f90",
+                "bytes": 8127,
+                "crc32": "96d1eaed"
+              },
+              {
+                "path": "Fontan_Exercise_Sim/zMet",
+                "bytes": 17,
+                "crc32": "92e6242e"
+              }
+            ],
+            "source_previews": [
+              {
+                "path": "Fontan_Exercise_Sim/PlotResults.m",
+                "sha256": "dc22b098f413b3a4fa07498f036183996065f005021f46c15736a8c038ccd0ad",
+                "size_bytes": 3068
+              },
+              {
+                "path": "Fontan_Exercise_Sim/ReadMe.txt",
+                "sha256": "42eb9f905637642ca3786a48d426a5ac7c593aa1eaeb464e274f137c4ea40b6c",
+                "size_bytes": 1140
+              },
+              {
+                "path": "Fontan_Exercise_Sim/calcPatient.m",
+                "sha256": "3ee306f999719358b9ecbe48bfe87abdcac6cd7bb19e17cfb4250d963add141f",
+                "size_bytes": 1914
+              },
+              {
+                "path": "Fontan_Exercise_Sim/calcPatient1.m",
+                "sha256": "74904624321b89ce627bdb24181aed76c0eec218b0d9af07bae1d6651ccad922",
+                "size_bytes": 8832
+              },
+              {
+                "path": "Fontan_Exercise_Sim/calcresis.m",
+                "sha256": "480697fa8d1e83f12367b3811f8c8b2adcf23d5dde021fe42d4539dbdc19fb59",
+                "size_bytes": 1691
+              },
+              {
+                "path": "Fontan_Exercise_Sim/rk4.f90",
+                "sha256": "c95f74e2148b2b4c731d18d6af7ac3903205e97eaf5b3b9bb6f5714fbb313931",
+                "size_bytes": 8127
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "additional_receipts": [
+    "validation/continuation/receipts/varanis_inventory.json",
+    "validation/continuation/receipts/sharma_frozen.json",
+    "validation/continuation/receipts/dependencies.json"
+  ],
+  "limits": "Historical source-strict physics criteria are unchanged. A paper numerical screen is not equivalent to engineering regression success."
+}
