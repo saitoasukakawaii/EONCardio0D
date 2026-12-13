@@ -1,0 +1,43 @@
+name: NEXT implicit coronary microcirculation
+on:
+  pull_request:
+    paths:
+      - 'experimental/coronary/**'
+      - 'experimental/hybrid/include/**'
+      - 'experimental/hybrid-time/include/**'
+      - '.github/workflows/next-coronary.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  coronary:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - run: cmake -S experimental/coronary -B build-coronary -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-coronary --config Release --target test_coronary coronary-be coronary-time --parallel 2
+      - run: ctest --test-dir build-coronary -C Release -R '^implicit_coronary$' --output-on-failure -V
+      - name: Independent Radau and original illustrative three-layer replay
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install numpy scipy PyYAML
+          python experimental/coronary/verify.py --be build-coronary/coronary-be --time build-coronary/coronary-time --out results/coronary
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coronary-${{ runner.os }}
+          path: results/coronary
+          if-no-files-found: warn

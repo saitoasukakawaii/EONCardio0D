@@ -1,0 +1,31 @@
+{
+  "base": "545d8f301d9b28cff908cb48c8b447639e994d34",
+  "path": "experimental/hybrid/include/eoncardio0d/experimental/hybrid_network.hpp",
+  "reason": "For inputs with empty coronary list, no rows or DOFs added; guarded calls are not executed. Existing Config coronary vector was already empty. Exact reverse edit audit for non-coronary receipts only.",
+  "edits": [
+    {
+      "original": "#include <eoncardio0d/experimental/cardiac_mechanics.hpp>",
+      "replacement": "#include <eoncardio0d/experimental/cardiac_mechanics.hpp>\n#include <eoncardio0d/experimental/coronary_mechanics.hpp>"
+    },
+    {
+      "original": "          }) {\n        if(!cfg_.coronary.empty())\n            throw std::invalid_argument(\"Coronary coupling not supported\");",
+      "replacement": "          }),coronary_(cfg_,[this](const std::string& name){return dof(name);},\n             [this](const std::string& name){return append(name,100.,false);}) {"
+    },
+    {
+      "original": "        mechanics_.initial_guess(x,t);",
+      "replacement": "        mechanics_.initial_guess(x,t);\n        if(!cfg_.coronary.empty())coronary_.initial_guess(x);"
+    },
+    {
+      "original": "    CardiacMechanics mechanics_;\n    static Config base_config(Config cfg){\n        if(!cfg.coronary.empty())\n            throw std::invalid_argument(\"Unsupported coronary mechanics\");",
+      "replacement": "    CardiacMechanics mechanics_;\n    CoronaryMechanics coronary_;\n    static Config base_config(Config cfg){\n        // Expanded passive storage and incidence remain in the base network.\n        // The optional coronary module validates and replaces their laws.\n        cfg.coronary.clear();"
+    },
+    {
+      "original": "            mechanics_.residual(t,x,d,f);",
+      "replacement": "            mechanics_.residual(t,x,d,f);\n            if(!cfg_.coronary.empty())coronary_.residual(x,f);"
+    },
+    {
+      "original": "            mechanics_.jacobian(t,x,j,alpha);",
+      "replacement": "            mechanics_.jacobian(t,x,j,alpha);\n            if(!cfg_.coronary.empty())coronary_.jacobian(x,j);"
+    }
+  ]
+}
