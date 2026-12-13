@@ -1,0 +1,548 @@
+{
+  "schema_version": 1,
+  "source_commit": "3bd250d8a508910e122fdc21a45d8f7a466820f2",
+  "merged_code_commit": "aa0e04e9733c1d7449d27da7714ef7b771ef09e8",
+  "run": 49112268718,
+  "job": 151074554236,
+  "artifact": 16675587180,
+  "scope": "Fixed-step guarded BDF2 original-input runs only. No adaptive path or physical acceptance implied.",
+  "dependencies": {
+    "CMakeLists.txt": "39b7411f478612c202ccfaff6524ee3503522f37",
+    "cmake/Dependencies.cmake": "3a23ac1ef51c8a8aa0aa4b2c77a604a128aee876",
+    "cmake/StageWindows.cmake": "9f5da71f146a7c03cced19a3bf2c6ade84d568ed",
+    "cmake/WindowsApp.cmake": "d780bcaded4fdae737951f1019b72e1837086b2c",
+    "examples/ks_full.yaml": "6c4efd6d72a4577b1fede725f9e67ed7b7ad0ffb",
+    "examples/liang_biv.yaml": "9550ddd7675d74d9c2aab3912d3b3bef616e7094",
+    "examples/liang_fontan.yaml": "a1ca216af1df41218c349fed9263e692fb6e9a54",
+    "experimental/dae/include/eoncardio0d/experimental/config_adapter.hpp": "fc45bb0683c5d0d6f175092e7aeb34c7a3f70720",
+    "experimental/hybrid-time/CMakeLists.txt": "3346f2aa9c3ebe2380effbedffe2173fd45c4baa",
+    "experimental/hybrid-time/include/eoncardio0d/experimental/hybrid_time.hpp": "bf33df952702ce8998c1bb219a232ede758490a1",
+    "experimental/hybrid-time/replay.cpp": "778593ffd5f76489951dead33bfccd056da76f51",
+    "experimental/hybrid-time/verify.py": "ad6a3d46da07bdebd77e5285e846278df4aaeefa",
+    "experimental/hybrid/include/eoncardio0d/experimental/area_endpoint.hpp": "649457ae9df31a22b8407cb3cd4c4bfa3b2ec9f6",
+    "experimental/hybrid/include/eoncardio0d/experimental/cardiac_mechanics.hpp": "fab3cfed0615d8f1288ff23fdba3599840c15892",
+    "experimental/hybrid/include/eoncardio0d/experimental/hybrid_network.hpp": "4f2d8458d81ae884c70b766569067cf40a5be7c8",
+    "experimental/hybrid/liang_receipt.json": "1484ff9dbf1fb0ce722fb52b487ed04941b48a98",
+    "include/eoncardio0d/cardio.hpp": "cb90ff5f59636e5b24b6c4bf655a12504157eca8",
+    "include/eoncardio0d/diagnostics.hpp": "909b78f8f1759d69d929a0bc8bb1a6512d399d2f",
+    "include/eoncardio0d/experimental/feedback.hpp": "8fd0b84c5d355d5744e17a347ca3adad4b111776",
+    "include/eoncardio0d/experimental/implicit.hpp": "f8a19d41f109bb7ca9e4a236a3fd37b9352a8f32",
+    "include/eoncardio0d/experimental/residual_network.hpp": "5b8ffe344ef53f743ebe18d2a8d58bbcce137b25",
+    "include/eoncardio0d/transient.hpp": "290db4012a868bb070d13fd51001bca2b7df76ad",
+    "src/config.cpp": "a0a060fb83790b745629452cd53bbfb75339a02c",
+    "src/coronary.cpp": "1e5d364b054b15f7059003565bbe5e4887647441",
+    "src/main.cpp": "4b2739107a507058881c9b2050fb5a8732a633e7",
+    "src/mynard.cpp": "8fc84dd9f0a4e5de9ebc1470a39519f551bca027",
+    "src/mynard.hpp": "f368a9b357094c5b363883dd74c1995ff7d16b6e",
+    "src/network.cpp": "43a2afe20c9cfec1861a328b610b94fc06d6e25a",
+    "src/rk4.cpp": "6254151c7ec92a5f376d4808e8d26370f5dd9b07",
+    "src/simulation.cpp": "59c75d590ba8e899ec4c2b5167c4f9e018da2375",
+    "validation/next/liang2014_targets.json": "4484c316841f247317d1ba734386d5680541aee1"
+  },
+  "reviewed_adaptive_only_edit": {
+    "path": "experimental/hybrid-time/include/eoncardio0d/experimental/hybrid_time.hpp",
+    "original": "                proposed_=std::clamp(h*factor,c_.min_dt,c_.max_dt);",
+    "replacement": "                double next=h*factor;\n                // After a two-half BE startup, the actual accepted history\n                // interval is h/2, not h. Keep the next proposal admissible\n                // for BDF2 instead of repeatedly growing into BE fallback.\n                if(older_)next=std::min(next,1.95*(current_.value.time_s-older_->value.time_s));\n                proposed_=std::clamp(next,c_.min_dt,c_.max_dt);"
+  },
+  "cases": {
+    "liang_biv": {
+      "runs": [
+        {
+          "command": [
+            "/home/runner/work/EONCardio0D/EONCardio0D/build-time/hybrid-time-replay",
+            "/home/runner/work/EONCardio0D/EONCardio0D/examples/liang_biv.yaml",
+            "results/time/liang_biv_800",
+            "fixed",
+            "800",
+            "32",
+            "0.0001"
+          ],
+          "input_sha256": "1bdfa15eed7c2158d03c46de6d9dfd40437aa76beaac5114d449275d00b2733e",
+          "summary": {
+            "beats": 32,
+            "steps_per_beat": 800,
+            "mode": "fixed",
+            "beat_error": 0.000009795629645026693,
+            "periodic": true,
+            "attempts": 25600,
+            "rejected": 0,
+            "be": 1281,
+            "bdf2": 24319,
+            "restarts": 642,
+            "events": 0,
+            "zero_area_be": 0,
+            "newton_failures": 0,
+            "max_accepted_estimate": 0,
+            "volume_drift_ml": 9.549694368615746e-12,
+            "local_balance_ml": 8.050504707313166e-14,
+            "min_dt_s": 0.0009999999999976694,
+            "max_dt_s": 0.0010000000000012221
+          },
+          "metrics": {
+            "CI_L_min_m2": 2.844593026822561,
+            "SV_ml_m2": 37.92790702430082,
+            "LV_Vmax_ml_m2": 56.446791676250996,
+            "LV_Vmin_ml_m2": 18.518884651950774,
+            "LA_Pmean_mmHg": 5.858811689478706,
+            "PA_Pmean_mmHg": 12.786494048023371,
+            "LV_Pmax_mmHg": 103.51933064308535,
+            "LA_Vmax_ml_m2": 17.341651086204745
+          },
+          "paper": [
+            {
+              "metric": "CI_L_min_m2",
+              "computed": 2.844593026822561,
+              "published": 3.3,
+              "relative_error": -0.1380021130840723,
+              "within_screen": false
+            },
+            {
+              "metric": "SV_ml_m2",
+              "computed": 37.92790702430082,
+              "published": 44.2,
+              "relative_error": -0.14190255601129365,
+              "within_screen": false
+            },
+            {
+              "metric": "LV_Vmax_ml_m2",
+              "computed": 56.446791676250996,
+              "published": 65.6,
+              "relative_error": -0.13953061469129568,
+              "within_screen": false
+            },
+            {
+              "metric": "LV_Vmin_ml_m2",
+              "computed": 18.518884651950774,
+              "published": 21.4,
+              "relative_error": -0.13463155832005724,
+              "within_screen": false
+            },
+            {
+              "metric": "LA_Pmean_mmHg",
+              "computed": 5.858811689478706,
+              "published": 7.2,
+              "relative_error": -0.18627615423906863,
+              "within_screen": false
+            },
+            {
+              "metric": "PA_Pmean_mmHg",
+              "computed": 12.786494048023371,
+              "published": 15.3,
+              "relative_error": -0.16428143476971435,
+              "within_screen": false
+            },
+            {
+              "metric": "LV_Pmax_mmHg",
+              "computed": 103.51933064308535,
+              "published": 118.3,
+              "relative_error": -0.12494225999082542,
+              "within_screen": false
+            },
+            {
+              "metric": "LA_Vmax_ml_m2",
+              "computed": 17.341651086204745,
+              "published": 22,
+              "relative_error": -0.2117431324452389,
+              "within_screen": false
+            }
+          ]
+        },
+        {
+          "command": [
+            "/home/runner/work/EONCardio0D/EONCardio0D/build-time/hybrid-time-replay",
+            "/home/runner/work/EONCardio0D/EONCardio0D/examples/liang_biv.yaml",
+            "results/time/liang_biv_1600",
+            "fixed",
+            "1600",
+            "32",
+            "0.0001"
+          ],
+          "input_sha256": "1bdfa15eed7c2158d03c46de6d9dfd40437aa76beaac5114d449275d00b2733e",
+          "summary": {
+            "beats": 32,
+            "steps_per_beat": 1600,
+            "mode": "fixed",
+            "beat_error": 0.000009808393625891161,
+            "periodic": true,
+            "attempts": 51200,
+            "rejected": 0,
+            "be": 1282,
+            "bdf2": 49918,
+            "restarts": 642,
+            "events": 0,
+            "zero_area_be": 0,
+            "newton_failures": 0,
+            "max_accepted_estimate": 0,
+            "volume_drift_ml": 1.0459189070388675e-11,
+            "local_balance_ml": 8.179221189230645e-14,
+            "min_dt_s": 0.0004999999999988347,
+            "max_dt_s": 0.0005000000000023874
+          },
+          "metrics": {
+            "CI_L_min_m2": 2.8453215654453072,
+            "SV_ml_m2": 37.93762087260409,
+            "LV_Vmax_ml_m2": 56.448889827529314,
+            "LV_Vmin_ml_m2": 18.51126895492723,
+            "LA_Pmean_mmHg": 5.858263293275866,
+            "PA_Pmean_mmHg": 12.787268250950733,
+            "LV_Pmax_mmHg": 103.53833429205109,
+            "LA_Vmax_ml_m2": 17.344280128460593
+          },
+          "paper": [
+            {
+              "metric": "CI_L_min_m2",
+              "computed": 2.8453215654453072,
+              "published": 3.3,
+              "relative_error": -0.13778134380445228,
+              "within_screen": false
+            },
+            {
+              "metric": "SV_ml_m2",
+              "computed": 37.93762087260409,
+              "published": 44.2,
+              "relative_error": -0.14168278568769022,
+              "within_screen": false
+            },
+            {
+              "metric": "LV_Vmax_ml_m2",
+              "computed": 56.448889827529314,
+              "published": 65.6,
+              "relative_error": -0.1394986306779067,
+              "within_screen": false
+            },
+            {
+              "metric": "LV_Vmin_ml_m2",
+              "computed": 18.51126895492723,
+              "published": 21.4,
+              "relative_error": -0.13498743201274632,
+              "within_screen": false
+            },
+            {
+              "metric": "LA_Pmean_mmHg",
+              "computed": 5.858263293275866,
+              "published": 7.2,
+              "relative_error": -0.18635232037835203,
+              "within_screen": false
+            },
+            {
+              "metric": "PA_Pmean_mmHg",
+              "computed": 12.787268250950733,
+              "published": 15.3,
+              "relative_error": -0.16423083327119392,
+              "within_screen": false
+            },
+            {
+              "metric": "LV_Pmax_mmHg",
+              "computed": 103.53833429205109,
+              "published": 118.3,
+              "relative_error": -0.12478162052365938,
+              "within_screen": false
+            },
+            {
+              "metric": "LA_Vmax_ml_m2",
+              "computed": 17.344280128460593,
+              "published": 22,
+              "relative_error": -0.2116236305245185,
+              "within_screen": false
+            }
+          ]
+        }
+      ],
+      "step_change": {
+        "CI_L_min_m2": 0.0007285386227460222,
+        "SV_ml_m2": 0.009713848303270822,
+        "LV_Vmax_ml_m2": 0.002098151278318028,
+        "LV_Vmin_ml_m2": 0.00761569702354592,
+        "LA_Pmean_mmHg": 0.0005483962028405287,
+        "PA_Pmean_mmHg": 0.0007742029273618556,
+        "LV_Pmax_mmHg": 0.01900364896573592,
+        "LA_Vmax_ml_m2": 0.00262904225584748
+      },
+      "archived_BE_metrics": {
+        "CI_L_min_m2": 2.8415738120411813,
+        "SV_ml_m2": 37.88765082721575,
+        "LV_Vmax_ml_m2": 56.39112284088637,
+        "LV_Vmin_ml_m2": 18.50347201367062,
+        "LA_Pmean_mmHg": 5.856867050279008,
+        "PA_Pmean_mmHg": 12.776593324424303,
+        "LV_Pmax_mmHg": 103.31778272019218,
+        "LA_Vmax_ml_m2": 17.326101796598632
+      }
+    },
+    "liang_fontan": {
+      "runs": [
+        {
+          "command": [
+            "/home/runner/work/EONCardio0D/EONCardio0D/build-time/hybrid-time-replay",
+            "/home/runner/work/EONCardio0D/EONCardio0D/examples/liang_fontan.yaml",
+            "results/time/liang_fontan_800",
+            "fixed",
+            "800",
+            "20",
+            "0.0001"
+          ],
+          "input_sha256": "622d3b5bc960e2b1059e2c792154b5a854446acce103aafc8256ba717f5745b6",
+          "summary": {
+            "beats": 20,
+            "steps_per_beat": 800,
+            "mode": "fixed",
+            "beat_error": 0.000009649362966288216,
+            "periodic": true,
+            "attempts": 16000,
+            "rejected": 0,
+            "be": 404,
+            "bdf2": 15596,
+            "restarts": 203,
+            "events": 0,
+            "zero_area_be": 0,
+            "newton_failures": 0,
+            "max_accepted_estimate": 0,
+            "volume_drift_ml": 1.000444171950221e-11,
+            "local_balance_ml": 7.94780907753534e-14,
+            "min_dt_s": 0.0009999999999994458,
+            "max_dt_s": 0.0010000000000012221
+          },
+          "metrics": {
+            "CI_L_min_m2": 1.7906772466420717,
+            "SV_ml_m2": 23.875696621894292,
+            "LV_Vmax_ml_m2": 36.241633410086955,
+            "LV_Vmin_ml_m2": 12.365936788192448,
+            "LA_Pmean_mmHg": 3.5390465186271807,
+            "PA_Pmean_mmHg": 7.899771114484595,
+            "LV_Pmax_mmHg": 70.4989333073958,
+            "LA_Vmax_ml_m2": 11.105679423503743
+          },
+          "paper": [
+            {
+              "metric": "CI_L_min_m2",
+              "computed": 1.7906772466420717,
+              "published": 1.8,
+              "relative_error": -0.005179307421071311,
+              "within_screen": true
+            },
+            {
+              "metric": "SV_ml_m2",
+              "computed": 23.875696621894292,
+              "published": 24.1,
+              "relative_error": -0.0093071941122701,
+              "within_screen": true
+            },
+            {
+              "metric": "LV_Vmax_ml_m2",
+              "computed": 36.241633410086955,
+              "published": 36.2,
+              "relative_error": 0.0011500942012969695,
+              "within_screen": true
+            },
+            {
+              "metric": "LV_Vmin_ml_m2",
+              "computed": 12.365936788192448,
+              "published": 11,
+              "relative_error": 0.12417607165385891,
+              "within_screen": false
+            },
+            {
+              "metric": "LA_Pmean_mmHg",
+              "computed": 3.5390465186271807,
+              "published": 3.6,
+              "relative_error": -0.0169315226035609,
+              "within_screen": true
+            },
+            {
+              "metric": "PA_Pmean_mmHg",
+              "computed": 7.899771114484595,
+              "published": 7.9,
+              "relative_error": -0.000028972850051323107,
+              "within_screen": true
+            },
+            {
+              "metric": "LV_Pmax_mmHg",
+              "computed": 70.4989333073958,
+              "published": 70.3,
+              "relative_error": 0.00282977677661167,
+              "within_screen": true
+            },
+            {
+              "metric": "LA_Vmax_ml_m2",
+              "computed": 11.105679423503743,
+              "published": 11.4,
+              "relative_error": -0.02581759442949627,
+              "within_screen": true
+            }
+          ]
+        },
+        {
+          "command": [
+            "/home/runner/work/EONCardio0D/EONCardio0D/build-time/hybrid-time-replay",
+            "/home/runner/work/EONCardio0D/EONCardio0D/examples/liang_fontan.yaml",
+            "results/time/liang_fontan_1600",
+            "fixed",
+            "1600",
+            "20",
+            "0.0001"
+          ],
+          "input_sha256": "622d3b5bc960e2b1059e2c792154b5a854446acce103aafc8256ba717f5745b6",
+          "summary": {
+            "beats": 20,
+            "steps_per_beat": 1600,
+            "mode": "fixed",
+            "beat_error": 0.000009609143759271554,
+            "periodic": true,
+            "attempts": 32000,
+            "rejected": 0,
+            "be": 456,
+            "bdf2": 31544,
+            "restarts": 227,
+            "events": 0,
+            "zero_area_be": 0,
+            "newton_failures": 0,
+            "max_accepted_estimate": 0,
+            "volume_drift_ml": 1.5006662579253316e-11,
+            "local_balance_ml": 8.118505867571457e-14,
+            "min_dt_s": 0.0004999999999988347,
+            "max_dt_s": 0.0005000000000006111
+          },
+          "metrics": {
+            "CI_L_min_m2": 1.7908743195002463,
+            "SV_ml_m2": 23.878324260003286,
+            "LV_Vmax_ml_m2": 36.23782944881633,
+            "LV_Vmin_ml_m2": 12.359505188813738,
+            "LA_Pmean_mmHg": 3.5384971392409637,
+            "PA_Pmean_mmHg": 7.8996624446761485,
+            "LV_Pmax_mmHg": 70.4991075727288,
+            "LA_Vmax_ml_m2": 11.105522432840393
+          },
+          "paper": [
+            {
+              "metric": "CI_L_min_m2",
+              "computed": 1.7908743195002463,
+              "published": 1.8,
+              "relative_error": -0.005069822499863208,
+              "within_screen": true
+            },
+            {
+              "metric": "SV_ml_m2",
+              "computed": 23.878324260003286,
+              "published": 24.1,
+              "relative_error": -0.00919816348534086,
+              "within_screen": true
+            },
+            {
+              "metric": "LV_Vmax_ml_m2",
+              "computed": 36.23782944881633,
+              "published": 36.2,
+              "relative_error": 0.001045012398241063,
+              "within_screen": true
+            },
+            {
+              "metric": "LV_Vmin_ml_m2",
+              "computed": 12.359505188813738,
+              "published": 11,
+              "relative_error": 0.12359138080124898,
+              "within_screen": false
+            },
+            {
+              "metric": "LA_Pmean_mmHg",
+              "computed": 3.5384971392409637,
+              "published": 3.6,
+              "relative_error": -0.017084127988621245,
+              "within_screen": true
+            },
+            {
+              "metric": "PA_Pmean_mmHg",
+              "computed": 7.8996624446761485,
+              "published": 7.9,
+              "relative_error": -0.00004272852200659649,
+              "within_screen": true
+            },
+            {
+              "metric": "LV_Pmax_mmHg",
+              "computed": 70.4991075727288,
+              "published": 70.3,
+              "relative_error": 0.0028322556575932634,
+              "within_screen": true
+            },
+            {
+              "metric": "LA_Vmax_ml_m2",
+              "computed": 11.105522432840393,
+              "published": 11.4,
+              "relative_error": -0.025831365540316398,
+              "within_screen": true
+            }
+          ]
+        }
+      ],
+      "step_change": {
+        "CI_L_min_m2": 0.0001970728581746073,
+        "SV_ml_m2": 0.0026276381089935796,
+        "LV_Vmax_ml_m2": 0.0038039612706270987,
+        "LV_Vmin_ml_m2": 0.006431599378709407,
+        "LA_Pmean_mmHg": 0.0005493793862170193,
+        "PA_Pmean_mmHg": 0.00010866980844603802,
+        "LV_Pmax_mmHg": 0.00017426533300124447,
+        "LA_Vmax_ml_m2": 0.00015699066334917688
+      },
+      "archived_BE_metrics": {
+        "CI_L_min_m2": 1.7903118155639859,
+        "SV_ml_m2": 23.87082420751981,
+        "LV_Vmax_ml_m2": 36.23283559270463,
+        "LV_Vmin_ml_m2": 12.362011385184802,
+        "LA_Pmean_mmHg": 3.5402796050350904,
+        "PA_Pmean_mmHg": 7.90005808234825,
+        "LV_Pmax_mmHg": 70.38635521071048,
+        "LA_Vmax_ml_m2": 11.101493971547058
+      }
+    },
+    "ks_full": {
+      "runs": [
+        {
+          "command": [
+            "/home/runner/work/EONCardio0D/EONCardio0D/build-time/hybrid-time-replay",
+            "/home/runner/work/EONCardio0D/EONCardio0D/examples/ks_full.yaml",
+            "results/time/ks_full",
+            "fixed",
+            "10000",
+            "11",
+            "0.0001"
+          ],
+          "input_sha256": "4ce578eaea1de89caba3251f597b42c3204ef839c6a2e1b686bfea700baec04a",
+          "summary": {
+            "beats": 11,
+            "steps_per_beat": 10000,
+            "mode": "fixed",
+            "beat_error": 0.9988259683646953,
+            "periodic": false,
+            "attempts": 110000,
+            "rejected": 0,
+            "be": 1799,
+            "bdf2": 108375,
+            "restarts": 815,
+            "events": 174,
+            "zero_area_be": 0,
+            "newton_failures": 1,
+            "max_accepted_estimate": 0,
+            "volume_drift_ml": 1.1368683772161603e-11,
+            "local_balance_ml": 5.206425568449191e-14,
+            "min_dt_s": 0.00009999999999976694,
+            "max_dt_s": 0.0001000000000015433
+          },
+          "metrics": {
+            "P_LV_max": 85.73881085506561,
+            "Q_AV_max": 1043.5689143041116,
+            "Q_MV_max": 894.8519231173606,
+            "Q_PValve_max": 807.5149198257199,
+            "Q_TV_max": 823.2742434225377,
+            "KG_left_min_mm": -4.999465519332828
+          },
+          "paper": []
+        }
+      ]
+    }
+  },
+  "tests": [
+    "2026-12-13T12:58:09.0743287Z 1: RC fixed errors 0.0012422412963584151 0.00030848336178479485 ratio 4.0269312716613594 adaptive errors 0.074937535994363813 2.5106479096592693e-05 attempts 36 460 BDF2 1 454 rejected 3 5",
+    "2026-12-13T12:58:09.0744092Z 1: variable BDF2 recurrence max error 4.4408920985006262e-16; rejected startup rollback passed",
+    "2026-12-13T12:58:09.0744568Z 1: diode transport 0.15342191051839019 exact 0.15342640972002736 restarts 1",
+    "2026-12-13T12:58:09.0745050Z 1: leaf events 8 BDF2 1968 restarts 16 mass 1.4210854715202004e-13 local 9.5548569056802535e-15"
+  ]
+}

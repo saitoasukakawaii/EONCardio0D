@@ -336,7 +336,12 @@ public:
                 // on smooth intervals. Conservative defect control, not an
                 // exact BDF2 LTE estimator or a certified global bound.
                 const double factor=error>0?std::clamp(.9/std::sqrt(error),.5,2.):2.;
-                proposed_=std::clamp(h*factor,c_.min_dt,c_.max_dt);
+                double next=h*factor;
+                // After a two-half BE startup, the actual accepted history
+                // interval is h/2, not h. Keep the next proposal admissible
+                // for BDF2 instead of repeatedly growing into BE fallback.
+                if(older_)next=std::min(next,1.95*(current_.value.time_s-older_->value.time_s));
+                proposed_=std::clamp(next,c_.min_dt,c_.max_dt);
             }else proposed_=c_.initial_dt;
         }
         TimeAdvance z;z.state=current_;z.events=std::move(events);z.stats=stats_;

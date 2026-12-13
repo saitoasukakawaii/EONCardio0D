@@ -32,6 +32,7 @@ void convergence(){
     require(e1/e2>3.5&&e1/e2<4.5,"BDF2 second order");
     const auto e3=run_rc(.4,true,1e-3,c),e4=run_rc(.4,true,1e-5,d);
     require(e4<e3&&d.attempts>c.attempts&&d.rejected>0,"Adaptive refinement");
+    require(c.bdf2>c.be&&e3<.01,"Loose-tolerance startup must use BDF2 and retain accuracy");
     std::cout<<std::setprecision(17)<<"RC fixed errors "<<e1<<" "<<e2<<" ratio "<<e1/e2
         <<" adaptive errors "<<e3<<" "<<e4<<" attempts "<<c.attempts<<" "<<d.attempts
         <<" BDF2 "<<c.bdf2<<" "<<d.bdf2<<" rejected "<<c.rejected<<" "<<d.rejected<<'\n';
@@ -51,6 +52,16 @@ modules:
     const double exact=.5-.5*std::log(2.);
     require(std::abs(a.net_ml[0]-exact)<.001,"diode transport exact");
     std::cout<<"diode transport "<<a.net_ml[0]<<" exact "<<exact<<" restarts "<<a.stats.restarts<<'\n';
+    TimeControls ac;ac.adaptive=true;ac.initial_dt=.03;ac.max_dt=.05;
+    ac.relative=1e-4;ac.absolute_factor=1e-6;
+    HybridTimeIntegrator adapt(n,n.initial(),ac);
+    const auto b=adapt.advance(1.);
+    require(b.stats.rejected>0&&b.stats.bdf2>0&&b.stats.restarts>0,"Adaptive diode controls");
+    require(b.stats.max_accepted_estimate<=1&&std::abs(b.state.value.x[n.dof("Q_D")])<1e-9&&
+        b.reverse_ml[0]<1e-9,"Adaptive valve feasibility");
+    require(std::abs(b.net_ml[0]-exact)<.0002,"Adaptive diode analytic integral");
+    std::cout<<"adaptive diode transport "<<b.net_ml[0]<<" error "<<std::abs(b.net_ml[0]-exact)
+        <<" BDF2 "<<b.stats.bdf2<<" BE "<<b.stats.be<<" rejected "<<b.stats.rejected<<'\n';
 }
 void leaf(){
     auto cfg=parse_yaml(R"YAML(hr: 60

@@ -9,3 +9,5 @@ Adaptive mode compares BDF2 to a BE trial, or one BE step to two half steps on r
 New original-input Liang normal/Fontan two-grid runs and KS fixed-window run are separate numerical diagnostics, retaining original paper limits. Existing BE results are reused wherever source is unchanged, and no paper status is promoted solely by this experiment.
 
 Known activation knots also invalidate history; both halves of a rejected/failed adaptive trial are audited before committing transport. The step extrema in the CLI receipt describe accepted outer intervals (including any BE internal event subdivisions), not the minimum root-search trial step. Tests include a nonuniform-grid independent BDF2 recurrence and rejected-startup rollback.
+
+After adaptive BE step doubling, constrain the next proposed interval using the actual last accepted history interval; this avoids repeated ratio-triggered fallback. New adaptive inertial diode test uses the exact transport integral. The five fixed-grid original-input runs are pinned in fixed_receipt.json and reused only for matching numerical dependencies (one exact adaptive-only reviewed change).
