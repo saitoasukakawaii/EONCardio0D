@@ -66,7 +66,7 @@ COUNTS = {"steps_per_cycle", "min_cycles", "max_cycles"}
 STORAGE = "Vinit V0 Pext"
 FIELD_SPEC = {
     "Chamber": STORAGE + " Ep Ea activation S Slope start rise fall",
-    "C": STORAGE + " C", "Junction": "", "Pressure": "P",
+    "C": STORAGE + " C", "Junction": "Qsource", "Pressure": "P",
     "RC": STORAGE + " from to R K C", "RCL": STORAGE + " from to R K C L Qinit",
     "RCR": STORAGE + " from to Rp Rd C", "R": "from to R K",
     "RL": "from to R K L Qinit", "Valve": "from to R K L Qinit",
@@ -152,7 +152,7 @@ def checked(cfg):
         if not isinstance(m, dict) or not isinstance(m.get("type"), str) or m["type"] not in FIELD_SPEC:
             raise ValueError(f"模块 {i+1} 的类型缺失或不受支持")
         allowed = {"type", "name", *FIELD_SPEC[m["type"]].split()}
-        optional = {"V0", "Pext", "K", "Qinit", "S", "Slope"}
+        optional = {"V0", "Pext", "K", "Qinit", "S", "Slope", "Qsource"}
         if m["type"] == "Valve":
             optional.add("L")
         if m["type"] == "MynardValve":

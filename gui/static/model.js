@@ -88,8 +88,8 @@ export function connectionError({nodes, edges}, from, to, port = 1) {
       (branches.has(a.type) || branches.has(b.type))) return '支路两端不能是同一压力节点';
   if (a.type === 'Junction' || b.type === 'Junction') {
     const m = a.type === 'Junction' ? b : a;
-    if (!['R','RC','RCR'].includes(m.type) || (m.K ?? 0) !== 0)
-      return 'Junction 只能连接线性电阻支路，请使用 R、RC 的出口或 RCR，且 K 为零';
+    if (!['R','RC','RCR'].includes(m.type))
+      return 'Junction 只能连接无惯性的阻力支路，请使用 R、RC 的出口或 RCR';
   }
   return '';
 }
@@ -164,6 +164,7 @@ function checkModule(m, s, fail) {
       if (!(tv > 0 && tv < T && 2*ta < T && ta+0.05 < T)) fail('Liang 激活函数不适用于当前心率');
     } else fail('请选择心腔激活函数 activation');
   }
+  if (t === 'Junction') optional.push('Qsource');
   if (t === 'Junction' && rk4) fail('Junction 需要 backward_euler');
   if (['Orifice','Leaflet','Diaphragm','MynardHeart','MynardValve','Bed','CoronaryLayer'].includes(t) && !rk4) fail(t + ' 需要 rk4');
   if (t === 'Leaflet' && !(m.max_deg <= m.ref_deg && m.ref_deg <= 90 && Math.cos(m.ref_deg*Math.PI/180) < 1))
@@ -175,7 +176,7 @@ function checkModule(m, s, fail) {
     const positive = ['C','Ep','rise','fall','Rp','Rd','CQ','Kp','max_deg','ref_deg','mass','area'].includes(k)
       || ['tau1','tau2','m1','m2','kappa','Phi','Vpc0','length','rho','Kvo','Kvc','R0','C1','C2','V1','V2','R1','Rm','R2'].includes(k)
       || (k === 'R' && ['R','RC'].includes(t)) || (k === 'L' && t !== 'Valve');
-    const signed = ['P','Pext','Pzf','Ptm0','Ptm1','Ptm2'].includes(k) || (k === 'Qinit' && t !== 'Valve');
+    const signed = ['Qsource','P','Pext','Pzf','Ptm0','Ptm1','Ptm2'].includes(k) || (k === 'Qinit' && t !== 'Valve');
     if (!Number.isFinite(m[k])) fail(k + ' 应为有限数值');
     else if (positive && !(m[k] > 0)) fail(k + ' 应大于零');
     else if (!signed && m[k] < 0) fail(k + ' 不能为负');
@@ -215,8 +216,8 @@ export function issues(graph) {
       }
     }
   }
-  if (!nodes.some(({data:m}) => !['Junction','Pressure'].includes(m.type) && (isStorage(m.type) || m.type === 'RCR')))
-    errors.push('至少需要一个心腔或含顺应性的储血模块');
+  if (!nodes.some(({data:m}) => m.type!=='Junction' && (isStorage(m.type) || m.type === 'RCR')))
+    errors.push('至少需要一个定压边界、心腔或含顺应性的储血模块');
   const valid = [], adjacent = new Map(nodes.map(n => [n.id,[]]));
   for (const e of edges) {
     if (!object(e) || !Number.isInteger(e.port)) { errors.push('连线数据或输入端口无效'); continue; }

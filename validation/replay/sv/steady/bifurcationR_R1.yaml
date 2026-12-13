@@ -1,0 +1,19 @@
+# SI-independent numerical values in the native svZeroDSolver test units.
+title: svZeroDSolver - steadyFlow_bifurcationR_R1
+hr: 60
+integrator: backward_euler
+steps_per_cycle: 100
+max_cycles: 30
+tol: 1.0e-8
+modules:
+  - {type: Junction, name: J0}
+  - {type: Junction, name: In0, Qsource: 5}
+  - {type: R, name: branch0_seg0, from: In0, to: J0, R: 100}
+  - {type: Pressure, name: Distal1, P: 100}
+  - {type: Junction, name: Out1}
+  - {type: R, name: Load1, from: Out1, to: Distal1, R: 100}
+  - {type: R, name: branch1_seg0, from: J0, to: Out1, R: 100}
+  - {type: Pressure, name: Distal2, P: 100}
+  - {type: Junction, name: Out2}
+  - {type: R, name: Load2, from: Out2, to: Distal2, R: 100}
+  - {type: R, name: branch2_seg0, from: J0, to: Out2, R: 100}

@@ -21,6 +21,7 @@ struct Node {
     double start = 0, rise = 0, fall = 0;  // onset also used by the double Hill activation
     double tau1 = 0, tau2 = 0, m1 = 0, m2 = 0;
     double ks = 0, kappa = 0, mu_av = 0;  // s/mL, dimensionless, CGS
+    double qsource = 0; // Junction only, signed external supply (mL/s)
 };
 
 struct MynardHeart {
@@ -122,7 +123,7 @@ struct Result {
     int cycles = 0;
     bool converged = false;
     std::size_t worst_channel = 0;  // index in p, v, q, motion order
-    double boundary_net_ml = 0;  // accumulated inflow minus outflow at prescribed pressures
+    double boundary_net_ml = 0;  // external net exchange via prescribed pressure and flow
     double dt = 0, beat_error = 0, volume_initial = 0, volume_max_drift = 0;
 };
 

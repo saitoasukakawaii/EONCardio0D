@@ -104,6 +104,8 @@ Network::Network(Config config) : cfg_(std::move(config)) {
         require(index.emplace(u.name, i).second, "Duplicate pressure node: " + u.name);
         for (double x : {u.ep, u.ea, u.vinit, u.v0, u.pext, u.s, u.slope})
             require(finite(x), "Nonfinite parameter at " + u.name);
+        require(finite(u.qsource) && (u.qsource==0 || u.activation==Activation::junction),
+                "External flow requires a Junction: " + u.name);
         if (u.activation == Activation::two_hill) {
             const double T = 60/cfg_.hr;
             for (double x : {u.tau1, u.tau2, u.m1, u.m2})
@@ -186,7 +188,7 @@ Network::Network(Config config) : cfg_(std::move(config)) {
         const auto a = index.at(e.from), b = index.at(e.to);
         if (cfg_.nodes[a].activation == Activation::junction ||
             cfg_.nodes[b].activation == Activation::junction)
-            require(e.l == 0 && !e.valve && e.k == 0, "Junction requires linear R branches");
+            require(e.l == 0 && !e.valve && e.r > 0, "Junction requires positive static R branches");
         links_.push_back({a,b});
         adjacent[a].push_back(b);
         adjacent[b].push_back(a);
@@ -355,7 +357,7 @@ State Network::solve(double time, double h, const State& old, bool initializing)
                 std::fill_n(jac.begin() + i*n, n, 0.0);
                 jac[i*n+i] = 1;
             } else if (u.activation == Activation::junction) {
-                rhs[i] = -out[i];
+                rhs[i] = u.qsource - out[i];
             } else if (initializing) {
                 // Vinit and inertial flows fixed. Solve the remaining algebraic laws.
                 rhs[i] = -(delta + visc*out[i]);

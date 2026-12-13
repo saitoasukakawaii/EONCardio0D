@@ -1,0 +1,13 @@
+# SI-independent numerical values in the native svZeroDSolver test units.
+title: svZeroDSolver - steadyFlow_R_RCR
+hr: 60
+integrator: backward_euler
+steps_per_cycle: 100
+max_cycles: 30
+tol: 1.0e-8
+modules:
+  - {type: Junction, name: In0, Qsource: 5}
+  - {type: Pressure, name: Distal0, P: 0}
+  - {type: Junction, name: Out0}
+  - {type: RCR, name: Load0, from: Out0, to: Distal0, Rp: 1000, Rd: 1000, C: 0.0001, Vinit: 0}
+  - {type: R, name: branch0_seg0, from: In0, to: Out0, R: 100}

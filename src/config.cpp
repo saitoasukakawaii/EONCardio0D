@@ -130,10 +130,11 @@ void expand(Config& cfg, const Object& m) {
         return;
     }
     if (type == "Junction") {
-        m.fields({"type", "name"});
+        m.fields({"type", "name", "Qsource"});
         Node n;
         n.name = name;
         n.activation = Activation::junction;
+        n.qsource = m.optional("Qsource");
         cfg.nodes.push_back(n);
         return;
     }

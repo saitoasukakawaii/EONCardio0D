@@ -339,6 +339,26 @@ void junction() {
     near(y.v.at(j), 0);
 }
 
+void prescribed_flow() {
+    auto cfg=parse_yaml(R"(hr: 60
+steps_per_cycle: 10
+min_cycles: 2
+max_cycles: 2
+modules:
+  - {type: Junction, name: I, Qsource: -2}
+  - {type: R, name: E, from: I, to: V, R: 1, K: 2}
+  - {type: C, name: V, C: 1, Vinit: 20}
+)");
+    auto y=Network(cfg).initial();
+    near(y.p.at(0),10.,1.e-7);
+    near(y.q.at(0),-2.,1.e-8);
+    auto result=simulate(cfg);
+    near(result.boundary_net_ml,-4.,1.e-7);
+    near(result.beat.back().v.at(1),16.,1.e-7);
+    cfg.nodes[1].qsource=1.;
+    rejects([&]{(void)Network(cfg);},"external flow duplicated at storage");
+}
+
 void viscosity() {
     auto net = network(R"(
         {"type":"Chamber","name":"A","Ep":0.8,"Ea":0,"activation":"liang_atrium",
@@ -616,6 +636,7 @@ int main(int argc, char** argv) {
     run("signed quadratic loss", reverse_loss);
     run("floating junctions", floating_junctions);
     run("algebraic junction", junction);
+    run("signed junction supply", prescribed_flow);
     run("viscoelastic chamber", viscosity);
     run("RCR replacement", [&] { bed_swap(argv[1]); });
     run("four example networks", [&] { examples_step(argv[1]); });

@@ -13,7 +13,7 @@ const fields = {
   max_cycles:['最多心搏','拍'], tol:['收敛容差'],
   R:['阻力',resistance], Rp:['近端阻力',resistance], Rd:['远端阻力',resistance],
   K:['二次损失','mmHg·s²/mL²'], C:['顺应性','mL/mmHg'], L:['惯性','mmHg·s²/mL'],
-  V0:['零压容积','mL'], Vinit:['初始容积','mL'], P:['规定压力','mmHg'], Pext:['外压','mmHg'], Qinit:['初始流量','mL/s'],
+  V0:['零压容积','mL'], Vinit:['初始容积','mL'], P:['规定压力','mmHg'], Pext:['外压','mmHg'], Qinit:['初始流量','mL/s'], Qsource:['外部供流','mL/s'],
   Ep:['基础弹性','mmHg/mL'], Ea:['主动幅值','mmHg/mL'], S:['黏性阻力',resistance],
   Slope:['黏性斜率','s/mL'], start:['起始时刻','s'], rise:['上升时间','s'], fall:['回落时间','s'],
   tau1:['收缩时标','s'], tau2:['舒张时标','s'], m1:['上升指数'], m2:['下降指数'],
@@ -119,7 +119,7 @@ export function renderInspector(el, graph, id, onChange) {
   let data = settings ? graph.settings : graph.nodes.find(n => n.id === id)?.data;
   if (!data) { el.replaceChildren(); return; }
   const t = data.type, hr = graph.settings.hr;
-  const defaults = settings ? solverDefaults : {V0:0, Pext:0, S:0, Slope:0, K:0, Qinit:0};
+  const defaults = settings ? solverDefaults : {V0:0, Pext:0, S:0, Slope:0, K:0, Qinit:0, Qsource:0};
   if (t === 'Valve') defaults.L = 0;
   if (t === 'MynardValve') defaults.zeta0 = 0;
   const current = key => data[key] ?? defaults[key];
@@ -215,7 +215,7 @@ export function renderInspector(el, graph, id, onChange) {
     } else if (t === 'Pressure') {
       section('边界条件', ['P'], note('定压边界可供血或排血，不储血。容积平衡计算将扣除边界净流入量。'));
     } else if (t === 'Junction') {
-      parts.push(note('分叉节点不储血，各端压力相等。仅可接线性纯阻力支路。'));
+      section('流量边界', ['Qsource'], note('正值为流入，负值为流出。取零时为普通分叉。节点不储血，各端压力相等。'));
     } else if (t === 'Diaphragm') {
       const endpoint = port => {
         const edge = graph.edges.find(e=>e.to===id && e.port===port);

@@ -6,6 +6,7 @@ on:
       - '.github/workflows/replay-sv.yml'
       - 'validation/replay/sv/*.py'
       - 'validation/replay/sv/*.yaml'
+      - 'validation/replay/sv/steady/*.yaml'
       - 'examples/verified/regazzoni.yaml'
       - 'src/**'
       - 'include/**'
@@ -49,6 +50,9 @@ jobs:
       - name: Compare both native executables
         if: '!cancelled()'
         run: /usr/bin/python3 validation/replay/sv/compare.py --cases sv/tests/cases --eon build/eon-cardio0d --sv "$PWD/svzerodsolver" --out results
+      - name: Seven steady analytical vascular tests
+        if: '!cancelled()'
+        run: /usr/bin/python3 validation/replay/sv/steady.py --cases sv/tests/cases --eon build/eon-cardio0d --sv "$PWD/svzerodsolver" --out results/steady
       - uses: actions/upload-artifact@v4
         if: always()
         with:

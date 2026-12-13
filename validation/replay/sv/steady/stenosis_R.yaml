@@ -1,0 +1,13 @@
+# SI-independent numerical values in the native svZeroDSolver test units.
+title: svZeroDSolver - steadyFlow_stenosis_R
+hr: 60
+integrator: backward_euler
+steps_per_cycle: 100
+max_cycles: 30
+tol: 1.0e-8
+modules:
+  - {type: Junction, name: In0, Qsource: 5}
+  - {type: Pressure, name: Distal0, P: 100}
+  - {type: Junction, name: Out0}
+  - {type: R, name: Load0, from: Out0, to: Distal0, R: 100}
+  - {type: R, name: branch0_seg0, from: In0, to: Out0, R: 100, K: 100}

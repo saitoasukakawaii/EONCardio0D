@@ -68,6 +68,8 @@ Result simulate(const Config& cfg) {
 
     // Orient each crossing into the simulated volume. Internal and reservoir-to-
     // reservoir flows do not change the inventory. Closed loops have no crossings.
+    double supplied = 0;
+    for (const auto& node : cfg.nodes) supplied += node.qsource;
     std::unordered_set<std::string> boundary;
     for (const auto& node : cfg.nodes)
         if (node.activation == Activation::pressure) boundary.insert(node.name);
@@ -86,6 +88,7 @@ Result simulate(const Config& cfg) {
             State next = net.step(static_cast<double>(i + 1) * result.dt, result.dt, *previous);
             if (cycle != 0) error.update(next, result.beat[i]);
             const auto& flows = next.qmean.empty() ? next.q : next.qmean;
+            result.boundary_net_ml += result.dt * supplied;
             for (const auto& [j, sign] : crossings)
                 result.boundary_net_ml += result.dt * sign * flows[j];
             const double drift = std::abs(volume(next) - result.volume_initial - result.boundary_net_ml);
