@@ -54,7 +54,7 @@ class BrowserTests(unittest.TestCase):
         page.wait_for_selector("#output",state="visible",timeout=100000)
         self.assertIn("ventricles",page.inner_text("#event-rows"))
         page.select_option("#signal","HR_signal")
-        self.assertIn("bpm",page.inner_text("#plot"))
+        expect(page.locator("#plot")).to_contain_text("bpm")
         with page.expect_download() as d:page.click("#events")
         self.assertIn("ventricles",d.value.path().read_text(encoding="utf-8"))
         page.fill("#duration","2")
