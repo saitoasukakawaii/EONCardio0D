@@ -20,7 +20,7 @@ def check(directory):
                 key = tuple(row[k] for k in keys)
                 require(key not in rows, key)
                 for k,v in row.items():
-                    if k not in {"source", "role", "case", "converged"}:
+                    if k not in {"source", "role", "case", "converged", "worst"}:
                         require(math.isfinite(float(v)), (key,k))
                 rows[key] = row
         return rows
