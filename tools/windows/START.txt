@@ -44,3 +44,8 @@ Mynard 2012 图 4 的瓣口面积对照仅覆盖给定压差下的正常开放�
   eon-mynard2012.exe < examples\verified\mynard2012.csv > areas.csv
 examples\ks2006b_comparison 含三份尚未通过论文定量复现的诊断输入。
 固定第 11 拍输出，退出码 2 表示尚未达到周期稳定。
+
+Mynard 2012 图 6、7 的肺动脉瓣和二尖瓣共四例，仅检查给定压差下的有效面积。
+在 cmd.exe 中运行
+  eon-valves2012.exe < examples\verified\mynard_pulmonary_mitral.csv > valves.csv
+输出 observed_cm2 是论文读图值，eon128_cm2 是计算值，单位均为平方厘米。

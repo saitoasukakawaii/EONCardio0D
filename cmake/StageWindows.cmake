@@ -43,6 +43,6 @@ file(COPY "${SOURCE}/validation/replay/arteries/native/" DESTINATION "${APP}/exa
 file(COPY "${SOURCE}/validation/replay/inverse/tonini.yaml" DESTINATION "${APP}/examples/tonini_driver")
 file(COPY "${SOURCE}/validation/replay/ks2006b/" DESTINATION "${APP}/examples/ks2006b_comparison"
      FILES_MATCHING PATTERN "*.yaml")
-file(COPY "${SOURCE}/examples/verified/mynard2012.csv" DESTINATION "${APP}/examples/verified")
+file(COPY "${SOURCE}/examples/verified/mynard2012.csv" "${SOURCE}/examples/verified/mynard_pulmonary_mitral.csv" DESTINATION "${APP}/examples/verified")
 file(COPY "${LICENSES}" DESTINATION "${APP}")
 configure_file("${SOURCE}/tools/windows/START.txt" "${APP}/START.txt" COPYONLY)

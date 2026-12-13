@@ -45,3 +45,21 @@ Windows 的 cmd.exe 下用 `eon-mynard2012.exe < examples\verified\mynard2012.cs
 ## 另列的有条件结果
 
 [Varanis 主动脉顺应性](../../validation/replay/arteries/README.md)和 [Tonini 前向算例](../../validation/replay/inverse/README.md)分别涉及两份来源的参数冲突和用一项发表结果确定初始储量。它们都有运行入口，保留在验证目录中。[所有研究及验收状态](../../validation/replay/README.md)
+
+### Mynard 2012 的肺动脉瓣和二尖瓣面积
+
+[图 6、7 核验与曲线](../../validation/replay/mynard-diagnosis/README.md)用 [707 个读图点](mynard_pulmonary_mitral.csv)中的压差驱动原生 `MynardValve`。面积读数只作对照，不参与求解。面积 MAE 除以表中各工况最大有效面积，限值为 5%。
+
+| 工况 | 标记 | 点数 | 归一化 MAE |
+|---|---|---:|---:|
+| 正常肺动脉瓣 | PV | 168 | 1.24% |
+| 肺动脉高压 | PV_PH | 159 | 2.14% |
+| 正常二尖瓣 | MV | 189 | 1.99% |
+| 二尖瓣狭窄 | MV_MS | 191 | 0.17% |
+
+```sh
+make -j4 paper-examples
+build/eon-valves2012 < examples/verified/mynard_pulmonary_mitral.csv > valves.csv
+```
+
+Windows 的 cmd.exe 下运行 `eon-valves2012.exe < examples\verified\mynard_pulmonary_mitral.csv > valves.csv`。逐行比较 `observed_cm2` 与 `eon128_cm2` 即可。`eon64_cm2` 用于检查子步数的影响。输入为读图压差，结论仅覆盖这些时间窗内的开度及面积，不外推到流量、完整循环或重度主动脉瓣狭窄。

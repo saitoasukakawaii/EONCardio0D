@@ -71,7 +71,19 @@ def test_bundle(folder, work, editor=False):
                   for r in samples)/(area*n) <= .05, "Mynard Fig. 4 area mismatch")
             check(all(abs(float(r["eon_cm2"])-float(r["analytic_cm2"])) <= 1e-7
                       for r in samples), "Mynard state integration mismatch")
-        print("Packaged Smith, Mynard and Tonini paper cases OK")
+        with (app/"examples/verified/mynard_pulmonary_mitral.csv").open("rb") as src:
+            replay = subprocess.run([str(app/"eon-valves2012.exe")], cwd=app, env=env,
+                                    stdin=src, stdout=subprocess.PIPE, check=True, timeout=60)
+        rows = list(csv.DictReader(replay.stdout.decode("ascii").splitlines()))
+        check(len(rows) == 707, "Mynard Figs. 6-7 sample count")
+        for name, n, area in [("PV", 168, 7.1), ("PV_PH", 159, 7.1),
+                              ("MV", 189, 7.7), ("MV_MS", 191, 2.31)]:
+            samples = [r for r in rows if r["case"] == name]
+            check(len(samples) == n and sum(abs(float(r["eon128_cm2"])-float(r["observed_cm2"]))
+                  for r in samples)/(area*n) <= .05, "Mynard Figs. 6-7 area mismatch " + name)
+            check(all(abs(float(r["eon64_cm2"])-float(r["eon128_cm2"])) <= 1.e-4
+                      for r in samples), "Mynard pressure subdivision mismatch " + name)
+        print("Packaged Smith, Mynard (Figs. 4, 6, 7) and Tonini paper cases OK")
     proc = subprocess.Popen([str(app / "EONCardio0D-GUI.exe"), "--no-browser", "--port", "0"],
                             cwd=work, env=env, stdout=subprocess.PIPE)
     try:

@@ -13,7 +13,10 @@ TEST := $(BUILD)/test_cardio
 .DEFAULT_GOAL := all
 .PHONY: all test paper-examples
 
-paper-examples: $(BUILD)/eon-smith2004 $(BUILD)/eon-tonini2025 $(BUILD)/eon-mynard2012
+paper-examples: $(BUILD)/eon-smith2004 $(BUILD)/eon-tonini2025 $(BUILD)/eon-mynard2012 $(BUILD)/eon-valves2012
+
+$(BUILD)/eon-valves2012: validation/replay/mynard-diagnosis/replay.cpp $(LIB)
+	$(CXX) $(CPPFLAGS) -Iinclude $(CXXFLAGS) -std=c++17 $(LDFLAGS) $^ $(JSON_LIBS) $(YAML_LIBS) $(LDLIBS) -o $@
 
 $(BUILD)/eon-mynard2012: validation/replay/mynard2012/replay.cpp $(LIB)
 	$(CXX) $(CPPFLAGS) -Iinclude $(CXXFLAGS) -std=c++17 $(LDFLAGS) $^ $(JSON_LIBS) $(YAML_LIBS) $(LDLIBS) -o $@
