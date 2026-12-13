@@ -1,0 +1,67 @@
+{
+  "solver_base": "b3f54041e13f77d15c364979573fc407587c2c22",
+  "simulation": {
+    "commit": "b1d0a147c44c5425a8db4fcbb08a0baf939a7089",
+    "run": 49079288229,
+    "shards": [
+      {
+        "name": "LV-0",
+        "id": 16661273536,
+        "bytes": 13881846,
+        "sha256": "621df622e2019d9e9c0b44d1e555b9a311bc6e5a32873998c5ea92b5187ac3c9"
+      },
+      {
+        "name": "LV-1",
+        "id": 16661512953,
+        "bytes": 13719408,
+        "sha256": "cda2ccda538f7405a900b6f0342961ba6011488705523266c6014c8c426e495e"
+      },
+      {
+        "name": "LV-2",
+        "id": 16660803980,
+        "bytes": 14009208,
+        "sha256": "e7582ee4577b4c6751310659be94b7803b5fd4bf6c87369e197279f8e85454fd"
+      },
+      {
+        "name": "LV-3",
+        "id": 16661811979,
+        "bytes": 12193701,
+        "sha256": "163cdc42b2e690bad9123001468007130fc2063407a00b2006f256a516f393c6"
+      },
+      {
+        "name": "LV-4",
+        "id": 16661034268,
+        "bytes": 11544616,
+        "sha256": "24d7e48cffc39e2d7d1e42976663fed930d4350412abd895408fd99cd21e4f34"
+      },
+      {
+        "name": "LV-5",
+        "id": 16660903381,
+        "bytes": 11927234,
+        "sha256": "4dcb54276aa5f00bb2a0ee37d1f816293999029dc1f171568f439f741c07a1bc"
+      },
+      {
+        "name": "LV-6",
+        "id": 16661318407,
+        "bytes": 12890454,
+        "sha256": "cfe398af0b83935ad2976ea44cb9e786095748c0f1ea1adff305b73e7ae323be"
+      },
+      {
+        "name": "LV-7",
+        "id": 16661533020,
+        "bytes": 12584572,
+        "sha256": "1a7a2f5a5cb11044ae2d2128efd25b45be8d459f4d2c7f14adb954a33724d1c7"
+      }
+    ]
+  },
+  "audit": {
+    "commit": "027855a2a07386c4c0ef9c2794a3a21dc334b384",
+    "run": 49079464491,
+    "artifact": {
+      "name": "EON-PFC-multistart",
+      "id": 16661518294,
+      "bytes": 103676354,
+      "sha256": "eb3c09d25dbfd04c8beda67e047cb6a3b566faba25ed28aeec216843b157e03f"
+    }
+  }
+}

@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       reuse:
-        description: "Optional successful simulation run ID for audit-only replay"
+        description: "Optional run ID with all eight LV shards for audit-only replay"
         type: string
         default: ""
 
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   simulate:
-    if: ${{ false }}
+    if: ${{ !inputs.reuse }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -46,12 +46,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     needs: simulate
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (needs.simulate.result == 'success' || inputs.reuse) }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v4
         with:
-          run-id: 49079288229
+          run-id: ${{ inputs.reuse || github.run_id }}
           github-token: ${{ github.token }}
           pattern: LV-*
           merge-multiple: true
