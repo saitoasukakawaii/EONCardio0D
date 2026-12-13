@@ -50,6 +50,37 @@ function reject(g, pattern) {
 
 assert.equal(isStorage('RCR'), false);
 assert.equal(isStorage('RLC'), true);
+assert.equal(portCount('MynardHeart'), 4);
+const m = create('Chamber','Chamber','Chamber','Chamber','MynardHeart',
+                 'MynardValve','Bed','MynardValve','Bed');
+m.settings.integrator='rk4';
+for (let i=1; i<=4; ++i) {
+  Object.assign(m.nodes[i-1].data, {activation:'mynard',start:0,tau1:.215,tau2:.362,
+    m1:1.32,m2:21.9,Ks:.0005,kappa:6,muAV:0});
+  connect(m,i,5,i);
+}
+reject(m,/未连通/);
+assert.ok(connectionError(m,5,1));
+assert.ok(connectionError(m,1,5,5));
+for (let i=1; i<=4; ++i) {
+  connect(m,i,5+i);
+  connect(m,5+i,i%4+1);
+}
+const mc = toConfig(m);
+assert.deepEqual(toConfig(fromConfig(mc)),mc);
+const renamed = fromConfig(mc);
+renamed.nodes[3].data.name = 'NewRV';
+assert.equal(toConfig(renamed).modules[4].rv,'NewRV');
+assert.throws(()=>fromConfig({...mc,modules:mc.modules.map((v,i)=>i===4?{...v,rv:v.lv}:v)}));
+m.nodes[3].data.muAV=.05;
+reject(m,/muAV/);
+m.nodes[3].data.muAV=0;
+m.nodes[5].data.zeta0=2;
+reject(m,/zeta0/);
+delete m.nodes[5].data.zeta0;
+m.nodes[6].data.Ptm0=m.nodes[6].data.Pzf;
+reject(m,/Ptm0/);
+
 assert.equal(portCount('Diaphragm'), 2);
 assert.equal(portCount('Valve'), 1);
 assert.throws(() => makeModule('__proto__'));

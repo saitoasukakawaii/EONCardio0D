@@ -1,0 +1,19 @@
+# Synthetic test of the two-compliance topology in Fig. 2A and Eq. T16.
+# Pressures mmHg, flows mL/s, R mmHg*s/mL, C mL/mmHg, volumes mL.
+# Reference equilibrium has pArt=51, pVen=101/11, Q=46/11.
+# At t=0 the supply pressure has stepped to 85 mmHg.
+title: Mynard 0D generic bed - fixed pressure step
+hr: 75
+integrator: rk4
+steps_per_cycle: 400
+min_cycles: 2
+max_cycles: 160
+tol: 1.0e-10
+modules:
+  - {type: Pressure, name: Supply, P: 85}
+  - {type: R, name: Feed, from: Supply, to: Art, R: 1}
+  - {type: C, name: Art, C: 0.25, Pext: 5, Vinit: 11.5}
+  - {type: Bed, name: Micro, from: Art, to: Ven, R0: 10, Ptm0: 46, Pzf: 10, Pext: 5}
+  - {type: C, name: Ven, C: 1, Vinit: 9.181818181818182}
+  - {type: R, name: Drain, from: Ven, to: Sink, R: 1}
+  - {type: Pressure, name: Sink, P: 5}

@@ -1,5 +1,7 @@
 #include <eoncardio0d/cardio.hpp>
 
+#include "mynard.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -23,9 +25,11 @@ void check_name(const std::string& name) {
             name.find('\0') == std::string::npos, "Invalid node or branch name: " + name);
 }
 
+} // namespace
+
 // Small dense systems. Scaled partial pivoting handles the different units
 // of pressure equations and zero-storage flow constraints at initialization.
-void linear_solve(Vec& a, Vec& b, Vec& scale) {
+void detail::linear_solve(Vec& a, Vec& b, Vec& scale) {
     const auto n = b.size();
     for (std::size_t i = 0; i < n; ++i) {
         scale[i] = 0;
@@ -63,6 +67,7 @@ void linear_solve(Vec& a, Vec& b, Vec& scale) {
     }
 }
 
+namespace {
 struct Flow { double q, tangent; };
 
 // Local elimination of a backward Euler branch, including a unilateral
@@ -87,6 +92,7 @@ Network::Network(Config config) : cfg_(std::move(config)) {
     require(n > 0 && n <= Vec{}.max_size()/n, "Invalid network size");
     require(finite(cfg_.hr) && cfg_.hr > 0 && finite(60/cfg_.hr), "Invalid heart rate");
     std::unordered_map<std::string, std::size_t> index;
+    hill_norm_.resize(n, 1.0);
     std::vector<std::size_t> connected;
     std::vector<std::vector<std::size_t>> adjacent(n);
     for (std::size_t i = 0; i < n; ++i) {
@@ -98,6 +104,15 @@ Network::Network(Config config) : cfg_(std::move(config)) {
         require(index.emplace(u.name, i).second, "Duplicate pressure node: " + u.name);
         for (double x : {u.ep, u.ea, u.vinit, u.v0, u.pext, u.s, u.slope})
             require(finite(x), "Nonfinite parameter at " + u.name);
+        if (u.activation == Activation::mynard) {
+            const double T = 60/cfg_.hr;
+            for (double x : {u.tau1, u.tau2, u.m1, u.m2, u.kappa})
+                require(finite(x) && x > 0, "Invalid Hill or septal parameter at " + u.name);
+            require(cfg_.rk4 && u.pext == 0 && u.start >= 0 && u.start < T &&
+                    finite(u.ks) && u.ks >= 0 && finite(u.mu_av) && u.mu_av >= 0,
+                    "Mynard chambers need RK4, valid onset and nonnegative Ks and muAV: " + u.name);
+            hill_norm_[i] = detail::peak_hill(T, u);
+        }
         if (u.activation == Activation::cosine) {
             const double period = 60/cfg_.hr;
             require(u.start >= 0 && u.start < period && u.rise > 0 && u.fall > 0 &&
@@ -138,10 +153,27 @@ Network::Network(Config config) : cfg_(std::move(config)) {
             require(e.kf == 0 && e.kb == 0 && e.kv == 0 && e.stop == 0 && e.reference == 0,
                     "Unexpected leaflet coefficients on " + e.name);
         }
+        if (e.dynamic_valve || e.bed)
+            require(cfg_.rk4 && !(e.dynamic_valve && e.bed) && !e.valve &&
+                    e.cq == 0 && e.r == 0 && e.l == 0 && e.k == 0,
+                    "MynardValve and Bed require RK4 without additional impedance: " + e.name);
+        if (e.dynamic_valve) {
+            const auto& w = *e.dynamic_valve;
+            for (double x : {w.amax, w.length, w.rho, w.kvo, w.kvc})
+                require(finite(x) && x > 0, "Invalid MynardValve parameter: " + e.name);
+            require(w.amin >= 0 && w.amin < w.amax && w.zeta0 >= 0 && w.zeta0 <= 1 &&
+                    (w.amin > 0 || w.zeta0 > 0 || e.qinit == 0),
+                    "Invalid area, opening or initial flow: " + e.name);
+        }
+        if (e.bed) {
+            const auto& bed = *e.bed;
+            require(finite(bed.r0) && bed.r0 > 0 && finite(bed.ptm0) && finite(bed.pzf) &&
+                    finite(bed.pext) && bed.ptm0 > bed.pzf, "Invalid Bed reference: " + e.name);
+        }
         require(!(cfg_.rk4 && e.valve && e.l > 0), "RK4 cannot use inertial diodes");
         require(finite(e.r) && finite(e.l) && finite(e.k) && finite(e.qinit) &&
-                e.r >= 0 && e.l >= 0 && e.k >= 0 && (e.r > 0 || e.l > 0 || e.cq > 0) &&
-                (e.l > 0 || e.qinit == 0) && (!e.valve || e.qinit >= 0),
+                e.r >= 0 && e.l >= 0 && e.k >= 0 && (e.r > 0 || e.l > 0 || e.cq > 0 || e.dynamic_valve || e.bed) &&
+                (e.l > 0 || e.dynamic_valve || e.qinit == 0) && (!e.valve || e.qinit >= 0),
                 "Invalid coefficients or initial flow on " + e.name);
         const auto a = index.at(e.from), b = index.at(e.to);
         if (cfg_.nodes[a].activation == Activation::junction ||
@@ -166,6 +198,31 @@ Network::Network(Config config) : cfg_(std::move(config)) {
         kg_links_.push_back({index.at(d.atrium), index.at(d.ventricle)});
         n_motion_ += 2;
     }
+    zeta_offset_ = n_motion_;
+    for (const auto& b : cfg_.branches) if (b.dynamic_valve) ++n_motion_;
+    // A chamber belongs to one mechanical model. Its vascular connections
+    // remain independent of the order in which the four slots are declared.
+    cardiac_index_.assign(n, n);
+    for (const auto& d : cfg_.hearts) {
+        check_name(d.name);
+        require(cfg_.rk4 && kg_names.insert(d.name).second &&
+                finite(d.kpc) && d.kpc >= 0 && finite(d.vpc0) && d.vpc0 > 0 &&
+                finite(d.phi) && d.phi > 0 && finite(d.vextra) && d.vextra >= 0,
+                "Invalid pericardial parameters, name or integrator: " + d.name);
+        for (const auto& name : {d.la, d.ra, d.lv, d.rv}) {
+            require(index.count(name) && paired.insert(name).second,
+                    "Missing or multiply coupled chamber: " + name);
+            const auto i = index.at(name);
+            require(cfg_.nodes[i].activation == Activation::mynard &&
+                    (cardiac_.size()%4 < 2 || cfg_.nodes[i].mu_av == 0),
+                    "Expected mynard chamber with zero ventricular muAV: " + name);
+            cardiac_index_[i] = cardiac_.size();
+            cardiac_.push_back(i);
+        }
+    }
+    for (std::size_t i=0; i<n; ++i)
+        if (cfg_.nodes[i].activation == Activation::mynard)
+            require(cardiac_index_[i] < n, "No MynardHeart for " + cfg_.nodes[i].name);
     // A floating component of junctions has no absolute pressure reference.
     std::vector<bool> seen(n, false);
     for (auto i : connected) seen[i] = true;
@@ -186,7 +243,12 @@ std::vector<double> Network::elastance(double t) const {
     result.reserve(cfg_.nodes.size());
     for (const auto& u : cfg_.nodes) {
         double activation = 0;
-        if (u.activation == Activation::cosine) {
+        if (u.activation == Activation::mynard) {
+            double age = std::fmod(t-u.start, T);
+            if (age < 0) age += T;
+            if (T-age <= 1e-12*T || age <= 1e-12*T) age = 0;
+            activation = detail::hill(age, u)/hill_norm_[result.size()];
+        } else if (u.activation == Activation::cosine) {
             // Korakianitis & Shi (2006), Eqs. 2-6. Pulses can straddle t=T.
             const double a = x < u.start ? x + (T-u.start) : x-u.start;
             if (a < u.rise) activation = 0.5*(1-std::cos(pi*a/u.rise));
@@ -221,6 +283,9 @@ State Network::initial() const {
     }
     for (const auto& e : cfg_.branches) state.q.push_back(e.qinit);
     state.motion.resize(n_motion_);
+    auto z = zeta_offset_;
+    for (const auto& b : cfg_.branches) if (b.dynamic_valve)
+        state.motion[z++] = b.dynamic_valve->zeta0;
     if (cfg_.rk4) return rk_step(0, 0, state);
     return solve(0, 0, state, true);
 }
@@ -241,6 +306,9 @@ State Network::step(double t, double h, const State& old) const {
     if (old.motion.size() != n_motion_) throw std::invalid_argument("Invalid mechanical state size");
     for (double x : old.motion)
         if (!finite(x)) throw std::invalid_argument("Nonfinite mechanical state");
+    for (auto i = zeta_offset_; i < n_motion_; ++i)
+        if (old.motion[i] < 0 || old.motion[i] > 1)
+            throw std::invalid_argument("Invalid Mynard valve opening");
     if (cfg_.rk4) return rk_step(t, h, old);
     return solve(t, h, old, false);
 }
@@ -306,7 +374,7 @@ State Network::solve(double time, double h, const State& old, bool initializing)
             }
             return y;
         }
-        linear_solve(jac, rhs, scale);
+        detail::linear_solve(jac, rhs, scale);
         double damping = 1;
         if (!initializing) {
             for (std::size_t i = 0; i < n; ++i) {

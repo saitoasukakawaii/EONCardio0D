@@ -65,6 +65,26 @@ struct Object {
 void expand(Config& cfg, const Object& m) {
     const auto type = m.text("type");
     const auto name = m.text("name");
+    if (type == "MynardHeart") {
+        m.fields({"type","name","la","lv","ra","rv","Kpc","Vpc0","Phi","Vextra"});
+        cfg.hearts.push_back({name, m.text("la"), m.text("lv"), m.text("ra"), m.text("rv"),
+            m.number("Kpc"), m.number("Vpc0"), m.number("Phi"), m.number("Vextra")});
+        return;
+    }
+    if (type == "MynardValve" || type == "Bed") {
+        Branch b{name, m.text("from"), m.text("to")};
+        if (type == "Bed") {
+            m.fields({"type","name","from","to","R0","Ptm0","Pzf","Pext"});
+            b.bed = Bed{m.number("R0"), m.number("Ptm0"), m.number("Pzf"), m.optional("Pext")};
+        } else {
+            m.fields({"type","name","from","to","Amax","Amin","length","Kvo","Kvc","rho","zeta0","Qinit"});
+            b.dynamic_valve = MynardValve{m.number("Amax"), m.number("Amin"), m.number("length"),
+                m.number("Kvo"), m.number("Kvc"), m.number("rho"), m.optional("zeta0")};
+            b.qinit = m.optional("Qinit");
+        }
+        cfg.branches.push_back(b);
+        return;
+    }
     if (type == "Diaphragm") {
         m.fields({"type","name","atrium","ventricle","mass","area","Ke","Kf","Ksta","Kstv"});
         cfg.diaphragms.push_back({name, m.text("atrium"), m.text("ventricle"), m.number("mass"),
@@ -117,7 +137,18 @@ void expand(Config& cfg, const Object& m) {
         n.pext = m.optional("Pext");
         if (type == "Chamber") {
             const auto activation = m.text("activation");
-            if (activation == "cosine") {
+            if (activation == "mynard") {
+                m.fields({"type","name","Ep","Ea","activation","V0","Vinit",
+                          "start","tau1","tau2","m1","m2","Ks","kappa","muAV"});
+                n.start = m.number("start");
+                n.tau1 = m.number("tau1");
+                n.tau2 = m.number("tau2");
+                n.m1 = m.number("m1");
+                n.m2 = m.number("m2");
+                n.ks = m.number("Ks");
+                n.kappa = m.number("kappa");
+                n.mu_av = m.number("muAV");
+            } else if (activation == "cosine") {
                 m.fields({"type","name","Ep","Ea","activation","Pext","V0","Vinit","S","Slope",
                           "start","rise","fall"});
                 n.start = m.number("start");
@@ -128,6 +159,7 @@ void expand(Config& cfg, const Object& m) {
             }
             if (activation == "liang_atrium") n.activation = Activation::atrium;
             else if (activation == "liang_ventricle") n.activation = Activation::ventricle;
+            else if (activation == "mynard") n.activation = Activation::mynard;
             else if (activation == "cosine") n.activation = Activation::cosine;
             else m.fail("unknown activation '" + activation + "'");
             n.ep = m.number("Ep");
@@ -194,6 +226,7 @@ Json::Value yaml_map(const YAML::Node& map, bool top) {
         const auto& raw = v.Scalar();
         if (key == "name" || key == "title" || key == "type" || key == "activation" ||
             key == "from" || key == "to" || key == "atrium" || key == "ventricle" ||
+            key == "la" || key == "lv" || key == "ra" || key == "rv" ||
             key == "integrator" || key == "cycle_norm" || key == "leaflet_contact") {
             result[key] = raw;
         } else if (v.Tag() == "!" || v.Tag() == "tag:yaml.org,2002:str") {
@@ -311,6 +344,7 @@ void replace_rcr_with_r(Config& cfg, const std::string& bed, const std::string& 
     };
     if (removed == target || removed->activation != Activation::passive ||
         target->activation == Activation::junction || target->activation == Activation::pressure ||
+        target->activation == Activation::mynard ||
          !plain_r(*in) || !plain_r(*out) ||
         in->to != bed || out->from != bed || in->from == bed || out->to == bed ||
         in->from == out->to)

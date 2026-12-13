@@ -10,6 +10,7 @@ import {renderResults} from './results.js';
 const $ = id => document.getElementById(id);
 const exampleNames = {
   sharma:'Sharma · 四腔心闭环', mixed:'混合血管闭环', mixed_r:'混合血管闭环 · R',
+  mynard:'Mynard · 四腔耦合',
   ks_simple:'KS · 简化模型', ks_full:'KS · 房室耦合',
   ph4:'Lechuga · #4 Pre-cap', ph11:'Lechuga · #11 Ipc-PH',
   ph20:'Lechuga · #20 Cpc-PH', ph23:'Lechuga · #23 No PH',
@@ -100,12 +101,12 @@ function status() {
   $('redo').disabled = !future.length;
   $('title').textContent = titles.get(graph.settings.title) || graph.settings.title || '未命名模型';
   $('examples').title = graph.settings.title || '切换内置算例';
-  const {blood,links,pairs,diaphragms,chambers} = layerInfo(graph);
+  const {blood,links,pairs,groups,mechanisms,chambers} = layerInfo(graph);
   $('counts').textContent = `${graph.nodes.length} 个模块　${blood} 条血流线`+(links?` · ${links} 条力学线`:'');
-  $('show-mechanical').disabled = !diaphragms;
-  $('show-mechanical').title = diaphragms ? '点击显隐力学线和菱形端口。双向虚线不输送血液。' :
-    '添加房室耦合模块或打开“KS · 房室耦合”，即可连接心房和心室的力学端口。';
-  $('pair-count').textContent = diaphragms ? ` · ${pairs} 对` : '';
+  $('show-mechanical').disabled = !mechanisms;
+  $('show-mechanical').title = mechanisms ? '点击显隐力学线和菱形端口。双向虚线不输送血液。' :
+    '添加房室耦合或四腔耦合模块，即可连接心腔的力学端口。';
+  $('pair-count').textContent = (pairs ? ` · ${pairs} 对` : '') + (groups ? ` · ${groups} 组` : '');
   const hr = graph.settings.hr;
   $('show-period').disabled = chambers<2;
   $('show-period').title = chambers<2 ? '两个或更多心腔可显示共用周期' :
@@ -161,7 +162,7 @@ function inspect(reset=true) {
     const msg = edge ? `${byId(graph,edge.from).data.name} ${coupling?'⇄':'→'} ${target.name}` :
       '在画布上选择模块，即可查看和修改参数。';
     fields.innerHTML = '<div class="hint">'+esc(msg)+(coupling ?
-      `<p>力学耦合 · ${slotName(edge.port)}端</p>双向虚线表示房室相互作用，血流仍经瓣膜。` : '')+'</div>';
+      `<p>力学耦合 · ${slotName(edge.port,target.type)}端</p>双向虚线表示心腔相互作用，血流仍经瓣膜。` : '')+'</div>';
   }
   fields.scrollTop = scroll;
 }

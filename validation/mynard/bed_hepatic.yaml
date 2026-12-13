@@ -1,0 +1,23 @@
+# Reduced dual-inlet liver bed after Fig. 2B. Not an anatomical reconstruction.
+# Aggregate three hepatic veins into one outlet. Pressures mmHg, flow mL/s.
+# Synthetic R and C split, C_lobule+C_venous=54 mL/mmHg.
+# Start 0.5 mmHg below equilibrium in both lobule and venous storage.
+title: Mynard 0D hepatic bed - dual inflow
+hr: 75
+integrator: rk4
+steps_per_cycle: 400
+min_cycles: 2
+max_cycles: 160
+tol: 1.0e-10
+modules:
+  - {type: Pressure, name: ArterialSupply, P: 80}
+  - {type: R, name: Feed, from: ArterialSupply, to: HepArt, R: 1}
+  - {type: C, name: HepArt, C: 0.1, Vinit: 7.5}
+  - {type: R, name: HepaticIn, from: HepArt, to: Lobule, R: 13.4}
+  - {type: Pressure, name: PortalSupply, P: 8.5}
+  - {type: R, name: PortalIn, from: PortalSupply, to: Lobule, R: 0.05}
+  - {type: C, name: Lobule, C: 30, Vinit: 225}
+  - {type: Bed, name: Micro, from: Lobule, to: HepVen, R0: 0.1, Ptm0: 8, Pzf: 2}
+  - {type: C, name: HepVen, C: 24, Vinit: 144}
+  - {type: R, name: Drain, from: HepVen, to: Sink, R: 0.1}
+  - {type: Pressure, name: Sink, P: 5}

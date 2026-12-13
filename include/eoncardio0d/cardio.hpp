@@ -2,22 +2,38 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace eon::cardio {
 
 // Units: mmHg, mL, seconds. HR is in beats per minute.
-enum class Activation { passive, atrium, ventricle, junction, cosine, pressure };
+enum class Activation { passive, atrium, ventricle, junction, cosine, pressure, mynard };
 
 // One pressure per node. Junctions and prescribed pressures (p=pext) have no storage.
-// At other nodes
+// Mynard chambers use the coupled law in mynard.cpp. At other storage nodes
 // p - pext = (ep + ea * activation(t)) * (v - v0) + (s + slope*p) * dv/dt.
 struct Node {
     std::string name;
     Activation activation = Activation::passive;
     double ep = 0, ea = 0, vinit = 0, v0 = 0, pext = 0, s = 0, slope = 0;
-    double start = 0, rise = 0, fall = 0;  // cosine activation, seconds
+    double start = 0, rise = 0, fall = 0;  // onset also used by the double Hill activation
+    double tau1 = 0, tau2 = 0, m1 = 0, m2 = 0;
+    double ks = 0, kappa = 0, mu_av = 0;  // s/mL, dimensionless, CGS
+};
+
+struct MynardHeart {
+    std::string name, la, lv, ra, rv;
+    double kpc, vpc0, phi, vextra; // mmHg, mL, mL, mL
+};
+
+struct MynardValve {
+    double amax, amin, length, kvo, kvc, rho, zeta0; // CGS geometry and pressure rates
+};
+
+struct Bed {
+    double r0, ptm0, pzf, pext;
 };
 
 // A positive flow goes from the upstream node to the downstream node.
@@ -28,6 +44,8 @@ struct Branch {
     bool valve = false;
     // CQ > 0 selects an orifice. Kp > 0 adds leaflet dynamics.
     double cq = 0, kp = 0, kf = 0, kb = 0, kv = 0, stop = 0, reference = 0;
+    std::optional<MynardValve> dynamic_valve{};
+    std::optional<Bed> bed{};
 };
 
 struct Diaphragm {
@@ -47,6 +65,7 @@ struct Config {
     int min_cycles = 2;
     bool relative_l2 = false;
     bool bounded_leaflet = false;  // constrain geometry also at RK trial stages
+    std::vector<MynardHeart> hearts;
 };
 
 // YAML and JSON composites are expanded before they reach the numerical kernel.
@@ -57,7 +76,8 @@ void replace_rcr_with_r(Config& cfg, const std::string& bed, const std::string& 
 
 struct State {
     std::vector<double> p, v, q;  // node order for p,v and branch order for q
-    std::vector<double> motion;   // angle, rate pairs then displacement, rate pairs
+    std::vector<double> motion;   // leaflet pairs, diaphragm pairs, then valve opening fractions
+    std::vector<double> ppc;      // algebraic pericardial pressure, in heart order
     std::vector<double> qforward; // RK4 step mean of max(Q,0) at the stages
     std::vector<double> qmean;    // RK4 stage-weighted mean flows over this step
 };
@@ -74,7 +94,10 @@ private:
     struct Link { std::size_t from, to; };
     Config cfg_;
     std::vector<Link> links_, kg_links_;
-    std::size_t n_motion_ = 0;
+    std::size_t n_motion_ = 0, zeta_offset_ = 0;
+    std::vector<double> hill_norm_;
+    std::vector<std::size_t> cardiac_, cardiac_index_; // LA, RA, LV, RV per heart
+    void cardiac_pressure(State& y, const std::vector<double>& efw) const;
     State rk_step(double time, double h, const State& previous) const;
     std::vector<double> elastance(double time) const;
     State solve(double time, double h, const State& previous, bool initializing) const;

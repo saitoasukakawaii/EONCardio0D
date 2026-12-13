@@ -1,4 +1,5 @@
 import {makeModule, portCount} from './model.js';
+import {mechanical} from './channels.js';
 import {W,H} from './canvas.js';
 
 export const empty = () => ({
@@ -31,7 +32,7 @@ export function restore(text) {
   }
   for (const e of g.edges) {
     if (!map(e) || !ids.has(e.from) || !ids.has(e.to) || e.from === e.to ||
-        byId(g,e.from).data.type === 'Diaphragm' || !Number.isInteger(e.port)
+        mechanical(byId(g,e.from).data.type) || !Number.isInteger(e.port)
         || e.port < 1 || e.port > portCount(byId(g,e.to).data.type)) fail();
     const key = [e.from,e.to,e.port].join();
     if (edges.has(key)) fail();

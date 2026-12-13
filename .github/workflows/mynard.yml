@@ -1,0 +1,54 @@
+name: Mynard 0D
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'include/**'
+      - 'examples/mynard.yaml'
+      - 'validation/mynard/*.py'
+      - 'validation/mynard/*.yaml'
+      - '.github/workflows/mynard.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  equations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Compile pure 0D CLI
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+          python -m pip install PyYAML==6.0.3
+          make -j4
+      - name: Verify isolated and flowing chambers
+        run: python validation/mynard/check.py --exe build/eon-cardio0d
+      - name: Verify generic and hepatic loads
+        if: '!cancelled()'
+        run: python validation/mynard/test_beds.py --exe build/eon-cardio0d
+      - name: Run coupled four-chamber model
+        if: '!cancelled()'
+        run: build/eon-cardio0d examples/mynard.yaml --out results
+      - name: Check CLI, graph model and GUI service
+        if: '!cancelled()'
+        run: |
+          make test
+          node gui/test_model.mjs
+          EON_EXE="$PWD/build/eon-cardio0d" python -B gui/test_server.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mynard-0d
+          path: results/
+          if-no-files-found: warn

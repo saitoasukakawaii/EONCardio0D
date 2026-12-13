@@ -1,12 +1,14 @@
 #include <eoncardio0d/cardio.hpp>
 
+#include "mynard.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
 namespace eon::cardio {
 
-// Explicit ODE path for elastic storage networks. Only L>0 branches carry
+// Explicit ODE path for elastic storage networks. Inertial branches and Mynard valves carry
 // flow state. All other flows and all pressures are refreshed at every stage.
 State Network::rk_step(double time, double h, const State& old) const {
     const auto evaluate = [&](double t, State& y) {
@@ -19,13 +21,34 @@ State Network::rk_step(double time, double h, const State& old) const {
             const auto& u = cfg_.nodes[i];
             y.p[i] = u.pext + E[i]*(y.v[i]-u.v0);
         }
-        std::size_t k = 0;
+        cardiac_pressure(y,E);
+        std::size_t k = 0, z = zeta_offset_;
         for (std::size_t j = 0; j < links_.size(); ++j) {
             const auto& e = cfg_.branches[j];
             const auto [a,b] = links_[j];
             const double dp = y.p[a]-y.p[b];
             double& q = y.q[j];
-            if (e.kp > 0) {
+            if (e.dynamic_valve) {
+                // T12-T15, in CGS. Evolve q, not q/A. The Bernoulli loss
+                // permits signed closing flow and has a closed-contact limit.
+                const auto& w = *e.dynamic_valve;
+                const double pressure = dp*detail::cgs_per_mmhg;
+                const double rate = (pressure >= 0 ? w.kvo : w.kvc)*pressure;
+                if (std::abs(rate)*h > 1.5)
+                    throw std::runtime_error("Unresolved valve motion at " + e.name +
+                        ". Increase steps_per_cycle.");
+                const double opening = std::clamp(y.motion[z],0.0,1.0);
+                dy.motion[z++] = rate*(pressure >= 0 ? 1-opening : opening);
+                const double area = w.amin + (w.amax-w.amin)*opening;
+                if (area == 0) {
+                    q = 0;
+                    dy.q[j] = 0;
+                } else {
+                    dy.q[j] = (area*pressure/w.rho - 0.5*q*std::abs(q/area))/w.length;
+                }
+            } else if (e.bed) {
+                q = detail::flux(e,y.p[a],y.p[b],0,false).q;
+            } else if (e.kp > 0) {
                 const double theta = y.motion[k], w = y.motion[k+1];
                 // The historical scheme projects only at accepted steps.
                 // Bounded geometry prevents trial stages from admitting flow
@@ -125,6 +148,20 @@ State Network::rk_step(double time, double h, const State& old) const {
             if (angle <= 0) { angle = 0; speed = std::max(0.0,speed); }
             if (angle >= e.stop) { angle = e.stop; speed = std::min(0.0,speed); }
             k += 2;
+        }
+        std::size_t z = zeta_offset_;
+        for (std::size_t j=0; j<links_.size(); ++j) {
+            const auto& w = cfg_.branches[j].dynamic_valve;
+            if (!w) continue;
+            double& opening = y.motion[z++];
+            if (!std::isfinite(opening) || opening < -1e-10 || opening > 1+1e-10 ||
+                !std::isfinite(y.q[j]))
+                throw std::runtime_error("Invalid Mynard valve state. Decrease dt.");
+            opening = std::clamp(opening,0.0,1.0);
+            if (w->amin == 0 && opening < 1e-12) {
+                opening = 0;
+                y.q[j] = 0;
+            }
         }
         evaluate(time, y);
     }

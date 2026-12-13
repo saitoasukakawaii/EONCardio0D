@@ -118,6 +118,29 @@ class EditorTest(unittest.TestCase):
         self.assertEqual(p.locator('.connection.mechanical').count(),4)
         self.assertEqual(parse_model(self.download('#save')),expected)
 
+    def test_mynard_heart(self):
+        p = self.page
+        p.click('#examples')
+        p.click('[data-example="mynard"]')
+        p.wait_for_selector('.coupling-slot')
+        expected = parse_model(EXAMPLES['mynard'].read_text(encoding='utf-8'))
+        self.assertEqual(p.locator('.coupling-slot').all_text_contents(),['LA','LV','RA','RV'])
+        self.assertEqual(p.locator('.connection.mechanical').count(),4)
+        self.assertEqual(p.locator('.period-pin').count(),4)
+        self.assertIn('1 组',p.inner_text('#show-mechanical'))
+        self.assertEqual(p.input_value('[name="activation"]'),'mynard')
+        self.assertIn('自由壁',p.inner_text('.in-legend'))
+        p.locator('.drawflow-node').filter(has_text='四腔耦合').click()
+        self.assertEqual(p.locator('.in-pair b').all_text_contents(),['LA','LV','RA','RV'])
+        p.click('#show-mechanical')
+        self.assertEqual(p.locator('.mechanical:visible').count(),0)
+        self.assertEqual(parse_model(self.download('#save')),expected)
+        p.click('#run')
+        p.wait_for_selector('.res-trace',state='attached',timeout=90000)
+        for channel in ('Ppc_Heart','Zeta_MV'):
+            p.select_option('[aria-label="主变量"]',channel)
+            self.assertEqual(p.input_value('[aria-label="主变量"]'),channel)
+
     def test_pressure_boundary(self):
         p = self.page
         p.click('#new')

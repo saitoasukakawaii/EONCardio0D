@@ -48,6 +48,9 @@ std::vector<std::string> columns(const Config& cfg) {
         names.push_back("KG_m_" + d.name);
         names.push_back("KG_m_s_" + d.name);
     }
+    for (const auto& b : cfg.branches) if (b.dynamic_valve)
+        names.push_back("Zeta_" + b.name);
+    for (const auto& heart : cfg.hearts) names.push_back("Ppc_" + heart.name);
     if (cfg.rk4)
         for (const auto& b : cfg.branches) names.push_back("Mean_" + flow_column(b));
     if (std::set<std::string>(names.begin(), names.end()).size() != names.size())
@@ -80,7 +83,7 @@ void write_waveform(const fs::path& path, const std::vector<std::string>& names,
     for (std::size_t i = 0; i < result.beat.size(); ++i) {
         const auto& y = result.beat[i];
         out << static_cast<double>(i + 1) * result.dt;
-        for (auto member : {&State::p, &State::v, &State::q, &State::motion, &State::qmean})
+        for (auto member : {&State::p, &State::v, &State::q, &State::motion, &State::ppc, &State::qmean})
             for (double x : y.*member) out << ',' << x;
         out << '\n';
     }

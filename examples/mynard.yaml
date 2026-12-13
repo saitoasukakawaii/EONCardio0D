@@ -1,0 +1,30 @@
+# Pure 0D load, no 1D vessels. Pressures in mmHg, V in mL, time in s.
+# Free walls and valves after Mynard & Smolich (2015), with 2016 erratum.
+# muAV, Kvo, Kvc and valve geometry/density use CGS. Ks is already in s/mL.
+title: Mynard and Smolich - coupled four chambers with reduced 0D loads
+hr: 75
+integrator: rk4
+steps_per_cycle: 10000
+min_cycles: 5
+max_cycles: 100
+tol: 0.0001
+modules:
+  - {type: Chamber, name: LA, activation: mynard, Ep: 0.09, Ea: 0.04, V0: 3, Vinit: 71, start: 0.65, tau1: 0.042, tau2: 0.138, m1: 1.99, m2: 11.2, Ks: 0.00025, kappa: 2, muAV: 0.033}
+  - {type: Chamber, name: LV, activation: mynard, Ep: 0.07, Ea: 2.73, V0: 10, Vinit: 136, start: 0, tau1: 0.215, tau2: 0.362, m1: 1.32, m2: 21.9, Ks: 0.0005, kappa: 6, muAV: 0}
+  - {type: Chamber, name: RA, activation: mynard, Ep: 0.045, Ea: 0.045, V0: 7, Vinit: 67, start: 0.65, tau1: 0.042, tau2: 0.138, m1: 1.99, m2: 11.2, Ks: 0.0005, kappa: 2, muAV: 0.050}
+  - {type: Chamber, name: RV, activation: mynard, Ep: 0.035, Ea: 0.415, V0: 40, Vinit: 172, start: 0, tau1: 0.215, tau2: 0.362, m1: 1.32, m2: 21.9, Ks: 0.001, kappa: 6, muAV: 0}
+  - {type: MynardHeart, name: Heart, la: LA, lv: LV, ra: RA, rv: RV, Kpc: 0.5, Vpc0: 641, Phi: 40, Vextra: 222}
+  - {type: MynardValve, name: MV, from: LA, to: LV, Amax: 5.1, Amin: 0, length: 2, Kvo: 0.02, Kvc: 0.04, rho: 1.06}
+  - {type: MynardValve, name: AV, from: LV, to: SA, Amax: 4.9, Amin: 0, length: 1, Kvo: 0.02, Kvc: 0.02, rho: 1.06}
+  - {type: MynardValve, name: TV, from: RA, to: RV, Amax: 6.0, Amin: 0, length: 2, Kvo: 0.03, Kvc: 0.04, rho: 1.06}
+  - {type: MynardValve, name: PValve, from: RV, to: PA, Amax: 5.7, Amin: 0, length: 1.5, Kvo: 0.02, Kvc: 0.02, rho: 1.06}
+  # Table 5 aggregate compliances, initial pressures 80/5 and 11/10.
+  # T16 reference resistances, thresholds and return split are 0D assumptions.
+  - {type: C, name: SA, C: 1.7, Vinit: 136}
+  - {type: Bed, name: systemic, from: SA, to: SV, R0: 0.89, Ptm0: 80, Pzf: 0}
+  - {type: C, name: SV, C: 146, Vinit: 730}
+  - {type: R, name: return, from: SV, to: RA, R: 0.01}
+  - {type: C, name: PA, C: 6.7, Vinit: 73.7}
+  - {type: Bed, name: pulmonary, from: PA, to: PV, R0: 0.05, Ptm0: 11, Pzf: 0}
+  - {type: C, name: PV, C: 15.8, Vinit: 158}
+  - {type: R, name: pulmonary_return, from: PV, to: LA, R: 0.01}
