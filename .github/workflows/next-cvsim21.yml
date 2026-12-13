@@ -1,0 +1,51 @@
+name: NEXT CVSim-21 closed-loop volume and tilt
+on:
+  pull_request:
+    paths:
+      - 'experimental/cvsim21/**'
+      - 'experimental/heldt-reflex/include/**'
+      - '.github/workflows/next-cvsim21.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: MIT-LCP/cvsim
+          ref: 8ae91dd5e2626c3a08075fc719db1045a596757c
+          path: upstream-cvsim
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy
+      - run: cmake -S experimental/cvsim21 -B build-cvsim21 -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-cvsim21 --parallel 2
+      - name: Unmodified official C backend
+        run: |
+          ROOT=upstream-cvsim/cvsim/devel/C/21_comp_backend
+          gcc -std=gnu11 -O2 -I"$ROOT" experimental/cvsim21/reference.c "$ROOT/main/initial.c" "$ROOT/sim/reflex.c" "$ROOT/sim/equation.c" "$ROOT/sim/estimate.c" "$ROOT/sim/rkqc.c" -lm -o build-cvsim21/author
+      - name: Compare full source clock, 21-compartment hemodynamics, reflex and tilt
+        run: python experimental/cvsim21/verify.py --author build-cvsim21/author --native build-cvsim21/cvsim21 --source upstream-cvsim --out results/cvsim21
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cvsim21-reference
+          path: results/cvsim21
+          if-no-files-found: warn
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: cmake -S experimental/cvsim21 -B build-cvsim21 -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-cvsim21 --config Release --parallel 2
