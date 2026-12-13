@@ -1,0 +1,39 @@
+name: NEXT Kung author source and independent volume verification
+on:
+  pull_request:
+    paths:
+      - 'experimental/kung/**'
+      - '.github/workflows/next-kung.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  author-reference:
+    strategy:
+      fail-fast: false
+      matrix:
+        patient: [A, B]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install open-source reference toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends octave gfortran
+          python -m pip install numpy requests
+      - run: cmake -S experimental/kung -B build-kung -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-kung --parallel 2
+      - name: Author original parameters and independent graph at all MET levels
+        run: python experimental/kung/verify.py --exe build-kung/kung-volume --patient ${{ matrix.patient }} --out results/kung
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kung-reference-${{ matrix.patient }}
+          path: results/kung
+          if-no-files-found: warn
