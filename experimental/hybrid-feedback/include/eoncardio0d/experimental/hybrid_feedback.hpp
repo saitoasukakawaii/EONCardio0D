@@ -3,6 +3,10 @@
 #include <eoncardio0d/experimental/feedback.hpp>
 #include <memory>
 #include <set>
+#include <sstream>
+#include <iomanip>
+#include <locale>
+#include <cstdint>
 
 namespace eon::cardio::experimental {
 
@@ -70,6 +74,7 @@ class HybridFeedbackNetwork {
     // Config::hr remains the nominal activation waveform parameter.
     double hr_=60.,clock_time_=0.,phase_anchor_=0.,initial_=0;
     HybridFeedbackStats stats_;
+    std::string identity_;
     static constexpr double pa_per_mmhg=133.322387415;
     static constexpr double ml_to_m3=1e-6;
     static constexpr double eps=2e-12;
@@ -77,7 +82,7 @@ class HybridFeedbackNetwork {
         :cfg_(x.cfg_),c_(x.c_),net_(std::make_unique<HybridNetwork>(cfg_)),state_(x.state_),
          feedback_(x.feedback_),transport_(x.transport_),events_(x.events_),tick_(x.tick_),
          beat_(x.beat_),has_latched_(x.has_latched_),has_rate_(x.has_rate_),hr_(x.hr_),
-         clock_time_(x.clock_time_),phase_anchor_(x.phase_anchor_),initial_(x.initial_),stats_(x.stats_){install_clock(*net_);}
+         clock_time_(x.clock_time_),phase_anchor_(x.phase_anchor_),initial_(x.initial_),stats_(x.stats_),identity_(x.identity_){install_clock(*net_);}
     HybridFeedbackNetwork& operator=(HybridFeedbackNetwork&&)=default;
 
     // The expanded coronary branch and the owner of its constitutive row
@@ -436,6 +441,7 @@ class HybridFeedbackNetwork {
             const auto p=net_->dof("P_"+b.sensor);
             feedback_.emplace_back(std::move(b),p,k,baseline,neutral,state_.value.x[p]);
         }
+        identity_=configuration_identity();
         install_clock(*net_);
     }
 public:
@@ -521,6 +527,14 @@ public:
         if(jacobian&&tangent&&tangent->valid)*jacobian=std::move(tangent->volume);
         *this=std::move(*candidate);return inward;
     }
+    // Same-build restart at an accepted public boundary. All integrator
+    // windows currently restart on public advance, so no hidden BDF history
+    // is omitted. The payload is not a portable ABI or authentication.
+    std::string checkpoint()const;
+    void restore_checkpoint(const std::string&);
     static constexpr double pressure_pa_per_mmhg(){return pa_per_mmhg;}
+private:
+    std::string configuration_identity()const;
 };
 } // namespace eon::cardio::experimental
+#include <eoncardio0d/experimental/hybrid_checkpoint.hpp>

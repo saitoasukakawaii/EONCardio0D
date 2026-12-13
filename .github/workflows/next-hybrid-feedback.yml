@@ -22,8 +22,8 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
       - run: cmake -S experimental/hybrid-feedback -B build-hybrid-feedback -DCMAKE_BUILD_TYPE=Release
-      - run: cmake --build build-hybrid-feedback --config Release --target test_hybrid_feedback test_hybrid_tangent --parallel 2
-      - run: ctest --test-dir build-hybrid-feedback -C Release -R '^hybrid_feedback_(port|tangent)$' --output-on-failure -V
+      - run: cmake --build build-hybrid-feedback --config Release --target test_hybrid_feedback test_hybrid_tangent test_hybrid_checkpoint --parallel 2
+      - run: ctest --test-dir build-hybrid-feedback -C Release -R '^hybrid_feedback_(port|tangent|checkpoint)$' --output-on-failure -V
   coupled-reference-tube:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -39,5 +39,5 @@ jobs:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
       - run: cmake -S experimental/hybrid-feedback -B build-coupled -DCMAKE_BUILD_TYPE=Release -DEON_COUPLING_SOURCE_DIR="${{ github.workspace }}/coupling-reference"
-      - run: cmake --build build-coupled --target test_hybrid_coupled_tube --parallel 2
-      - run: ctest --test-dir build-coupled -R '^hybrid_coupled_tube$' --output-on-failure -V
+      - run: cmake --build build-coupled --target test_hybrid_coupled_tube test_hybrid_coupled_checkpoint --parallel 2
+      - run: ctest --test-dir build-coupled -R '^hybrid_coupled_(tube|checkpoint)$' --output-on-failure -V
