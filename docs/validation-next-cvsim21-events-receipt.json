@@ -1,0 +1,277 @@
+{
+  "schema_version": 1,
+  "source_commit": "a82a413526046b48a9667d7e316835fb3f82c2a9",
+  "merged_commit": "b5fc9a5e2ee1ae8a38023232bad7e9e1f4e82877",
+  "run": 49116469395,
+  "linux_job": 151087769954,
+  "windows_job": 151087769742,
+  "artifact": 16677282510,
+  "dependencies": {
+    ".github/workflows/next-cvsim21-events.yml": "e682bb7d6b2e1cca638d6b9108ca107d3f21bd9f",
+    "experimental/cvsim21-events/CMakeLists.txt": "8c844004f037edc9f3847ecaf9e2f118b195844d",
+    "experimental/cvsim21-events/README.md": "2ccafed7c381663e49b0b03417d06de0a624d712",
+    "experimental/cvsim21-events/include/eoncardio0d/experimental/event_clock.hpp": "907e2e3ce602de53494ce5d0e957599846f0757e",
+    "experimental/cvsim21-events/include/eoncardio0d/experimental/event_graph.hpp": "fbf4dd7e7799ef4eca8459457c8296107589b9f9",
+    "experimental/cvsim21-events/include/eoncardio0d/experimental/event_volume.hpp": "6324cdd88855188c0d960d7915c46f09d723eda1",
+    "experimental/cvsim21-events/replay.cpp": "d3ce7498bebc80687d66e344c3c0e7c53ed2ffd4",
+    "experimental/cvsim21-events/test_clock.cpp": "618a1eae1e8497b28d2511733cf0e55c1c4be8bf",
+    "experimental/cvsim21-events/verify.py": "0ecb0b75883276f3b625d37794f3e4201b087ef8",
+    "experimental/cvsim21/include/eoncardio0d/experimental/cvsim21.hpp": "db17ad52391a80df7ae34a3390b2dda463ab84a6",
+    "experimental/cvsim21/receipt.json": "d8f4aae7edfc4b15dbca6b879ca191c7303cb762",
+    "experimental/heldt-reflex/include/eoncardio0d/experimental/heldt_reflex.hpp": "7724d230696726ee12478256e8a9e6d7a4cc30ad",
+    "include/eoncardio0d/experimental/implicit.hpp": "f8a19d41f109bb7ca9e4a236a3fd37b9352a8f32"
+  },
+  "report": {
+    "scope": "New continuous IPFM/implicit trapezoid; source discrete tilt failure unchanged",
+    "cases": {
+      "off": {
+        "summary": {
+          "seconds": 4,
+          "control_hz": 256,
+          "rel": 2e-7,
+          "accepted": 4987,
+          "rejected": 194,
+          "newton_failures": 0,
+          "newton_iterations": 26796,
+          "switch_intervals": 40,
+          "control_updates": 1024,
+          "atrial_events": 4,
+          "ventricular_events": 5,
+          "min_dt_s": 3.9111795180346576e-7,
+          "max_dt_s": 0.00390625,
+          "max_local_estimate": 0.9814745161960191,
+          "max_inventory_error_ml": 2.000888343900442e-11,
+          "max_local_balance_ml": 2.6687332899122396e-13,
+          "max_heart_reset_pressure_jump_mmHg": 0,
+          "max_heart_reset_volume_jump_ml": 0,
+          "max_venous_remap_error_mmHg": 2.6645352591003757e-15,
+          "initial_volume_ml": 5149.999999999998,
+          "final_loss_ml": 0
+        },
+        "independent_incidence_error_ml": 9.125500355366967e-11,
+        "max_refractory_phase_excess": 1.709743457922741e-14,
+        "command": [
+          "/home/runner/work/EONCardio0D/EONCardio0D/build-events/event-replay",
+          "/home/runner/work/EONCardio0D/EONCardio0D/source-cvsim21/parameters.txt",
+          "/home/runner/work/EONCardio0D/EONCardio0D/source-cvsim21/initial.txt",
+          "/home/runner/work/EONCardio0D/EONCardio0D/results/events/off",
+          "off",
+          "4",
+          "256",
+          "2e-07"
+        ],
+        "independent": {
+          "start_s": 0,
+          "end_s": 4,
+          "samples": 1025,
+          "max_volume_error_ml": 0.0001377769791162109,
+          "scope": "Analytic fixed-HR full network"
+        },
+        "pressure_reconstruction_mmHg": 0,
+        "flow_reconstruction_ml_s": 0
+      },
+      "loose": {
+        "summary": {
+          "seconds": 70,
+          "control_hz": 256,
+          "rel": 0.0001,
+          "accepted": 23292,
+          "rejected": 1415,
+          "newton_failures": 0,
+          "newton_iterations": 137828,
+          "switch_intervals": 797,
+          "control_updates": 17920,
+          "atrial_events": 85,
+          "ventricular_events": 86,
+          "min_dt_s": 9.283157709205625e-8,
+          "max_dt_s": 0.00390625,
+          "max_local_estimate": 0.9993333448847208,
+          "max_inventory_error_ml": 3.001332515850663e-11,
+          "max_local_balance_ml": 2.9614639462504505e-13,
+          "max_heart_reset_pressure_jump_mmHg": 0,
+          "max_heart_reset_volume_jump_ml": 0,
+          "max_venous_remap_error_mmHg": 2.1316282072803006e-14,
+          "initial_volume_ml": 5149.999999999998,
+          "final_loss_ml": 27.71029244315263
+        },
+        "independent_incidence_error_ml": 7.484857178496895e-11,
+        "max_refractory_phase_excess": 8.526512829121202e-14,
+        "command": [
+          "/home/runner/work/EONCardio0D/EONCardio0D/build-events/event-replay",
+          "/home/runner/work/EONCardio0D/EONCardio0D/source-cvsim21/parameters.txt",
+          "/home/runner/work/EONCardio0D/EONCardio0D/source-cvsim21/initial.txt",
+          "/home/runner/work/EONCardio0D/EONCardio0D/results/events/loose",
+          "tilt-both",
+          "70",
+          "256",
+          "0.0001"
+        ],
+        "pressure_reconstruction_mmHg": 0,
+        "flow_reconstruction_ml_s": 5.684341886080802e-14,
+        "peak_loss_ml": 30.034552129590566,
+        "upright_mean": {
+          "MAP_mmHg": 105.09829906338665,
+          "HR_signal_bpm": 71.8277192029943,
+          "CO_L_min": 4.40516722675647
+        }
+      },
+      "medium": {
+        "summary": {
+          "seconds": 70,
+          "control_hz": 256,
+          "rel": 0.00001,
+          "accepted": 34246,
+          "rejected": 2355,
+          "newton_failures": 0,
+          "newton_iterations": 197738,
+          "switch_intervals": 798,
+          "control_updates": 17920,
+          "atrial_events": 85,
+          "ventricular_events": 86,
+          "min_dt_s": 1.6158454485548646e-7,
+          "max_dt_s": 0.00390625,
+          "max_local_estimate": 0.9999352183528066,
+          "max_inventory_error_ml": 6.366462912410498e-11,
+          "max_local_balance_ml": 3.0307853937042856e-13,
+          "max_heart_reset_pressure_jump_mmHg": 0,
+          "max_heart_reset_volume_jump_ml": 0,
+          "max_venous_remap_error_mmHg": 2.1316282072803006e-14,
+          "initial_volume_ml": 5149.999999999998,
+          "final_loss_ml": 27.71029244315263
+        },
+        "independent_incidence_error_ml": 2.4297008849316626e-10,
+        "max_refractory_phase_excess": 2.1316282072803006e-13,
+        "command": [
+          "/home/runner/work/EONCardio0D/EONCardio0D/build-events/event-replay",
+          "/home/runner/work/EONCardio0D/EONCardio0D/source-cvsim21/parameters.txt",
+          "/home/runner/work/EONCardio0D/EONCardio0D/source-cvsim21/initial.txt",
+          "/home/runner/work/EONCardio0D/EONCardio0D/results/events/medium",
+          "tilt-both",
+          "70",
+          "256",
+          "1e-05"
+        ],
+        "pressure_reconstruction_mmHg": 0,
+        "flow_reconstruction_ml_s": 5.684341886080802e-14,
+        "peak_loss_ml": 30.034552129590566,
+        "upright_mean": {
+          "MAP_mmHg": 105.09815524232187,
+          "HR_signal_bpm": 71.82753002280344,
+          "CO_L_min": 4.405171357996251
+        }
+      },
+      "tight": {
+        "summary": {
+          "seconds": 70,
+          "control_hz": 256,
+          "rel": 0.000001,
+          "accepted": 58659,
+          "rejected": 3051,
+          "newton_failures": 0,
+          "newton_iterations": 330085,
+          "switch_intervals": 798,
+          "control_updates": 17920,
+          "atrial_events": 85,
+          "ventricular_events": 86,
+          "min_dt_s": 7.277611757672275e-8,
+          "max_dt_s": 0.00390625,
+          "max_local_estimate": 0.9989545227320746,
+          "max_inventory_error_ml": 1.5370460459962487e-10,
+          "max_local_balance_ml": 3.101715526131546e-13,
+          "max_heart_reset_pressure_jump_mmHg": 0,
+          "max_heart_reset_volume_jump_ml": 0,
+          "max_venous_remap_error_mmHg": 2.1316282072803006e-14,
+          "initial_volume_ml": 5149.999999999998,
+          "final_loss_ml": 27.71029244315263
+        },
+        "independent_incidence_error_ml": 6.908038585606846e-10,
+        "max_refractory_phase_excess": 5.684341886080802e-14,
+        "command": [
+          "/home/runner/work/EONCardio0D/EONCardio0D/build-events/event-replay",
+          "/home/runner/work/EONCardio0D/EONCardio0D/source-cvsim21/parameters.txt",
+          "/home/runner/work/EONCardio0D/EONCardio0D/source-cvsim21/initial.txt",
+          "/home/runner/work/EONCardio0D/EONCardio0D/results/events/tight",
+          "tilt-both",
+          "70",
+          "256",
+          "1e-06"
+        ],
+        "pressure_reconstruction_mmHg": 0,
+        "flow_reconstruction_ml_s": 5.684341886080802e-14,
+        "independent": {
+          "start_s": 28,
+          "end_s": 32,
+          "samples": 1025,
+          "max_volume_error_ml": 0.00023894017839154458,
+          "scope": "Independent conditional feedback-forcing replay"
+        },
+        "peak_loss_ml": 30.034552129590566,
+        "upright_mean": {
+          "MAP_mmHg": 105.09819007060577,
+          "HR_signal_bpm": 71.82747477621422,
+          "CO_L_min": 4.4051878093119665
+        }
+      },
+      "control512": {
+        "summary": {
+          "seconds": 40,
+          "control_hz": 512,
+          "rel": 0.000001,
+          "accepted": 42250,
+          "rejected": 1743,
+          "newton_failures": 0,
+          "newton_iterations": 233972,
+          "switch_intervals": 494,
+          "control_updates": 20480,
+          "atrial_events": 52,
+          "ventricular_events": 53,
+          "min_dt_s": 1.7991092260416508e-7,
+          "max_dt_s": 0.001953125,
+          "max_local_estimate": 0.9988776782862537,
+          "max_inventory_error_ml": 7.275957614183426e-11,
+          "max_local_balance_ml": 3.0185706365037923e-13,
+          "max_heart_reset_pressure_jump_mmHg": 0,
+          "max_heart_reset_volume_jump_ml": 0,
+          "max_venous_remap_error_mmHg": 2.1316282072803006e-14,
+          "initial_volume_ml": 5149.999999999998,
+          "final_loss_ml": 25.158097987486343
+        },
+        "independent_incidence_error_ml": 6.266773766583356e-10,
+        "max_refractory_phase_excess": 9.947598300641403e-14,
+        "command": [
+          "/home/runner/work/EONCardio0D/EONCardio0D/build-events/event-replay",
+          "/home/runner/work/EONCardio0D/EONCardio0D/source-cvsim21/parameters.txt",
+          "/home/runner/work/EONCardio0D/EONCardio0D/source-cvsim21/initial.txt",
+          "/home/runner/work/EONCardio0D/EONCardio0D/results/events/control512",
+          "tilt-both",
+          "40",
+          "512",
+          "1e-06"
+        ],
+        "pressure_reconstruction_mmHg": 0,
+        "flow_reconstruction_ml_s": 5.684341886080802e-14
+      }
+    },
+    "tolerance_refinement": {
+      "loose_to_tight": {
+        "pressure_rms_mmHg": 0.024894347103871017,
+        "volume_rms_ml": 0.012466570964720824,
+        "flow_rms_ml_s": 0.44705981294236485,
+        "hr_rms_bpm": 0.001563512729107075
+      },
+      "medium_to_tight": {
+        "pressure_rms_mmHg": 0.02056187414756456,
+        "volume_rms_ml": 0.011086358853376886,
+        "flow_rms_ml_s": 0.37250027295539606,
+        "hr_rms_bpm": 0.0013118362518386765
+      }
+    },
+    "control_cadence_comparison": {
+      "pressure_rms_mmHg": 0.04243126143491202,
+      "volume_rms_ml": 0.01877865544825925,
+      "flow_rms_ml_s": 0.7687958261570461,
+      "hr_rms_bpm": 0.03470962367645215
+    },
+    "historical_source_strict_status": "FAILED_ALL_FIVE_RESOLUTIONS"
+  }
+}

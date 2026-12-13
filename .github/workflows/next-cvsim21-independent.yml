@@ -1,0 +1,52 @@
+name: NEXT independent continuous CVSim-21 closed-loop reference
+on:
+  pull_request:
+    paths:
+      - 'experimental/cvsim21-independent/**'
+      - '.github/workflows/next-cvsim21-independent.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  independent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: MIT-LCP/cvsim
+          ref: 8ae91dd5e2626c3a08075fc719db1045a596757c
+          path: upstream-cvsim
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy
+      - uses: actions/download-artifact@v4
+        with:
+          name: cvsim21-reference
+          path: source-cvsim21
+          run-id: 49114784473
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: continuous-events
+          path: native-events
+          run-id: 49116469395
+          github-token: ${{ github.token }}
+      - name: Compile original C reflex as independent live reference
+        run: |
+          ROOT=upstream-cvsim/cvsim/devel/C/21_comp_backend
+          gcc -std=gnu11 -O2 -fPIC -shared -I"$ROOT" experimental/cvsim21-independent/controller.c "$ROOT/sim/reflex.c" -lm -o author-controller.so
+      - name: Independent 70-second reference, compare existing native waveform
+        run: python experimental/cvsim21-independent/verify_closed.py --library author-controller.so --archive source-cvsim21 --native native-events --source upstream-cvsim --out results/independent
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: continuous-independent-closed-loop
+          path: results/independent
+          if-no-files-found: warn
