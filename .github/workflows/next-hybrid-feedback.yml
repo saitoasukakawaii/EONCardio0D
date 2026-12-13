@@ -24,3 +24,20 @@ jobs:
       - run: cmake -S experimental/hybrid-feedback -B build-hybrid-feedback -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build-hybrid-feedback --config Release --target test_hybrid_feedback --parallel 2
       - run: ctest --test-dir build-hybrid-feedback -C Release -R '^hybrid_feedback_port$' --output-on-failure -V
+  coupled-reference-tube:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: saitoasukakawaii/EONCardioCoupling
+          ref: 0a01e1a7c8cad56e9360a4c028d95939e3bd432e
+          path: coupling-reference
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - run: cmake -S experimental/hybrid-feedback -B build-coupled -DCMAKE_BUILD_TYPE=Release -DEON_COUPLING_SOURCE_DIR="${{ github.workspace }}/coupling-reference"
+      - run: cmake --build build-coupled --target test_hybrid_coupled_tube --parallel 2
+      - run: ctest --test-dir build-coupled -R '^hybrid_coupled_tube$' --output-on-failure -V

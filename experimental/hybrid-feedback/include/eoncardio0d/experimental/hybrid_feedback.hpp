@@ -44,7 +44,7 @@ class HybridFeedbackNetwork {
     std::size_t tick_=1;
     double initial_=0;
     HybridFeedbackStats stats_;
-    static constexpr double pa_per_mmhg=133.32236842105263;
+    static constexpr double pa_per_mmhg=133.322387415;
     static constexpr double ml_to_m3=1e-6;
     static constexpr double eps=2e-12;
     HybridFeedbackNetwork(const HybridFeedbackNetwork& x)
