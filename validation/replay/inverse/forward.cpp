@@ -19,7 +19,8 @@ double resistance(double jump) {
 }
 
 int main(int argc,char** argv) {
-    if (argc!=5) throw std::invalid_argument("input.yaml nsteps SV_initial output.csv");
+    const bool states=argc==6 && std::string(argv[5])=="--states";
+    if (!states && argc!=5) throw std::invalid_argument("input.yaml nsteps SV_initial output.csv [--states]");
     auto model=YAML::LoadFile(argv[1]);
     std::set<std::string> valves;
     for (auto m: model["modules"]) {
@@ -48,9 +49,25 @@ int main(int argc,char** argv) {
     auto y=Network(cfg).initial();
     std::ofstream file(argv[4]);
     file<<std::setprecision(16)<<"beat,phase";
-    for (const auto& c: cfg.nodes) file<<",V_"<<c.name<<",P_"<<c.name;
-    for (const auto& b: cfg.branches) file<<",Q_"<<b.name;
+    for (const auto& c: cfg.nodes) {
+        if (!states) file<<",V_"<<c.name<<",P_"<<c.name;
+        else file<<(c.name=="LA" || c.name=="LV" || c.name=="RA" || c.name=="RV" ? ",V_" : ",P_")<<c.name;
+    }
+    const auto inertial=[](const std::string& b){return b=="art" || b=="ven" || b=="part" || b=="pven";};
+    for (const auto& b: cfg.branches) if (!states || inertial(b.name)) file<<",Q_"<<b.name;
     file<<'\n';
+    auto emit=[&](int beat,double phase) {
+        file<<beat<<','<<phase;
+        for (std::size_t k=0; k<y.p.size(); ++k) {
+            const auto& c=cfg.nodes[k].name;
+            if (!states) file<<','<<y.v[k]<<','<<y.p[k];
+            else file<<','<<(c=="LA" || c=="LV" || c=="RA" || c=="RV" ? y.v[k] : y.p[k]);
+        }
+        for (std::size_t k=0; k<y.q.size(); ++k)
+            if (!states || inertial(cfg.branches[k].name)) file<<','<<y.q[k];
+        file<<'\n';
+    };
+    if (states) emit(0,0.);
     auto volume=[](const State& s){return std::accumulate(s.v.begin(),s.v.end(),0.);};
     const double initial=volume(y);
     double drift=0, flux=0;
@@ -75,12 +92,7 @@ int main(int argc,char** argv) {
                 }
             }
             drift=std::max(drift,std::abs(volume(y)-initial));
-            if (beat>=24) {
-                file<<beat<<','<<j*dt;
-                for (std::size_t k=0; k<y.p.size(); ++k) file<<','<<y.v[k]<<','<<y.p[k];
-                for (double q: y.q) file<<','<<q;
-                file<<'\n';
-            }
+            if (states || beat>=24) emit(beat,j*dt);
         }
     }
     file.close();
