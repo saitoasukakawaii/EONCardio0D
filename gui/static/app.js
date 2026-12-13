@@ -161,6 +161,7 @@ function inspect(reset=true) {
       if (!editSettings) {
         const tile = $('node-'+active.id).querySelector('.drawflow_content_node');
         tile.innerHTML = card(next);
+        canvas.syncControlPorts(active.id);
       }
       // Keep input elements stable across ordinary scalar changes, even on
       // blur. Only these two selectors change the set of visible controls.

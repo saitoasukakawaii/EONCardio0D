@@ -270,6 +270,12 @@ export function createCanvas(el, actions) {
     const box = el.getBoundingClientRect();
     actions.add(e.dataTransfer.getData('application/x-eon'),point(e.clientX-box.left,e.clientY-box.top));
   });
+  function syncControlPorts(id){
+    if(!feedbackNodes(graph).length)return;
+    const n=visualNodes(graph).find(x=>x.id===id),node=nodeEl(id);
+    if(!n||!node)return;
+    clearControl();node.querySelectorAll(".ctrl-port").forEach(p=>p.remove());addPorts(node,n);controlOverlay();
+  }
   function show(channel,visible) {
     el.classList.toggle('hide-'+channel,!visible);
     if (!visible && channel==='mechanical' && df.connection_selected?.closest('.mechanical')) {
@@ -278,7 +284,7 @@ export function createCanvas(el, actions) {
       actions.select(null);
     }
   }
-  return {draw, fit, zoom, point, show};
+  return {draw, fit, zoom, point, show,syncControlPorts};
 }
 
 function direction(a,b) {
