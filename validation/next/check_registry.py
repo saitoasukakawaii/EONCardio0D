@@ -67,7 +67,7 @@ def main():
     parser.add_argument("--registry", type=Path, default=REGISTRY)
     args = parser.parse_args()
     report = check(json.loads(args.registry.read_text(encoding="utf-8")))
-    print(json.dumps(report, indent=2, ensure_ascii=False))
+    print(json.dumps(report, indent=2, ensure_ascii=True))
     return 2 if report["changed"] else 0
 
 

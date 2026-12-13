@@ -33,9 +33,29 @@ jobs:
       - name: Configure
         run: cmake -S . -B build-next -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
       - name: Compile targeted native and diagnostics binaries
-        run: cmake --build build-next --config Release --target eon-cardio0d test_diagnostics --parallel 2
+        run: cmake --build build-next --config Release --target eon-cardio0d test_diagnostics test_transient --parallel 2
       - name: Run new C++ diagnostics test
-        run: ctest --test-dir build-next -C Release -R '^cardio_diagnostics$' --output-on-failure
+        run: ctest --test-dir build-next -C Release -R '^cardio_(diagnostics|transient) --output-on-failure
+      - name: Check default output invariance and optional diagnostics
+        run: python validation/next/smoke_diagnostics.py --build build-next --out results/next-smoke
+      - name: Verify archived evidence inventory (no expensive rerun)
+        run: python validation/next/check_impact.py
+      - name: Install independent reference dependencies
+        run: python -m pip install numpy scipy
+      - name: Verify independent mathematical components
+        run: python -m unittest discover -s validation/next -p 'test_reference.py' -v
+      - name: Run synthetic inverse problem with independent holdout
+        run: python -m unittest discover -s validation/next -p 'test_identification.py' -v
+      - name: Recompute diagnostics from archived samples
+        run: python validation/next/diagnose_archives.py results/next-smoke/archive_diagnostics.json
+      - name: Archive fresh targeted test outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-next-${{ runner.os }}
+          path: results/next-smoke
+          if-no-files-found: warn
+ --output-on-failure
       - name: Check default output invariance and optional diagnostics
         run: python validation/next/smoke_diagnostics.py --build build-next --out results/next-smoke
       - name: Verify archived evidence inventory (no expensive rerun)
@@ -51,3 +71,39 @@ jobs:
           name: validation-next-${{ runner.os }}
           path: results/next-smoke
           if-no-files-found: warn
+
+  windows-package:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install test dependencies
+        run: python -m pip install PyYAML==6.0.3 playwright
+      - name: Compile MSVC, test CLI and relocated GUI, then package
+        shell: cmd
+        run: call Build-Windows.cmd -DEON_GUI_TESTS=ON -G "Visual Studio 17 2022"
+      - name: Exercise packaged solver and editor in Chromium
+        shell: pwsh
+        run: |
+          python -m playwright install chromium
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Expand-Archive build-windows/portable/Release/EONCardio0D-windows-x64.zip -DestinationPath build-windows/unpacked
+          python tools/windows/smoke.py --bundle build-windows/unpacked/EONCardio0D --editor
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EONCardio0D-windows-x64
+          path: build-windows/portable/Release/EONCardio0D-windows-x64.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  historical-strict:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Original strict paper acceptance (retain historical failure)
+        run: python3 validation/replay/audit.py --strict
