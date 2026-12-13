@@ -98,6 +98,12 @@ public:
     const std::vector<BranchInfo>& branches()const override{return branches_;}
     const std::vector<Event>& events()const override{require_usable();return events_;}
     std::string backend()const override{return "hybrid_bdf";}
+    double period_s()const{return 60./cfg_.hr;}
+    std::vector<int> mode_signature()const{
+        require_usable();std::vector<int> result;
+        for(const auto mode:solver_.state().modes)result.push_back(static_cast<int>(mode));
+        return result;
+    }
     Snapshot sample()const override{
         require_usable();
         const auto& s=solver_.state();Snapshot x{s.value.time_s,{}};

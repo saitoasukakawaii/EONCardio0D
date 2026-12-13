@@ -36,6 +36,10 @@ jobs:
         run: python experimental/transient-api/test_adaptive_feedback.py --exe build-transient/eon-transient --out results/adaptive-feedback
       - if: runner.os == 'Windows'
         run: python experimental/transient-api/test_adaptive_feedback.py --exe build-transient/Release/eon-transient.exe --out results/adaptive-feedback
+      - if: runner.os == 'Linux'
+        run: python experimental/transient-api/test_periodic.py --exe build-transient/eon-transient --out results/periodic
+      - if: runner.os == 'Windows'
+        run: python experimental/transient-api/test_periodic.py --exe build-transient/Release/eon-transient.exe --out results/periodic
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -43,4 +47,5 @@ jobs:
           path: |
             results/bound-interface
             results/adaptive-feedback
+            results/periodic
           if-no-files-found: warn
