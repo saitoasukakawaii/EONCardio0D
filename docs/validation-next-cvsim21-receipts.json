@@ -1,0 +1,606 @@
+{
+  "schema_version": 1,
+  "merged_code_commit": "3552050ad42403c3e308b18b0e046844e2afeae0",
+  "source_commit": "daa07af2c1e8c0a8e8403e68adbfcde521b4ffa1",
+  "scope": "Partial engineering acceptance: source pressure path and clock verified, conservative tilt with reflex strict failure retained. No clinical validation.",
+  "dependencies": {
+    ".github/workflows/next-cvsim21.yml": "9de52f61e7f682eed9fffee0a10627f4715c53d4",
+    "experimental/cvsim21/CMakeLists.txt": "ccefd9bb5ae8179274c0401c41a692aab9daf168",
+    "experimental/cvsim21/README.md": "d649f9c658a16928f6426393c92bd5aef079a150",
+    "experimental/cvsim21/baseline_lock.json": "67bfc92b4bc0161a8bd4e7018288446f37cc7c8c",
+    "experimental/cvsim21/include/eoncardio0d/experimental/cvsim21.hpp": "db17ad52391a80df7ae34a3390b2dda463ab84a6",
+    "experimental/cvsim21/include/eoncardio0d/experimental/source_pressure.hpp": "394914ca21f708b621e9497aad56785191e6a9bb",
+    "experimental/cvsim21/pressure_audit.py": "13ad8907d1876b5d20dee0a3fc8639c4bd688c0b",
+    "experimental/cvsim21/pressure_audit_lock.json": "f38ee3f0571468e66d0d22a6694d4f51d8a96a92",
+    "experimental/cvsim21/pressure_replay.cpp": "3850921c3090940e3d6f4717eb5cb2d1d7ef20fd",
+    "experimental/cvsim21/receipt.json": "d8f4aae7edfc4b15dbca6b879ca191c7303cb762",
+    "experimental/cvsim21/reference.c": "09efa7732c66f765be67f09ad4bbe1e0ea3dae12",
+    "experimental/cvsim21/refine.py": "92024c78942621b6c46246aba87e2240b446f6af",
+    "experimental/cvsim21/replay.cpp": "e36a4a8ae1b2f696eb48dbed9d780b8c0f235c16",
+    "experimental/cvsim21/reuse.py": "3b98adaa1ead5f338f03a1c01c00e335931fe6d3",
+    "experimental/cvsim21/verify.py": "01a66ad3cba5712585896b973eb7abd1e69d4745",
+    "experimental/heldt-reflex/include/eoncardio0d/experimental/heldt_reflex.hpp": "7724d230696726ee12478256e8a9e6d7a4cc30ad"
+  },
+  "receipt": "experimental/cvsim21/receipt.json",
+  "producing_reference": "4d06fe39895d1b4806ca678aa67bca7ac787b94a",
+  "source_reference": "8ae91dd5e2626c3a08075fc719db1045a596757c",
+  "run": 49115631285,
+  "jobs": [
+    {
+      "name": "windows",
+      "id": 151085158584,
+      "conclusion": "success"
+    },
+    {
+      "name": "reference",
+      "id": 151085158891,
+      "conclusion": "success"
+    },
+    {
+      "name": "strict-volume-tilt-receipt",
+      "id": 151085428008,
+      "conclusion": "failure"
+    }
+  ],
+  "artifacts": [
+    {
+      "run": 49114784473,
+      "id": 16676228495,
+      "scope": "baseline and recovery"
+    },
+    {
+      "run": 49115007025,
+      "id": 16676562814,
+      "scope": "failed volume tilt refinements"
+    },
+    {
+      "run": 49115418210,
+      "id": 16676811777,
+      "scope": "passed source pressure comparator"
+    }
+  ],
+  "strict_status": "FAILED_ALL_FIVE_RESOLUTIONS",
+  "report": {
+    "scope": "CVSim-21 pinned source, fixed-grid controlled numerical comparisons, not Heldt 2002 patient/orthostatic paper reproduction",
+    "source_commit": "8ae91dd5e2626c3a08075fc719db1045a596757c",
+    "parameter_sha256": "0967931cc52d458d1c552759f15819d657aa830cc7f90d0d49618e96bcf6f85f",
+    "initial_sha256": "3b51d3cb67264bc5d603acfab374b98f672acc4cd0cf604e313df53c2ec59e14",
+    "clock": {
+      "samples": 32768,
+      "max_error": 0
+    },
+    "cases": {
+      "off": {
+        "2048": {
+          "summary": {
+            "initial_volume_ml": 5149.999999999998,
+            "max_mass_error_ml": 1.6370904631912708e-11,
+            "max_local_error_ml": 1.1368683772161603e-13,
+            "max_venous_remap_error_mmHg": 2.6645352591003757e-15,
+            "final_loss_ml": 0
+          },
+          "scores": {
+            "pressure_rms_mmHg": 0.001976766531768258,
+            "volume_rms_ml": 0.005740534386050834,
+            "flow_rms_ml_s": 0.010635121570965678,
+            "HR_signal_rms_bpm": 0,
+            "pressure_max_mmHg": 0.003840866774709184,
+            "volume_max_ml": 0.010632122129663912,
+            "flow_max_ml_s": 0.09357244357286731,
+            "HR_signal_max_bpm": 0
+          },
+          "within_limits": true,
+          "reference_inventory_drift_ml": 0.0339919669122537,
+          "source_reported_leg_volume_difference_ml": 1.1368683772161603e-13,
+          "loss_max_error_ml": 0,
+          "metrics_last5s_sample_means": {
+            "MAP_mmHg": 88.72655491638831,
+            "HR_signal_bpm": 70,
+            "CO_L_min": 4.851034810959917
+          },
+          "source_and_native_columns": 93,
+          "samples": 2561
+        },
+        "4096": {
+          "summary": {
+            "initial_volume_ml": 5149.999999999998,
+            "max_mass_error_ml": 2.637534635141492e-11,
+            "max_local_error_ml": 1.1368683772161603e-13,
+            "max_venous_remap_error_mmHg": 2.6645352591003757e-15,
+            "final_loss_ml": 0
+          },
+          "scores": {
+            "pressure_rms_mmHg": 0.0007844662999079663,
+            "volume_rms_ml": 0.002270236063493115,
+            "flow_rms_ml_s": 0.002153674264454374,
+            "HR_signal_rms_bpm": 0,
+            "pressure_max_mmHg": 0.0015327795020141366,
+            "volume_max_ml": 0.004244808002113132,
+            "flow_max_ml_s": 0.02460037151357586,
+            "HR_signal_max_bpm": 0
+          },
+          "within_limits": true,
+          "reference_inventory_drift_ml": 0.013772311845059448,
+          "source_reported_leg_volume_difference_ml": 1.1368683772161603e-13,
+          "loss_max_error_ml": 0,
+          "metrics_last5s_sample_means": {
+            "MAP_mmHg": 88.72656085041936,
+            "HR_signal_bpm": 70,
+            "CO_L_min": 4.850917927801179
+          },
+          "source_and_native_columns": 93,
+          "samples": 2561
+        }
+      },
+      "both": {
+        "2048": {
+          "summary": {
+            "initial_volume_ml": 5149.999999999998,
+            "max_mass_error_ml": 3.183231456205249e-11,
+            "max_local_error_ml": 1.1368683772161603e-13,
+            "max_venous_remap_error_mmHg": 3.552713678800501e-15,
+            "final_loss_ml": 0
+          },
+          "scores": {
+            "pressure_rms_mmHg": 0.0019856437673008145,
+            "volume_rms_ml": 0.0031537286444583723,
+            "flow_rms_ml_s": 0.05388381028423891,
+            "HR_signal_rms_bpm": 0.000724005683580742,
+            "pressure_max_mmHg": 0.011566031683173605,
+            "volume_max_ml": 0.006426310438172322,
+            "flow_max_ml_s": 1.4951480070440724,
+            "HR_signal_max_bpm": 0.001762296505063432
+          },
+          "within_limits": true,
+          "reference_inventory_drift_ml": 0.015456230069503363,
+          "source_reported_leg_volume_difference_ml": 1.1368683772161603e-13,
+          "loss_max_error_ml": 0,
+          "metrics_last5s_sample_means": {
+            "MAP_mmHg": 97.31270501279819,
+            "HR_signal_bpm": 65.78340807522402,
+            "CO_L_min": 4.5810107338923824
+          },
+          "source_and_native_columns": 93,
+          "samples": 2561
+        },
+        "4096": {
+          "summary": {
+            "initial_volume_ml": 5149.999999999998,
+            "max_mass_error_ml": 2.546585164964199e-11,
+            "max_local_error_ml": 1.1368336827466408e-13,
+            "max_venous_remap_error_mmHg": 3.552713678800501e-15,
+            "final_loss_ml": 0
+          },
+          "scores": {
+            "pressure_rms_mmHg": 0.0005267310285706382,
+            "volume_rms_ml": 0.000341237129442998,
+            "flow_rms_ml_s": 0.008068895158929777,
+            "HR_signal_rms_bpm": 0.00009730458808736719,
+            "pressure_max_mmHg": 0.0033303350491138417,
+            "volume_max_ml": 0.0016536375328115582,
+            "flow_max_ml_s": 0.16523361420745175,
+            "HR_signal_max_bpm": 0.0003680574313307261
+          },
+          "within_limits": true,
+          "reference_inventory_drift_ml": 0.0034724384277069476,
+          "source_reported_leg_volume_difference_ml": 1.1368683772161603e-13,
+          "loss_max_error_ml": 0,
+          "metrics_last5s_sample_means": {
+            "MAP_mmHg": 97.31409058941126,
+            "HR_signal_bpm": 65.78266446394237,
+            "CO_L_min": 4.563908274884494
+          },
+          "source_and_native_columns": 93,
+          "samples": 2561
+        }
+      },
+      "tilt-off": {
+        "2048": {
+          "summary": {
+            "initial_volume_ml": 5149.999999999998,
+            "max_mass_error_ml": 4.547473508864641e-11,
+            "max_local_error_ml": 1.1368553667900905e-13,
+            "max_venous_remap_error_mmHg": 1.0658141036401503e-14,
+            "final_loss_ml": 25.158097987486382
+          },
+          "scores": {
+            "pressure_rms_mmHg": 0.002756400710872425,
+            "volume_rms_ml": 0.010798393248501043,
+            "flow_rms_ml_s": 0.008248400298127054,
+            "HR_signal_rms_bpm": 0,
+            "pressure_max_mmHg": 0.005345708615763556,
+            "volume_max_ml": 0.019990476941302404,
+            "flow_max_ml_s": 0.09357244357286731,
+            "HR_signal_max_bpm": 0
+          },
+          "within_limits": true,
+          "reference_inventory_drift_ml": 0.05159201564765681,
+          "source_reported_leg_volume_difference_ml": 2.2737367544323206e-13,
+          "loss_max_error_ml": 1.0027534358414414e-12,
+          "metrics_last5s_sample_means": {
+            "MAP_mmHg": 42.32188605515794,
+            "HR_signal_bpm": 70,
+            "CO_L_min": 2.7969617586872606
+          },
+          "source_and_native_columns": 93,
+          "samples": 5121
+        },
+        "4096": {
+          "summary": {
+            "initial_volume_ml": 5149.999999999998,
+            "max_mass_error_ml": 1.000444171950221e-10,
+            "max_local_error_ml": 1.1368531983857455e-13,
+            "max_venous_remap_error_mmHg": 1.4210854715202004e-14,
+            "final_loss_ml": 25.158097987486602
+          },
+          "scores": {
+            "pressure_rms_mmHg": 0.0011184410568089692,
+            "volume_rms_ml": 0.004375065318316354,
+            "flow_rms_ml_s": 0.002652941882684213,
+            "HR_signal_rms_bpm": 0,
+            "pressure_max_mmHg": 0.002127100055503206,
+            "volume_max_ml": 0.008136367479892215,
+            "flow_max_ml_s": 0.022525327841947274,
+            "HR_signal_max_bpm": 0
+          },
+          "within_limits": true,
+          "reference_inventory_drift_ml": 0.021014610345446272,
+          "source_reported_leg_volume_difference_ml": 2.2737367544323206e-13,
+          "loss_max_error_ml": 1.048938713665848e-12,
+          "metrics_last5s_sample_means": {
+            "MAP_mmHg": 42.3219552756811,
+            "HR_signal_bpm": 70,
+            "CO_L_min": 2.7976127586476442
+          },
+          "source_and_native_columns": 93,
+          "samples": 5121
+        }
+      },
+      "tilt-both": {
+        "2048": {
+          "summary": {
+            "initial_volume_ml": 5149.999999999998,
+            "max_mass_error_ml": 2.7284841053187847e-11,
+            "max_local_error_ml": 1.1368683772161603e-13,
+            "max_venous_remap_error_mmHg": 2.1316282072803006e-14,
+            "final_loss_ml": 25.158097987486382
+          },
+          "scores": {
+            "pressure_rms_mmHg": 0.5232239117624299,
+            "volume_rms_ml": 0.2154694521933741,
+            "flow_rms_ml_s": 6.37399856848708,
+            "HR_signal_rms_bpm": 0.03652326819339415,
+            "pressure_max_mmHg": 4.152224251864979,
+            "volume_max_ml": 1.801477682603064,
+            "flow_max_ml_s": 260.1287352682756,
+            "HR_signal_max_bpm": 0.19360527642349723
+          },
+          "within_limits": false,
+          "reference_inventory_drift_ml": 0.04133180234930478,
+          "source_reported_leg_volume_difference_ml": 2.2737367544323206e-13,
+          "loss_max_error_ml": 1.0027534358414414e-12,
+          "metrics_last5s_sample_means": {
+            "MAP_mmHg": 105.05223531828997,
+            "HR_signal_bpm": 71.8009936888515,
+            "CO_L_min": 4.413646516738216
+          },
+          "source_and_native_columns": 93,
+          "samples": 5121,
+          "clock_diagnostic": {
+            "max_same_beat_clock_difference_s": 0.0021056917647297446,
+            "different_beat_sample_count": 2,
+            "first_same_beat_clock_difference_gt_1ms_s": 30.3125,
+            "max_pressure_error_time_s": 30.5,
+            "atrial_clock_error_at_max_pressure_s": -0.0012184070612858422,
+            "source_beats_final": 52,
+            "native_beats_final": 52
+          }
+        },
+        "4096": {
+          "summary": {
+            "initial_volume_ml": 5149.999999999998,
+            "max_mass_error_ml": 6.730260793119669e-11,
+            "max_local_error_ml": 1.13688572445092e-13,
+            "max_venous_remap_error_mmHg": 2.1316282072803006e-14,
+            "final_loss_ml": 25.158097987486602
+          },
+          "scores": {
+            "pressure_rms_mmHg": 0.38914090415397345,
+            "volume_rms_ml": 0.15557912747252567,
+            "flow_rms_ml_s": 4.664920499441794,
+            "HR_signal_rms_bpm": 0.026920492127424128,
+            "pressure_max_mmHg": 3.5782106013656403,
+            "volume_max_ml": 1.5085373458544495,
+            "flow_max_ml_s": 159.4170583980526,
+            "HR_signal_max_bpm": 0.20300796765941698
+          },
+          "within_limits": false,
+          "reference_inventory_drift_ml": 0.0321537712807185,
+          "source_reported_leg_volume_difference_ml": 2.2737367544323206e-13,
+          "loss_max_error_ml": 1.048938713665848e-12,
+          "metrics_last5s_sample_means": {
+            "MAP_mmHg": 105.07325210069035,
+            "HR_signal_bpm": 71.7904257065642,
+            "CO_L_min": 4.418783480124356
+          },
+          "source_and_native_columns": 93,
+          "samples": 5121,
+          "clock_diagnostic": {
+            "max_same_beat_clock_difference_s": 0.0016009443751398011,
+            "different_beat_sample_count": 4,
+            "first_same_beat_clock_difference_gt_1ms_s": 31.0546875,
+            "max_pressure_error_time_s": 30.5,
+            "atrial_clock_error_at_max_pressure_s": -0.0009113799311147863,
+            "source_beats_final": 52,
+            "native_beats_final": 52
+          }
+        },
+        "8192": {
+          "summary": {
+            "initial_volume_ml": 5149.999999999998,
+            "max_mass_error_ml": 6.093614501878619e-11,
+            "max_local_error_ml": 1.1368705456205053e-13,
+            "max_venous_remap_error_mmHg": 2.1316282072803006e-14,
+            "final_loss_ml": 25.158097987486723
+          },
+          "scores": {
+            "pressure_rms_mmHg": 0.2554286247978965,
+            "volume_rms_ml": 0.09753029616838756,
+            "flow_rms_ml_s": 4.074827740201604,
+            "HR_signal_rms_bpm": 0.021477792853974602,
+            "pressure_max_mmHg": 2.5172304319755057,
+            "volume_max_ml": 1.068392805271941,
+            "flow_max_ml_s": 186.80280249998916,
+            "HR_signal_max_bpm": 0.1569295365425063
+          },
+          "within_limits": false,
+          "reference_inventory_drift_ml": 0.03345482189615723,
+          "source_reported_leg_volume_difference_ml": 2.2737367544323206e-13,
+          "loss_max_error_ml": 1.0293987884324451e-12,
+          "metrics_last5s_sample_means": {
+            "MAP_mmHg": 105.08224515098215,
+            "HR_signal_bpm": 71.78965615837039,
+            "CO_L_min": 4.402598807192663
+          },
+          "source_and_native_columns": 93,
+          "samples": 5121,
+          "clock_diagnostic": {
+            "max_same_beat_clock_difference_s": 0.0006414654079848203,
+            "different_beat_sample_count": 1,
+            "first_same_beat_clock_difference_gt_1ms_s": null,
+            "max_pressure_error_time_s": 31.2421875,
+            "atrial_clock_error_at_max_pressure_s": -0.00019082968064765282,
+            "source_beats_final": 52,
+            "native_beats_final": 52
+          }
+        },
+        "16384": {
+          "summary": {
+            "initial_volume_ml": 5149.999999999998,
+            "max_mass_error_ml": 8.458300726488233e-11,
+            "max_local_error_ml": 1.1368689193172465e-13,
+            "max_venous_remap_error_mmHg": 2.1316282072803006e-14,
+            "final_loss_ml": 25.158097987486293
+          },
+          "scores": {
+            "pressure_rms_mmHg": 0.3786541642872041,
+            "volume_rms_ml": 0.15033958092409166,
+            "flow_rms_ml_s": 5.953653471834524,
+            "HR_signal_rms_bpm": 0.02886447494921162,
+            "pressure_max_mmHg": 3.751018908065504,
+            "volume_max_ml": 1.6856261979459077,
+            "flow_max_ml_s": 322.32064020922314,
+            "HR_signal_max_bpm": 0.22696848660822866
+          },
+          "within_limits": false,
+          "reference_inventory_drift_ml": 0.03741478939537046,
+          "source_reported_leg_volume_difference_ml": 2.2737367544323206e-13,
+          "loss_max_error_ml": 1.3251622021925868e-12,
+          "metrics_last5s_sample_means": {
+            "MAP_mmHg": 105.07490904918247,
+            "HR_signal_bpm": 71.78872376571621,
+            "CO_L_min": 4.408551279352012
+          },
+          "source_and_native_columns": 93,
+          "samples": 5121,
+          "clock_diagnostic": {
+            "max_same_beat_clock_difference_s": 0.0010487987235374696,
+            "different_beat_sample_count": 3,
+            "first_same_beat_clock_difference_gt_1ms_s": 33.3828125,
+            "max_pressure_error_time_s": 33.578125,
+            "atrial_clock_error_at_max_pressure_s": -0.0010487987235374696,
+            "source_beats_final": 52,
+            "native_beats_final": 52
+          }
+        },
+        "32768": {
+          "summary": {
+            "initial_volume_ml": 5149.999999999998,
+            "max_mass_error_ml": 2.901288098655641e-10,
+            "max_local_error_ml": 1.136867835115074e-13,
+            "max_venous_remap_error_mmHg": 2.4868995751603507e-14,
+            "final_loss_ml": 25.158097987486418
+          },
+          "scores": {
+            "pressure_rms_mmHg": 0.493452312934318,
+            "volume_rms_ml": 0.20385446927194883,
+            "flow_rms_ml_s": 7.345639850692879,
+            "HR_signal_rms_bpm": 0.03225650644159414,
+            "pressure_max_mmHg": 3.468062868365152,
+            "volume_max_ml": 1.642865739668565,
+            "flow_max_ml_s": 284.3328797112698,
+            "HR_signal_max_bpm": 0.16092298402294603
+          },
+          "within_limits": false,
+          "reference_inventory_drift_ml": 0.015260344974194595,
+          "source_reported_leg_volume_difference_ml": 2.2737367544323206e-13,
+          "loss_max_error_ml": 1.1546319456101628e-12,
+          "metrics_last5s_sample_means": {
+            "MAP_mmHg": 105.0697628052948,
+            "HR_signal_bpm": 71.78582079239818,
+            "CO_L_min": 4.411960833006384
+          },
+          "source_and_native_columns": 93,
+          "samples": 5121,
+          "clock_diagnostic": {
+            "max_same_beat_clock_difference_s": 0.0019023167704617094,
+            "different_beat_sample_count": 1,
+            "first_same_beat_clock_difference_gt_1ms_s": 34.203125,
+            "max_pressure_error_time_s": 34.3984375,
+            "atrial_clock_error_at_max_pressure_s": -0.0010015822180460265,
+            "source_beats_final": 52,
+            "native_beats_final": 52
+          }
+        }
+      }
+    },
+    "engineering_limits": {
+      "pressure_rms_mmHg": 0.12,
+      "volume_rms_ml": 0.15,
+      "flow_rms_ml_s": 4,
+      "HR_signal_rms_bpm": 0.12,
+      "pressure_max_mmHg": 2,
+      "volume_max_ml": 3,
+      "flow_max_ml_s": 120,
+      "HR_signal_max_bpm": 1.5
+    },
+    "return_diagnostic": {
+      "source_angle_deg": [
+        59.99999999999999,
+        59.99999999999999,
+        0.000009252753649935386,
+        8.786796564403579,
+        30.000000000000004,
+        51.21320343559643,
+        59.99999074724634,
+        0,
+        0
+      ],
+      "continuous_angle_deg": [
+        59.99999999999999,
+        59.99999999999999,
+        59.99999074724634,
+        51.21320343559641,
+        29.999999999999996,
+        8.786796564403575,
+        0.000009252753649935386,
+        0,
+        0
+      ],
+      "time_s": [
+        43.999,
+        44,
+        44.001,
+        45,
+        46,
+        47,
+        47.999,
+        48,
+        48.001
+      ],
+      "source_loss_ml": [
+        28.547729175601656,
+        28.548570667971656,
+        23.260885146806913,
+        24.943422572152826,
+        26.385869326161924,
+        27.58729479628903,
+        28.547729057484474,
+        0,
+        30.44747865347582
+      ],
+      "continuous_loss_ml": [
+        28.54772917560078,
+        28.54857066797078,
+        28.549412039176072,
+        29.270565474063517,
+        29.7541446062653,
+        30.00017032646963,
+        30.00961039024523,
+        30.00950177808548,
+        30.00939304820355
+      ],
+      "scope": "Source return discontinuity preserved as diagnostic; separate continuous return engineering protocol",
+      "recovery": {
+        "initial_volume_ml": 5149.999999999998,
+        "max_mass_error_ml": 2.7284841053187847e-11,
+        "max_local_error_ml": 1.1368683772161603e-13,
+        "max_venous_remap_error_mmHg": 2.1316282072803006e-14,
+        "final_loss_ml": 27.710292443152863
+      },
+      "peak_loss_ml": 30.034552129590484
+    },
+    "baseline_reuse": {
+      "source_commit": "c85ab37dc3aa317298d659a30f8f3b29582b39d3",
+      "run": 49114784473,
+      "artifact": 16676228495,
+      "reused": "three passed protocols at two grids, exact clock, and continuous recovery"
+    },
+    "tilt_refinement_consecutive_passes": 0,
+    "pressure_coordinate_comparator": {
+      "4096": {
+        "scores": {
+          "pressure_rms_mmHg": 2.881570428858084e-10,
+          "volume_rms_ml": 1.969536003883468e-9,
+          "flow_rms_ml_s": 3.806154702369499e-9,
+          "HR_signal_rms_bpm": 1.6974718898950004e-10,
+          "pressure_max_mmHg": 1.8306565152670373e-9,
+          "volume_max_ml": 3.1318450055550784e-9,
+          "flow_max_ml_s": 1.2229050128098606e-7,
+          "HR_signal_max_bpm": 4.389022478790139e-10
+        },
+        "within_original_limits": true,
+        "pressure_summary": {
+          "source_pressure_max_inventory_drift_ml": 0.03266545834594581,
+          "latched_compliance_changes": 52998,
+          "max_fixed_pressure_latch_volume_difference_ml": 0.00878013759469809
+        },
+        "source_sample_inventory_drift_ml": 0.0321537712807185,
+        "pressure_sample_inventory_drift_ml": 0.03215376875596121,
+        "conservative_sample_inventory_drift_ml": 6.548361852765083e-11,
+        "clock_diagnostic": {
+          "max_same_beat_clock_difference_s": 1.439737218333903e-12,
+          "different_beat_sample_count": 0,
+          "first_same_beat_clock_difference_gt_1ms_s": null,
+          "max_pressure_error_time_s": 27.0625,
+          "atrial_clock_error_at_max_pressure_s": 1.439737218333903e-12,
+          "source_beats_final": 52,
+          "native_beats_final": 52
+        }
+      },
+      "8192": {
+        "scores": {
+          "pressure_rms_mmHg": 4.891994423170761e-10,
+          "volume_rms_ml": 3.938517518851394e-9,
+          "flow_rms_ml_s": 8.566352141663096e-9,
+          "HR_signal_rms_bpm": 3.3285733571474324e-10,
+          "pressure_max_mmHg": 3.2984530662361067e-9,
+          "volume_max_ml": 6.168193067423999e-9,
+          "flow_max_ml_s": 3.0355400326698145e-7,
+          "HR_signal_max_bpm": 8.375593552045757e-10
+        },
+        "within_original_limits": true,
+        "pressure_summary": {
+          "source_pressure_max_inventory_drift_ml": 0.033454814535616606,
+          "latched_compliance_changes": 105896,
+          "max_fixed_pressure_latch_volume_difference_ml": 0.008642625459245323
+        },
+        "source_sample_inventory_drift_ml": 0.03345482189615723,
+        "pressure_sample_inventory_drift_ml": 0.03345481453288812,
+        "conservative_sample_inventory_drift_ml": 5.911715561524034e-11,
+        "clock_diagnostic": {
+          "max_same_beat_clock_difference_s": 2.6013635689992043e-12,
+          "different_beat_sample_count": 0,
+          "first_same_beat_clock_difference_gt_1ms_s": null,
+          "max_pressure_error_time_s": 27.0625,
+          "atrial_clock_error_at_max_pressure_s": 2.6013635689992043e-12,
+          "source_beats_final": 52,
+          "native_beats_final": 52
+        }
+      }
+    },
+    "strict_volume_tilt_status": "FAILED_ALL_FIVE_RESOLUTIONS",
+    "engineering_scope": "Conservative full volume network, exact source clock, three validated protocols, continuous return conservation, pressure-coordinate source diagnostic. No full volume tilt waveform acceptance.",
+    "pressure_comparator_pass": true
+  }
+}
