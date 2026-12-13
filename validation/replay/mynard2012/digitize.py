@@ -55,6 +55,8 @@ if "--fig5" in sys.argv:
     for case, onset, end, signal in [("mild", 388, 1057, -diff), ("severe", 384, 1228, diff)]:
         for x in range(onset, end+1, 4):
             rows = np.flatnonzero(signal[:880, x] > 120)
+            if x >= 1110:  # crop out the legend
+                rows = rows[rows > 300]
             if len(rows):
                 out.writerow([case, x, round((x-onset)/1538, 8), round((876-rows.mean())/792, 6)])
     sys.exit(0)
