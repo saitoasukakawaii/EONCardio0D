@@ -11,7 +11,7 @@ import tempfile
 import threading
 import time
 
-FILES={"interfaces.csv","fields.csv","lumped.csv","ledger.csv","complete.json"}
+FILES={"interfaces.csv","fields.csv","lumped.csv","ledger.csv","exchanges.csv","complete.json"}
 MAX_OUTPUT=64*1024*1024
 TIMEOUT=600
 

@@ -3,14 +3,15 @@ const $=id=>document.getElementById(id), ns="http://www.w3.org/2000/svg";
 const fetchJson=async(url,options)=>{const r=await fetch(url,options);const j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j;};
 const post=(url,body)=>fetchJson(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
 const catalog=await fetchJson("multiscale-catalog.json");
-let graph={version:2,nodes:[],edges:[],settings:{...defaultSettings}},selected=null,first=null,job=null,available=false,fieldRows=[],interfaceRows=[];
+let graph={version:2,nodes:[],edges:[],settings:{...defaultSettings}},selected=null,first=null,job=null,available=false,fieldRows=[],interfaceRows=[],frames=[],timer=null;
 const status=s=>{$("status").textContent=s;};
 const lookup=id=>graph.nodes.find(n=>n.id===id);
 const same=(a,b)=>a.node===b.node&&a.port===b.port;
 const portEl=p=>[...document.querySelectorAll(".port")].find(b=>b.dataset.node===p.node&&b.dataset.port===p.port);
 const style=t=>({"0d":"zero","1d":"one",topology:"topology"})[catalog[t].dimension];
 const svg=(tag,attrs)=>{const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e;};
-function invalidate(){if(job)return;fieldRows=[];interfaceRows=[];$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
+function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="播放空间传播";}
+function invalidate(){if(job)return;stop();frames=[];fieldRows=[];interfaceRows=[];$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
 function edge(a,b){
     if(!a||!b||a.node===b.node||!lookup(a.node)||!lookup(b.node))return;
     if(!catalog[lookup(a.node).type].ports.includes(a.port)||!catalog[lookup(b.node).type].ports.includes(b.port))return;
@@ -87,26 +88,53 @@ function restore(d){
     if(migrated)status("已将支持的 v1 拓扑迁移为 v2 草稿。旧周期收敛设置不适用于混合时间域；请检查新时间设置后加入 1D 血管。");
 }
 $("new").onclick=()=>{if(!job)restore({version:2,nodes:[],edges:[]});};
-$("example").onclick=async()=>{if(!job)try{restore(await fetchJson("multiscale-example.json"));}catch(e){status(e.message);}};
+$("example").onclick=async()=>{if(!job)try{restore(await fetchJson("multiscale-"+$("preset").value+".json"));}catch(e){status(e.message);}};
 $("open").onclick=()=>{if(!job)$("file").click();};
 $("file").onchange=async()=>{try{const f=$("file").files[0];if(job||!f)return;if(f.size>1048576)throw Error("工程文件超过 1 MiB");restore(JSON.parse(await f.text()));}catch(e){status(e.message);}finally{$("file").value="";}};
 $("save").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(graph,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="multiscale.eon";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 $("remove").onclick=()=>{if(job||!selected)return;graph.nodes=graph.nodes.filter(n=>n.id!==selected);graph.edges=graph.edges.filter(e=>e.a.node!==selected&&e.b.node!==selected);first=null;selected=null;invalidate();render();};
-function busy(v){$("run").disabled=v||!available;$("cancel").disabled=!v;for(const id of ["new","example","open"])$(id).disabled=v;inspector();}
+function busy(v){$("run").disabled=v||!available;$("cancel").disabled=!v;for(const id of ["new","example","open","preset"])$(id).disabled=v;inspector();}
 function parseCSV(raw){const lines=raw.trim().split(/\r?\n/),header=lines.shift().split(",");return lines.filter(Boolean).map(l=>Object.fromEntries(l.split(",").map((v,i)=>[header[i],v])));}
 function options(id,values){$(id).replaceChildren();for(const v of new Set(values)){const op=document.createElement("option");op.value=v;op.textContent=v;$(id).append(op);}}
-function plot(rows,x,y,title){
+function plotSeries(series,x,y,title,xunit="s"){
     const svgEl=$("plot");svgEl.replaceChildren();
-    const p=rows.map(r=>[Number(r[x]),Number(r[y])]).filter(a=>a.every(Number.isFinite));if(!p.length)return;
-    let xmin=p[0][0],xmax=xmin,ymin=p[0][1],ymax=ymin;for(const [t,v] of p){xmin=Math.min(xmin,t);xmax=Math.max(xmax,t);ymin=Math.min(ymin,v);ymax=Math.max(ymax,v);}
-    if(xmax===xmin)xmax=xmin+1;if(ymin===ymax){ymin-=1e-12;ymax+=1e-12;}
-    const coords=p.filter((_,i)=>i%Math.max(1,Math.ceil(p.length/3000))===0||i===p.length-1);
-    svgEl.append(svg("path",{d:"M65 18V148H680",stroke:"#8996a5",fill:"none"}),svg("polyline",{points:coords.map(([t,v])=>[65+615*(t-xmin)/(xmax-xmin),148-125*(v-ymin)/(ymax-ymin)].join(",")).join(" "),stroke:"#2467aa","stroke-width":2,fill:"none"}));
-    for(const [a,b,t] of [[65,12,title],[3,25,ymax.toPrecision(5)],[3,148,ymin.toPrecision(5)],[65,166,xmin.toPrecision(4)+" s"],[600,166,xmax.toPrecision(4)+" s"]]){const label=svg("text",{x:a,y:b,fill:"#35465b","font-size":11});label.textContent=t;svgEl.append(label);}
+    const groups=series.map(({name,rows})=>({name,p:rows.filter(r=>r[x]!==""&&r[y]!==""&&r[x]!==undefined&&r[y]!==undefined).map(r=>[Number(r[x]),Number(r[y])]).filter(a=>a.every(Number.isFinite))})).filter(g=>g.p.length);
+    if(!groups.length)return;
+    let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
+    for(const g of groups)for(const [t,v] of g.p){xmin=Math.min(xmin,t);xmax=Math.max(xmax,t);ymin=Math.min(ymin,v);ymax=Math.max(ymax,v);}
+    if(xmax===xmin)xmax=xmin+1;if(ymin===ymax){const pad=Math.max(1e-12,Math.abs(ymin)*1e-8);ymin-=pad;ymax+=pad;}
+    svgEl.append(svg("path",{d:"M65 18V148H680",stroke:"#8996a5",fill:"none"}));
+    const colors=["#2467aa","#c26533","#23866b","#8b5aab"];
+    groups.forEach((g,i)=>{
+        const points=g.p.filter((_,j)=>j%Math.max(1,Math.ceil(g.p.length/3000))===0||j===g.p.length-1);
+        svgEl.append(svg("polyline",{points:points.map(([t,v])=>[65+615*(t-xmin)/(xmax-xmin),148-125*(v-ymin)/(ymax-ymin)].join(",")).join(" "),stroke:colors[i%4],"stroke-width":2,fill:"none"}));
+        if(groups.length>1){const label=svg("text",{x:75+i*115,y:174,fill:colors[i%4],"font-size":10});label.textContent=g.name;svgEl.append(label);}
+    });
+    for(const [a,b,t] of [[65,12,title],[3,25,ymax.toPrecision(5)],[3,148,ymin.toPrecision(5)],[65,161,xmin.toPrecision(4)+" "+xunit],[600,161,xmax.toPrecision(4)+" "+xunit]]){const label=svg("text",{x:a,y:b,fill:"#35465b","font-size":11});label.textContent=t;svgEl.append(label);}
 }
-function fieldPlot(){plot(fieldRows.filter(r=>r.vessel===$("vessel").value&&Number(r.cell)===Number($("cell").value)),"time_s",$("quantity").value,$("vessel").value+" / cell "+$("cell").value);}
-for(const id of ["vessel","cell","quantity"])$(id).onchange=fieldPlot;
-$("show-interface").onclick=()=>plot(interfaceRows.filter(r=>r.junction===$("junction").value),"time_s","pressure_pa","接口压力 (Pa)");
+function fieldPlot(){
+    const vessel=$("vessel").value,rows=fieldRows.filter(r=>r.vessel===vessel),q=$("quantity").value;
+    if($("mode").value==="profile"){
+        const t=frames[Number($("frame").value)];
+        plotSeries([{name:vessel,rows:rows.filter(r=>r.time_s===t)}],"x_m",q,vessel+" · "+q+" · t="+(t??"")+" s","m");
+    }else{
+        const probes=[...new Set($("cell").value.split(",").map(s=>s.trim()).filter(s=>/^\d+$/.test(s)))].slice(0,4);
+        plotSeries(probes.map(p=>({name:"cell "+p,rows:rows.filter(r=>Number(r.cell)===Number(p))})),"time_s",q,vessel+" · "+q);
+    }
+}
+function configureFrames(){
+    frames=[...new Set(fieldRows.filter(r=>r.vessel===$("vessel").value).map(r=>r.time_s))];
+    $("frame").max=Math.max(0,frames.length-1);$("frame").value=0;
+}
+$("vessel").onchange=()=>{stop();configureFrames();fieldPlot();};
+for(const id of ["cell","quantity","mode"])$(id).onchange=()=>{stop();fieldPlot();};
+$("frame").oninput=()=>{$("mode").value="profile";fieldPlot();};
+$("play").onclick=()=>{
+    if(timer!==null){stop();return;}if(frames.length<2)return;
+    $("mode").value="profile";$("play").textContent="暂停";
+    timer=setInterval(()=>{$("frame").value=(Number($("frame").value)+1)%frames.length;fieldPlot();},150);
+};
+$("show-interface").onclick=()=>{stop();const q=$("interface-quantity").value;plotSeries([{name:$("junction").value,rows:interfaceRows.filter(r=>r.junction===$("junction").value)}],"time_s",q,$("junction").value+" · "+q);};
 async function getResults(info){
     $("links").replaceChildren();
     for(const [name,url] of Object.entries(info.files)){
@@ -114,7 +142,7 @@ async function getResults(info){
     }
     // Bound the interactive parse; full raw files remain downloadable.
     const csv=async name=>{const r=await fetch(info.files[name]);if(!r.ok)throw Error("结果已过期");const raw=await r.text();if(raw.length>8*1024*1024)throw Error("结果过大，请下载 CSV 后处理");return raw;};
-    fieldRows=parseCSV(await csv("fields.csv"));interfaceRows=parseCSV(await csv("interfaces.csv"));options("vessel",fieldRows.map(r=>r.vessel));options("junction",interfaceRows.map(r=>r.junction));$("plot-controls").hidden=false;fieldPlot();
+    fieldRows=parseCSV(await csv("fields.csv"));interfaceRows=parseCSV(await csv("interfaces.csv"));options("vessel",fieldRows.map(r=>r.vessel));options("junction",interfaceRows.map(r=>r.junction));$("plot-controls").hidden=false;configureFrames();fieldPlot();
 }
 async function poll(id){
     if(job!==id)return;

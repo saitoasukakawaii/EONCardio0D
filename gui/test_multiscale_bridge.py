@@ -22,7 +22,7 @@ class BridgeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d);compiler=p/"compile.py";runner=p/"runner"
             compiler.write_text("import pathlib,sys\npathlib.Path(sys.argv[-1]).write_text('{}')\n")
-            runner.write_text("#!"+sys.executable+"\nimport pathlib,sys,time\np=pathlib.Path(sys.argv[2]);p.mkdir();print('progress 1/1',flush=True)\ntime.sleep(.5)\nfor f in ['interfaces.csv','fields.csv','lumped.csv','ledger.csv']: (p/f).write_text('fixture\\n')\n(p/'complete.json').write_text('{\"status\":\"completed\"}')\n")
+            runner.write_text("#!"+sys.executable+"\nimport pathlib,sys,time\np=pathlib.Path(sys.argv[2]);p.mkdir();print('progress 1/1',flush=True)\ntime.sleep(.5)\nfor f in ['interfaces.csv','fields.csv','lumped.csv','ledger.csv','exchanges.csv']: (p/f).write_text('fixture\\n')\n(p/'complete.json').write_text('{\"status\":\"completed\"}')\n")
             runner.chmod(0o700)
             with patch.dict(os.environ,{"EON_MULTISCALE_COMPILER":str(compiler),"EON_MULTISCALE_EXE":str(runner),"EON_MULTISCALE_PYTHON":sys.executable}):
                 j=Jobs(BoundedSemaphore(1))
