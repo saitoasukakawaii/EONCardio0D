@@ -116,7 +116,7 @@ class SourcePressureModel {
 public:
     SourcePressureModel(Parameters p,V21 x,TiltSchedule tilt,bool reflex)
         :p_(p),tilt_(tilt),controller_(p),clock_(Clock::initial(p)),e_(Effects::initial(p)),pressure_(x),reflex_(reflex){
-        const auto f=fields();initial_=std::accumulate(f.volume.begin(),f.volume.end(),0.);
+        const auto f=evaluate(pressure_,clock_,e_,t_);initial_=std::accumulate(f.volume.begin(),f.volume.end(),0.);
     }
     Fields fields()const{
         const auto f=evaluate(pressure_,clock_,e_,t_);
