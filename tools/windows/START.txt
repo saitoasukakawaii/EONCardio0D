@@ -7,6 +7,12 @@ EONCardio0D  |  Windows x64
 无需另外安装 Python、C++ 编译器、Node.js 或启动外部服务器。
 如需保留工程和仿真数据，请另存 .eon、YAML 和 CSV。
 
+Sharma 2026 主动脉窦波形
+先运行“Sharma · 四腔心闭环”，再运行“Sharma · 窦压校准对照”。
+运行后点击“关瓣放大”，查看蓝色主动脉窦压、红色下游动脉压与图 2a 空心读图点。
+两例均保留完整的计算步，不对齐或平滑。改动配置后读图点不再显示。
+校准例改动了体静脉初始储量和主动脉瓣涡旋系数。原始输入保留为 examples\sharma.yaml。
+
 从本文件所在目录打开 PowerShell 也可以直接运行求解器。
 .\eon-cardio0d.exe .\examples\mixed.yaml --out .\results
 
