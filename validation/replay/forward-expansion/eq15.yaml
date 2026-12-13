@@ -1,0 +1,11 @@
+# Bjordalsbakke forward study. See README for Ea normalization and Eq. 15 mapping.
+hr: 73
+integrator: rk4
+steps_per_cycle: 12672
+modules:
+  - {type: Chamber, name: LV, activation: two_hill, Ep: 0.055, Ea: 1.4450357636826368, Pext: -4, Vinit: 100, start: 0, tau1: 0.22655999999999998, tau2: 0.37994111999999997, m1: 1.32, m2: 21.9}
+  - {type: C, name: SA, C: 1.1646239554317548, Vinit: 116.46239554317548}
+  - {type: Pressure, name: SV, P: 6}
+  - {type: Valve, name: AV, from: LV, to: SA, R: 0.033}
+  - {type: Valve, name: MV, from: SV, to: LV, R: 0.02}
+  - {type: R, name: SYS, from: SA, to: SV, R: 1.0770000000000002}
