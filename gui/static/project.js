@@ -1,6 +1,7 @@
 import {makeModule, portCount} from './model.js';
 import {mechanical} from './channels.js';
 import {W,H} from './canvas.js';
+import {visualNodes,validateFeedbackDraft} from './feedback.js';
 
 export const empty = () => ({
   settings:{title:'未命名模型',hr:75,steps_per_cycle:800,max_cycles:80,tol:1e-5},
@@ -38,6 +39,7 @@ export function restore(text) {
     if (edges.has(key)) fail();
     edges.add(key);
   }
+  validateFeedbackDraft(g);
   return g;
 }
 
@@ -48,7 +50,7 @@ function unique(graph,name) {
   return result;
 }
 function insert(graph,data,x,y) {
-  const id = 1 + Math.max(0,...graph.nodes.map(n => n.id));
+  const id = 1 + Math.max(0,...visualNodes(graph).map(n => n.id));
   graph.nodes.push({id,data,x,y});
   return id;
 }
@@ -79,6 +81,6 @@ export function addModule(g,type,point,original) {
   }
   const data = original ? {...original,name:unique(g,original.name)} : makeModule(type,g);
   if (original?.from) data.from = unique(g,original.from);
-  while (g.nodes.some(n => Math.abs(n.x-x)<W+10 && Math.abs(n.y-y)<H+10)) y += H+24;
+  while (visualNodes(g).some(n => Math.abs(n.x-x)<W+10 && Math.abs(n.y-y)<H+10)) y += H+24;
   return insert(g,data,x,y);
 }

@@ -23,6 +23,7 @@ const symbols = {
   RCR:'M1 8h2l2-4 3 8 2-4h4l2-4 3 8 2-4h2M12 8v7m-4 0h8m-8 4h8m-4 0v3',
   Pressure:'M2 12h3m14 0h3M5 12a7 7 0 1 0 14 0 7 7 0 1 0-14 0M9 12h6',
   Junction:'M2 12h7m6 0h7M12 9V2m0 13v7M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+  Feedback:'M3 7h18v10H3ZM6 12h3l2-3 2 6 2-3h3',
   pulse:'M1 12h5l4-9 4 18 4-9h5', plus:'M5 12h14M12 5v14', minus:'M5 12h14',
   open:'M3 18V5h6l3 3h8v3M3 19l3-8h16l-3 8Z', save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   right:'m9 6 6 6-6 6', down:'m6 9 6 6 6-6', up:'m6 15 6-6 6 6',
@@ -50,10 +51,11 @@ export const groups = [
   ['心脏', 'Heart', 'Chamber', 'Diaphragm','MynardHeart'],
   ['瓣膜', 'Valve', 'Orifice', 'Leaflet','MynardValve'],
   ['血管', 'R','C','RL','RC','RCL','RCR','Bed','CoronaryLayer'],
-  ['连接', 'Junction', 'Pressure']
+  ['连接', 'Junction', 'Pressure'],
+  ['生理反馈','Feedback']
 ];
 export const labels = {
-  MynardHeart:'四腔耦合', MynardValve:'变面积瓣', Bed:'微血管床', CoronaryLayer:'冠脉层',
+  Feedback:'生理反馈控制器', MynardHeart:'四腔耦合', MynardValve:'变面积瓣', Bed:'微血管床', CoronaryLayer:'冠脉层',
   Heart:'四腔心', Chamber:'时变弹性心腔', Diaphragm:'房室耦合',
   Valve:'单向瓣', Orifice:'孔口瓣', Leaflet:'动态瓣叶',
   C:'顺应性', R:'阻力', RL:'阻力惯性', RC:'二元血管', RCL:'三元血管',
@@ -74,7 +76,7 @@ export function nameOf(m) {
   }
   return names.get(m.from || m.name) ?? labels[m.type];
 }
-export const color = type => ['rose','violet','blue','teal'][groups.findIndex(g => g.includes(type))] ?? 'blue';
+export const color = type => ['rose','violet','blue','teal','feedback'][groups.findIndex(g => g.includes(type))] ?? 'blue';
 export const badge = type => `<span class="badge ${color(type)}">${icon(type,22)}</span>`;
 const cardTypes = new Map([['Chamber','E(t)'],['Pressure','P'],['Diaphragm','膈膜'],['MynardHeart','Mynard'],['MynardValve','A(t)']]);
 export function card(m) {

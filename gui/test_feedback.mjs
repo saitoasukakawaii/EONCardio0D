@@ -1,0 +1,52 @@
+// Stable-ID feedback layer and project compatibility, no browser needed.
+import assert from 'node:assert/strict';
+import {fromConfig,toConfig,issues,updateNode} from './static/model.js';
+import {restore,serialize,addModule} from './static/project.js';
+import {addFeedback,bindingsFor,connectControl,feedbackIssues,removeFeedbackRefs,setFeedbackData,portsFor} from './static/feedback.js';
+const model={title:'Feedback fixture',hr:60,modules:[
+  {type:'Pressure',name:'S',P:80},{type:'R',name:'Q_feed',R:3,from:'S',to:'A'},
+  {type:'C',name:'A',C:2,Vinit:10,V0:5}
+]};
+const g=fromConfig(model);
+assert.deepEqual(issues(g),[]);
+assert.deepEqual(toConfig(restore(serialize(g))),model);
+const id=addFeedback(g,{x:20,y:100});
+assert.equal(id,4);assert.equal(g.nodes.length,3);
+assert.equal(g.edges.length,2);
+assert.match(feedbackIssues(g).join('\n'),/缺少有效压力/);
+const port=(id,role)=>({id,role});
+assert.throws(()=>connectControl(g,port(2,'pressure'),port(id,'measure')),/压力/);
+assert.throws(()=>connectControl(g,port(id,'command'),port(3,'effector')),/不兼容/);
+connectControl(g,port(1,'pressure'),port(id,'measure'));
+connectControl(g,port(id,'command'),port(2,'effector'));
+assert.deepEqual(feedbackIssues(g),[]);
+assert.deepEqual(toConfig(g),model);
+assert.equal(bindingsFor(g)[0].sensor,'S');
+assert.equal(bindingsFor(g)[0].target,'feed');
+updateNode(g,g.nodes[0],{...g.nodes[0].data,name:'Source'});
+updateNode(g,g.nodes[1],{...g.nodes[1].data,name:'newR'});
+assert.equal(bindingsFor(g)[0].sensor,'Source');
+assert.equal(bindingsFor(g)[0].target,'newR');
+assert.deepEqual(restore(serialize(g)),g);
+const v=addFeedback(g,{x:20,y:100});
+assert.throws(()=>connectControl(g,port(v,'command'),port(2,'effector')),/重复/);
+setFeedbackData(g,v,{...g.feedback[1].data,kind:'unstressed_volume',lower:0,upper:10});
+connectControl(g,port(v,'measure'),port(1,'pressure'));
+connectControl(g,port(3,'effector'),port(v,'command'));
+assert.equal(bindingsFor(g)[1].target,'A');
+assert.equal(bindingsFor(g)[1].kind,'unstressed_volume');
+setFeedbackData(g,v,{...g.feedback[1].data,kind:'heart_rate',lower:40,upper:120});
+assert.equal(g.feedback[1].targetId,null);
+assert.deepEqual(portsFor(g.feedback[1]),['measure']);
+assert.equal(bindingsFor(g)[1].target,'heart_rate');
+assert.equal(addModule(g,'C',{x:100,y:500}),6);
+const bad=JSON.parse(serialize(g));bad.graph.feedback[0].sensorId=9999;
+assert.throws(()=>restore(JSON.stringify(bad)),/反馈工程/);
+const dup=JSON.parse(serialize(g));dup.graph.feedback[0].id=1;
+assert.throws(()=>restore(JSON.stringify(dup)),/反馈工程/);
+removeFeedbackRefs(g,1);
+assert.equal(g.feedback[0].sensorId,null);
+assert.equal(g.feedback[1].sensorId,null);
+removeFeedbackRefs(g,id);
+assert.equal(g.feedback.length,1);
+console.log('Feedback control layer, typed ports, rename, delete, legacy graph and draft roundtrip: PASS');

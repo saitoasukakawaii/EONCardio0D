@@ -1,6 +1,7 @@
 import {card, color} from './icons.js';
 import {portCount, connectionError} from './model.js';
 import {channelError,mechanical,periodOverlay,slotName,slots,sourcePort} from './channels.js';
+import {feedbackNodes,visualNodes,isController,portsFor} from './feedback.js';
 
 export const W = 156, H = 76;
 const nodeEl = id => document.getElementById('node-'+id);
@@ -14,7 +15,7 @@ export function createCanvas(el, actions) {
   df.force_first_input = true;
   df.start();
   df.precanvas.style.transformOrigin = '0 0';
-  let graph, loading = false, frame;
+  let graph, loading = false, frame, pending=null, gesture=null;
   el.addEventListener('contextmenu', e => {
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -30,6 +31,45 @@ export function createCanvas(el, actions) {
     if (!el.contains(e.target) && (df.drag || df.connection || df.editor_selected))
       df.dragEnd(e);
   });
+  const portLabels={pressure:"P",measure:"测",command:"控",effector:"执"};
+  const readPort=el=>({id:Number(el.dataset.node),role:el.dataset.role});
+  const same=(a,b)=>a?.id===b?.id&&a?.role===b?.role;
+  function clearControl(){pending=null;el.querySelectorAll(".ctrl-port.armed").forEach(p=>p.classList.remove("armed"));}
+  function chooseControl(p){
+    const v=readPort(p);
+    if(pending&&!same(pending,v)){const from=pending;clearControl();actions.control(from,v);return;}
+    clearControl();pending=v;p.classList.add("armed");
+  }
+  // Separate gestures from Drawflow's blood and mechanics ports.
+  el.addEventListener("pointerdown",e=>{
+    const p=e.target.closest(".ctrl-port");
+    if(!p){clearControl();return;}
+    if(e.button!==0)return;
+    e.preventDefault();e.stopImmediatePropagation();gesture=readPort(p);
+  },true);
+  el.addEventListener("mousedown",e=>{if(e.target.closest(".ctrl-port"))e.stopImmediatePropagation();},true);
+  window.addEventListener("pointerup",e=>{
+    if(!gesture)return;
+    const from=gesture;gesture=null;
+    const target=document.elementFromPoint(e.clientX,e.clientY)?.closest(".ctrl-port");
+    if(!target||!el.contains(target)){clearControl();return;}
+    const to=readPort(target);
+    if(!same(from,to)){clearControl();actions.control(from,to);}
+    else chooseControl(target);
+  },true);
+  window.addEventListener("pointercancel",()=>{gesture=null;clearControl();});
+  el.addEventListener("click",e=>{
+    const p=e.target.closest(".ctrl-port");
+    if(p){e.stopImmediatePropagation();if(e.detail===0)chooseControl(p);}
+  },true);
+  function addPorts(node,n){
+    for(const role of portsFor(n)){
+      const p=document.createElement("button");p.type="button";p.className="ctrl-port ctrl-"+role;
+      p.dataset.node=n.id;p.dataset.role=role;p.textContent=portLabels[role];
+      p.title={pressure:"压力测量输出",measure:"压力测量输入",command:"控制指令输出",effector:"参数执行输入"}[role];
+      p.setAttribute("aria-label",n.data.name+" · "+p.title);node.append(p);
+    }
+  }
   df.on('nodeSelected', id => actions.select(+id));
   df.on('nodeUnselected', () => actions.select(null));
   df.on('connectionSelected', e => actions.select(null,edgeOf(e)));
@@ -37,6 +77,7 @@ export function createCanvas(el, actions) {
   df.on('nodeMoved', id => {
     const {left,top} = nodeEl(id).style;
     actions.move(+id, parseFloat(left), parseFloat(top));
+    controlOverlay();
   });
   df.on('connectionStart', e => {
     // Never guess a coupling slot from a drop on its body.
@@ -60,18 +101,22 @@ export function createCanvas(el, actions) {
 
   function draw(model, selected) {
     graph = model;
+    clearControl();gesture=null;
     loading = true;
     df.clear();
     df.node_selected = df.connection_selected = null;
     df.drag = df.connection = df.editor_selected = false;
     const types = new Map(graph.nodes.map(n => [n.id,n.data.type]));
     const hasCoupling = graph.nodes.some(n=>mechanical(n.data.type));
-    for (const {id,data,x,y} of graph.nodes) {
+    for (const n of visualNodes(graph)) {
+      const {id,data,x,y}=n;
       df.nodeId = id;
-      const outputs = mechanical(data.type) ? 0 : (hasCoupling && data.type==='Chamber' ? 2 : 1);
-      df.addNode(data.type, portCount(data.type), outputs,
+      const control=isController(n);
+      const outputs = control||mechanical(data.type) ? 0 : (hasCoupling && data.type==='Chamber' ? 2 : 1);
+      df.addNode(data.type, control?0:portCount(data.type), outputs,
         x, y, color(data.type), {}, card(data));
       const node = nodeEl(id);
+      if(feedbackNodes(graph).length)addPorts(node,n);
       node.querySelectorAll('.input').forEach((p,i) => {
         if (mechanical(data.type)) {
           p.classList.add('coupling-slot');
@@ -144,6 +189,37 @@ export function createCanvas(el, actions) {
       link(svg,start,b.ins[e.port-1],coupling);
     }
     periodOverlay(df.precanvas,boxes,W,H);
+    controlOverlay();
+  }
+  function controlOverlay(){
+    df.precanvas.querySelector(".control-overlay")?.remove();
+    if(!feedbackNodes(graph).length)return;
+    const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
+    svg.setAttribute("class","control-overlay");svg.setAttribute("aria-hidden","true");
+    const point=(id,role)=>{
+      const n=nodeEl(id),p=n?.querySelector(".ctrl-"+role);
+      if(!p)return null;
+      return [parseFloat(n.style.left)+parseFloat(getComputedStyle(p).left),
+        parseFloat(n.style.top)+parseFloat(getComputedStyle(p).top)];
+    };
+    const line=(a,b)=>{
+      if(!a||!b)return;
+      const path=document.createElementNS(ns,"path");
+      const d=Math.max(22,Math.min(85,Math.abs(a[0]-b[0])*.3+Math.abs(a[1]-b[1])*.2));
+      path.setAttribute("d",`M${a[0]} ${a[1]} C${a[0]} ${a[1]+d},${b[0]} ${b[1]+d},${b[0]} ${b[1]}`);
+      svg.append(path);
+      const mid=path.getPointAtLength(path.getTotalLength()/2),after=path.getPointAtLength(path.getTotalLength()/2+1);
+      const arrow=document.createElementNS(ns,"path");arrow.setAttribute("class","control-arrow");
+      arrow.setAttribute("d","M-4 -4 L4 0 -4 4 Z");
+      arrow.setAttribute("transform",`translate(${mid.x} ${mid.y}) rotate(${Math.atan2(after.y-mid.y,after.x-mid.x)*180/Math.PI})`);
+      svg.append(arrow);
+    };
+    // Insert before querying SVG geometry; actual coordinates follow dragged nodes.
+    df.precanvas.prepend(svg);
+    for(const n of feedbackNodes(graph)){
+      line(point(n.sensorId,"pressure"),point(n.id,"measure"));
+      if(n.data.kind!=="heart_rate")line(point(n.id,"command"),point(n.targetId,"effector"));
+    }
   }
   df.updateConnectionNodes = () => {
     if (!loading && !frame) frame = requestAnimationFrame(() => {frame = null; route();});
@@ -163,8 +239,8 @@ export function createCanvas(el, actions) {
     grid(x,y);
   }
   function fit() {
-    if (!graph?.nodes.length) return view(0,0,1);
-    const xs = graph.nodes.map(n => n.x), ys = graph.nodes.map(n => n.y);
+    if (!graph||!visualNodes(graph).length) return view(0,0,1);
+    const xs = visualNodes(graph).map(n => n.x), ys = visualNodes(graph).map(n => n.y);
     const left = Math.min(...xs), top = Math.min(...ys);
     const width = Math.max(...xs)+W-left, height = Math.max(...ys)+H-top;
     const {clientWidth:w, clientHeight:h} = el;
@@ -194,6 +270,12 @@ export function createCanvas(el, actions) {
     const box = el.getBoundingClientRect();
     actions.add(e.dataTransfer.getData('application/x-eon'),point(e.clientX-box.left,e.clientY-box.top));
   });
+  function syncControlPorts(id){
+    if(!feedbackNodes(graph).length)return;
+    const n=visualNodes(graph).find(x=>x.id===id),node=nodeEl(id);
+    if(!n||!node)return;
+    clearControl();node.querySelectorAll(".ctrl-port").forEach(p=>p.remove());addPorts(node,n);controlOverlay();
+  }
   function show(channel,visible) {
     el.classList.toggle('hide-'+channel,!visible);
     if (!visible && channel==='mechanical' && df.connection_selected?.closest('.mechanical')) {
@@ -202,7 +284,7 @@ export function createCanvas(el, actions) {
       actions.select(null);
     }
   }
-  return {draw, fit, zoom, point, show};
+  return {draw, fit, zoom, point, show,syncControlPorts};
 }
 
 function direction(a,b) {

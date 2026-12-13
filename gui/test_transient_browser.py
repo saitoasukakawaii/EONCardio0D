@@ -2,6 +2,7 @@
 import csv
 import io
 import json
+import math
 import os
 from threading import Thread
 import unittest
@@ -81,5 +82,84 @@ class BrowserTests(unittest.TestCase):
         expect(page.locator("#title")).to_have_text(expected["title"],timeout=20000)
         with page.expect_download() as d:page.click("#save")
         self.assertEqual(bridge.parse_model(d.value.path().read_text(encoding="utf-8")),expected)
+        self.assertEqual(errors,[])
+    def test_canvas_feedback_drag_and_handoff(self):
+        page=self.browser.new_page(viewport={"width":1440,"height":900},accept_downloads=True)
+        self.addCleanup(page.close);errors=[]
+        page.on("pageerror",lambda e:errors.append(str(e)))
+        page.set_default_timeout(20000);page.goto(self.url)
+        page.wait_for_selector('[data-example="mixed"]',state="attached")
+        model={"title":"Feedback canvas fixture","hr":60,"modules":[
+            {"type":"Pressure","name":"S","P":80},
+            {"type":"R","name":"feed","R":3,"from":"S","to":"A"},
+            {"type":"C","name":"A","C":2,"Vinit":10,"V0":5}]}
+        page.locator("#file").set_input_files({"name":"fixture.json","mimeType":"application/json",
+            "buffer":json.dumps(model).encode()})
+        expect(page.locator("#title")).to_have_text(model["title"])
+        palette=page.locator('[data-type="Feedback"]')
+        palette.scroll_into_view_if_needed()
+        stage=page.locator("#canvas").bounding_box()
+        palette.drag_to(page.locator("#canvas"),target_position={"x":int(stage["width"]*.5),"y":int(stage["height"]*.8)})
+        expect(page.locator("#canvas .drawflow-node.feedback")).to_have_count(1)
+        controller=page.locator("#canvas .drawflow-node.feedback")
+        cid=controller.get_attribute("id")
+        page.locator("#fit").click()
+        def drag(a,b):
+            x=a.bounding_box();y=b.bounding_box()
+            self.assertIsNotNone(x);self.assertIsNotNone(y)
+            page.mouse.move(x["x"]+x["width"]/2,x["y"]+x["height"]/2)
+            page.mouse.down()
+            page.mouse.move(y["x"]+y["width"]/2,y["y"]+y["height"]/2,steps=12)
+            page.mouse.up()
+        pressure=page.locator('#node-1 .ctrl-pressure')
+        measure=page.locator('#'+cid+' .ctrl-measure')
+        drag(pressure,measure)
+        expect(page.locator(".control-overlay .control-arrow")).to_have_count(1)
+        page.locator('#'+cid+' .ctrl-command').click()
+        page.locator('#node-2 .ctrl-effector').click()
+        expect(page.locator(".control-overlay .control-arrow")).to_have_count(2)
+        expect(page.locator("#status")).to_contain_text("模型检查通过")
+        self.assertEqual(page.locator("#canvas .connection").count(),2)
+        controller.locator(".tile").click()
+        for key,value in {"filter_tau":".1","gain":".05","tau":".5","delay":".25","upper":"3"}.items():
+            field=page.locator('#fields [name="'+key+'"]')
+            field.fill(value);field.press("Tab")
+        # Reference follows the physical branch's stable ID after a rename.
+        page.locator("#node-2 .tile").click()
+        field=page.locator('#fields [name="name"]')
+        field.fill("feed_renamed");field.press("Tab")
+        expect(page.locator("#node-2 .tile")).to_contain_text("feed_renamed")
+        expect(page.locator(".control-overlay .control-arrow")).to_have_count(2)
+        page.click("#delete")
+        expect(page.locator(".control-overlay .control-arrow")).to_have_count(1)
+        page.click("#undo")
+        expect(page.locator(".control-overlay .control-arrow")).to_have_count(2)
+        page.click("#more")
+        with page.expect_download() as d:page.click("#project")
+        saved=d.value.path().read_bytes()
+        draft=json.loads(saved)["graph"]
+        self.assertEqual(len(draft["nodes"]),3);self.assertEqual(len(draft["edges"]),2)
+        self.assertEqual(len(draft["feedback"]),1)
+        self.assertEqual(draft["feedback"][0]["targetId"],2)
+        page.locator("#file").set_input_files({"name":"fixture.eon","mimeType":"application/json","buffer":saved})
+        expect(page.locator(".control-overlay .control-arrow")).to_have_count(2)
+        page.click("#save")
+        expect(page.locator("#toast")).to_contain_text("周期 YAML 不支持反馈")
+        page.click("#run");page.wait_for_url("**/transient.html")
+        expect(page.locator("#backend")).to_have_value("bound_feedback_be")
+        self.assertEqual(page.locator("#bindings fieldset").count(),1)
+        self.assertEqual(page.locator('#bindings [data-field="target"]').input_value(),"feed_renamed")
+        self.assertEqual(page.locator('#bindings [data-field="sensor"]').input_value(),"S")
+        page.fill("#duration","2");page.fill("#sample","8")
+        page.fill("#bound-dt",".125");page.fill("#bound-max-dt",".01")
+        expect(page.locator("#run")).to_be_enabled(timeout=20000)
+        page.click("#run");page.wait_for_selector("#output",state="visible",timeout=100000)
+        with page.expect_download() as d:page.click("#wave")
+        rows=list(csv.DictReader(io.StringIO(d.value.path().read_text(encoding="utf-8"))))
+        self.assertEqual(len(rows),17)
+        for row in rows:
+            t=float(row["time_s"])
+            self.assertAlmostEqual(float(row["feedback_feedback_1_applied"]),2-math.exp(-max(0,t-.375)/.5),places=11)
+            self.assertAlmostEqual(float(row["V_A"])-10,float(row["I_feed_renamed"]),places=7)
         self.assertEqual(errors,[])
 if __name__=="__main__":unittest.main()

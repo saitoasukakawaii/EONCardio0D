@@ -6,6 +6,7 @@ import {createCanvas} from './canvas.js';
 import {layerInfo,mechanical,slotName} from './channels.js';
 import {renderInspector} from './inspector.js';
 import {renderResults} from './results.js';
+import {feedbackNodes,visualNodes,visualById,isController,addFeedback,removeFeedbackRefs,feedbackIssues,bindingsFor,connectControl,setFeedbackData,inspectFeedback,placeFeedbackBelow} from './feedback.js';
 
 const $ = id => document.getElementById(id);
 const exampleNames = {
@@ -47,7 +48,7 @@ const canvas = createCanvas($('canvas'),{
   select,add,error:toast,
   zoom:p => $('percent').textContent = p+'%',
   move(id,x,y) {
-    const n = byId(graph,id);
+    const n = visualById(graph,id);
     if (!n || (n.x===x && n.y===y)) return;
     checkpoint();
     Object.assign(n,{x,y});
@@ -57,6 +58,11 @@ const canvas = createCanvas($('canvas'),{
     checkpoint();
     graph.edges.push(e);
     refresh(null);
+  },
+  control(a,b) {
+    const draft=clone(graph);
+    try {connectControl(draft,a,b);checkpoint();graph=draft;refresh(null);}
+    catch(error){toast(error.message);}
   }
 });
 
@@ -105,7 +111,8 @@ function status() {
   $('title').textContent = titles.get(graph.settings.title) || graph.settings.title || '未命名模型';
   $('examples').title = graph.settings.title || '切换内置算例';
   const {blood,links,pairs,groups,mechanisms,chambers} = layerInfo(graph);
-  $('counts').textContent = `${graph.nodes.length} 个模块　${blood} 条血流线`+(links?` · ${links} 条力学线`:'');
+  const feedback=feedbackNodes(graph);
+  $('counts').textContent = `${graph.nodes.length} 个模块　${blood} 条血流线`+(links?` · ${links} 条力学线`:'')+(feedback.length?` · ${feedback.length} 个反馈`:'');
   $('show-mechanical').disabled = !mechanisms;
   $('show-mechanical').title = mechanisms ? '点击显隐力学线和菱形端口。双向虚线不输送血液。' :
     '添加房室耦合或四腔耦合模块，即可连接心腔的力学端口。';
@@ -116,8 +123,8 @@ function status() {
     `${chambers} 个心腔共用心率，激活相位可不同。点击显隐周期线。`;
   $('period-label').textContent = chambers>=2 && hr>0 && Number.isFinite(60/hr) ?
     ` · ${Number((60/hr).toPrecision(4))} s` : '';
-  $('empty').hidden = !!graph.nodes.length;
-  problems = issues(graph);
+  $('empty').hidden = !!visualNodes(graph).length;
+  problems = [...issues(graph),...feedbackIssues(graph)];
   $('status').classList.toggle('warning',!!problems.length);
   $('status').innerHTML = problems.length ?
     icon('warn',14)+problems.length+' 项待检查' : icon('check',14)+'模型检查通过';
@@ -129,14 +136,18 @@ function status() {
 }
 
 function inspect(reset=true) {
-  const active = selected && byId(graph,selected);
+  const active = selected && visualById(graph,selected);
   $('params').classList.toggle('active',!settings);
   $('settings').classList.toggle('active',settings);
   $('actions').hidden = settings || (!active && !edge);
   $('copy').hidden = !active;
   $('delete').querySelector('span').textContent = edge?'删除连线':'删除';
   const scroll = reset ? 0 : fields.scrollTop;
-  if (settings || active) {
+  if (!settings&&isController(active)) {
+    inspectFeedback(fields,graph,active,next=>{
+      checkpoint();setFeedbackData(graph,active.id,next);refresh(active.id);
+    },key=>{checkpoint();active[key]=null;refresh(active.id);});
+  } else if (settings || active) {
     const editSettings = settings;
     renderInspector(fields,graph,editSettings?null:selected,(next,structureChanged) => {
       const before = editSettings ? graph.settings : active.data;
@@ -150,6 +161,7 @@ function inspect(reset=true) {
       if (!editSettings) {
         const tile = $('node-'+active.id).querySelector('.drawflow_content_node');
         tile.innerHTML = card(next);
+        canvas.syncControlPorts(active.id);
       }
       // Keep input elements stable across ordinary scalar changes, even on
       // blur. Only these two selectors change the set of visible controls.
@@ -192,7 +204,7 @@ function refresh(id,fit=false,changed=true) {
   if (changed) invalidate();
   canvas.draw(graph,id);
   select(id);
-  if (!graph.nodes.length) {settings=true;inspect();}
+  if (!visualNodes(graph).length) {settings=true;inspect();}
   $('warnings').hidden = true;
   status();
   if (fit) canvas.fit();
@@ -202,18 +214,18 @@ function replace(g,remember=true) {
   graph = g;
   const chambers = g.nodes.filter(n=>n.data.type==='Chamber');
   const focus = chambers.find(n=>n.data.name==='LV') || chambers.find(n=>n.data.name==='RV');
-  refresh((focus || g.nodes[0])?.id ?? null,true);
+  refresh((focus || visualNodes(g)[0])?.id ?? null,true);
 }
 function add(type,point,original=null) {
   if (!Object.prototype.hasOwnProperty.call(labels,type)) return;
   const copy = clone(graph);
   try {
     const pos = point || canvas.point();
-    const id = addModule(copy,type,pos,original);
+    const id = type==='Feedback'?addFeedback(copy,pos,original):addModule(copy,type,pos,original);
     checkpoint();
     graph = copy;
     if (mechanical(type)) setLayer('mechanical',true);
-    refresh(id,!point || type==='Heart' || byId(graph,id).y!==pos.y);
+    refresh(id,!point || type==='Heart' || visualById(graph,id).y!==pos.y);
   } catch(error) {toast(error.message);}
 }
 function remove() {
@@ -222,13 +234,14 @@ function remove() {
     graph.edges = graph.edges.filter(e => e.from!==edge.from || e.to!==edge.to || e.port!==edge.port);
   } else if (selected) {
     checkpoint();
+    removeFeedbackRefs(graph,selected);
     graph.nodes = graph.nodes.filter(n=>n.id!==selected);
     graph.edges = graph.edges.filter(e=>e.from!==selected && e.to!==selected);
   } else return;
   refresh(null);
 }
 function duplicate() {
-  const node = byId(graph,selected);
+  const node = visualById(graph,selected);
   if (node) add(node.data.type,undefined,node.data);
 }
 $('params').onclick = () => {settings=false;inspect();};
@@ -237,7 +250,7 @@ $('delete').onclick = remove;
 $('copy').onclick = duplicate;
 $('undo').onclick = () => restoreHistory(past,future);
 $('redo').onclick = () => restoreHistory(future,past);
-$('layout').onclick = () => {checkpoint();layout(graph);refresh(selected,true,false);};
+$('layout').onclick = () => {checkpoint();layout(graph);placeFeedbackBelow(graph);refresh(selected,true,false);};
 $('fit').onclick = canvas.fit;
 $('in').onclick = () => canvas.zoom(1.15);
 $('out').onclick = () => canvas.zoom(1/1.15);
@@ -303,8 +316,11 @@ $('transient').onclick = () => {
     // Store a snapshot, not an editable pointer to the live graph.
     sessionStorage.removeItem('eon-transient-draft-v1');
     sessionStorage.removeItem('eon-transient-draft-warning');
+    sessionStorage.removeItem('eon-transient-feedback-v1');
+    if(feedbackNodes(graph).length&&!ready()){toast('请先完成反馈连接与模型检查');return;}
     if (graph.nodes.length && !problems.length) {
       sessionStorage.setItem('eon-transient-draft-v1',JSON.stringify(toConfig(graph)));
+      if(feedbackNodes(graph).length)sessionStorage.setItem('eon-transient-feedback-v1',JSON.stringify(bindingsFor(graph)));
     } else if (graph.nodes.length) {
       sessionStorage.setItem('eon-transient-draft-warning','当前画布未通过模型检查，未导入；可修复原网络或载入独立示例。');
     }
@@ -312,6 +328,7 @@ $('transient').onclick = () => {
   } catch(error) {toast(error.message);}
 };
 $('save').onclick = async () => {
+  if(feedbackNodes(graph).length){toast('反馈模型请保存 .eon 工程，或在瞬态工作台导出 JSON；周期 YAML 不支持反馈');return;}
   if (!ready()) return;
   try {
     const {text} = await api('yaml',{config:toConfig(graph)});
@@ -346,6 +363,7 @@ $('toggle').onclick = $('collapse').onclick = () => showResults($('plot').hidden
 $('expand').onclick = () => showResults(true,!$('results').classList.contains('full'));
 $('run').onclick = async () => {
   if (running || !ready()) return;
+  if(feedbackNodes(graph).length){$('transient').click();return;}
   invalidate();
   const stamp = version;
   running = $('run').disabled = true;
