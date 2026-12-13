@@ -284,4 +284,53 @@ modules:
              <<" closing "<<closed<<" remaps "<<m.stats().zero_area_remaps
              <<" forward "<<forward<<" reverse "<<reverse<<" mass "<<m.stats().mass_error<<'\n';
 }
-int main(){port();leaf();coronary();effectors();variable_rate();zero_area_feedback();}
+void adaptive_feedback(){
+    auto cfg=parse_yaml(R"YAML(hr: 60
+modules:
+ - {type: Pressure, name: S, P: 10}
+ - {type: C, name: A, C: 2, Vinit: 1}
+ - {type: R, name: feed, from: S, to: A, R: 3}
+)YAML");
+    HybridFeedbackControls ctl;ctl.adaptive=true;ctl.control_dt=.125;ctl.max_dt=.125;
+    ctl.relative=.01;ctl.absolute_factor=.0001;
+    HybridFeedbackNetwork loose(cfg,{},ctl);loose.advance(2.);
+    const double exact=20.-19.*std::exp(-2./6.);
+    const double e1=std::abs(loose.inventory_ml()-exact);
+    ctl.relative=1e-7;ctl.absolute_factor=1e-9;
+    HybridFeedbackNetwork tight(cfg,{},ctl);tight.advance(2.);
+    const auto& s=tight.stats();
+    const double e2=std::abs(tight.inventory_ml()-exact);
+    check(s.bdf2>0&&s.be>0&&s.rejected>0&&s.restarts>=16&&s.max_accepted_estimate<=1.,
+          "Adaptive order/defect counters");
+    check(e2<e1&&e2<1e-4,"Adaptive RC analytic accuracy");
+    near(tight.inventory_ml()-1,tight.transport_ml()[0],1e-7,"BDF2 incidence");
+    check(s.ticks==16,"Controller cadence independent of adaptive steps");
+    auto limited_ctl=ctl;limited_ctl.attempt_budget=1;
+    HybridFeedbackNetwork limited(cfg,{},limited_ctl);auto old=limited.state().value.x;
+    bool failed=false;try{limited.advance(.125);}catch(const SolveFailure&){failed=true;}
+    check(failed&&limited.time_s()==0&&limited.state().value.x==old,"Adaptive trial rollback");
+    auto zero=parse_yaml(R"YAML(hr: 60
+integrator: rk4
+modules:
+ - {type: Pressure, name: S, P: 0}
+ - {type: Pressure, name: D, P: 2}
+ - {type: C, name: C, C: 2, Vinit: 1}
+ - {type: R, name: feed, from: D, to: C, R: 3}
+ - {type: MynardValve, name: AV, from: S, to: D, Amax: 2, Amin: 0, length: 1, rho: 1.06, Kvo: 0.0002, Kvc: 0.0003, zeta0: 0, Qinit: 0}
+)YAML");
+    ctl.max_dt=.005;ctl.relative=1e-3;ctl.absolute_factor=1e-5;
+    HybridResistanceBinding r{"r","D","feed",12,.1,.05,.5,.05,.5,3};
+    HybridFeedbackNetwork fallback(zero,{r},ctl);
+    fallback.advance(.25);
+    near(fallback.transport_ml()[1],0,1e-10,"Adaptive sealed transport");
+    fallback.advance_ports(.25,.25,{"S"},{5*HybridFeedbackNetwork::pressure_pa_per_mmhg()});
+    near(fallback.state().value.x[fallback.dof("zeta_AV")],-std::expm1(-.25*1333.22*.0002*3),1e-8,
+         "Adaptive zero-area reopening");
+    check(fallback.stats().bdf2==0&&fallback.stats().zero_area_be==fallback.stats().be&&fallback.stats().be>0,
+          "Zero-area network must use only guarded BE");
+    near(fallback.stats().max_zero_area_history_error,0,0,"Adaptive valve history");
+    std::cout<<std::setprecision(17)<<"EON_HYBRID_ADAPTIVE loose_error "<<e1<<" tight_error "<<e2
+             <<" BE "<<s.be<<" BDF2 "<<s.bdf2<<" rejected "<<s.rejected<<" restarts "<<s.restarts
+             <<" zero_area_BE "<<fallback.stats().zero_area_be<<'\n';
+}
+int main(){port();leaf();coronary();effectors();variable_rate();zero_area_feedback();adaptive_feedback();}
