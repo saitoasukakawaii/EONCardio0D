@@ -43,6 +43,9 @@ def read(mode, path):
     if any(not np.isfinite(x[m]).all() for m in x.dtype.names) or x["drift"].max() >= 1e-6:
         raise ValueError("nonfinite state or mass drift")
     x = x[20:]
+    if mode == "black" and not {"MV_net", "AV_net", "delta_lv"}.intersection(x.dtype.names):
+        # The original archived beats (49079719961) predate signed-flow output.
+        return x, replaced, None
     residual = np.abs(x["MV_net"]-x["AV_net"]-x["delta_lv"]).max()
     if residual >= 1e-8:
         raise ValueError("LV balance")
@@ -55,7 +58,7 @@ def characterize(mode, x, replaced, residual):
     ok = x["unresolved"] == 0
     info = [mode, mu, .05, 1/scale, replaced, len(x), rr.mean(), rr.std(),
             rr.min(), rr.max(), int((~ok).sum()), residual, x["drift"].max(),
-            .06*x["AV_net"].sum()/rr.sum()]
+            .06*x["AV_net"].sum()/rr.sum() if residual is not None else None]
     # Do not allow fallback closures into any ED/ES diagnostic.
     events = []
     for tag in ("Plaed", "Plaes", "Vrved", "Vrves", "Psas_d", "Psas_s"):
