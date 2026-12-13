@@ -106,3 +106,10 @@ if(BUILD_TESTING AND EON_GUI_TESTS AND NOT CMAKE_CROSSCOMPILING)
   add_test(NAME cli_unicode COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tools/windows/smoke.py" --cli "$<TARGET_FILE:eon-cardio0d>")
 endif()
+
+# Opt in to the 100-beat timestep study without changing production targets.
+add_executable(van_osta_steady EXCLUDE_FROM_ALL validation/van_osta/steady.cpp)
+target_link_libraries(van_osta_steady PRIVATE EON::Cardio0D)
+if(MINGW AND EON_FETCH_DEPS)
+  target_link_options(van_osta_steady PRIVATE -static)
+endif()
