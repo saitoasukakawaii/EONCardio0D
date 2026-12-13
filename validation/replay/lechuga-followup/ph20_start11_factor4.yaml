@@ -1,0 +1,58 @@
+title: Lechuga clinical fit ph20_start11_factor4
+hr: 76
+integrator: rk4
+steps_per_cycle: 20000
+min_cycles: 40
+max_cycles: 40
+tol: 1.0e-05
+modules:
+- type: Pressure
+  name: RA
+  P: 6.0
+- type: Valve
+  name: TV
+  R: 0.0021333390130336078
+  from: RA
+  to: RV
+- type: Chamber
+  name: RV
+  Ep: 0.0549176419465194
+  Ea: 0.6492699253402582
+  V0: 0
+  Vinit: 118.42105263157895
+  activation: cosine
+  start: 0
+  rise: 0.2763157894736841
+  fall: 0.2763157894736841
+- type: Valve
+  name: PValve
+  R: 0.006666666666666667
+  from: RV
+  to: PA
+- type: RC
+  name: PA_out
+  R: 0.06236864674466265
+  C: 0.061154749392109374
+  V0: 13.618421052631579
+  Vinit: 15.490361816049107
+  from: PA
+  to: PC
+- type: RC
+  name: PC_out
+  R: 0.0005843960000045693
+  C: 1.1062353807607999
+  V0: 29.013157894736842
+  Vinit: 58.026315789473685
+  from: PC
+  to: PV
+- type: RC
+  name: PV_out
+  R: 0.205942257757978
+  C: 0.7589716959938149
+  V0: 16.578947368421055
+  Vinit: 33.15789473684211
+  from: PV
+  to: LA
+- type: Pressure
+  name: LA
+  P: 16.0

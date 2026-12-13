@@ -59,8 +59,7 @@ def cvsim():
             require(0<=number(r["rmse"])<=number(r["max_abs"]) and
                     close(r["rmse_limit"],limit) and int(passed)==int(r["within"]),key)
             if key.startswith("I_"):
-                require(close(abs(number(r["ref_mean"])-number(r["eon_mean"])),r["rmse"])
-                        or abs(abs(float(r["ref_mean"])-float(r["eon_mean"]))-float(r["rmse"]))<2e-8,key)
+                require(abs(abs(number(r["ref_mean"])-number(r["eon_mean"]))-number(r["rmse"]))<2e-8,key)
             if data is aligned or mode=="paced":
                 require(passed,"CVSim "+key)
     for i,r in enumerate(table("cvsim6/timing.csv","beat",24),1):
@@ -72,6 +71,7 @@ def cvsim():
 def followups():
     import runpy
     runpy.run_path(str(ROOT/"ks-followup/check.py"))["check"](ROOT/"ks-followup")
+    runpy.run_path(str(ROOT/"lechuga-followup/check.py"))["main"](ROOT/"lechuga-followup")
     for r in table("mynard-followup/metrics.csv","mst length_cm",6):
         require(0<=number(r["max_dq"])<.001 and 0<=number(r["max_dV"])<1e-4,r["mst"])
     for r in table("liang-followup/summary.csv","case phase",42):
@@ -107,9 +107,20 @@ def followups():
     for r in table("sharma-joint/invariance.csv","case channel",147):
         require(number(r["expected"])==(-5 if r["channel"]=="V_LV" else 0)
                 and 0<=number(r["max_error"])<1e-4,r["channel"])
+    for r in table("sharma-joint/radau.csv","channel",38):
+        limit={"P_LV":.05, "V_LV":.05, "Q_AV":1., "Q_MV":1.}.get(r["channel"],math.inf)
+        require(0<=number(r["rmse"])<limit and number(r["rmse"])<=number(r["max_abs"]),r["channel"])
+    raw=table("sharma-joint/mitral.csv","case t_s",308)
+    raw+=table("sharma-joint/mitral_new.csv","case t_s",44)
     base=table("sharma-joint/scores.csv","case",7)
     calibrated=table("sharma-joint/verified.csv","n",2)
     for r in base+calibrated:
+        if r["case"]!="joint_80000":
+            selected=[z for z in raw if z["case"]==r["case"]]
+            require(len(selected)==44,r["case"])
+            ref=[number(z["reference"]) for z in selected]
+            sse=sum((number(z["native"])-number(z["reference"]))**2 for z in selected)
+            require(close(100*math.sqrt(sse/44)/(max(ref)-min(ref)),r["MV_pct"]),r["case"])
         count=sum(lo<=number(r[k])<=hi for k,lo,hi in [
             ("LV_peak",115,120),("net",51.7,85.7),("PP",33.2,52.4)])
         count+=sum(0<=number(r[k+"_pct"])<=10 for k in ("P","V","Q","PV"))
