@@ -25,6 +25,21 @@ public:
                 throw std::invalid_argument("Invalid coupling port: "+p);
         }
     }
+    static std::unique_ptr<HybridCouplingAdapter> with_effectors(Config cfg,std::vector<std::string> ports,
+            std::vector<HybridFeedbackBinding> bindings,HybridFeedbackControls ctl={}){
+        auto n=HybridFeedbackNetwork::with_effectors(std::move(cfg),std::move(bindings),ctl);
+        // Validate the same prescribed-pressure port contract as the
+        // resistance-only constructor without resetting controller history.
+        std::set<std::string> seen;
+        if(ports.empty())throw std::invalid_argument("No coupling ports");
+        for(const auto& p:ports){
+            const auto& nodes=n.config().nodes;
+            if(!seen.insert(p).second||std::none_of(nodes.begin(),nodes.end(),[&](const Node& x){
+                return x.name==p&&x.activation==Activation::pressure;}))
+                throw std::invalid_argument("Invalid coupling port: "+p);
+        }
+        return std::unique_ptr<HybridCouplingAdapter>(new HybridCouplingAdapter(n.clone(),std::move(ports)));
+    }
     std::size_t port_count()const noexcept override{return ports_.size();}
     std::unique_ptr<coupling::Model> clone()const override{
         return std::unique_ptr<coupling::Model>(new HybridCouplingAdapter(network_->clone(),ports_));
