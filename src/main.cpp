@@ -3,11 +3,13 @@
 
 #include <algorithm>
 #include <charconv>
+#include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <set>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 
 namespace {
@@ -69,7 +71,7 @@ void csv_header(std::ostream& out, const std::string& name) {
 void write_waveform(const fs::path& path, const std::vector<std::string>& names,
                     const Result& result) {
     std::ofstream out(path);
-    if (!out) throw std::runtime_error("Cannot write " + path.string());
+    if (!out) throw std::runtime_error("Cannot write " + path.u8string());
     for (std::size_t i = 0; i < names.size(); ++i) {
         if (i) out << ',';
         csv_header(out, names[i]);
@@ -83,7 +85,7 @@ void write_waveform(const fs::path& path, const std::vector<std::string>& names,
         out << '\n';
     }
     out.close();
-    if (!out) throw std::runtime_error("Write failed for " + path.string());
+    if (!out) throw std::runtime_error("Write failed for " + path.u8string());
 }
 
 std::string summary(const Config& cfg, const Result& r) {
@@ -133,8 +135,18 @@ std::string summary(const Config& cfg, const Result& r) {
     return Json::writeString(writer, data) + "\n";
 }
 
-int run(int argc, char** argv) {
-    if (argc < 2 || std::string_view(argv[1]) == "--help" || std::string_view(argv[1]) == "-h") {
+// Keep paths in the native filesystem encoding. Options and model identifiers
+// are UTF-8 to match the strings from YAML/JSON, including --replace-rcr names.
+std::string argument(const fs::path::value_type* value) {
+#ifdef _WIN32
+    return fs::path(value).u8string();
+#else
+    return value;
+#endif
+}
+
+int run(int argc, fs::path::value_type** argv) {
+    if (argc < 2 || argument(argv[1]) == "--help" || argument(argv[1]) == "-h") {
         std::cout << usage;
         return argc < 2 ? 1 : 0;
     }
@@ -142,23 +154,23 @@ int run(int argc, char** argv) {
     Config cfg = load_config(input);
     fs::path dir = "results";
     for (int i = 2; i < argc; ++i) {
-        const std::string arg = argv[i];
-        auto next = [&]() -> std::string {
+        const auto arg = argument(argv[i]);
+        auto next = [&]() {
             if (++i >= argc) throw std::invalid_argument("Missing value for " + arg);
             return argv[i];
         };
         if (arg == "--out") dir = next();
-        else if (arg == "--steps") cfg.steps_per_cycle = count(next(), arg);
-        else if (arg == "--cycles") cfg.max_cycles = count(next(), arg);
+        else if (arg == "--steps") cfg.steps_per_cycle = count(argument(next()), arg);
+        else if (arg == "--cycles") cfg.max_cycles = count(argument(next()), arg);
         else if (arg == "--replace-rcr") {
-            const auto bed = next();
-            replace_rcr_with_r(cfg, bed, next());
+            const auto bed = argument(next());
+            replace_rcr_with_r(cfg, bed, argument(next()));
         } else throw std::invalid_argument("Unknown option " + arg);
     }
 
     const auto names = columns(cfg);
-    const fs::path csv = dir / (input.stem().string() + ".csv");
-    const fs::path json = dir / (input.stem().string() + ".json");
+    const fs::path csv = dir / input.filename().replace_extension(".csv");
+    const fs::path json = dir / input.filename().replace_extension(".json");
     for (const auto& target : {csv, json}) {
         if (fs::exists(target) && fs::equivalent(input, target))
             throw std::invalid_argument("Output would overwrite the input. Use another --out DIR");
@@ -173,7 +185,7 @@ int run(int argc, char** argv) {
     std::ofstream out(json);
     out << text;
     out.close();
-    if (!out) throw std::runtime_error("Cannot write " + json.string());
+    if (!out) throw std::runtime_error("Cannot write " + json.u8string());
     std::cout << text;
     if (!result.converged) {
         std::cerr << "Cycle limit reached before convergence. Saved the last beat.\n";
@@ -183,7 +195,11 @@ int run(int argc, char** argv) {
 }
 } // namespace
 
+#ifdef _WIN32
+int wmain(int argc, wchar_t** argv) {
+#else
 int main(int argc, char** argv) {
+#endif
     try {
         return run(argc, argv);
     } catch (const std::exception& e) {

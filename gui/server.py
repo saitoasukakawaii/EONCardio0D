@@ -2,15 +2,16 @@
 """Loopback-only bridge between the graph editor and the native EONCardio0D CLI."""
 import argparse
 import csv
+import errno
 import io
 import json
 import math
-import mimetypes
 import os
 from pathlib import Path
 import re
 import secrets
 import subprocess
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore, Lock
@@ -19,10 +20,30 @@ import webbrowser
 
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
+
+def locate_solver(root, launcher, windows):
+    """Search only the application and its build tree, never the launch CWD."""
+    filename = "eon-cardio0d.exe" if windows else "eon-cardio0d"
+    if windows:
+        # PyInstaller ships the standalone CLI beside the GUI executable.
+        # CMake may also insert a configuration directory in multi-config builds.
+        candidates = [launcher / filename]
+        for build in ("build-windows", "build", "build-cmake"):
+            for subdir in ("Release", "bin/Release", "bin", "", "RelWithDebInfo", "Debug"):
+                candidates.append(root / build / subdir / filename)
+    else:
+        candidates = [root / "build" / filename, root / "build-cmake" / filename]
+    return next((p for p in candidates if p.is_file()), root / "build" / filename)
+
+
+ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])).resolve()
+LAUNCHER = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
 STATIC = ROOT / "gui/static"
 EXAMPLES = {p.stem: p for p in sorted((ROOT / "examples").glob("*.yaml"))}
-DEFAULT_EON = ROOT / "build" / ("eon-cardio0d.exe" if os.name == "nt" else "eon-cardio0d")
+DEFAULT_EON = locate_solver(ROOT, LAUNCHER, os.name == "nt")
+DEFAULT_PORT = 8765
+# Windows registry mappings may give .js and .css types rejected by nosniff.
+STATIC_TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"}
 MAX_REQUEST = 1024 * 1024
 MAX_CSV = 64 * 1024 * 1024
 MAX_POINTS = 3000
@@ -167,6 +188,9 @@ def chart_data(raw, steps):
 
 
 class ModelServer(ThreadingHTTPServer):
+    # On Windows SO_REUSEADDR permits two active listeners on the same port.
+    allow_reuse_address = os.name != "nt"
+
     def __init__(self, port, executable):
         super().__init__(("127.0.0.1", port), Handler)
         self.exe = Path(executable).resolve()
@@ -188,7 +212,10 @@ class ModelServer(ThreadingHTTPServer):
             path = Path(folder) / "model.yaml"
             path.write_text(as_yaml(cfg), encoding="utf-8")
             proc = subprocess.run([str(self.exe), str(path), "--out", folder],
-                                  stdin=subprocess.DEVNULL, capture_output=True, timeout=90)
+                                  stdin=subprocess.DEVNULL, capture_output=True, timeout=90,
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if os.name == "nt" and (proc.returncode & 0xffffffff) in (0xc0000135, 0xc000007b):
+                raise RuntimeError("Windows 无法加载求解器，请检查依赖 DLL 和程序架构")
             if proc.returncode not in (0, 2):
                 raise ValueError(proc.stderr.decode("utf-8", errors="replace").strip()[:2000]
                                  or "求解器计算失败")
@@ -253,9 +280,9 @@ class Handler(BaseHTTPRequestHandler):
         elif re.fullmatch(r"/[A-Za-z0-9_./-]*", path):
             file = (STATIC / (path[1:] or "index.html")).resolve()
             if STATIC in file.parents and file.is_file():
-                # Windows may register .js as text/plain, blocked by nosniff.
-                kind = "text/javascript" if file.suffix == ".js" else mimetypes.guess_type(file.name)[0]
-                return self.reply(file.read_bytes(), kind=kind or "application/octet-stream")
+                kind = STATIC_TYPES.get(file.suffix.lower())
+                return self.reply(file.read_bytes(), kind=(kind + "; charset=utf-8") if kind
+                                  else "application/octet-stream")
         self.reply({"error": "未找到文件，计算结果可能已过期"}, 404)
 
     def do_POST(self):
@@ -290,19 +317,39 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"error": str(e)}, 500)
 
 
+def bind_server(port, executable):
+    """An explicit port is binding. For a second default launch, find a free port."""
+    try:
+        return ModelServer(DEFAULT_PORT if port is None else port, executable)
+    except OSError as exc:
+        busy = exc.errno == errno.EADDRINUSE or getattr(exc, "winerror", None) == 10048
+        if port is not None or not busy:
+            raise
+        return ModelServer(0, executable)
+
+
+def open_browser(url):
+    try:
+        if webbrowser.open(url):
+            return
+    except (OSError, webbrowser.Error):
+        pass
+    print(f"Cannot start the default browser. Open {url} manually.", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--eon", type=Path, default=DEFAULT_EON)
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int, help="Listen port (default 8765 if free, 0 for any free port)")
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
-    with ModelServer(args.port, args.eon) as server:
+    with bind_server(args.port, args.eon) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"EONCardio0D  {url}  (Ctrl+C to stop)", flush=True)
         if not server.available:
             print("Solver unavailable. Build eon-cardio0d or supply --eon PATH.", flush=True)
         if not args.no_browser:
-            webbrowser.open(url)
+            open_browser(url)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

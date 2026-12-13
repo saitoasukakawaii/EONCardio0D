@@ -449,9 +449,8 @@ void regression(const path& examples) {
 void yaml_cases(const path& examples) {
     for (const auto* name : {"mixed", "mixed_r", "liang_biv", "liang_fontan",
                              "ks_simple", "ks_full", "sharma"}) {
-        const auto base = examples / name;
-        const Network a(load_config(base.string()+".yaml"));
-        const Network b(load_config(base.string()+".json"));
+        const Network a(load_config(examples / (std::string(name) + ".yaml")));
+        const Network b(load_config(examples / (std::string(name) + ".json")));
         check(a.config().title == b.config().title, "YAML title");
         const double dt = 60.0/a.config().hr/a.config().steps_per_cycle;
         const auto x = a.step(dt,dt,a.initial());
@@ -492,7 +491,11 @@ void invalid_inputs() {
 }
 } // namespace
 
+#ifdef _WIN32
+int wmain(int argc, wchar_t** argv) {
+#else
 int main(int argc, char** argv) {
+#endif
     if (argc != 2) {
         std::cerr << "Expected path to examples directory\n";
         return 2;

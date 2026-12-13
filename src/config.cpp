@@ -269,18 +269,18 @@ Config parse_yaml(const std::string& yaml) {
 
 Config load_config(const std::filesystem::path& path) {
     std::ifstream input(path, std::ios::binary);
-    if (!input) throw std::runtime_error("cannot open " + path.string());
+    if (!input) throw std::runtime_error("cannot open " + path.u8string());
     std::ostringstream contents;
     contents << input.rdbuf();
-    if (!contents || input.bad()) throw std::runtime_error("cannot read " + path.string());
-    auto ext = path.extension().string();
+    if (!contents || input.bad()) throw std::runtime_error("cannot read " + path.u8string());
+    auto ext = path.extension().u8string();
     std::transform(ext.begin(), ext.end(), ext.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     try {
         if (ext == ".yaml" || ext == ".yml") return parse_yaml(contents.str());
         return parse_config(contents.str());
     } catch (const std::invalid_argument& e) {
-        throw std::invalid_argument(path.string() + ": " + e.what());
+        throw std::invalid_argument(path.u8string() + ": " + e.what());
     }
 }
 

@@ -4,12 +4,17 @@ from http.client import HTTPConnection
 import io
 import json
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
+from unittest.mock import patch
 
 if __package__:
+    from . import server as bridge
     from .server import DEFAULT_EON, MAX_POINTS, ModelServer
 else:
+    import server as bridge
     from server import DEFAULT_EON, MAX_POINTS, ModelServer
 
 
@@ -55,6 +60,44 @@ class ServerTests(unittest.TestCase):
                 encoded = self.request("/api/yaml", model)
                 self.assertEqual(self.request("/api/parse", encoded), model)
                 self.assertEqual(self.request("/api/parse", {"text": json.dumps(model["config"])}), model)
+
+    def test_windows_solver_lookup(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder) / "模型 工程"
+            launcher = root / "dist" / "EONCardio0D"
+            for location in [root / "build/Release", root / "build-windows/bin",
+                             root / "build-windows/Release", launcher]:
+                location.mkdir(parents=True)
+                exe = location / "eon-cardio0d.exe"
+                exe.touch()
+                self.assertEqual(bridge.locate_solver(root, launcher, True), exe)
+            self.assertEqual(bridge.locate_solver(root, launcher, False), root / "build/eon-cardio0d")
+
+    def test_static_resource_types(self):
+        for url, mime in [("/", "text/html"), ("/app.js", "text/javascript"),
+                          ("/vendor/drawflow.min.js", "text/javascript"), ("/style.css", "text/css")]:
+            with self.subTest(url=url):
+                conn = HTTPConnection(*self.server.server_address, timeout=5)
+                try:
+                    conn.request("GET", url)
+                    res = conn.getresponse()
+                    self.assertEqual(res.status, 200)
+                    self.assertEqual(res.getheader("Content-Type"), mime + "; charset=utf-8")
+                    self.assertTrue(res.read().decode("utf-8"))
+                finally:
+                    conn.close()
+
+    def test_port_collision_and_browser_fallback(self):
+        busy = self.server.server_port
+        with patch.object(bridge, "DEFAULT_PORT", busy):
+            with bridge.bind_server(None, self.server.exe) as secondary:
+                self.assertNotEqual(secondary.server_port, busy)
+            with self.assertRaises(OSError):
+                bridge.bind_server(busy, self.server.exe)
+        url = f"http://127.0.0.1:{busy}/"
+        with patch.object(bridge.webbrowser, "open", side_effect=OSError), patch("builtins.print") as log:
+            bridge.open_browser(url)
+            self.assertIn(url, log.call_args[0][0])
 
     def test_text_identifiers_and_scientific_notation(self):
         model = self.request("/api/parse", {"text": """

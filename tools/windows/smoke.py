@@ -1,0 +1,93 @@
+"""Smoke-test an actual CLI or an unpacked Windows app in a non-ASCII directory."""
+import argparse
+import csv
+import io
+import json
+import os
+from pathlib import Path
+import queue
+import re
+import shutil
+import subprocess
+import tempfile
+import threading
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def check(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def test_cli(exe, work):
+    src = work / "四腔心 case.yaml"
+    out = work / "计算结果 output"
+    shutil.copyfile(ROOT / "examples/mixed.yaml", src)
+    proc = subprocess.run([str(exe), str(src), "--out", str(out)], cwd=work,
+                          stdout=subprocess.PIPE, check=True, timeout=90)
+    summary = json.loads(proc.stdout)
+    check(summary["converged"] and summary["CO_L_min"] > 0, "Mixed case failed")
+    check(json.loads((out / (src.stem + ".json")).read_bytes()) == summary,
+          "CLI stdout and JSON disagree")
+    data = (out / (src.stem + ".csv")).read_bytes()
+    check(len(data.splitlines()) == 801, "Unexpected mixed waveform length")
+    print("CLI paths and outputs OK", flush=True)
+    return summary, data
+
+
+def test_bundle(folder, work):
+    check(os.name == "nt", "Run the portable application test on Windows")
+    app = work / "便携版 EON"
+    shutil.copytree(folder, app)
+    expected, raw = test_cli(app / "eon-cardio0d.exe", work)
+    # No developer tools, PYTHONPATH or project directory on the DLL/module path.
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("PYTHON")}
+    env.update(PATH=os.path.join(env["SystemRoot"], "System32"), TEMP=str(work), TMP=str(work))
+    proc = subprocess.Popen([str(app / "EONCardio0D-GUI.exe"), "--no-browser", "--port", "0"],
+                            cwd=work, env=env, stdout=subprocess.PIPE)
+    try:
+        lines = queue.Queue()
+        threading.Thread(target=lambda: lines.put(proc.stdout.readline()), daemon=True).start()
+        first = lines.get(timeout=30).decode("utf-8")
+        match = re.search(r"http://127\.0\.0\.1:[0-9]+/", first)
+        check(match, "GUI did not print its URL: " + first)
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+        def request(path, payload=None):
+            data = json.dumps(payload).encode() if payload is not None else None
+            req = urllib.request.Request(match.group() + path, data, {"Content-Type": "application/json"})
+            with opener.open(req, timeout=95) as response:
+                return response.read()
+
+        check(b"EONCardio0D" in request("") and b"Drawflow" in request("vendor/drawflow.min.js"),
+              "Bundled web resources missing")
+        models = json.loads(request("api/examples"))
+        check(models["solver"] and len(models["examples"]) >= 7, "Examples or solver missing")
+        model = json.loads(request("api/examples/mixed"))
+        result = json.loads(request("api/run", model))
+        check(result["summary"] == expected, "Bundle and CLI summaries differ")
+        data = request(result["csv"].lstrip("/"))
+        check(data == raw, "Bundle and CLI CSV bytes differ")
+        check(len(list(csv.DictReader(io.StringIO(data.decode())))) == 800, "Incomplete beat")
+        print("Relocated Windows GUI, solver, examples and full CSV OK", flush=True)
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+        proc.stdout.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    kind = parser.add_mutually_exclusive_group(required=True)
+    kind.add_argument("--cli", type=Path)
+    kind.add_argument("--bundle", type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        directory = Path(tmp) / "中文路径 model"
+        directory.mkdir()
+        if args.cli:
+            test_cli(args.cli.resolve(), directory)
+        else:
+            test_bundle(args.bundle.resolve(), directory)
