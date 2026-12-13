@@ -145,6 +145,7 @@ Request load(const fs::path& file){
             if(kind=="resistance_scale")effector=ex::HybridEffector::resistance_scale;
             else if(kind=="elastance_scale")effector=ex::HybridEffector::elastance_scale;
             else if(kind=="unstressed_volume")effector=ex::HybridEffector::unstressed_volume;
+            else if(kind=="heart_rate")effector=ex::HybridEffector::heart_rate;
             else throw std::invalid_argument("Hybrid feedback does not support this effector");
             bindings.push_back({str(b["name"]),str(b["sensor"]),str(b["target"]),effector,
                 num(b["setpoint"]),num(b["filter_tau"]),num(b["gain"]),num(b["tau"]),num(b["delay"]),

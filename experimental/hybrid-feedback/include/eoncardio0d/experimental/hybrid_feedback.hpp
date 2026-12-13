@@ -6,17 +6,18 @@
 
 namespace eon::cardio::experimental {
 
-// Fixed-HR, sampled multi-effector feedback for the fully implicit hybrid
+// Sampled multi-effector feedback for the fully implicit hybrid
 // residual. Unlike the simple bound-feedback backend, valve/contact and
 // coronary equations remain in the same nonlinear solve. No rate-dependent
-// activation remapping or zero-area consistency claim is made here.
+// activation formula recalibration or zero-area consistency claim is made here.
+// Variable HR warps independent cosine activation in nominal phase only.
 struct HybridResistanceBinding {
     std::string name,sensor,branch;
     double setpoint,filter_tau,gain,tau,delay,lower,upper;
 };
 // Preserve the original resistance-only aggregate and constructor for
 // existing coupling applications. Generic bindings have an explicit target.
-enum class HybridEffector { resistance_scale, elastance_scale, unstressed_volume };
+enum class HybridEffector { resistance_scale, elastance_scale, unstressed_volume, heart_rate };
 struct HybridFeedbackBinding {
     std::string name,sensor,target;
     HybridEffector kind;
@@ -59,8 +60,9 @@ class HybridFeedbackNetwork {
     Vector transport_;
     std::vector<HybridNetwork::Event> events_;
     std::size_t tick_=1,beat_=1;
-    bool has_latched_=false;
-    double initial_=0;
+    bool has_latched_=false,has_rate_=false;
+    // Config::hr remains the nominal activation waveform parameter.
+    double hr_=60.,clock_time_=0.,phase_anchor_=0.,initial_=0;
     HybridFeedbackStats stats_;
     static constexpr double pa_per_mmhg=133.322387415;
     static constexpr double ml_to_m3=1e-6;
@@ -68,7 +70,8 @@ class HybridFeedbackNetwork {
     HybridFeedbackNetwork(const HybridFeedbackNetwork& x)
         :cfg_(x.cfg_),c_(x.c_),net_(std::make_unique<HybridNetwork>(cfg_)),state_(x.state_),
          feedback_(x.feedback_),transport_(x.transport_),events_(x.events_),tick_(x.tick_),
-         beat_(x.beat_),has_latched_(x.has_latched_),initial_(x.initial_),stats_(x.stats_){}
+         beat_(x.beat_),has_latched_(x.has_latched_),has_rate_(x.has_rate_),hr_(x.hr_),
+         clock_time_(x.clock_time_),phase_anchor_(x.phase_anchor_),initial_(x.initial_),stats_(x.stats_){install_clock(*net_);}
     HybridFeedbackNetwork& operator=(HybridFeedbackNetwork&&)=default;
 
     // The expanded coronary branch and the owner of its constitutive row
@@ -83,8 +86,35 @@ class HybridFeedbackNetwork {
             else if(edge.name==d.name+".out")d.r2=r;
         }
     }
+    // Only transform the activation-time argument of the base residual.
+    // Physical times, rates, contact localization and flux quadrature in
+    // HybridNetwork::advance are untouched. Other time-dependent owners
+    // are explicitly excluded from the variable-HR subset.
+    void install_clock(HybridNetwork& model)const{
+        if(!has_rate_)return;
+        const double anchor=clock_time_,phase=phase_anchor_,rate=hr_,nominal=60./cfg_.hr;
+        const auto age=[anchor,phase,rate,nominal](double t){
+            const double p=phase+(t-anchor)*(rate/60.);
+            if(!std::isfinite(p)||p< -1e-10||p>1.+1e-10)
+                throw SolveFailure("Activation time outside current cardiac interval");
+            return nominal*std::clamp(p,0.,1.);
+        };
+        auto residual=std::move(model.model_.residual);
+        auto jacobian=std::move(model.model_.jacobian);
+        model.model_.residual=[residual=std::move(residual),age](double t,const Vector& x,const Vector& d){
+            return residual(age(t),x,d);
+        };
+        model.model_.jacobian=[jacobian=std::move(jacobian),age](double t,const Vector& x,const Vector& d,double alpha){
+            return jacobian(age(t),x,d,alpha);
+        };
+    }
+    double active_phase(double t)const{
+        const double p=phase_anchor_+(t-clock_time_)*(hr_/60.);
+        if(!std::isfinite(p)||p< -1e-10||p>1.+1e-10)throw SolveFailure("Invalid continuous cardiac phase");
+        return std::clamp(p,0.,1.);
+    }
     void remap(Config next){
-        auto model=std::make_unique<HybridNetwork>(next);
+        auto model=std::make_unique<HybridNetwork>(next);install_clock(*model);
         if(model->names()!=net_->names())throw std::logic_error("Feedback/port update changed topology");
         const auto previous=net_->system(state_.modes,true);
         const auto sys=model->system(state_.modes,true);
@@ -111,6 +141,9 @@ class HybridFeedbackNetwork {
         case HybridEffector::unstressed_volume:
             if(!std::isfinite(b.applied)||b.applied<0)throw SolveFailure("Invalid controlled V0");
             next.nodes.at(b.target).v0=b.applied;break;
+        case HybridEffector::heart_rate:
+            // Live rate belongs to the separate phase clock.
+            break;
         }
     }
     // All cosine inotropy targets are relaxed at phase zero. At a shared
@@ -127,7 +160,14 @@ class HybridFeedbackNetwork {
             before.emplace_back(p,state_.value.x[p]);changed.emplace_back(i,b.applied);
             b.applied=b.command;apply(next,b);
         }
-        if(!changed.empty()){
+        if(has_rate_){
+            for(const auto& n:cfg_.nodes)if(n.activation==Activation::cosine){
+                const auto p=net_->dof("P_"+n.name);
+                before.emplace_back(p,state_.value.x[p]);
+            }
+            clock_time_=state_.value.time_s;phase_anchor_=0.;
+        }
+        if(!changed.empty()||has_rate_){
             remap(std::move(next));
             for(const auto& p:before){
                 const double jump=std::abs(state_.value.x[p.first]-p.second);
@@ -140,16 +180,25 @@ class HybridFeedbackNetwork {
                 ++stats_.events;
             }
         }
+        if(has_rate_){
+            const double t=state_.value.time_s;
+            events_.push_back({"heart","phase_reset",t,t,t,1.,0.});++stats_.events;
+        }
         ++beat_;++stats_.latch_count;
     }
     void controller(){
         auto next=cfg_;
         const double time=static_cast<double>(tick_)*c_.control_dt;
+        // Anchor the old-rate interval before applying the new rate.
+        if(has_rate_){phase_anchor_=active_phase(state_.value.time_s);clock_time_=state_.value.time_s;}
         for(auto& b:feedback_){
             b.filtered+=(-std::expm1(-c_.control_dt/b.b.filter_tau))*(b.observed-b.filtered);
             b.observed=state_.value.x[b.sensor];
             b.command=b.filter.advance(time,b.neutral+b.b.gain*(b.b.setpoint-b.filtered));
-            if(b.b.kind!=HybridEffector::elastance_scale){b.applied=b.command;apply(next,b);}
+            if(b.b.kind!=HybridEffector::elastance_scale){
+                b.applied=b.command;apply(next,b);
+                if(b.b.kind==HybridEffector::heart_rate)hr_=b.applied;
+            }
         }
         if(!feedback_.empty())remap(std::move(next));
         ++tick_;++stats_.ticks;
@@ -158,7 +207,8 @@ class HybridFeedbackNetwork {
         while(state_.value.time_s<end){
             if(stats_.steps>=c_.attempt_budget)throw SolveFailure("Hybrid feedback step budget");
             const double t=state_.value.time_s,control=static_cast<double>(tick_)*c_.control_dt;
-            const double beat=has_latched_?static_cast<double>(beat_)*(60./cfg_.hr):std::numeric_limits<double>::infinity();
+            const double beat=has_rate_?clock_time_+(1.-phase_anchor_)*60./hr_:
+                has_latched_?static_cast<double>(beat_)*(60./cfg_.hr):std::numeric_limits<double>::infinity();
             const double boundary=std::min({control,end,beat});
             const double target=boundary-t<=c_.max_dt+eps?boundary:t+c_.max_dt;
             if(!(target>t))throw SolveFailure("Unrepresentable hybrid feedback step");
@@ -184,7 +234,7 @@ class HybridFeedbackNetwork {
             state_=a.state;
             // Only an actual scheduled boundary may fire the latch.
             // Coalesce numerically coincident controller/beat boundaries.
-            if(has_latched_){
+            if(has_latched_||has_rate_){
                 const bool coalesced=std::abs(control-beat)<=eps&&(target==control||target==beat);
                 if(target==beat||coalesced)latch();
                 if(target==control||coalesced)controller();
@@ -206,7 +256,7 @@ class HybridFeedbackNetwork {
     }
     HybridFeedbackNetwork(Config cfg,std::vector<HybridFeedbackBinding> bindings,HybridFeedbackControls c,GenericTag)
         :cfg_(std::move(cfg)),c_(c),net_(std::make_unique<HybridNetwork>(cfg_)),state_(net_->initial(0,c_.newton)),
-         transport_(cfg_.branches.size(),0.),initial_(net_->invariant(state_)){
+         transport_(cfg_.branches.size(),0.),hr_(cfg_.hr),initial_(net_->invariant(state_)){
         if(!implicit_detail::finite({c.control_dt,c.max_dt,c.root_tol})||
            !(c.max_dt>0&&c.control_dt>=c.max_dt&&c.control_dt<=1&&c.root_tol>0&&c.attempt_budget))
             throw std::invalid_argument("Invalid hybrid feedback controls");
@@ -225,6 +275,20 @@ class HybridFeedbackNetwork {
                 if(j==cfg_.branches.end()||j->r<=0||j->dynamic_valve||j->bed||j->cq!=0||(j->valve&&j->l>0))
                     throw std::invalid_argument("Unsupported resistance effector: "+b.target);
                 k=static_cast<std::size_t>(j-cfg_.branches.begin());baseline=j->r;
+            }else if(b.kind==HybridEffector::heart_rate){
+                if(b.target!="heart_rate"||b.lower<1.||b.upper>1000.)
+                    throw std::invalid_argument("HR requires global heart_rate target and bounds within 1..1000 bpm");
+                if(!cfg_.hearts.empty()||!cfg_.diaphragms.empty()||!cfg_.coronary.empty())
+                    throw std::invalid_argument("Variable HR requires independent cosine/passive network");
+                for(const auto& n:cfg_.nodes){
+                    if(n.activation!=Activation::passive&&n.activation!=Activation::cosine&&
+                       n.activation!=Activation::pressure&&n.activation!=Activation::junction)
+                        throw std::invalid_argument("Variable HR does not support this activation: "+n.name);
+                    if(n.activation==Activation::cosine&&
+                       (n.start+n.rise+n.fall>60./cfg_.hr||n.s!=0||n.slope!=0||n.beta!=0||n.pactive!=0))
+                        throw std::invalid_argument("Variable HR requires nonwrapping linear cosine storage: "+n.name);
+                }
+                neutral=cfg_.hr;has_rate_=true;
             }else{
                 const auto n=std::find_if(cfg_.nodes.begin(),cfg_.nodes.end(),[&](const Node& x){return x.name==b.target;});
                 if(n==cfg_.nodes.end())throw std::invalid_argument("Unknown storage effector: "+b.target);
@@ -252,6 +316,7 @@ class HybridFeedbackNetwork {
             const auto p=net_->dof("P_"+b.sensor);
             feedback_.emplace_back(std::move(b),p,k,baseline,neutral,state_.value.x[p]);
         }
+        install_clock(*net_);
     }
 public:
     HybridFeedbackNetwork(Config cfg,std::vector<HybridResistanceBinding> bindings={},HybridFeedbackControls c={})
@@ -263,6 +328,17 @@ public:
         return std::unique_ptr<HybridFeedbackNetwork>(new HybridFeedbackNetwork(*this));
     }
     double time_s()const{return state_.value.time_s;}
+    double heart_rate()const{return hr_;}
+    double cardiac_phase()const{
+        if(has_rate_)return active_phase(time_s());
+        const double cycles=time_s()*(cfg_.hr/60.);
+        if(has_latched_)return std::clamp(cycles-static_cast<double>(beat_-1),0.,1.);
+        return cycles-std::floor(cycles);
+    }
+    std::size_t beat_count()const{
+        if(has_rate_||has_latched_)return beat_-1;
+        return static_cast<std::size_t>(std::floor(time_s()*(cfg_.hr/60.)));
+    }
     const HybridNetwork::State& state()const{return state_;}
     const Vector& transport_ml()const{return transport_;}
     const HybridFeedbackStats& stats()const{return stats_;}
@@ -274,7 +350,8 @@ public:
     double initial_inventory_ml()const{return initial_;}
     double scale(const std::string& name)const{
         for(const auto& b:feedback_)if(b.b.name==name){
-            if(b.b.kind==HybridEffector::unstressed_volume)throw std::invalid_argument("V0 is a volume, not a scale");
+            if(b.b.kind==HybridEffector::unstressed_volume||b.b.kind==HybridEffector::heart_rate)
+                throw std::invalid_argument("Absolute effector value is not a scale");
             return b.applied;
         }
         throw std::invalid_argument("Unknown binding");
