@@ -1,10 +1,10 @@
 # 纯 0D 文献复现与跨程序核验
 
-[运行已验证示例](../../examples/verified/README.md) · [原始文献、数据位置与复现条件](sources.md) · [离线核验程序](audit.py) · [核验记录](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49084037454)
+[运行已验证示例](../../examples/verified/README.md) · [原始文献、数据位置与复现条件](sources.md) · [离线核验程序](audit.py) · [核验记录](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49086068306)
 
 原清单去重后共 **29 项研究**。下表的 13 项有 EON 数值对照，覆盖完整公开模型、软件测试、部分工况和元件实验。其余 16 项列于末尾。另行对照了指定的 Shi 与 Hose 2009 公开模型。**有计算结果不代表整篇论文通过。** 本目录只评估纯 0D 计算。
 
-[Windows x64 便携包](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49084037456/artifacts/16663308212)来自[构建 461327e](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49084037456)。通过 9 项 CTest、13 项浏览器界面测试以及便携目录迁移和五个独立算例程序的运行检查。登录 GitHub 后下载，解压外层及内层 ZIP，运行 `EONCardio0D-GUI.exe`。若构建产物到期可用根目录 `Build-Windows.cmd` 重新打包。
+[Windows x64 便携包](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49085896559/artifacts/16664506947)来自[构建 aaf4b86](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49085896559)。通过 9 项 CTest、14 项浏览器界面测试以及便携目录迁移和五个独立算例程序的运行检查。登录 GitHub 后下载，解压外层及内层 ZIP，运行 `EONCardio0D-GUI.exe`。若构建产物到期可用根目录 `Build-Windows.cmd` 重新打包。
 
 ## 如何选择示例
 
@@ -27,7 +27,7 @@
 | Mynard 等 2012 | 元件部分通过。图 4 正常、轻度、重度面积 MAE 除以各自最大有效面积为 0.542%、0.661%、23.051%，限值 5%。图 5 的轻、重度归一化开度 MAE 为 0.00462、0.00912。重度狭窄按图 5 开度及原表计算应约 1.02 cm²，图 4 约 0.67 cm²，保留原表参数。[图 6、7 四组](mynard-diagnosis/README.md)面积归一化 MAE 为 0.17%–2.14%。 | [图 4 误差](mynard2012/observed.csv) · [图 5 与适用区间](mynard2012/README.md) |
 | Korakianitis 与 Shi 2006a | 简化、房室交界耦合两种计算对原文合计 2/21 项进入项目限值。[反推位移所需压差](ventricles/README.md)不支持现有两种系数解释，强制给定位移后左室峰压进一步下降。 | [报告](../literature/README.md) · [VAL](../val/evidence/acceptance.csv) |
 | Korakianitis 与 Shi 2006b | 健康、二尖瓣狭窄、主动脉瓣反流及敏感性共 18 组。论文第 11 拍仅 5/19 项达标。延长至周期稳定仍有右室峰压偏高。[38 组排查](ks-diagnosis/README.md)发现稳定周期假设下图 9 的压力界限与表中阻力难以同时满足。 | [假设与计算](ks2006b/README.md) · [19 项](ks2006b/targets.csv) |
-| Sharma 等 2026 | 健康例 6/7 项达标。左室峰压 112.57 mmHg，原文范围 115–120 mmHg。[七组对照](ventricles/sharma.csv)中，去掉心腔外压能改善峰压，但容积和压容曲线同时超差。病理模拟含估计参数。 | [报告](../literature/README.md) · [VAL](../val/evidence/acceptance.csv) |
+| Sharma 等 2026 | 健康例原判据 6/7。另查图 2a 主动脉窦压，原配置 57 点 RMSE 为 2.56 mmHg，五组谷峰平均提前 3.75 ms。校准对照为 0.70 mmHg 和 1.48 ms，但左室容积误差增大。仅原始参数进入严格判定。 | [主动脉窦波形](sharma-sinus/README.md) · [七组对照](ventricles/sharma.csv) · [VAL](../val/evidence/acceptance.csv) |
 | Varanis 等 2026 | 六工况每组 6 项。按 2026 表 2 的肺动脉阻力 0.003761 为 0/36。仅替换为所引 1988 表 III 的 0.03376 后为 36/36。压力源幅值也按 1988 文献补全。[16 组追加试验](varanis-diagnosis/README.md)显示历史阻力更接近心率扰动结果，未见正式勘误。其反流工况的左室排量为 5.696 L/min，净流量为 4.250 L/min。 | [两套输入](arteries/README.md) · [全部结果](arteries/summary.csv) |
 | Scarsoglio 等 2014 | 三组各统计 5000 拍。表 2 的均值 107/111、标准差 81/111 达标。[3 万拍事件复核](af/intervals.md)显示按充盈配对可解释部分标准差偏差，但不能替代同拍射血量。 | [统计与事件定义](af/README.md) · [结果](af/comparison.csv) |
 | van Osta 等 2025 | 仅用作者公开汇总数值和脚本定义作对照，未运行 CircAdapt。EON 100 × 100 次重启均通过自身重复性条件。抽样只覆盖原 25 个参数中共用的 3 个，不能据此比较两个软件优劣。 | [协议](circadapt/README.md) · [汇总](circadapt/summary.json) |
@@ -45,7 +45,7 @@ python3 validation/replay/audit.py
 python3 validation/replay/audit.py --strict
 ```
 
-默认模式检查已发布输入与验证副本、已通过项目的误差限、统计表及记录的一致性。严格模式追加 KS 2006b、Scarsoglio、Varanis 原表阻力、Mynard 图 4 的全部所选目标，当前返回 **2**。这两个模式不对未计算的研究作判断。较早的 KS 2006a、Sharma 逐项判定由[既有 VAL 流程](../val/README.md)维护。重建波形请用各研究目录中的命令，GitHub Actions 大文件下载需要登录且有保留期限。
+默认模式检查已发布输入与验证副本、已通过项目的误差限、统计表及记录的一致性。严格模式追加 KS 2006b、Scarsoglio、Varanis 原表阻力、Mynard 图 4 的全部所选目标和 Sharma 原始窦压筛查，当前返回 **2**。这两个模式不对未计算的研究作判断。较早的 KS 2006a、Sharma 逐项判定由[既有 VAL 流程](../val/README.md)维护。重建波形请用各研究目录中的命令，GitHub Actions 大文件下载需要登录且有保留期限。
 
 ## 其余 16 项的复现边界
 

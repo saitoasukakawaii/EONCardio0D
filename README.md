@@ -1,6 +1,6 @@
 # EONCardio0D
 
-EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先用 YAML（兼容 JSON）指定血管、心腔和瓣膜，也可以直接在 C++ 中组装子循环。仓库提供静态库、命令行程序、十套内置闭环配置和四套肺循环开环配置，求解时无需 Python。
+EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先用 YAML（兼容 JSON）指定血管、心腔和瓣膜，也可以直接在 C++ 中组装子循环。仓库提供静态库、命令行程序、十一套内置闭环配置和四套肺循环开环配置，求解时无需 Python。
 
 [已验证的示例](examples/verified/README.md) · [纯 0D 文献复现结果](validation/replay/README.md) · [29 项研究的来源与适用条件](validation/replay/sources.md)
 
@@ -89,7 +89,11 @@ python3 -B validation/literature/run.py --independent
 
 前 3 条命令直接执行 C++。最后一条使用 Python 3 和 PyYAML 批量运行并独立核验，包括按 KS 论文固定在第 11 拍的两份未收敛快照。三个输入文件分别为 [sharma.yaml](examples/sharma.yaml)、[ks_simple.yaml](examples/ks_simple.yaml)、[ks_full.yaml](examples/ks_full.yaml)。
 
-![Sharma 健康工况第 30 拍](validation/literature/sharma.svg)
+**主动脉窦压力波形**　[原始输入](examples/sharma.yaml)的关瓣振荡偏早。[校准对照](examples/sharma_sinus_fit.yaml)保留窦部 R、L、C，只改变初始静脉储量与主动脉瓣涡旋系数。用 GUI 运行这两例后点击“关瓣放大”。窦压 57 个读图点的 RMSE 从 2.56 降至 0.70 mmHg，但左室容积误差上升。详见[误差分解与适用范围](validation/replay/sharma-sinus/README.md)。
+
+![Sharma 主动脉窦压力对照](validation/replay/sharma-sinus/pressure.svg)
+
+[原始健康工况的左室压、主动脉窦压、容积和流量](validation/literature/sharma.svg)
 
 ## 后向欧拉基础算例
 

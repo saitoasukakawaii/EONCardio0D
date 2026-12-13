@@ -36,6 +36,8 @@ python3 validation/literature/plot.py results/literature/waves --out results/plo
 
 ## Sharma 等（2026）
 
+图 2a 的主动脉窦压力另见[关瓣后振荡与校准对照](../replay/sharma-sinus/README.md)。`Q_AV` 为主动脉瓣流量，`Q_AO` 为窦部出口流量，完全关瓣后两者不同。
+
 [原文](https://doi.org/10.3389/fbioe.2026.1841734)和[补充材料](https://doi.org/10.3389/fbioe.2026.1841734.s001)分别给出两种瓣膜描述。正文式 (7) 的单向线性关系无法产生图 2b 的负流量。复算采用补充材料 S1–S5 的有符号孔口流量和瓣叶动力学。按图示取 RR = 1 s，按表 2–7 设置初值和参数。表 6 的 Kv,ao 重复列于两行，本例按瓣膜位置取 AV 和 PValve 为 7，MV 和 TV 为 3.5，Kb 均为 2。
 
 ![健康模型的左室容积、压力和瓣膜流量](sharma.svg)

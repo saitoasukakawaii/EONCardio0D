@@ -67,6 +67,8 @@ python3 -B validation/val/plot.py --out results/val
 
 ## VAL-07 · 论文曲线读数
 
+原 257 点未纳入 Sharma 图 2a 的主动脉窦压力。新增[窦压补充核验](../replay/sharma-sinus/README.md)，单列 57 个读图点、五对峰谷的时差及幅值误差。原始配置未通过新增筛查，原有验收分母保持不变。
+
 [原始像素坐标与轴标定](readings.yaml) · [逐点对照](evidence/landmarks.csv) · [曲线指标](evidence/curves.csv)
 
 人工读取 257 个图上点，包括 KS 图 9、12 和 Sharma 图 2 的左室压力、容积、主动脉瓣流量，以及 Sharma 图 3b 的三条 P–V 环。按相位插值 C++ 波形，不平移或缩放拟合。时间曲线的 NRMSE 采用选取的图上点峰谷差作分母，采样偏重射血及关瓣区间，存在读图误差。图中的橙点为读数或按共同相位重建的点，蓝线为 C++ 波形。
