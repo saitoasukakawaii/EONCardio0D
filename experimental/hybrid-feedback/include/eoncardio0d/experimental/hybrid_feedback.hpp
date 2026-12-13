@@ -9,7 +9,7 @@ namespace eon::cardio::experimental {
 // Sampled multi-effector feedback for the fully implicit hybrid
 // residual. Unlike the simple bound-feedback backend, valve/contact and
 // coronary equations remain in the same nonlinear solve. No rate-dependent
-// activation formula recalibration or zero-area consistency claim is made here.
+// activation formula recalibration is made here.
 // Variable HR warps independent cosine activation in nominal phase only.
 struct HybridResistanceBinding {
     std::string name,sensor,branch;
@@ -39,6 +39,8 @@ struct HybridFeedbackStats {
     double mass_error=0,local_error=0,remap_error=0;
     std::size_t latch_count=0;
     double max_latch_pressure_jump=0;
+    std::size_t zero_area_remaps=0;
+    double max_zero_area_history_error=0;
 };
 
 class HybridFeedbackNetwork {
@@ -117,13 +119,22 @@ class HybridFeedbackNetwork {
         auto model=std::make_unique<HybridNetwork>(next);install_clock(*model);
         if(model->names()!=net_->names())throw std::logic_error("Feedback/port update changed topology");
         const auto previous=net_->system(state_.modes,true);
-        const auto sys=model->system(state_.modes,true);
+        const auto sys=model->system(state_.modes,true,nullptr,true);
         if(sys.differential!=previous.differential)throw std::logic_error("Changed differential partition");
         auto mapped=consistent_initial(sys,state_.value.time_s,state_.value.x,state_.value.xdot,c_.newton);
         for(std::size_t i=0;i<sys.differential.size();++i)if(sys.differential[i]){
             const double error=std::abs(mapped.x[i]-state_.value.x[i]);
             stats_.remap_error=std::max(stats_.remap_error,error);
             if(error!=0)throw SolveFailure("Parameter reset modified differential state");
+        }
+        for(const auto& m:model->mynard_)if(m.e.dynamic_valve->amin==0){
+            const auto& x=mapped.x;
+            const double error=std::max(std::abs(x[m.z]-state_.value.x[m.z]),std::abs(x[m.q]-state_.value.x[m.q]));
+            stats_.max_zero_area_history_error=std::max(stats_.max_zero_area_history_error,error);
+            if(error!=0||x[m.z]< -1e-12||x[m.z]>1.+1e-12||
+               (x[m.z]<=0.&&std::abs(x[m.q])>1e-10))
+                throw SolveFailure("Inadmissible zero-area history after remap");
+            ++stats_.zero_area_remaps;
         }
         // Keep leaflet active modes; a release caused by the pressure reset
         // is handled by HybridNetwork::advance at the current time.
@@ -260,8 +271,6 @@ class HybridFeedbackNetwork {
         if(!implicit_detail::finite({c.control_dt,c.max_dt,c.root_tol})||
            !(c.max_dt>0&&c.control_dt>=c.max_dt&&c.control_dt<=1&&c.root_tol>0&&c.attempt_budget))
             throw std::invalid_argument("Invalid hybrid feedback controls");
-        for(const auto& b:cfg_.branches)if(b.dynamic_valve&&b.dynamic_valve->amin==0)
-            throw std::invalid_argument("Zero-area valve parameter remapping not qualified");
         std::set<std::string> names;std::set<std::pair<HybridEffector,std::size_t>> targets;
         for(auto b:bindings){
             if(b.name.empty()||!names.insert(b.name).second||

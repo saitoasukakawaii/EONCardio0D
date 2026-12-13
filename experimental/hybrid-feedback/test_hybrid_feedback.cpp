@@ -218,4 +218,70 @@ modules:
              <<" pressure_error "<<pressure_error<<" beats "<<count<<" leaf_events "<<leaf_events
              <<" final_hr "<<n.heart_rate()<<" mass "<<n.stats().mass_error<<'\n';
 }
-int main(){port();leaf();coronary();effectors();variable_rate();}
+void zero_area_feedback(){
+    // The isolated valve has prescribed physical pressures; no unknown
+    // pressure adjustment is used in its independent opening solution.
+    auto cfg=parse_yaml(R"YAML(hr: 60
+integrator: rk4
+modules:
+ - {type: Pressure, name: S, P: 0}
+ - {type: Pressure, name: D, P: 2}
+ - {type: C, name: C, C: 2, Vinit: 1}
+ - {type: R, name: feed, from: D, to: C, R: 3}
+ - {type: MynardValve, name: AV, from: S, to: D, Amax: 2, Amin: 0, length: 1, rho: 1.06, Kvo: 0.0002, Kvc: 0.0003, zeta0: 0, Qinit: 0}
+)YAML");
+    HybridFeedbackControls ctl;ctl.control_dt=.125;ctl.max_dt=.005;
+    HybridResistanceBinding r{"r","D","feed",12,.1,.05,.5,.05,.5,3};
+    HybridFeedbackNetwork n(cfg,{r},ctl);
+    n.advance(.25);
+    const auto z=n.dof("zeta_AV"),q=n.dof("Q_AV");
+    near(n.state().value.x[z],0,1e-12,"Sealed opening");
+    near(n.state().value.x[q],0,1e-10,"Sealed flow");
+    near(n.transport_ml()[1],0,1e-10,"No artificial leakage");
+    const double pa=HybridFeedbackNetwork::pressure_pa_per_mmhg();
+    auto repeat=n.clone();
+    const auto a=n.advance_ports(.25,.25,{"S"},{5*pa});
+    const auto b=repeat->advance_ports(.25,.25,{"S"},{5*pa});
+    check(a==b&&n.state().value.x==repeat->state().value.x,"Zero area clone");
+    const double opened=-std::expm1(-.25*1333.22*.0002*3);
+    near(n.state().value.x[z],opened,1e-9,"Independent reopening");
+    check(n.state().value.x[q]>0&&a[0]>0,"Reopened forward flow");
+    n.advance_ports(.5,.25,{"S"},{0.});
+    const double closed=opened*std::exp(-.25*1333.22*.0003*2);
+    near(n.state().value.x[z],closed,1e-9,"Independent exponential closing");
+    check(n.state().value.x[z]>0,"Artificial finite area floor or threshold");
+    near(n.stats().max_zero_area_history_error,0,0,"Zero-area history exact remap");
+    check(n.stats().zero_area_remaps>=6,"Zero-area remap path not exercised");
+    near(n.inventory_ml()-1,n.transport_ml()[0],1e-7,"Isolated valve reservoir ledger");
+    // Short coupled dynamic valve: vary both HR and resistance while the
+    // original endpoint graph remains responsible for valve dynamics.
+    auto coupled=parse_yaml(R"YAML(hr: 60
+integrator: rk4
+modules:
+ - {type: Pressure, name: S, P: 80}
+ - {type: Chamber, name: LV, Vinit: 50, Ep: 0.1, Ea: 1.0, activation: cosine, start: 0, rise: 0.3, fall: 0.2}
+ - {type: C, name: A, Vinit: 100, C: 4}
+ - {type: MynardValve, name: AV, from: LV, to: A, Amax: 0.7, Amin: 0, length: 1, rho: 1.06, Kvo: 0.0002, Kvc: 0.0003, zeta0: 0, Qinit: 0}
+ - {type: R, name: ret, from: A, to: LV, R: 2}
+)YAML");
+    ctl.control_dt=.01;ctl.max_dt=.0005;
+    const HybridFeedbackBinding h{"h","S","heart_rate",HybridEffector::heart_rate,100,.1,.5,.5,.02,40,120};
+    const HybridFeedbackBinding rr{"r","A","ret",HybridEffector::resistance_scale,30,.1,.01,.15,.03,.5,2};
+    auto m=HybridFeedbackNetwork::with_effectors(coupled,{h,rr},ctl);
+    double forward=0.,reverse=0.,last=0.;
+    for(int i=1;i<=200;++i){
+        m.advance(i*.01);const auto& x=m.state().value.x;
+        const double zeta=x[m.dof("zeta_AV")];
+        check(zeta>= -1e-12&&zeta<=1.+1e-12,"Opening bounds");
+        near(x[m.dof("V_A")]-100,m.transport_ml()[0]-m.transport_ml()[1],1e-7,"Coupled zero-area incidence");
+        near(m.inventory_ml(),150,1e-7,"Closed zero-area inventory");
+        const double dv=m.transport_ml()[0]-last;last=m.transport_ml()[0];
+        forward+=std::max(dv,0.);reverse+=std::max(-dv,0.);
+    }
+    check(forward>0&&reverse>0&&m.beat_count()>=2,"Coupled zero-area dynamics");
+    near(m.stats().max_zero_area_history_error,0,0,"Coupled valve history");
+    std::cout<<std::setprecision(17)<<"EON_ZERO_AREA_FEEDBACK sealed 0 reopening "<<opened
+             <<" closing "<<closed<<" remaps "<<m.stats().zero_area_remaps
+             <<" forward "<<forward<<" reverse "<<reverse<<" mass "<<m.stats().mass_error<<'\n';
+}
+int main(){port();leaf();coronary();effectors();variable_rate();zero_area_feedback();}
