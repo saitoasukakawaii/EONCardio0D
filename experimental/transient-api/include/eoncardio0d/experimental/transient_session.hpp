@@ -205,7 +205,7 @@ public:
         return {solver_.initial_inventory(),solver_.inventory(),solver_.external_net(),a.mass_error,a.steps,a.rejected,events_.size()};
     }
 };
-// Fixed-HR sampled resistance feedback with the complete supported hybrid
+// Fixed-HR sampled multi-effector feedback with the complete supported hybrid
 // residual, including leaflet events and coronary constitutive rows.
 class HybridFeedbackSession final:public Session {
     HybridFeedbackNetwork solver_;
@@ -216,8 +216,8 @@ class HybridFeedbackSession final:public Session {
     std::vector<std::size_t> indices_;
     std::size_t next_event_=0;
 public:
-    HybridFeedbackSession(Config cfg,std::vector<HybridResistanceBinding> bindings,HybridFeedbackControls ctl)
-        :solver_(std::move(cfg),std::move(bindings),ctl){
+    HybridFeedbackSession(Config cfg,std::vector<HybridFeedbackBinding> bindings,HybridFeedbackControls ctl)
+        :solver_(HybridFeedbackNetwork::with_effectors(std::move(cfg),std::move(bindings),ctl)){
         for(const auto& n:solver_.config().nodes)nodes_.push_back({n.name,n.activation==Activation::junction?"junction":
             n.activation==Activation::pressure?"pressure_boundary":"storage"});
         for(const auto& b:solver_.config().branches)branches_.push_back({canonical_branch(b.name),b.from,b.to});
@@ -234,9 +234,9 @@ public:
             const std::string p="feedback_"+b.name+"_";
             channels_.push_back({p+"filtered","mmHg"});
             channels_.push_back({p+"observed","mmHg"});
-            // The response is applied at each tick; no separate pending
-            // actuator state is exposed as a command or phase-reset event.
-            channels_.push_back({p+"applied","1"});
+            const std::string u=b.kind==HybridEffector::unstressed_volume?"mL":"1";
+            channels_.push_back({p+"applied",u});
+            channels_.push_back({p+"command",u});
         }
         append_ledger(channels_);validate_channels(channels_);
     }
@@ -251,7 +251,7 @@ public:
         for(auto i:indices_)x.values.push_back(s.x[i]);
         const auto& q=solver_.transport_ml();x.values.insert(x.values.end(),q.begin(),q.end());
         x.values.insert(x.values.end(),{solver_.config().hr,static_cast<double>(solver_.stats().ticks)});
-        for(const auto& b:solver_.channels())x.values.insert(x.values.end(),{b.filtered,b.observed,b.applied});
+        for(const auto& b:solver_.channels())x.values.insert(x.values.end(),{b.filtered,b.observed,b.applied,b.command});
         const double inv=solver_.inventory_ml(),ext=solver_.external_ml();
         x.values.insert(x.values.end(),{inv,ext,inv-ext-solver_.initial_inventory_ml()});return x;
     }

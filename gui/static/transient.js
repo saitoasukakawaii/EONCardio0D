@@ -45,8 +45,8 @@ function request(){
       if(controls.min_dt>max_dt)throw new Error("积分步长下限不得超过上限");
     }
     const bindings=readBindings();
-    if(backend==="hybrid_feedback_be"&&bindings.some(b=>b.kind!=="resistance_scale"))
-      throw new Error("Hybrid 反馈仅支持阻力倍率；请修改绑定或选择命名反馈后端");
+    if(backend==="hybrid_feedback_be"&&bindings.some(b=>b.kind==="heart_rate"))
+      throw new Error("Hybrid 反馈暂不支持心率调节；请修改绑定或选择命名反馈后端");
     return {schema_version:1,backend,duration_s,sample_hz,controls,model:{network,bindings}};
   }
   if(!profile)throw new Error("CVSim-21 模板不可用");
@@ -119,7 +119,7 @@ $("load-bound-example").onclick=()=>{
   $("duration").value=2;$("sample").value=8;
   $("bindings").replaceChildren();
   addBinding({name:"r",sensor:"S",target:"feed",kind:"resistance_scale",setpoint:100,filter_tau:.1,gain:.05,tau:.5,delay:.25,lower:.5,upper:3});
-  if($("backend").value!=="hybrid_feedback_be")addBinding({name:"v",sensor:"S",target:"A",kind:"unstressed_volume",setpoint:100,filter_tau:.1,gain:-.1,tau:.5,delay:.25,lower:0,upper:10});
+  addBinding({name:"v",sensor:"S",target:"A",kind:"unstressed_volume",setpoint:100,filter_tau:.1,gain:-.1,tau:.5,delay:.25,lower:0,upper:10});
   invalidate();
 };
 function download(obj,name){
