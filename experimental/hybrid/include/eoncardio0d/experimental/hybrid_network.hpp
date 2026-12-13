@@ -309,7 +309,8 @@ private:
         return (l.e.kp*(x[l.a]-x[l.b])+l.e.kb*x[l.q])*std::cos(th)
             -l.e.kf*x[l.w]-l.e.kv*std::max(0.,x[l.q])*std::sin(2*th);
     }
-    ResidualSystem system(std::vector<Mode> modes,bool initial,const ImplicitState* old=nullptr)const {
+    ResidualSystem system(std::vector<Mode> modes,bool initial,const ImplicitState* old=nullptr,
+                          bool remap_zero_area=false)const {
         auto s=model_;
         const auto n=base_.names().size();
         // Zero-Amin states are locally eliminated at each time-discrete
@@ -319,7 +320,7 @@ private:
             s.differential[m.q]=false;s.differential[m.z]=false;
             s.residual_scale[m.q]=1.;s.residual_scale[m.z]=.001;
         }
-        s.residual=[this,modes,initial,n,old](double t,const Vector& x,const Vector& d){
+        s.residual=[this,modes,initial,n,old,remap_zero_area](double t,const Vector& x,const Vector& d){
             Vector bx(x.begin(),x.begin()+static_cast<std::ptrdiff_t>(n));
             Vector bd(d.begin(),d.begin()+static_cast<std::ptrdiff_t>(n));
             auto f=model_.residual(t,bx,bd);f.resize(names_.size(),0);
@@ -335,7 +336,26 @@ private:
                 const auto& v=*m.e.dynamic_valve;
                 const double pressure=1333.22*(x[m.a]-x[m.b]),z=x[m.z],q=x[m.q];
                 const double area=v.amin+(v.amax-v.amin)*z;
-                if(!initial&&old&&v.amin==0){
+                if(remap_zero_area&&v.amin==0){
+                    // This is a zero-duration consistency solve, not a
+                    // physical valve step. The mixed initializer freezes
+                    // q and z as differential history. Use the same
+                    // rounding envelope as area_endpoint; never modify x.
+                    if(!initial||old||z< -1e-12||z>1.+1e-12)
+                        throw SolveFailure("Invalid zero-area remap history");
+                    const double opening=std::clamp(z,0.,1.);
+                    const double a=v.amax*opening;
+                    const double rate=(pressure>=0?v.kvo:v.kvc)*pressure;
+                    f[m.z]=d[m.z]-rate*(pressure>=0?1.-opening:opening);
+                    if(a==0.){
+                        if(std::abs(q)>1e-10)throw SolveFailure("Sealed valve has nonzero history flow");
+                        f[m.q]=d[m.q];
+                    }else{
+                        // Avoid q*q underflow and a fabricated area floor.
+                        const double drag=.5*q*(std::abs(q)/a);
+                        f[m.q]=v.length*d[m.q]-a*pressure/v.rho+drag;
+                    }
+                }else if(!initial&&old&&v.amin==0){
                     const auto e=area_endpoint(v,old->x[m.z],old->x[m.q],x[m.a]-x[m.b],t-old->time_s);
                     f[m.z]=z-e.opening;f[m.q]=q-e.flow;
                 }else{
@@ -437,6 +457,10 @@ private:
             if(!cfg_.coronary.empty())coronary_.jacobian(x,j);
             return j;
         };
+        // The remap graph is used only by consistent_initial, whose mixed
+        // Jacobian is differenced. Do not expose the ordinary step Jacobian
+        // for its special sealed-area rate rows.
+        if(remap_zero_area)s.jacobian={};
         return s;
     }
 };
