@@ -36,6 +36,7 @@ jobs:
       - run: cmake --build build-native-hybrid --target test_hybrid_native_1d --parallel 2 --verbose
       - run: ctest --test-dir build-native-hybrid -R '^hybrid_native_1d$' --output-on-failure -V
       - run: python validation/native/hybrid-feedback-1d/audit.py build-native-hybrid/native_hybrid_1d.csv
+      - run: python validation/native/hybrid-feedback-1d/audit_restart.py build-native-hybrid/native_hybrid_1d.csv
       - uses: actions/upload-artifact@v4
         if: always()
         with:
