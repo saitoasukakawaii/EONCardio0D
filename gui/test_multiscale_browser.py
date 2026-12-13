@@ -31,6 +31,15 @@ class MixedBrowser(unittest.TestCase):
                     # Rewire with explicit two-port gestures.
                     rect=page.locator(".edge").first.evaluate("(el)=>{const r=el.getBoundingClientRect();return {x:(r.left+r.right)/2,y:(r.top+r.bottom)/2};}")
                     page.mouse.click(rect["x"],rect["y"])
+                    self.assertEqual(page.locator(".edge.chosen").count(),1)
+                    page.locator("#remove-edge").click()
+                    self.assertEqual(page.locator(".edge").count(),3)
+                    page.locator('[data-node="source"][data-port="p"]').click()
+                    page.locator('[data-node="inR"][data-port="in"]').click()
+                    self.assertEqual(page.locator(".edge").count(),4)
+                    # Connection-list deletion works even when the wire is hidden by a node.
+                    page.get_by_role("button",name="source:p ↔ inR:in",exact=True).click()
+                    page.locator("#remove-edge").click()
                     self.assertEqual(page.locator(".edge").count(),3)
                     page.locator('[data-node="source"][data-port="p"]').click()
                     page.locator('[data-node="inR"][data-port="in"]').click()

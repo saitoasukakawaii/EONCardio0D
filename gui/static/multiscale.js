@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id), ns="http://www.w3.org/2000/svg";
 const fetchJson=async(url,options)=>{const r=await fetch(url,options);const j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j;};
 const post=(url,body)=>fetchJson(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
 const catalog=await fetchJson("multiscale-catalog.json");
-let graph={version:2,nodes:[],edges:[],settings:{...defaultSettings}},selected=null,first=null,job=null,available=false,fieldRows=[],interfaceRows=[],frames=[],timer=null;
+let graph={version:2,nodes:[],edges:[],settings:{...defaultSettings}},selected=null,selectedEdge=null,first=null,job=null,available=false,fieldRows=[],interfaceRows=[],frames=[],timer=null;
 const status=s=>{$("status").textContent=s;};
 const lookup=id=>graph.nodes.find(n=>n.id===id);
 const same=(a,b)=>a.node===b.node&&a.port===b.port;
@@ -17,14 +17,28 @@ function edge(a,b){
     if(!portsFor(lookup(a.node),catalog).includes(a.port)||!portsFor(lookup(b.node),catalog).includes(b.port))return;
     if(graph.edges.some(e=>same(a,e.a)&&same(b,e.b)||same(a,e.b)&&same(b,e.a)))return;
     if(graph.edges.length>=1024){status("连线达到上限");return;}
-    graph.edges.push({a,b});first=null;invalidate();render();
+    graph.edges.push({a,b});selectedEdge=null;first=null;invalidate();render();
+}
+const edgeKey=e=>[e.a.node+":"+e.a.port,e.b.node+":"+e.b.port].sort().join("|");
+function chooseEdge(e){
+    if(job)return;
+    selected=null;selectedEdge=edgeKey(e);first=null;
+    document.querySelectorAll(".node").forEach(el=>el.classList.remove("selected"));
+    wires();inspector();
+}
+function deleteEdge(){
+    if(job||!selectedEdge)return;
+    graph.edges=graph.edges.filter(e=>edgeKey(e)!==selectedEdge);
+    selectedEdge=null;invalidate();render();
 }
 function wires(){
     const layer=$("wires"),box=$("stage").getBoundingClientRect();layer.replaceChildren();
     graph.edges.forEach((e,i)=>{
         const a=portEl(e.a)?.getBoundingClientRect(),b=portEl(e.b)?.getBoundingClientRect();if(!a||!b)return;
-        const line=svg("line",{x1:a.left+a.width/2-box.left,y1:a.top+a.height/2-box.top,x2:b.left+b.width/2-box.left,y2:b.top+b.height/2-box.top,class:"edge"});
-        line.addEventListener("click",()=>{if(!job){graph.edges.splice(i,1);invalidate();render();}});layer.append(line);
+        const geometry={x1:a.left+a.width/2-box.left,y1:a.top+a.height/2-box.top,x2:b.left+b.width/2-box.left,y2:b.top+b.height/2-box.top};
+        const key=edgeKey(e),line=svg("line",{...geometry,class:"edge"+(selectedEdge===key?" chosen":"")});
+        const hit=svg("line",{...geometry,class:"edge-hit","data-edge":key});
+        hit.addEventListener("click",()=>chooseEdge(e));layer.append(line,hit);
     });
 }
 function render(){
@@ -38,7 +52,7 @@ function render(){
         const b=document.createElement("b"),s=document.createElement("small");b.textContent=n.id;s.textContent=n.type;e.append(b,s);
         e.addEventListener("pointerdown",ev=>{
             if(ev.target.closest("button")||job)return;
-            selected=n.id;document.querySelectorAll(".node").forEach(el=>el.classList.toggle("selected",el===e));inspector();
+            selected=n.id;selectedEdge=null;wires();document.querySelectorAll(".node").forEach(el=>el.classList.toggle("selected",el===e));inspector();
             const a=ev.clientX,b=ev.clientY,x=n.x,y=n.y;
             e.setPointerCapture(ev.pointerId);
             e.onpointermove=m=>{n.x=Math.max(8,Math.min(10000,x+m.clientX-a));n.y=Math.max(8,Math.min(10000,y+m.clientY-b));e.style.left=n.x+"px";e.style.top=n.y+"px";wires();};
@@ -74,13 +88,22 @@ function inspector(){
     if(n?.type==="Network1D"){$("params").textContent=n.params.config.network.length+" 段血管；外部端口："+portsFor(n,catalog).join(", ")+"。原始配置完整保存在工程中；修改内部参数请重新导入。";}
     else if(n)for(const [k,v] of Object.entries(n.params))field($("params"),k,v,x=>n.params[k]=x);
     else $("params").textContent="选择模块";
-    $("remove").disabled=!n||!!job;$("settings").replaceChildren();
+    $("remove").disabled=!n||!!job;
+    $("edge-list").replaceChildren();
+    for(const e of graph.edges){
+        const b=document.createElement("button");b.type="button";b.className="edge-choice";
+        b.textContent=e.a.node+":"+e.a.port+" ↔ "+e.b.node+":"+e.b.port;
+        b.setAttribute("aria-pressed",String(selectedEdge===edgeKey(e)));
+        b.disabled=!!job;b.onclick=()=>chooseEdge(e);$("edge-list").append(b);
+    }
+    $("remove-edge").disabled=!!job||!graph.edges.some(e=>edgeKey(e)===selectedEdge);
+    $("settings").replaceChildren();
     for(const [k,v] of Object.entries(graph.settings))field($("settings"),k,v,x=>graph.settings[k]=x);
 }
 function add(t,x=40,y=40){
     if(job||!Object.hasOwn(catalog,t)||catalog[t].importOnly||graph.nodes.length>=256)return;
     let k=1;while(lookup(t+k))k++;
-    const id=t+k;graph.nodes.push({id,type:t,params:{...catalog[t].defaults},x:Math.max(8,x),y:Math.max(8,y)});selected=id;invalidate();render();
+    const id=t+k;graph.nodes.push({id,type:t,params:{...catalog[t].defaults},x:Math.max(8,x),y:Math.max(8,y)});selected=id;selectedEdge=null;invalidate();render();
 }
 for(const [t,d] of Object.entries(catalog)){
     if(d.importOnly)continue;
@@ -92,7 +115,7 @@ $("stage").addEventListener("dragover",e=>e.preventDefault());
 $("stage").addEventListener("drop",e=>{e.preventDefault();const t=e.dataTransfer.getData("application/x-eon-module"),b=$("stage").getBoundingClientRect();if(t)add(t,e.clientX-b.left,e.clientY-b.top);});
 function restore(d){
     const migrated=d.version===1;
-    graph=restoreGraph(d,catalog);selected=null;first=null;invalidate();render();
+    graph=restoreGraph(d,catalog);selected=null;selectedEdge=null;first=null;invalidate();render();
     if(migrated)status("已将支持的 v1 拓扑迁移为 v2 草稿。旧周期收敛设置不适用于混合时间域；请检查新时间设置后加入 1D 血管。");
 }
 $("new").onclick=()=>{if(!job)restore({version:2,nodes:[],edges:[]});};
@@ -116,12 +139,14 @@ $("network-file").onchange=async()=>{
             if(Number.isFinite(v.Period)&&v.Period>0)next.settings.hr=60/v.Period;
             if(Number.isFinite(v.Ccfl))next.settings.cfl=v.Ccfl;
         }
-        graph=restoreGraph(next,catalog);selected=n.id;invalidate();render();
+        graph=restoreGraph(next,catalog);selected=n.id;selectedEdge=null;invalidate();render();
         status("血管树已封装。请连接其外部端口，并确保全局血液参数、心率和 CFL 一致。求解前编译器将检查所有原生字段。");
     }catch(e){status(e.message);}finally{$("network-file").value="";}
 };
 $("save").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(graph,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="multiscale.eon";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-$("remove").onclick=()=>{if(job||!selected)return;graph.nodes=graph.nodes.filter(n=>n.id!==selected);graph.edges=graph.edges.filter(e=>e.a.node!==selected&&e.b.node!==selected);first=null;selected=null;invalidate();render();};
+$("remove").onclick=()=>{if(job||!selected)return;graph.nodes=graph.nodes.filter(n=>n.id!==selected);graph.edges=graph.edges.filter(e=>e.a.node!==selected&&e.b.node!==selected);first=null;selected=null;selectedEdge=null;invalidate();render();};
+$("remove-edge").onclick=deleteEdge;
+window.addEventListener("keydown",e=>{if(e.key==="Delete"&&selectedEdge&&!e.target.closest("input,textarea,select,button,[contenteditable]")){e.preventDefault();deleteEdge();}});
 function busy(v){$("run").disabled=v||!available;$("cancel").disabled=!v;for(const id of ["new","example","open","preset","import-network"])$(id).disabled=v;inspector();}
 function parseCSV(raw){const lines=raw.trim().split(/\r?\n/),header=lines.shift().split(",");return lines.filter(Boolean).map(l=>Object.fromEntries(l.split(",").map((v,i)=>[header[i],v])));}
 function options(id,values){$(id).replaceChildren();for(const v of new Set(values)){const op=document.createElement("option");op.value=v;op.textContent=v;$(id).append(op);}}
@@ -188,4 +213,13 @@ $("run").onclick=async()=>{if(job)return;invalidate();job="submitting";busy(true
 $("cancel").onclick=async()=>{if(!job||job==="submitting")return;try{await post("/api/multiscale/jobs/"+job+"/cancel",{});}catch(e){status(e.message);}};
 window.addEventListener("resize",wires);
 try{const d=await fetchJson("/api/multiscale");available=d.available;status(available?"原生混合求解器已配置":"可编辑工程；原生求解器尚未配置（见 GUI README）");}catch(e){status(e.message);}
-restore(await fetchJson("multiscale-example.json"));busy(false);
+let handoff=null;
+try{
+    handoff=sessionStorage.getItem("eon-multiscale-handoff-v1");
+    sessionStorage.removeItem("eon-multiscale-handoff-v1");
+}catch(e){status("无法读取原画布："+e.message);}
+if(handoff){
+    try{restore(JSON.parse(handoff));}
+    catch(e){restore({version:2,nodes:[],edges:[]});status("原画布未迁移："+e.message+"。原 0D 工程保持不变。");}
+}else restore(await fetchJson("multiscale-example.json"));
+busy(false);
