@@ -100,6 +100,28 @@ class Tests(unittest.TestCase):
         for bad in [dict(c["controls"],min_dt=.2),dict(c["controls"],relative=0),
                     dict(c["controls"],absolute=0),dict(c["controls"],min_dt=True)]:
             self.req("/api/transient/run",{"case":dict(c,controls=bad)},400)
+    def test_hybrid_leaflet_feedback(self):
+        c={"schema_version":1,"backend":"hybrid_feedback_be","duration_s":2,"sample_hz":100,
+           "controls":{"control_dt":.01,"max_dt":.001},
+           "model":{"network":{"hr":60,"integrator":"rk4","modules":[
+               {"type":"Chamber","name":"LV","Vinit":50,"Ep":.1,"Ea":1.,
+                "activation":"cosine","start":0,"rise":.3,"fall":.2},
+               {"type":"C","name":"A","Vinit":100,"C":4},
+               {"type":"Leaflet","name":"AV","from":"LV","to":"A","CQ":25,"Kp":150,
+                "Kf":20,"Kb":0,"Kv":0,"max_deg":75,"ref_deg":75},
+               {"type":"R","name":"ret","from":"A","to":"LV","R":2}]},
+               "bindings":[{"name":"r","sensor":"A","target":"ret","kind":"resistance_scale",
+                "setpoint":30,"filter_tau":.1,"gain":.01,"tau":.15,"delay":.03,"lower":.5,"upper":2}]}}
+        d=self.req("/api/transient/run",{"case":c});s=d["summary"];a=d["series"]
+        self.assertEqual(s["backend"],"hybrid_feedback_be")
+        self.assertEqual(a["control_tick_count"][-1],200)
+        self.assertGreaterEqual(s["event_count"],4)
+        self.assertGreater(abs(a["feedback_r_applied"][-1]-1),1e-4)
+        self.assertIn("Theta_rad_AV",a)
+        self.assertLess(max(abs(v-100-f+r) for v,f,r in zip(a["V_A"],a["I_AV"],a["I_ret"])),1e-7)
+        self.assertLess(s["max_balance_error_ml"],1e-7)
+        c["model"]["bindings"][0].update(kind="heart_rate",target="heart_rate")
+        self.req("/api/transient/run",{"case":c},400)
     def test_requests_and_shared_slot(self):
         c=self.rc()
         self.req("/api/transient/run",{"case":c},403,{"Origin":"https://elsewhere.test"})

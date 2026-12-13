@@ -11,7 +11,9 @@ function num(id){
 }
 function mode(){
   const backend=$("backend").value,cv=backend==="cvsim21_events",adaptiveBound=backend==="bound_feedback_trapezoid";
-  const bound=backend==="bound_feedback_be"||adaptiveBound;
+  const hybridFeedback=backend==="hybrid_feedback_be";
+  const bound=backend==="bound_feedback_be"||adaptiveBound||hybridFeedback;
+  $("hybrid-feedback-note").hidden=!hybridFeedback;
   $("cv").hidden=!cv;$("hybrid").hidden=cv;$("bound").hidden=!bound;
   $("relative-row").hidden=bound&&!adaptiveBound;$("adaptive-row").hidden=bound;
   $("bound-adaptive").hidden=!adaptiveBound;
@@ -34,7 +36,7 @@ function request(){
     const model=JSON.parse($("network").value);
     return {schema_version:1,backend,duration_s,sample_hz,controls:{adaptive:$("adaptive").checked,relative:num("relative")},model};
   }
-  if(backend==="bound_feedback_be"||backend==="bound_feedback_trapezoid"){
+  if(backend==="bound_feedback_be"||backend==="bound_feedback_trapezoid"||backend==="hybrid_feedback_be"){
     const network=JSON.parse($("network").value),control_dt=num("bound-dt"),max_dt=num("bound-max-dt");
     if(max_dt>control_dt)throw new Error("积分步长上限不得超过控制间隔");
     const controls={control_dt,max_dt};
@@ -42,7 +44,10 @@ function request(){
       controls.min_dt=num("bound-min-dt");controls.relative=num("relative");controls.absolute=num("bound-absolute");
       if(controls.min_dt>max_dt)throw new Error("积分步长下限不得超过上限");
     }
-    return {schema_version:1,backend,duration_s,sample_hz,controls,model:{network,bindings:readBindings()}};
+    const bindings=readBindings();
+    if(backend==="hybrid_feedback_be"&&bindings.some(b=>b.kind==="heart_rate"))
+      throw new Error("Hybrid 反馈暂不支持心率调节；请修改绑定或选择命名反馈后端");
+    return {schema_version:1,backend,duration_s,sample_hz,controls,model:{network,bindings}};
   }
   if(!profile)throw new Error("CVSim-21 模板不可用");
   const model=JSON.parse(JSON.stringify(profile.model));
