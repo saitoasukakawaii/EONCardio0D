@@ -1,0 +1,42 @@
+name: Mynard 2012 area diagnosis and pulmonary and mitral valve replay
+on:
+  workflow_dispatch:
+  push:
+    branches: [validation/mynard-diagnosis]
+    paths:
+      - 'validation/replay/mynard-diagnosis/*.cpp'
+      - 'validation/replay/mynard-diagnosis/*.py'
+      - 'validation/replay/mynard-diagnosis/fig*.csv'
+      - '.github/workflows/replay-mynard-diagnosis.yml'
+permissions:
+  contents: read
+jobs:
+  valves:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SRC: validation/replay/mynard-diagnosis
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - name: Build EON and driver
+        run: |
+          make -j4 build/libeoncardio0d.a
+          g++ -std=c++17 -O3 -Wall -Wextra -Iinclude "$SRC/replay.cpp" build/libeoncardio0d.a -ljsoncpp -lyaml-cpp -o build/drive
+      - name: Compare against digitized area and analytic integration
+        run: |
+          set -o pipefail
+          mkdir -p out
+          python3 "$SRC/aortic.py" out | tee out/diagnosis.txt
+          build/drive < "$SRC/fig67.csv" > out/replay.csv
+          python3 "$SRC/score.py" out | tee out/report.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mynard-diagnosis
+          path: out/
