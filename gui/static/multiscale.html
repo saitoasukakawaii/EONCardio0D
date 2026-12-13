@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EONCardio 多尺度工作台</title><link rel="stylesheet" href="multiscale.css"><script type="module" src="multiscale.js"></script></head>
+<body>
+<header><a href="/">← 0D 工作台</a><strong>EONCardio · 0D–1D</strong><button id="new">新建</button><button id="example">血管算例</button><button id="open">打开工程</button><input type="file" id="file" accept=".eon,.json" hidden><button id="save">保存 .eon v2</button><button id="run" class="primary" disabled>运行原生求解</button><button id="cancel" disabled>取消</button></header>
+<main><aside><h2>模块库</h2><p>拖放模块至画布，拖动端口连线；也可依次点击两个端口。点击连线可删除。</p><div id="palette"></div><p>端口方向仅定义参考方向，可发生反向血流。</p></aside>
+<section id="workspace"><div id="stage"><svg id="wires"></svg><div id="nodes"></div></div></section>
+<aside id="inspector"><h2>参数</h2><div id="params">选择一个模块</div><button id="remove" disabled>删除所选模块</button><h2>求解设置</h2><div id="settings"></div><p>0D：mmHg、mL、s；1D：SI（m、Pa、s）。</p></aside></main>
+<footer><div id="status" role="status">初始化…</div><div id="links"></div><div id="plot-controls" hidden><label>血管 <select id="vessel"></select></label><label>单元 <input type="number" id="cell" min="0" value="0"></label><label>物理量 <select id="quantity"><option value="area_m2">截面积 (m²)</option><option value="flow_m3_s">流量 (m³/s)</option></select></label><label>接口 <select id="junction"></select></label><button id="show-interface">接口压力</button></div><svg id="plot" viewBox="0 0 700 180" aria-label="原生数值结果"></svg><p>结果来自已提交的原生求解状态。空间内部压力尚不支持；接口压力与域内面积、流量分别显示。</p></footer>
+</body></html>
