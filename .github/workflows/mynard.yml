@@ -5,6 +5,7 @@ on:
     paths:
       - 'src/**'
       - 'include/**'
+      - 'tests/**'
       - 'examples/mynard.yaml'
       - 'validation/mynard/*.py'
       - 'validation/mynard/*.yaml'
@@ -42,7 +43,7 @@ jobs:
         run: python validation/mynard/compare.py --exe build/eon-cardio0d --out results
       - name: Verify coronary pressures, conductances and volume balances
         if: '!cancelled()'
-        run: python validation/mynard/test_coronary.py --exe build/eon-cardio0d
+        run: python validation/mynard/test_coronary.py --exe build/eon-cardio0d --out results
       - name: Check CLI, graph model and GUI service
         if: '!cancelled()'
         run: |
@@ -50,6 +51,7 @@ jobs:
           node gui/test_model.mjs
           EON_EXE="$PWD/build/eon-cardio0d" python -B gui/test_server.py
       - name: Capture the four-chamber example
+        if: '!cancelled()'
         env:
           EON_SCREENSHOT: mynard-gui.png
           EON_EXE: ${{ github.workspace }}/build/eon-cardio0d
@@ -59,6 +61,7 @@ jobs:
           python -m playwright install chromium
           python -B gui/test_editor.py EditorTest.test_mynard_heart
       - uses: actions/upload-artifact@v4
+        if: '!cancelled()'
         with:
           name: mynard-gui
           path: mynard-gui.png

@@ -56,16 +56,23 @@ def analytic():
 
 
 def solve(exe, path, out, n):
-    proc = subprocess.run([str(exe), str(path), "--out", str(out)], check=True,
+    proc = subprocess.run([str(exe), str(path), "--out", str(out)],
                           stdout=subprocess.PIPE, text=True, timeout=300)
+    if proc.returncode not in (0, 2):
+        proc.check_returncode()
     summary = json.loads(proc.stdout)
-    if not summary["converged"]:
-        raise AssertionError("Beat convergence criterion not reached")
+    print(path.name, summary, flush=True)
     check(summary["volume_max_drift_ml"], 0, 1e-7, "mass balance")
     with (out/(path.stem + ".csv")).open(newline="") as f:
         rows = [{k: float(v) for k, v in row.items()} for row in csv.DictReader(f)]
     if len(rows) != n or not all(math.isfinite(v) for r in rows for v in r.values()):
         raise AssertionError("Invalid waveform")
+    if not summary["converged"] or proc.returncode:
+        for key in rows[0]:
+            if key.startswith("V_"):
+                series = [r[key] for r in rows]
+                print(key, "min, max, end", min(series), max(series), series[-1])
+        raise AssertionError("Beat convergence criterion not reached")
     return rows, summary
 
 
@@ -125,7 +132,7 @@ def check_layers(data, summary):
           "global drift (mL)", summary["volume_max_drift_ml"])
 
 
-def main(exe):
+def main(exe, out):
     with TemporaryDirectory() as folder:
         root = Path(folder)
         cfg, expected = analytic()
@@ -137,11 +144,13 @@ def main(exe):
                 check(row[k], target, 1e-8, k)
         check(summary["boundary_net_ml"], 0, 1e-8, "reservoir balance")
         print("Sealed-heart LV, RV and septal pressure checks passed")
-        rows, summary = solve(exe, Path(__file__).with_name("coronary.yaml"), root/"out", 10000)
+        rows, summary = solve(exe, Path(__file__).with_name("coronary.yaml"), out or root/"out", 10000)
         check_layers(rows, summary)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--exe", type=Path, required=True)
-    main(parser.parse_args().exe.resolve())
+    parser.add_argument("--out", type=Path)
+    args = parser.parse_args()
+    main(args.exe.resolve(), args.out)
