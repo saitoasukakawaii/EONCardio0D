@@ -41,6 +41,8 @@ python3 gui/server.py --eon build-cmake/eon-cardio0d
 
 ## 四腔心的三种连线
 
+![KS 示例中的血流、左右房室力学耦合和四腔心共用周期](screenshots/coupling.png)
+
 点击左下角的**力学耦合**或**共用周期**可单独显隐对应连线。显隐仅作用于画布，不改变模型、仿真结果或导出的 YAML。图例中的周期由仿真设置的心率实时计算。
 
 | 线型 | 含义与操作 |
@@ -75,6 +77,8 @@ python3 gui/server.py --eon build-cmake/eon-cardio0d
 - 改变拓扑或参数时清除已显示的旧结果，单纯拖动卡片会保留结果。在波形上移动指针或使用左右方向键读数。CSV 下载包含最后一拍的完整网格。
 
 ## 仿真结果与边界
+
+Lechuga 的右心算例默认对比右心室与肺动脉压力（`P_RV`、`P_PA`）。可在下拉框中查看右房、左房定压值。定压边界没有对应的储血容积，P–V 环列表会跳过这些节点。
 
 ![Sharma 示例末拍压力](screenshots/simulation.png)
 

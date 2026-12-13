@@ -214,8 +214,10 @@ export function renderResults(el, result, graph) {
     primary.append(optgroup);
   }
   for (const key of pressure) chamber.append(new Option(key.slice(2),key));
-  if (pressure.includes('P_LV')) chamber.value = 'P_LV';
-  if (keys.includes('P_LV')) primary.value = 'P_LV';
+  // Open right-heart examples start with a constant RA boundary. Show
+  // ventricular and arterial waveforms first, retaining RA in the picker.
+  const ventricle = ['P_LV','P_RV'].find(k=>pressure.includes(k));
+  if (ventricle) chamber.value = primary.value = ventricle;
   function refreshCompare() {
     const old = second.value;
     second.replaceChildren(new Option('无对照',''));
@@ -225,7 +227,8 @@ export function renderResults(el, result, graph) {
     second.disabled = !compatible.length;
   }
   refreshCompare();
-  if (primary.value==='P_LV' && keys.includes('P_AO')) second.value = 'P_AO';
+  if (ventricle==='P_LV' && keys.includes('P_AO')) second.value = 'P_AO';
+  if (ventricle==='P_RV' && keys.includes('P_PA')) second.value = 'P_PA';
   let pv = false;
   function draw() {
     wave.setAttribute('aria-pressed', String(!pv));

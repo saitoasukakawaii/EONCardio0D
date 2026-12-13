@@ -57,9 +57,16 @@ export const labels = {
 const names = new Map(Object.entries({
   LA:'左心房',LV:'左心室',RA:'右心房',RV:'右心室',MV:'二尖瓣',AV:'主动脉瓣',
   TV:'三尖瓣',PValve:'肺动脉瓣',AO:'主动脉',SA:'体动脉',SV:'体静脉',PA:'肺动脉',
-  PAT:'肺动脉床',PV:'肺静脉',Left:'左房室耦合',Right:'右房室耦合'
+  PAT:'肺动脉床',PC:'肺毛细血管',PV:'肺静脉',Left:'左房室耦合',Right:'右房室耦合'
 }));
-export const nameOf = m => names.get(m.from || m.name) ?? labels[m.type];
+export function nameOf(m) {
+  if (m.type==='Pressure') {
+    if (m.name==='RA') return '右房定压';
+    if (m.name==='LA') return '左房定压';
+    return labels.Pressure;
+  }
+  return names.get(m.from || m.name) ?? labels[m.type];
+}
 export const color = type => ['rose','violet','blue','teal'][groups.findIndex(g => g.includes(type))] ?? 'blue';
 export const badge = type => `<span class="badge ${color(type)}">${icon(type,22)}</span>`;
 const cardTypes = new Map([['Chamber','E(t)'],['Pressure','P'],['Diaphragm','膈膜']]);

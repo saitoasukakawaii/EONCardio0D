@@ -137,10 +137,24 @@ class EditorTest(unittest.TestCase):
         p.wait_for_selector('.res-trace',state='attached')
         self.assertEqual(p.locator('option[value="V_Pressure1"]').count(),0)
         table = list(csv.DictReader(io.StringIO(self.download('.res-download'))))
-        self.assertEqual(len(table),801)
+        self.assertEqual(len(table),cfg['steps_per_cycle'])
         self.assertTrue(all(float(row['P_Pressure1'])==92.5 for row in table))
         self.assertAlmostEqual(float(table[-1]['P_C1']),92.5,delta=.01)
         self.assertIn('最大平衡误差',p.inner_text('.res-metrics'))
+
+    def test_pulmonary_waveforms(self):
+        p = self.page
+        p.click('#examples')
+        p.click('[data-example="ph20"]')
+        p.wait_for_selector('#node-3.selected')
+        self.assertEqual(self.counts(),(8,7))
+        self.assertEqual(p.locator('.period-pin').count(),0)
+        p.click('#run')
+        p.wait_for_selector('.res-ok',timeout=30000)
+        self.assertEqual(p.input_value('[aria-label="主变量"]'),'P_RV')
+        self.assertEqual(p.input_value('[aria-label="同单位对照变量"]'),'P_PA')
+        self.assertEqual(p.locator('.res-trace').count(),2)
+        self.assertEqual(p.locator('option[value="V_RA"],option[value="V_LA"]').count(),0)
 
     def test_drag_wire_and_simulate(self):
         p = self.page

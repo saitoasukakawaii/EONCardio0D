@@ -196,7 +196,9 @@ function refresh(id,fit=false,changed=true) {
 function replace(g,remember=true) {
   if (remember) checkpoint();
   graph = g;
-  refresh((g.nodes.find(n=>n.data.name==='LV') || g.nodes[0])?.id ?? null,true);
+  const chambers = g.nodes.filter(n=>n.data.type==='Chamber');
+  const focus = chambers.find(n=>n.data.name==='LV') || chambers.find(n=>n.data.name==='RV');
+  refresh((focus || g.nodes[0])?.id ?? null,true);
 }
 function add(type,point,original=null) {
   if (!Object.prototype.hasOwnProperty.call(labels,type)) return;
