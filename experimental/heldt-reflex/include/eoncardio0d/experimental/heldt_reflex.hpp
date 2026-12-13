@@ -70,7 +70,8 @@ private:
     }
     static void push(std::deque<double>& h,double x){h.pop_back();h.push_front(x);}
     static void push(std::array<double,4>& a,double x){
-        for(std::size_t i=a.size()-1;i>0;--i)a[i]=a[i-1];a[0]=x;
+        for(std::size_t i=a.size()-1;i>0;--i){a[i]=a[i-1];}
+        a[0]=x;
     }
     void update_bin(Memory& m,const Input& in)const{
         const double pa=in.arterial+in.carotid_offset,pr=in.atrial-in.thoracic;
