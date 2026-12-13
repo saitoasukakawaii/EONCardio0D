@@ -4,7 +4,7 @@
 
 原清单去重后共 **29 项研究**。下表的 14 项有 EON 数值对照，覆盖完整公开模型、软件测试、部分工况和元件实验。其余 15 项列于末尾。另行对照了指定的 Shi 与 Hose 2009 公开模型。**有计算结果不代表整篇论文通过。** 本目录只评估纯 0D 计算。
 
-[Windows x64 便携包](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49089112287/artifacts/16665314167)来自[构建 d77e9a7](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49089112287)。通过 9 项 CTest、14 项浏览器界面测试以及便携目录迁移和五个独立算例程序的运行检查。登录 GitHub 后下载，解压外层及内层 ZIP，运行 `EONCardio0D-GUI.exe`。若构建产物到期可用根目录 `Build-Windows.cmd` 重新打包。
+[Windows x64 便携包](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49091871589/artifacts/16666832939)来自[构建 345750d](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49091871589)。通过 9 项 CTest、15 项浏览器界面测试以及便携目录迁移和五个独立算例程序的运行检查。登录 GitHub 后下载，解压外层及内层 ZIP，运行 `EONCardio0D-GUI.exe`。若构建产物到期可用根目录 `Build-Windows.cmd` 重新打包。
 
 ## 连续达标与文献波形复核
 
