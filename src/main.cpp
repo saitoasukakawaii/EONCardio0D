@@ -1,0 +1,172 @@
+#include <eoncardio0d/cardio.hpp>
+#include <json/json.h>
+
+#include <charconv>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <set>
+#include <stdexcept>
+#include <string_view>
+
+namespace {
+namespace fs = std::filesystem;
+using namespace eon::cardio;
+
+constexpr auto usage =
+    "Usage: eon-cardio0d CASE.json [--out DIR] [--steps N] [--cycles N]\n"
+    "                            [--replace-rcr BED RESERVOIR]\n"
+    "Writes <case>.csv and <case>.json to DIR (default results).\n"
+    "Exit codes: 0 periodic, 1 error, 2 cycle limit reached.\n";
+
+int count(std::string_view value, const std::string& option) {
+    int n = 0;
+    auto end = value.data() + value.size();
+    const auto parsed = std::from_chars(value.data(), end, n);
+    if (parsed.ec != std::errc{} || parsed.ptr != end || n < 2)
+        throw std::invalid_argument(option + " requires an integer >= 2");
+    return n;
+}
+
+std::string flow_column(const Branch& branch) {
+    return branch.name.rfind("Q_", 0) == 0 ? branch.name : "Q_" + branch.name;
+}
+
+std::vector<std::string> columns(const Config& cfg) {
+    std::vector<std::string> names{"phase_s"};
+    for (const auto& node : cfg.nodes) names.push_back("P_" + node.name);
+    for (const auto& node : cfg.nodes) names.push_back("V_" + node.name);
+    for (const auto& branch : cfg.branches) names.push_back(flow_column(branch));
+    if (std::set<std::string>(names.begin(), names.end()).size() != names.size())
+        throw std::invalid_argument("Duplicate output column after handling Q_ prefixes");
+    return names;
+}
+
+void csv_header(std::ostream& out, const std::string& name) {
+    if (name.find_first_of(",\"\r\n") == std::string::npos) {
+        out << name;
+        return;
+    }
+    out << '"';
+    for (char c : name) {
+        if (c == '"') out << '"';
+        out << c;
+    }
+    out << '"';
+}
+
+void write_waveform(const fs::path& path, const std::vector<std::string>& names,
+                    const Result& result) {
+    std::ofstream out(path);
+    if (!out) throw std::runtime_error("Cannot write " + path.string());
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        if (i) out << ',';
+        csv_header(out, names[i]);
+    }
+    out << '\n' << std::setprecision(17);
+    for (std::size_t i = 0; i < result.beat.size(); ++i) {
+        const auto& y = result.beat[i];
+        out << static_cast<double>(i + 1) * result.dt;
+        for (auto member : {&State::p, &State::v, &State::q})
+            for (double x : y.*member) out << ',' << x;
+        out << '\n';
+    }
+    out.close();
+    if (!out) throw std::runtime_error("Write failed for " + path.string());
+}
+
+std::string summary(const Config& cfg, const Result& r) {
+    Json::Value data(Json::objectValue);
+    data["nodes"] = static_cast<Json::UInt64>(cfg.nodes.size());
+    data["branches"] = static_cast<Json::UInt64>(cfg.branches.size());
+    data["cycles"] = r.cycles;
+    data["dt_s"] = r.dt;
+    data["converged"] = r.converged;
+    data["beat_error"] = r.beat_error;
+    data["volume_initial_ml"] = r.volume_initial;
+    data["volume_max_drift_ml"] = r.volume_max_drift;
+
+    const double n = static_cast<double>(r.beat.size());
+    for (std::size_t i = 0; i < cfg.branches.size(); ++i) {
+        const auto name = flow_column(cfg.branches[i]);
+        if (name != "Q_AV" && name != "Q_PValve") continue;
+        double sum = 0;
+        for (const auto& y : r.beat) sum += y.q[i];
+        if (name == "Q_AV") {
+            data["AV_ml_per_beat"] = r.dt * sum;
+            data["CO_L_min"] = 0.06 * sum / n;
+        } else {
+            data["pulmonic_ml_per_beat"] = r.dt * sum;
+        }
+    }
+    const std::set<std::string> pressures{"AO", "PA", "RA", "LA", "SVC", "IVC"};
+    for (std::size_t i = 0; i < cfg.nodes.size(); ++i) {
+        const auto& name = cfg.nodes[i].name;
+        if (!pressures.count(name)) continue;
+        double sum = 0;
+        for (const auto& y : r.beat) sum += y.p[i];
+        data["P_" + name + "_mean_mmHg"] = sum / n;
+    }
+    Json::StreamWriterBuilder writer;
+    writer["indentation"] = "  ";
+    return Json::writeString(writer, data) + "\n";
+}
+
+int run(int argc, char** argv) {
+    if (argc < 2 || std::string_view(argv[1]) == "--help" || std::string_view(argv[1]) == "-h") {
+        std::cout << usage;
+        return argc < 2 ? 1 : 0;
+    }
+    const fs::path input = argv[1];
+    Config cfg = load_config(input);
+    fs::path dir = "results";
+    for (int i = 2; i < argc; ++i) {
+        const std::string arg = argv[i];
+        auto next = [&]() -> std::string {
+            if (++i >= argc) throw std::invalid_argument("Missing value for " + arg);
+            return argv[i];
+        };
+        if (arg == "--out") dir = next();
+        else if (arg == "--steps") cfg.steps_per_cycle = count(next(), arg);
+        else if (arg == "--cycles") cfg.max_cycles = count(next(), arg);
+        else if (arg == "--replace-rcr") {
+            const auto bed = next();
+            replace_rcr_with_r(cfg, bed, next());
+        } else throw std::invalid_argument("Unknown option " + arg);
+    }
+
+    const auto names = columns(cfg);
+    const fs::path csv = dir / (input.stem().string() + ".csv");
+    const fs::path json = dir / (input.stem().string() + ".json");
+    for (const auto& target : {csv, json}) {
+        if (fs::exists(target) && fs::equivalent(input, target))
+            throw std::invalid_argument("Output would overwrite the input. Use another --out DIR");
+    }
+    if (fs::exists(csv) && fs::exists(json) && fs::equivalent(csv, json))
+        throw std::invalid_argument("CSV and JSON outputs refer to the same file");
+
+    const Result result = simulate(cfg);
+    const auto text = summary(cfg, result);
+    fs::create_directories(dir);
+    write_waveform(csv, names, result);
+    std::ofstream out(json);
+    out << text;
+    out.close();
+    if (!out) throw std::runtime_error("Cannot write " + json.string());
+    std::cout << text;
+    if (!result.converged) {
+        std::cerr << "Cycle limit reached before convergence. Saved the last beat.\n";
+        return 2;
+    }
+    return 0;
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "eon-cardio0d: " << e.what() << '\n';
+        return 1;
+    }
+}

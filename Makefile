@@ -1,0 +1,35 @@
+CXX ?= c++
+CXXFLAGS ?= -O3 -Wall -Wextra -Wpedantic
+JSON_CFLAGS ?= $(shell pkg-config --cflags jsoncpp)
+JSON_LIBS ?= $(shell pkg-config --libs jsoncpp)
+BUILD ?= build
+LIB := $(BUILD)/libeoncardio0d.a
+OBJ := $(addprefix $(BUILD)/,network.o config.o simulation.o)
+BIN := $(BUILD)/eon-cardio0d
+TEST := $(BUILD)/test_cardio
+
+.PHONY: all test
+all: $(LIB) $(BIN)
+
+$(BUILD):
+	mkdir -p $@
+
+$(BUILD)/%.o: src/%.cpp | $(BUILD)
+	$(CXX) $(CPPFLAGS) -Iinclude $(JSON_CFLAGS) $(CXXFLAGS) -std=c++17 -MMD -MP -c $< -o $@
+
+$(BUILD)/test_cardio.o: tests/test_cardio.cpp | $(BUILD)
+	$(CXX) $(CPPFLAGS) -Iinclude $(CXXFLAGS) -std=c++17 -MMD -MP -c $< -o $@
+
+$(LIB): $(OBJ)
+	$(AR) rcs $@ $^
+
+$(BIN): $(BUILD)/main.o $(LIB)
+	$(CXX) $(LDFLAGS) $^ $(JSON_LIBS) $(LDLIBS) -o $@
+
+$(TEST): $(BUILD)/test_cardio.o $(LIB)
+	$(CXX) $(LDFLAGS) $^ $(JSON_LIBS) $(LDLIBS) -o $@
+
+test: $(TEST) $(BIN)
+	$(TEST) examples
+
+-include $(OBJ:.o=.d) $(BUILD)/main.d $(BUILD)/test_cardio.d

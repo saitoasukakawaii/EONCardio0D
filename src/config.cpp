@@ -1,0 +1,202 @@
+#include <eoncardio0d/cardio.hpp>
+#include <json/json.h>
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <initializer_list>
+#include <memory>
+#include <sstream>
+#include <stdexcept>
+#include <utility>
+
+namespace eon::cardio {
+namespace {
+
+// JsonCpp allows implicit conversions. Check the actual JSON types instead.
+struct Object {
+    const Json::Value& data;
+    std::string location;
+
+    [[noreturn]] void fail(const std::string& reason) const {
+        throw std::invalid_argument(location + ": " + reason);
+    }
+
+    void fields(std::initializer_list<const char*> keys) const {
+        if (!data.isObject()) fail("expected an object");
+        for (const auto& key : data.getMemberNames()) {
+            if (std::find(keys.begin(), keys.end(), key) == keys.end())
+                fail("unknown field '" + key + "'");
+        }
+    }
+
+    std::string text(const char* key) const {
+        if (!data.isObject() || !data[key].isString())
+            fail(std::string(key) + " must be a string");
+        auto s = data[key].asString();
+        if (s.empty() || s.find('\0') != std::string::npos)
+            fail(std::string(key) + " must be nonempty without NUL characters");
+        return s;
+    }
+
+    double number(const char* key) const {
+        if (!data[key].isNumeric() || !std::isfinite(data[key].asDouble()))
+            fail(std::string(key) + " must be a finite number");
+        return data[key].asDouble();
+    }
+
+    double optional(const char* key) const {
+        return data.isMember(key) ? number(key) : 0.0;
+    }
+
+    int count(const char* key, int fallback) const {
+        if (!data.isMember(key)) return fallback;
+        const auto& v = data[key];
+        if (!v.isInt() || v.type() == Json::realValue || v.asInt() < 2)
+            fail(std::string(key) + " must be an integer >= 2");
+        return v.asInt();
+    }
+};
+
+void expand(Config& cfg, const Object& m) {
+    const auto type = m.text("type");
+    const auto name = m.text("name");
+    if (type == "Junction") {
+        m.fields({"type", "name"});
+        Node n;
+        n.name = name;
+        n.activation = Activation::junction;
+        cfg.nodes.push_back(n);
+        return;
+    }
+    const bool rc = type == "RC", rcl = type == "RCL" || type == "RLC";
+    if (type == "Chamber" || type == "C" || rc || rcl || type == "RCR") {
+        Node n;
+        n.name = rc || rcl ? m.text("from") : name;
+        n.vinit = m.number("Vinit");
+        n.v0 = m.optional("V0");
+        n.pext = m.optional("Pext");
+        if (type == "Chamber") {
+            m.fields({"type","name","Ep","Ea","activation","Pext","V0","Vinit","S","Slope"});
+            const auto activation = m.text("activation");
+            if (activation == "liang_atrium") n.activation = Activation::atrium;
+            else if (activation == "liang_ventricle") n.activation = Activation::ventricle;
+            else m.fail("unknown activation '" + activation + "'");
+            n.ep = m.number("Ep");
+            n.ea = m.number("Ea");
+            n.s = m.optional("S");
+            n.slope = m.optional("Slope");
+        } else {
+            const double c = m.number("C");
+            if (c <= 0 || !std::isfinite(1.0 / c)) m.fail("invalid compliance C");
+            n.ep = 1.0 / c;
+        }
+        cfg.nodes.push_back(n);
+        if (type == "Chamber") return;
+        if (type == "C") {
+            m.fields({"type","name","C","Vinit","V0","Pext"});
+            return;
+        }
+        if (type == "RCR") {
+            m.fields({"type","name","C","Vinit","V0","Pext","from","to","Rp","Rd"});
+            cfg.branches.push_back({name + ".in", m.text("from"), name, m.number("Rp")});
+            cfg.branches.push_back({name + ".out", name, m.text("to"), m.number("Rd")});
+            return;
+        }
+    }
+
+    // RC/RCL own the inlet compliance. Their outlet is a regular R/RL branch.
+    if (rc) m.fields({"type","name","from","to","C","Vinit","V0","Pext","R","K"});
+    else if (rcl) m.fields({"type","name","from","to","C","Vinit","V0","Pext","R","L","Qinit","K"});
+    else if (type == "R") m.fields({"type","name","from","to","R","K"});
+    else if (type == "RL" || type == "Valve")
+        m.fields({"type","name","from","to","R","L","K","Qinit"});
+    else m.fail("unknown module type '" + type + "'");
+
+    Branch b{name, m.text("from"), m.text("to"), m.number("R")};
+    b.valve = type == "Valve";
+    b.l = m.optional("L");
+    if ((rcl || type == "RL") && b.l <= 0) m.fail("L must be positive");
+    b.k = m.optional("K");
+    b.qinit = m.optional("Qinit");
+    cfg.branches.push_back(b);
+}
+
+} // namespace
+
+Config parse_config(const std::string& json) {
+    Json::CharReaderBuilder settings;
+    Json::CharReaderBuilder::strictMode(&settings.settings_);
+    settings["collectComments"] = false;
+    settings["stackLimit"] = 32;
+    std::unique_ptr<Json::CharReader> reader(settings.newCharReader());
+    Json::Value root;
+    Json::String error;
+    if (json.find('\0') != std::string::npos ||
+        !reader->parse(json.data(), json.data() + json.size(), &root, &error))
+        throw std::invalid_argument("invalid JSON: " + error);
+
+    const Object top{root, "configuration"};
+    top.fields({"title","hr","steps_per_cycle","max_cycles","tol","modules"});
+    Config cfg;
+    if (root.isMember("title")) cfg.title = top.text("title");
+    cfg.hr = top.number("hr");
+    cfg.steps_per_cycle = top.count("steps_per_cycle", cfg.steps_per_cycle);
+    cfg.max_cycles = top.count("max_cycles", cfg.max_cycles);
+    if (root.isMember("tol")) cfg.tol = top.number("tol");
+    if (cfg.hr <= 0 || !(0 < cfg.tol && cfg.tol < 1))
+        top.fail("require hr > 0 and 0 < tol < 1");
+    const auto& modules = top.data["modules"];
+    if (!modules.isArray() || modules.empty()) top.fail("modules must be a nonempty array");
+    for (Json::ArrayIndex i = 0; i < modules.size(); ++i)
+        expand(cfg, {modules[i], "modules[" + std::to_string(i) + "]"});
+    return cfg;
+}
+
+Config load_config(const std::filesystem::path& path) {
+    std::ifstream input(path, std::ios::binary);
+    if (!input) throw std::runtime_error("cannot open " + path.string());
+    std::ostringstream contents;
+    contents << input.rdbuf();
+    if (!contents || input.bad()) throw std::runtime_error("cannot read " + path.string());
+    return parse_config(contents.str());
+}
+
+void replace_rcr_with_r(Config& cfg, const std::string& bed, const std::string& reservoir) {
+    // Work on a copy so a failed replacement never mutates the caller's model.
+    Config next = cfg;
+    auto find = [](auto& list, const std::string& key) {
+        auto match = [&](const auto& item) { return item.name == key; };
+        if (std::count_if(list.begin(), list.end(), match) != 1)
+            throw std::invalid_argument("expected exactly one '" + key + "'");
+        return std::find_if(list.begin(), list.end(), match);
+    };
+    auto removed = find(next.nodes, bed);
+    auto target = find(next.nodes, reservoir);
+    auto in = find(next.branches, bed + ".in");
+    auto out = find(next.branches, bed + ".out");
+    auto plain_r = [](const Branch& b) {
+        return b.r > 0 && b.l == 0 && b.k == 0 && b.qinit == 0 && !b.valve;
+    };
+    if (removed == target || removed->activation != Activation::passive ||
+        target->activation == Activation::junction || !plain_r(*in) || !plain_r(*out) ||
+        in->to != bed || out->from != bed || in->from == bed || out->to == bed ||
+        in->from == out->to)
+        throw std::invalid_argument("invalid RCR replacement for '" + bed + "'");
+    for (auto it = next.branches.begin(); it != next.branches.end(); ++it) {
+        if (it->name == bed || (it != in && it != out && (it->from == bed || it->to == bed)))
+            throw std::invalid_argument("RCR branch conflict at '" + bed + "'");
+    }
+    target->vinit += removed->vinit;
+    target->v0 += removed->v0;
+    in->name = bed;
+    in->to = out->to;
+    in->r += out->r;
+    if (!std::isfinite(in->r) || !std::isfinite(target->vinit) || !std::isfinite(target->v0))
+        throw std::invalid_argument("RCR replacement overflow");
+    next.nodes.erase(removed);
+    next.branches.erase(out);
+    cfg = std::move(next);
+}
+
+} // namespace eon::cardio

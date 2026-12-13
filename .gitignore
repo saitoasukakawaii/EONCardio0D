@@ -1,0 +1,6 @@
+/build*/
+/results/
+/cmake-build-*/
+*.o
+*.a
+*.d
