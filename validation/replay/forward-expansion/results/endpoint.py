@@ -3,7 +3,7 @@ import csv
 from pathlib import Path
 
 folder = Path(__file__).parent
-for case in ("closed", "open", "control", "eq15"):
+for case in ("closed", "open", "control", "eq15", "closed_control", "eq11"):
     def select(name):
         with (folder / name).open() as f:
             return [r for r in csv.DictReader(f)
