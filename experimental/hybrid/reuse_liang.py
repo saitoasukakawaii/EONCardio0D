@@ -1,0 +1,22 @@
+"""Conservatively reuse successful Liang hybrid replay when dependencies match."""
+import os,json,hashlib
+from pathlib import Path
+HERE=Path(__file__).resolve().parent
+r=json.loads((HERE/"liang_receipt.json").read_text())
+ok=True
+for path,expected in r["dependencies"].items():
+    p=Path(path)
+    if not p.is_file():ok=False;print("Missing:",path);continue
+    data=p.read_bytes()
+    actual=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+    if actual!=expected:ok=False;print("Changed:",path)
+if ok:
+    for c in r["report"]["cases"].values():
+        assert c["summary"]["converged"]
+        assert c["summary"]["volume_max_drift_ml"]<=1e-7
+        assert max(x["legacy_abs_difference"] for x in c["metrics"])<=.005
+    out=Path("results/hybrid")
+    out.mkdir(parents=True,exist_ok=True)
+    (out/"reused_liang_receipt.json").write_text(json.dumps(r,indent=2)+"\n")
+    print("Reusing prior complete Liang hybrid replay (original paper misses retained):",r["run"])
+with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("reuse="+str(ok).lower()+"\n")

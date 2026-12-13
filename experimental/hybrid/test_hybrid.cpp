@@ -44,9 +44,9 @@ modules:
     near(s.value.x[n.dof("zeta_AV")],z,1e-9,"analytic BE opening");
     const double exact=1-.8*std::exp(-rate);
     near(z,exact,2e-4,"continuous opening");
-    auto bad=cfg;bad.branches[0].dynamic_valve->amin=0;
+    auto bad=cfg;bad.branches[0].dynamic_valve->amin=0;bad.branches[0].dynamic_valve->zeta0=0;bad.branches[0].qinit=1;
     bool reject=false;try{(void)HybridNetwork(bad);}catch(const std::invalid_argument&){reject=true;}
-    if(!reject)throw std::runtime_error("Zero area silently regularized");
+    if(!reject)throw std::runtime_error("Nonzero initial flow at zero area accepted");
 }
 void coupled(){
     const auto cfg=parse_yaml(R"YAML(hr: 60

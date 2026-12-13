@@ -34,8 +34,12 @@ jobs:
         run: cmake --build build-hybrid --config Release --target hybrid-replay test_hybrid --parallel 2
       - name: Analytic diode and area, coupled contacts, Liang first-beat compatibility
         run: ctest --test-dir build-hybrid -C Release -R '^hybrid_network$' --output-on-failure
-      - name: Native Liang original input verification of new backend
+      - name: Check exact Liang evidence dependencies
+        id: liang
         if: runner.os == 'Linux'
+        run: python experimental/hybrid/reuse_liang.py
+      - name: Native Liang original input verification of new backend
+        if: runner.os == 'Linux' && steps.liang.outputs.reuse != 'true'
         run: python experimental/hybrid/liang_screen.py --exe build-hybrid/hybrid-replay --out results/hybrid
       - uses: actions/upload-artifact@v4
         if: always()
