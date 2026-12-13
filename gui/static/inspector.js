@@ -4,13 +4,13 @@ import {badge, nameOf, esc, icon} from './icons.js';
 // Optional values use the same defaults as Config, Node and Branch in cardio.hpp.
 const solverDefaults = {
   title:'', integrator:'backward_euler', steps_per_cycle:800, min_cycles:2,
-  max_cycles:80, tol:1e-5, cycle_norm:'peak', leaflet_contact:'end_step'
+  max_cycles:80, stable_cycles:1, tol:1e-5, cycle_norm:'peak', leaflet_contact:'end_step'
 };
 const resistance = 'mmHg·s/mL';
 const fields = {
   name:['模块名称'], from:['入口名称'], title:['模型标题'],
   hr:['心率','bpm'], steps_per_cycle:['每拍步数','步'], min_cycles:['最少心搏','拍'],
-  max_cycles:['最多心搏','拍'], tol:['收敛容差'],
+  max_cycles:['最多心搏','拍'], stable_cycles:['连续达标','拍'], tol:['收敛容差'],
   R:['阻力',resistance], Rp:['近端阻力',resistance], Rd:['远端阻力',resistance],
   K:['二次损失','mmHg·s²/mL²'], C:['顺应性','mL/mmHg'], L:['惯性','mmHg·s²/mL'],
   V0:['零压容积','mL'], Vinit:['初始容积','mL'], P:['规定压力','mmHg'], Pext:['外压','mmHg'], Qinit:['初始流量','mL/s'], Qsource:['外部供流','mL/s'],
@@ -150,7 +150,8 @@ export function renderInspector(el, graph, id, onChange) {
     const text = ['name','from','title'].includes(key);
     const symbol = !settings && !text ? `<small>${key}</small>` : '';
     const hint = key in defaults ? ' · 可选，清空后恢复默认值 '+defaults[key] : '';
-    const type = text ? 'type="text"' : 'type="number" step="any"';
+    const type = text ? 'type="text"' : key === 'stable_cycles' ?
+      'type="number" min="1" step="1"' : 'type="number" step="any"';
     return `<label class="in-row" title="${key}${esc(hint)}">
       <span>${label}${symbol}</span>
       <span class="in-control">
@@ -171,7 +172,8 @@ export function renderInspector(el, graph, id, onChange) {
     const methods = ['integrator'];
     if (current('integrator') === 'rk4') methods.push('leaflet_contact');
     section('数值方法', methods);
-    section('周期收敛', ['min_cycles','max_cycles','cycle_norm','tol']);
+    section('周期收敛', ['min_cycles','max_cycles','stable_cycles','cycle_norm','tol'],
+      note('从第 2 拍开始比较。误差低于容差时累计，未达标时清零。连续达标且达到最少心搏数后停止。'));
   } else {
     const combined = ['RC','RCL','RLC'].includes(t);
     const header = `<div class="in-heading-row">${badge(t)}

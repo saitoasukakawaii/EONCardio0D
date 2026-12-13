@@ -399,6 +399,31 @@ class EditorTest(unittest.TestCase):
         p.keyboard.press('Escape')
         self.assertTrue(p.is_hidden('#plot'))
 
+    def test_stable_cycles(self):
+        p = self.page
+        original = parse_model(self.download("#save"))
+        p.click("#settings")
+        field = p.locator('[name="stable_cycles"]')
+        self.assertEqual(field.input_value(), "1")
+        field.fill(str(original.get("max_cycles", 80)))
+        field.press("Tab")
+        self.assertTrue(p.is_visible("#status.warning"))
+        field.fill("3")
+        field.press("Tab")
+        self.assertFalse(p.is_visible("#status.warning"))
+        self.assertEqual(parse_model(self.download("#save")), dict(original, stable_cycles=3))
+        with p.expect_response("**/api/run", timeout=95000) as reply:
+            p.click("#run")
+        s = reply.value.json()["summary"]
+        self.assertEqual(s["required_stable_cycles"], 3)
+        p.wait_for_selector(".res-trace", state="attached")
+        self.assertIn(f'连续达标 {s["stable_cycles"]} 拍（需 3 拍）', p.inner_text("#result-info"))
+        p.click("#collapse")
+        p.click("#settings")
+        field.fill("")
+        field.press("Tab")
+        self.assertEqual(parse_model(self.download("#save")), original)
+
     def test_consecutive_inspector_changes(self):
         p = self.page
         # Multiple changes in a single task deterministically catch stale

@@ -19,6 +19,14 @@ const openCircuit = {hr:60, modules:[
   {type:'Pressure', name:'sink', P:-1}
 ]};
 assert.deepEqual(toConfig(fromConfig(openCircuit)), openCircuit);
+for (const options of [{stable_cycles:1,max_cycles:2}, {stable_cycles:79},
+                       {stable_cycles:5,min_cycles:4,max_cycles:6}]) {
+  const model = {...openCircuit, ...options};
+  assert.deepEqual(toConfig(fromConfig(model)), model);
+}
+for (const stable_cycles of [0, -1, true, null, '1', 1.5, 80, 81])
+  assert.throws(() => fromConfig({...openCircuit, stable_cycles}), /stable_cycles/);
+assert.throws(() => fromConfig({...openCircuit, stable_cycles:3, max_cycles:3}), /stable_cycles/);
 
 // Renames must update every endpoint without changing the input object.
 const mixed = example('mixed'), graph = fromConfig(mixed);

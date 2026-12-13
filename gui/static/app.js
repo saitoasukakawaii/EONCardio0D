@@ -346,7 +346,9 @@ $('run').onclick = async () => {
     }
     result = data;
     const s = result.summary;
-    $('result-info').textContent = `第 ${s.cycles} 拍 · ${s.converged?'已收敛':'未收敛'}`;
+    const streak = Number.isInteger(s.stable_cycles) && Number.isInteger(s.required_stable_cycles)
+      ? ` · 连续达标 ${s.stable_cycles} 拍（需 ${s.required_stable_cycles} 拍）` : '';
+    $('result-info').textContent = `第 ${s.cycles} 拍 · ${s.converged?'已收敛':'未收敛'}` + streak;
     showResults(true,innerWidth<680);
     cleanup = renderResults($('plot'),result,graph);
     if (!s.converged) toast('达到最大心搏数，尚未收敛。显示最后一拍结果。');

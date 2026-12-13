@@ -77,6 +77,7 @@ struct Config {
     bool bounded_leaflet = false;  // constrain geometry also at RK trial stages
     std::vector<MynardHeart> hearts;
     std::vector<CoronaryLayer> coronary;  // use add_coronary_layer to expand the ports too
+    int stable_cycles = 1; // required consecutive phase-matched passes
 };
 
 // YAML and JSON composites are expanded before they reach the numerical kernel.
@@ -127,6 +128,7 @@ struct Result {
     std::size_t worst_channel = 0;  // index in p, v, q, motion order
     double boundary_net_ml = 0;  // external net exchange via prescribed pressure and flow
     double dt = 0, beat_error = 0, volume_initial = 0, volume_max_drift = 0;
+    int stable_cycles = 0; // current streak, excluding the initial beat
 };
 
 Result simulate(const Config& cfg);

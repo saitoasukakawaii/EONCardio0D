@@ -97,6 +97,8 @@ std::string summary(const Config& cfg, const Result& r) {
     data["nodes"] = static_cast<Json::UInt64>(cfg.nodes.size());
     data["branches"] = static_cast<Json::UInt64>(cfg.branches.size());
     data["cycles"] = r.cycles;
+    data["stable_cycles"] = r.stable_cycles;
+    data["required_stable_cycles"] = cfg.stable_cycles;
     data["dt_s"] = r.dt;
     data["converged"] = r.converged;
     if (cfg.rk4) data["leaflet_contact"] = cfg.bounded_leaflet ? "bounded" : "end_step";

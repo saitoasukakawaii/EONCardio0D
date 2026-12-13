@@ -95,13 +95,16 @@ export function connectionError({nodes, edges}, from, to, port = 1) {
 }
 
 function checkSettings(s, errors) {
-  const keys = ['hr','title','integrator','tol','steps_per_cycle','min_cycles','max_cycles','cycle_norm','leaflet_contact'];
+  const keys = ['hr','title','integrator','tol','steps_per_cycle','min_cycles','max_cycles','stable_cycles','cycle_norm','leaflet_contact'];
   for (const k of Object.keys(s)) if (!keys.includes(k)) errors.push('未知设置 ' + k);
   if ('title' in s && !text(s.title)) errors.push('标题应为非空文本');
   if (!Number.isFinite(s.hr) || !(s.hr > 0) || !Number.isFinite(60/s.hr)) errors.push('心率 hr 应为有效正数');
   for (const k of ['steps_per_cycle','min_cycles','max_cycles'])
     if (k in s && (!Number.isInteger(s[k]) || s[k] < 2 || s[k] > 2147483647))
       errors.push(k + ' 应为不小于 2 的 32 位正整数');
+  if ('stable_cycles' in s && (!Number.isInteger(s.stable_cycles) || s.stable_cycles < 1 ||
+      s.stable_cycles >= (s.max_cycles ?? 80)))
+    errors.push('连续达标拍数 stable_cycles 应为小于 max_cycles 的正整数');
   if ((s.min_cycles ?? 2) > (s.max_cycles ?? 80)) errors.push('min_cycles 不能超过 max_cycles');
   if ('tol' in s && !(Number.isFinite(s.tol) && s.tol > 0 && s.tol < 1)) errors.push('tol 应在 0 和 1 之间');
   if ('integrator' in s && !['backward_euler','rk4'].includes(s.integrator)) errors.push('请选择 backward_euler 或 rk4');

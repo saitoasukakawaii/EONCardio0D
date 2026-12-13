@@ -169,6 +169,44 @@ void relative_l2() {
         {"type":"C","name":"A","C":1,"Vinit":6}]})"); }, "unknown cycle norm");
 }
 
+void consecutive_cycles() {
+    const std::string yaml = R"(hr: 60
+steps_per_cycle: 4
+max_cycles: 6
+modules:
+  - {type: C, name: A, C: 1, Vinit: 6}
+)";
+    auto cfg = parse_yaml(yaml);
+    const auto original = simulate(cfg);
+    check(original.cycles == 2 && original.converged && original.stable_cycles == 1, "legacy stopping");
+    for (bool l2 : {false,true}) {
+        cfg = parse_yaml(yaml + "stable_cycles: 3\n");
+        cfg.relative_l2 = l2;
+        auto result = simulate(cfg);
+        check(result.converged && result.cycles == 4 && result.stable_cycles == 3,
+              "three comparisons require four beats");
+        cfg.min_cycles = 6;
+        result = simulate(cfg);
+        check(result.converged && result.cycles == 6 && result.stable_cycles == 5,
+              "count comparisons before minimum stopping time");
+    }
+    auto decay = parse_config(R"({"hr":60,"steps_per_cycle":2,"max_cycles":3,
+        "stable_cycles":2,"tol":0.5,"modules":[
+        {"type":"C","name":"A","C":1,"Vinit":6},
+        {"type":"C","name":"B","C":1,"Vinit":2},
+        {"type":"R","name":"ab","from":"A","to":"B","R":1}]})");
+    // Peak norm of the flow difference is 1.5 on beat 2 and 0.375 on beat 3.
+    const auto short_run = simulate(decay);
+    check(!short_run.converged && short_run.stable_cycles == 1 &&
+          short_run.beat_error < decay.tol, "insufficient streak at maximum cycles");
+    for (const char* bad : {"0", "-1", "1.5", "true", "6", "'3'"})
+        rejects([&] { (void)parse_yaml(yaml+"stable_cycles: "+bad+"\n"); }, "invalid stable_cycles");
+    cfg.stable_cycles = 0;
+    rejects([&] { (void)simulate(cfg); }, "zero streak in C++");
+    cfg.stable_cycles = cfg.max_cycles;
+    rejects([&] { (void)simulate(cfg); }, "unattainable streak in C++");
+}
+
 void orifice() {
     const Network net(rk_pair());
     auto y = net.initial();
@@ -671,6 +709,7 @@ int main(int argc, char** argv) {
     run("sealed chamber", sealed_chamber);
     run("periodic cosine activation", cosine_pulse);
     run("beatwise relative L2", relative_l2);
+    run("consecutive periodic returns", consecutive_cycles);
     run("RK4 orifice", orifice);
     run("leaflet contacts and backflow", leaflet);
     run("RK4 contact geometry", contact_geometry);

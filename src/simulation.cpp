@@ -59,6 +59,8 @@ Result simulate(const Config& cfg) {
     if (cfg.steps_per_cycle < 2 || cfg.min_cycles < 2 || cfg.max_cycles < cfg.min_cycles || !(cfg.tol > 0 && cfg.tol < 1))
         throw std::invalid_argument("Require at least two steps, 2 <= min_cycles <= max_cycles and 0 < tol < 1");
 
+    if (cfg.stable_cycles < 1 || cfg.stable_cycles >= cfg.max_cycles)
+        throw std::invalid_argument("Require 1 <= stable_cycles < max_cycles");
     const Network net(cfg);
     const State initial = net.initial();
     Result result;
@@ -99,7 +101,9 @@ Result simulate(const Config& cfg) {
         result.cycles = cycle + 1;
         if (cycle == 0) continue;
         result.beat_error = error.maximum(result.worst_channel);
-        if (result.cycles >= cfg.min_cycles && result.beat_error < cfg.tol) {
+        // min_cycles limits when to stop, not when to start comparing.
+        result.stable_cycles = result.beat_error < cfg.tol ? result.stable_cycles + 1 : 0;
+        if (result.cycles >= cfg.min_cycles && result.stable_cycles >= cfg.stable_cycles) {
             result.converged = true;
             break;
         }

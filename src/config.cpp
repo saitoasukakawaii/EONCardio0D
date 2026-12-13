@@ -53,11 +53,11 @@ struct Object {
         return data.isMember(key) ? number(key) : 0.0;
     }
 
-    int count(const char* key, int fallback) const {
+    int count(const char* key, int fallback, int minimum = 2) const {
         if (!data.isMember(key)) return fallback;
         const auto& v = data[key];
-        if (!v.isInt() || v.type() == Json::realValue || v.asInt() < 2)
-            fail(std::string(key) + " must be an integer >= 2");
+        if (!v.isInt() || v.type() == Json::realValue || v.asInt() < minimum)
+            fail(std::string(key) + " must be an integer >= " + std::to_string(minimum));
         return v.asInt();
     }
 };
@@ -254,7 +254,7 @@ Json::Value yaml_map(const YAML::Node& map, bool top) {
             result[key] = raw;
         } else if (v.Tag() == "!" || v.Tag() == "tag:yaml.org,2002:str") {
             fail("expected an unquoted number");
-        } else if (key == "steps_per_cycle" || key == "max_cycles" || key == "min_cycles") {
+        } else if (key == "steps_per_cycle" || key == "max_cycles" || key == "min_cycles" || key == "stable_cycles") {
             int x = 0;
             const auto end = raw.data()+raw.size();
             const auto parsed = std::from_chars(raw.data(), end, x);
@@ -271,7 +271,7 @@ Json::Value yaml_map(const YAML::Node& map, bool top) {
 
 Config decode(const Json::Value& root) {
     const Object top{root, "configuration"};
-    top.fields({"title","hr","steps_per_cycle","max_cycles","tol","modules","integrator","min_cycles","cycle_norm","leaflet_contact"});
+    top.fields({"title","hr","steps_per_cycle","max_cycles","tol","modules","integrator","min_cycles","stable_cycles","cycle_norm","leaflet_contact"});
     Config cfg;
     if (root.isMember("title")) cfg.title = top.text("title");
     if (root.isMember("integrator")) {
@@ -294,6 +294,9 @@ Config decode(const Json::Value& root) {
     cfg.hr = top.number("hr");
     cfg.steps_per_cycle = top.count("steps_per_cycle", cfg.steps_per_cycle);
     cfg.max_cycles = top.count("max_cycles", cfg.max_cycles);
+    cfg.stable_cycles = top.count("stable_cycles", cfg.stable_cycles, 1);
+    if (cfg.stable_cycles >= cfg.max_cycles)
+        top.fail("stable_cycles must be smaller than max_cycles");
     if (root.isMember("tol")) cfg.tol = top.number("tol");
     if (cfg.hr <= 0 || !(0 < cfg.tol && cfg.tol < 1))
         top.fail("require hr > 0 and 0 < tol < 1");

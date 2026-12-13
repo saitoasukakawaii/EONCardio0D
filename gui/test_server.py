@@ -114,6 +114,21 @@ modules:
         self.assertEqual(model["config"]["tol"], 1e-5)
         self.assertEqual(self.request("/api/parse", self.request("/api/yaml", model)), model)
 
+    def test_stable_cycles_roundtrip(self):
+        model = self.request("/api/examples/mixed")
+        cfg = model["config"]
+        cfg.pop("max_cycles", None)
+        for count in (1, 3, 79):
+            cfg["stable_cycles"] = count
+            encoded = self.request("/api/yaml", model)
+            self.assertEqual(self.request("/api/parse", encoded), model)
+        for count in (0, -1, 1.5, "1", True, None, 80, 81):
+            with self.subTest(count=count):
+                cfg["stable_cycles"] = count
+                self.request("/api/parse", {"text": json.dumps(cfg)}, 400)
+        cfg.update(max_cycles=3, stable_cycles=3)
+        self.request("/api/yaml", model, 400)
+
     def test_reject_invalid_imports(self):
         for text in [
             "hr: 80\nhr: 90\nmodules: [{type: Junction, name: a}]",
@@ -165,6 +180,16 @@ modules:
         self.assertTrue(result["summary"]["converged"])
         self.assertGreater(result["summary"]["CO_L_min"], 0)
         self.assertEqual(len(result["series"]["P_LV"]), model["config"]["steps_per_cycle"])
+
+        self.assertEqual(result["summary"]["required_stable_cycles"], 1)
+        self.assertGreaterEqual(result["summary"]["stable_cycles"], 1)
+        model["config"]["stable_cycles"] = 3
+        summary = self.request("/api/run", model)["summary"]
+        self.assertTrue(summary["converged"])
+        self.assertEqual(summary["required_stable_cycles"], 3)
+        self.assertGreaterEqual(summary["stable_cycles"], 3)
+        self.assertGreaterEqual(summary["cycles"], 4)
+        del model["config"]["stable_cycles"]
 
         # Exit 2 preserves the last beat. The chart is thinned but the CSV is intact.
         model["config"].update(max_cycles=2, steps_per_cycle=3600, tol=1e-12)

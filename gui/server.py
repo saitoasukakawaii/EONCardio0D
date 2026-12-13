@@ -60,9 +60,9 @@ MAX_POINTS = 3000
 
 # The editor accepts the same flat scalar fields as src/config.cpp. Actual
 # constitutive laws and topology checks remain the responsibility of the CLI.
-SETTINGS = set("title hr integrator steps_per_cycle min_cycles max_cycles tol cycle_norm leaflet_contact".split())
+SETTINGS = set("title hr integrator steps_per_cycle min_cycles max_cycles stable_cycles tol cycle_norm leaflet_contact".split())
 TEXT = set("title type name activation from to atrium ventricle la lv ra rv heart wall integrator cycle_norm leaflet_contact".split())
-COUNTS = {"steps_per_cycle", "min_cycles", "max_cycles"}
+COUNTS = {"steps_per_cycle", "min_cycles", "max_cycles", "stable_cycles"}
 STORAGE = "Vinit V0 Pext"
 FIELD_SPEC = {
     "Chamber": STORAGE + " Ep Ea activation S Slope start rise fall",
@@ -123,8 +123,9 @@ def check_fields(obj, allowed, context):
             if not isinstance(value, str) or not value.strip() or "\0" in value:
                 raise ValueError(f"{context}.{key} 需要非空文本")
         elif key in COUNTS:
-            if type(value) is not int or not 2 <= value <= 2147483647:
-                raise ValueError(f"{context}.{key} 需要不小于 2 的整数")
+            minimum = 1 if key == "stable_cycles" else 2
+            if type(value) is not int or not minimum <= value <= 2147483647:
+                raise ValueError(f"{context}.{key} 需要不小于 {minimum} 的 32 位整数")
         elif type(value) not in (int, float) or not math.isfinite(value):
             raise ValueError(f"{context}.{key} 需要有限数值")
 
@@ -145,6 +146,8 @@ def checked(cfg):
         raise ValueError("leaflet_contact 仅适用于 rk4")
     if cfg.get("min_cycles", 2) > cfg.get("max_cycles", 80):
         raise ValueError("最小周期数不能大于最大周期数")
+    if cfg.get("stable_cycles", 1) >= cfg.get("max_cycles", 80):
+        raise ValueError("连续达标拍数 stable_cycles 必须小于 max_cycles")
     modules = cfg.get("modules")
     if not isinstance(modules, list) or not 1 <= len(modules) <= 256:
         raise ValueError("图形界面支持 1 至 256 个模块")
