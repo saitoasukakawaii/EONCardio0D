@@ -1,0 +1,60 @@
+name: van Osta multi-beat study
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/van-osta.yml'
+      - 'validation/van_osta/steady.cpp'
+      - 'validation/van_osta/reference.py'
+  workflow_dispatch:
+    inputs:
+      reference:
+        description: 'Run CircAdapt 2409 under your applicable research license'
+        type: boolean
+        default: false
+      samples:
+        description: 'Number of cases from the seeded cohort (1-1000)'
+        type: number
+        default: 8
+
+permissions:
+  contents: read
+
+jobs:
+  eon:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - run: cmake -S . -B build -DEON_FETCH_DEPS=ON -G "Visual Studio 17 2022" -A x64
+      - run: cmake --build build --config Release --target van_osta_steady --parallel 4
+      - run: build/Release/van_osta_steady.exe examples | Tee-Object -FilePath eon.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EON-multi-beat
+          path: eon.csv
+          if-no-files-found: error
+
+  reference:
+    if: github.event_name == 'workflow_dispatch' && inputs.reference
+    runs-on: windows-2022
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install original model from the official distribution
+        run: >-
+          python -m pip install numpy==1.26.4 scipy==1.13.1 matplotlib==3.9.4
+          "https://framework.circadapt.org/files/CircAdapt-2409-py3-none-win_amd64.whl#sha256=870e20989edf2e28681fd290bdb01d0dc3036c857b2d50a25c492f2cd42dc777"
+      - name: Recompute the reference subset
+        env:
+          SAMPLES: ${{ inputs.samples }}
+          OPENBLAS_NUM_THREADS: '1'
+        run: python validation/van_osta/reference.py --samples "$env:SAMPLES" --workers 3 --output reference.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CircAdapt-multi-beat
+          path: reference.csv
+          if-no-files-found: error
