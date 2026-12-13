@@ -58,7 +58,7 @@ $$
 
 ## 复核
 
-从仓库根目录运行。完整复算依赖已构建的 EONCardio0D、NumPy 和 PyYAML，临时输入与完整波形写到 results/ks-motion。离线校核只需 Python 和 PyYAML，核查保存的系数、窗口残差、全部组合和判定计数。
+从仓库根目录运行。完整复算依赖已构建的 EONCardio0D、NumPy 和 PyYAML，临时输入与完整波形写到 results/ks-motion。离线校核只需 Python 标准库，核查保存的系数、窗口残差、全部组合和判定计数。
 
 ```sh
 python3 validation/replay/ks-motion/replay.py
