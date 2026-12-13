@@ -54,3 +54,7 @@ Run the short analytic example `cases/bound_feedback.yaml`; existing
 accepted long trajectories are not recomputed for this interface check.
 
 The opt-in `bound_feedback_trapezoid` backend uses the same named bindings and channels with guarded adaptive trapezoid step doubling (`control_dt`, `max_dt`, `min_dt`, `relative`, `absolute`, `attempt_budget`). The two conservative half steps count as accepted steps; rejected trials are reported separately. The controller itself remains fixed-cadence and causal. The BE backend is unchanged; GUI selection and packaging integration are separate. This is not a certified hidden-event detector or a higher-order claim for dynamic valves.
+
+## Fixed-HR periodic mode (NEXT-EXT-07)
+
+Use `backend: hybrid_bdf` with a `periodic` mapping instead of `duration_s` and `sample_hz`: `samples_per_cycle`, `max_cycles`, optional `min_cycles`, `stable_cycles`, `relative`, `absolute`. The same session advances on an exact phase grid; compare whole sampled physical waveforms, incremental transport and sampled discrete modes. Require a consecutive streak; output `completed_periodic` and explicit `converged` (false at max cycles without acceptance). Absolute time and all raw waveform samples remain available; no phase alignment. Feedback/CVSim, time-dependent coupling boundaries and GUI periodic mode remain unsupported; no hidden event or rigorous fixed point certificate.
