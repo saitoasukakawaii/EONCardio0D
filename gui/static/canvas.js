@@ -1,5 +1,6 @@
 import {card, color} from './icons.js';
 import {portCount, connectionError} from './model.js';
+import {channelError,mechanical,periodOverlay,slotName,sourcePort} from './channels.js';
 
 export const W = 156, H = 76;
 const nodeEl = id => document.getElementById('node-'+id);
@@ -37,10 +38,18 @@ export function createCanvas(el, actions) {
     const {left,top} = nodeEl(id).style;
     actions.move(+id, parseFloat(left), parseFloat(top));
   });
+  df.on('connectionStart', e => {
+    // Never guess a diaphragm slot from a drop on its body.
+    const coupling = e.output_class === 'output_2';
+    df.force_first_input = !coupling;
+    if (coupling) df.connection_ele.setAttribute('data-mechanical','');
+  });
   df.on('connectionCreated', e => {
     if (loading) return;
     const edge = edgeOf(e);
-    const reason = connectionError(graph,edge.from,edge.to,edge.port);
+    const target = graph.nodes.find(n => n.id === edge.to)?.data.type;
+    const reason = channelError(e.output_class,target) ||
+      connectionError(graph,edge.from,edge.to,edge.port);
     queueMicrotask(() => {
       if (reason) {
         draw(graph,null);
@@ -55,23 +64,32 @@ export function createCanvas(el, actions) {
     df.clear();
     df.node_selected = df.connection_selected = null;
     df.drag = df.connection = df.editor_selected = false;
+    const types = new Map(graph.nodes.map(n => [n.id,n.data.type]));
+    const hasCoupling = graph.nodes.some(n=>mechanical(n.data.type));
     for (const {id,data,x,y} of graph.nodes) {
       df.nodeId = id;
-      df.addNode(data.type, portCount(data.type), +(data.type !== 'Diaphragm'),
+      const outputs = mechanical(data.type) ? 0 : (hasCoupling && data.type==='Chamber' ? 2 : 1);
+      df.addNode(data.type, portCount(data.type), outputs,
         x, y, color(data.type), {}, card(data));
       const node = nodeEl(id);
       node.querySelectorAll('.input').forEach((p,i) => {
-        p.title = data.type === 'Diaphragm' ? ['心房','心室'][i] : '入口';
+        if (mechanical(data.type)) {
+          p.classList.add('coupling-slot');
+          p.textContent = ['房','室'][i];
+          p.title = '力学耦合 · 接'+slotName(i+1)+'的菱形端口';
+        } else p.title = '血流入口';
       });
       const output = node.querySelector('.output');
-      if (output) output.title = '从此处拖到下一模块';
+      if (output) output.title = '血流出口 · 拖向下一模块的空心圆';
+      const socket = node.querySelector('.output_2');
+      if (socket) socket.title = '力学耦合 · 拖到房室耦合模块的“房”或“室”端口';
       if (id === selected) {
         df.node_selected = node;
         node.classList.add('selected');
       }
     }
     for (const {from,to,port} of graph.edges)
-      df.addConnection(from, to, 'output_1', 'input_'+port);
+      df.addConnection(from, to, types.get(from)==='Chamber' ? sourcePort(types.get(to)) : 'output_1', 'input_'+port);
     loading = false;
     route();
   }
@@ -82,18 +100,19 @@ export function createCanvas(el, actions) {
       return [id,{node, data, x:parseFloat(node.style.left), y:parseFloat(node.style.top)}];
     }));
     const wires = new Map();
-    for (const svg of df.precanvas.querySelectorAll('.connection.output_1')) {
+    for (const svg of df.precanvas.querySelectorAll('.connection.output_1,.connection.output_2')) {
       const c = svg.classList;
       wires.set([+c[2].slice(14),+c[1].slice(13),+c[4].slice(6)].join(),svg);
     }
     const from = new Map(), to = new Map();
     for (const e of graph.edges) {
       const a = boxes.get(e.from), b = boxes.get(e.to);
-      if (!from.has(a) || from.get(a).data.type === 'Diaphragm') from.set(a,b);
+      if (mechanical(b.data.type)) a.mate = b;
+      else if (!from.has(a)) from.set(a,b);
       if (!to.has(b)) to.set(b,a);
     }
     for (const a of boxes.values()) {
-      if (a.data.type === 'Diaphragm') {
+      if (mechanical(a.data.type)) {
         const side = to.get(a)?.y > a.y ? 1 : -1;
         a.ins = [dock(a,'input_1',[0,side],-.23),dock(a,'input_2',[0,side],.23)];
       } else {
@@ -103,18 +122,23 @@ export function createCanvas(el, actions) {
         const same = String(input) === String(out);
         a.ins = [dock(a,'input_1',input,same ? -.21 : 0)];
         a.out = dock(a,'output_1',out,same ? .21 : 0);
+        if (a.node.querySelector('.output_2')) {
+          const side = a.mate && a.mate.y > a.y ? 1 : -1;
+          a.coupler = dock(a,'output_2',[0,side],side===1?-.25:.25);
+        }
       }
     }
     for (const e of graph.edges) {
       const svg = wires.get([e.from,e.to,e.port].join());
       if (!svg) continue;
-      const b = boxes.get(e.to);
-      svg.classList.toggle('mechanical',b.data.type === 'Diaphragm');
-      const start = boxes.get(e.from).out;
-      const end = b.ins[e.port-1];
-      // Mechanical constraints leave the blood path without following a valve.
-      link(svg,b.data.type === 'Diaphragm' ? {...start,dx:0,dy:-end.dy} : start,end);
+      const a = boxes.get(e.from), b = boxes.get(e.to);
+      const coupling = mechanical(b.data.type);
+      svg.classList.toggle('mechanical',coupling);
+      // Invalid draft endpoints remain inspectable. They cannot reach the solver.
+      const start = coupling ? (a.coupler || a.out) : a.out;
+      link(svg,start,b.ins[e.port-1],coupling);
     }
+    periodOverlay(df.precanvas,boxes,W,H);
   }
   df.updateConnectionNodes = () => {
     if (!loading && !frame) frame = requestAnimationFrame(() => {frame = null; route();});
@@ -165,7 +189,15 @@ export function createCanvas(el, actions) {
     const box = el.getBoundingClientRect();
     actions.add(e.dataTransfer.getData('application/x-eon'),point(e.clientX-box.left,e.clientY-box.top));
   });
-  return {draw, fit, zoom, point};
+  function show(channel,visible) {
+    el.classList.toggle('hide-'+channel,!visible);
+    if (!visible && channel==='mechanical' && df.connection_selected?.closest('.mechanical')) {
+      df.connection_selected.classList.remove('selected');
+      df.connection_selected = null;
+      actions.select(null);
+    }
+  }
+  return {draw, fit, zoom, point, show};
 }
 
 function direction(a,b) {
@@ -180,15 +212,26 @@ function dock(a,selector,[dx,dy],offset=0) {
   p.style.top = y+'px';
   return {x:a.x+x, y:a.y+y, dx,dy};
 }
-function link(svg,a,b) {
+function link(svg,a,b,coupling) {
   const path = svg.querySelector('.main-path');
   const d = Math.min(98,Math.hypot(a.x-b.x,a.y-b.y)*.42);
   path.setAttribute('d',`M${a.x},${a.y} C${a.x+d*a.dx},${a.y+d*a.dy} ${b.x+d*b.dx},${b.y+d*b.dy} ${b.x},${b.y}`);
+  if (coupling) {
+    // A wider transparent hit area keeps gaps in the dashes selectable.
+    let dash = svg.querySelector('.coupling-dash');
+    if (!dash) {
+      dash = document.createElementNS('http://www.w3.org/2000/svg','path');
+      dash.setAttribute('class','coupling-dash');
+      svg.append(dash);
+    }
+    dash.setAttribute('d',path.getAttribute('d'));
+  }
   let arrow = svg.querySelector('.arrow');
   if (!arrow) {
     arrow = document.createElementNS('http://www.w3.org/2000/svg','path');
     arrow.setAttribute('class','arrow');
-    arrow.setAttribute('d','M-4,-5 L5,0 -4,5 Z');
+    arrow.setAttribute('d',coupling ?
+      'M-10 0 -2 -5 -2 5 Z M10 0 2 -5 2 5 Z' : 'M-4,-5 L5,0 -4,5 Z');
     svg.append(arrow);
   }
   const mid = path.getTotalLength()/2;

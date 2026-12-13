@@ -39,6 +39,18 @@ python3 gui/server.py --eon build-cmake/eon-cardio0d
 
 这组 RC 数值用于演示接线和计算流程。需要比较文献结果时，选择对应的内置配置并查阅[验证记录](../validation/val/README.md)。
 
+## 四腔心的三种连线
+
+点击左下角的**力学耦合**或**共用周期**可单独显隐对应连线。显隐仅作用于画布，不改变模型、仿真结果或导出的 YAML。图例中的周期由仿真设置的心率实时计算。
+
+| 线型 | 含义与操作 |
+| --- | --- |
+| 蓝灰单向实线 | 血流路径。从实心圆拖到空心圆。箭头表示流量正方向。 |
+| 洋红双向虚线 | 房室力学耦合。添加 Diaphragm 后，从心房和心室的菱形端口分别拖到标有“房”和“室”的方口。点选虚线可查看两端，按 Delete 断开，Ctrl+Z 撤销。 |
+| 青绿时钟点线 | 两个及以上心腔共享同一心动周期 `T = 60 / hr`，各腔激活相位可不同。这是只读标注，未增加血流或力学方程。 |
+
+切换到 **KS · 房室耦合** 可查看两对房室相互作用。Left 连接 LA 与 LV，Right 连接 RA 与 RV。每对有两条力学连线，对应 YAML 的 `atrium` 和 `ventricle`。血流仍分别经过二尖瓣和三尖瓣。Sharma 示例和拖入的四腔心默认只显示血流与共用周期。
+
 ## 端口与参数
 
 | 模块 | 连接规则 |
@@ -48,7 +60,7 @@ python3 gui/server.py --eon build-cmake/eon-cardio0d
 | R、RL、RCR | 各有一个上游压力节点和一个下游压力节点。RCR 的中间压力节点封装在内部。 |
 | RC、RCL | 自带入口储血节点和出口支路。出口直接接下游压力节点。导入也接受 RLC 别名。 |
 | Junction | 无储血的分叉节点，只接线性纯阻力支路。 |
-| Diaphragm | 房室耦合，左入口连心房，右入口连心室。虚线传递力学约束，不计作血流通路。 |
+| Diaphragm | 房室耦合，“房”接心房，“室”接心室。每个心腔至多参与一对。 |
 
 箭头定义流量正方向。两段纯支路之间需要压力节点。将多个分支接在 RC 或 RCL 的入口处时，可将该段拆为 C 和 R 或 RL，再从 C 引出各条支路。需要访问 RCR 内部节点时也应显式拆分。
 
@@ -73,7 +85,7 @@ python3 gui/server.py --eon build-cmake/eon-cardio0d
 
 ## 实现与测试
 
-- [Drawflow 0.0.60](https://github.com/jerosoler/Drawflow/tree/ef8a88cdfbf2010cc0b641b94278be6db413938b) 处理节点手势和端口连线。仓库随附[原始 MIT 许可](static/vendor/LICENSE)。[画布适配](static/canvas.js)负责端口方向、箭头和缩放，[模型转换](static/model.js)按节点 ID 重建压力引用，[本地服务](server.py)负责文件转换与运行。计算方程仍由 [C++ 核心](../src) 实现。
+- [Drawflow 0.0.60](https://github.com/jerosoler/Drawflow/tree/ef8a88cdfbf2010cc0b641b94278be6db413938b) 处理节点手势和端口连线。仓库随附[原始 MIT 许可](static/vendor/LICENSE)。[画布适配](static/canvas.js)负责端口方向、箭头和缩放，[连线显示](static/channels.js)区分物理端口和心动周期标注，[模型转换](static/model.js)按节点 ID 重建压力引用，[本地服务](server.py)负责文件转换与运行。计算方程仍由 [C++ 核心](../src) 实现。
 - 测试命令从根目录执行。模型测试使用 Node.js 22.7 或更高版本。浏览器测试另需 Playwright 和 Chromium。非默认构建路径可通过环境变量 `EON_EXE` 指定，已有 Chromium 可通过 `EON_CHROMIUM` 指定。
 
 ```bash

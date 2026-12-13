@@ -50,7 +50,19 @@
     <div id="stage">
       <div id="canvas"></div>
       <div id="empty" hidden>从左侧拖入模块，开始搭建循环模型</div>
-      <div id="guide"><span></span>出口拖向空心入口</div>
+      <div id="guide" role="group" aria-label="连线图例与显示">
+        <span class="flow" title="从实心圆拖到空心圆，箭头指向流量正方向">
+          <svg width="29" height="16" aria-hidden="true"><path stroke="currentColor" stroke-width="2" d="M1 8H28"/><path fill="currentColor" d="M12 3L20 8L12 13Z"/></svg>血流
+        </span>
+        <button id="show-mechanical" aria-pressed="true">
+          <svg width="30" height="16" aria-hidden="true"><path stroke="currentColor" stroke-width="2" d="M0 8H5M25 8H30"/><path fill="currentColor" d="M6 8L13 3V13Z M24 8L17 3V13Z"/></svg>
+          <span>力学耦合<span id="pair-count"></span></span>
+        </button>
+        <button id="show-period" aria-pressed="true">
+          <svg width="30" height="16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-dasharray="1 4" stroke-linecap="round" d="M1 8H9 M23 8H30"/><circle cx="15" cy="8" r="6"/><path d="M15 4V8L18 10"/></g></svg>
+          <span>共用周期<span id="period-label"></span></span>
+        </button>
+      </div>
       <div id="zoom">
         <button id="out" title="缩小"><i data-icon="minus"></i></button>
         <button id="percent" title="恢复 100%">100%</button>
@@ -82,7 +94,8 @@
   <button title="关闭" data-icon="close"></button><h2>搭建 0D 循环模型</h2>
   <p>从左栏拖入或点击模块。四腔心会展开成四个心腔和四个单向瓣，可分别调整。点击顶部模型名称可载入示例。</p>
   <p>从实心出口拖到空心入口。箭头给出流量正方向。心腔和 C 节点之间插入瓣膜、R、RL 或 RCR。RC 和 RCL 已自带出口支路，直接连到下游压力节点。</p>
-  <p>房室耦合用虚线表示，左、右入口分别接心房与心室。动态瓣叶、孔口瓣、房室耦合需要 RK4。切换积分器请打开“仿真设置”。</p>
+  <p>洋红双向虚线表示房室力学耦合。添加房室耦合模块后，把心房、心室的菱形端口分别拖到标有“房”“室”的方口。动态瓣叶、孔口瓣和房室耦合需要在“仿真设置”中选择 RK4。</p>
+  <p>青绿点线表示各心腔共用心动周期，激活相位可不同。点击左下角图例可显隐力学线或周期线，计算设置保持不变。</p>
   <p>选中模块或连线后按 Delete 删除。拖动空白平移，滚轮缩放，F 适应画布。Ctrl+Z 撤销，Ctrl+Shift+Z 重做，Ctrl+S 保存工程。</p>
   <p>模型在当前浏览器自动暂存。使用“导出 YAML”交给求解器，使用旁边的下拉菜单保存含布局的 .eon 工程，草稿也能保存。</p>
 </dialog>

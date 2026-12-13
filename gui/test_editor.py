@@ -61,6 +61,61 @@ class EditorTest(unittest.TestCase):
             self.page.click(selector)
         return event.value.path().read_text(encoding="utf-8")
 
+    def test_channels(self):
+        p = self.page
+        self.assertEqual(p.locator('.period-pin').count(),4)
+        self.assertEqual(p.locator('.connection.mechanical').count(),0)
+        self.assertTrue(p.is_disabled('#show-mechanical'))
+        p.click('#show-period')
+        self.assertTrue(p.is_hidden('.period-overlay'))
+        self.assertEqual(self.counts(),(14,14))
+        p.click('#show-period')
+        self.assertTrue(p.is_visible('.period-overlay'))
+        p.click('#examples')
+        p.click('[data-example="ks_full"]')
+        p.wait_for_selector('#node-15')
+        expected = parse_model(EXAMPLES['ks_full'].read_text(encoding='utf-8'))
+        self.assertEqual(p.locator('.connection.mechanical.output_2').count(),4)
+        self.assertEqual(p.locator('.connection.output_1').count(),14)
+        self.assertEqual(p.locator('.period-pin').count(),4)
+        self.assertEqual(p.locator('.coupling-slot').all_text_contents(),['房','室','房','室'])
+        self.assertIn('2 对',p.inner_text('#show-mechanical'))
+        p.click('#show-mechanical')
+        self.assertTrue(p.is_hidden('#node-1 .output_2'))
+        self.assertTrue(p.is_hidden('#node-15 .input_1'))
+        self.assertEqual(p.locator('.mechanical:visible').count(),0)
+        self.assertEqual(parse_model(self.download('#save')),expected)
+        p.click('#show-mechanical')
+        path = p.locator('.node_out_node-1.node_in_node-15 .main-path')
+        point = path.evaluate("""e => {
+            const p = e.getPointAtLength(e.getTotalLength()/2);
+            const m = new DOMPoint(p.x,p.y).matrixTransform(e.getScreenCTM());
+            return [m.x,m.y];
+        }""")
+        p.mouse.click(*point)
+        self.assertIn('LA ⇄ Left',p.inner_text('#fields'))
+        p.keyboard.press('Delete')
+        self.assertEqual(self.counts(),(16,17))
+        self.assertTrue(p.is_visible('#status.warning'))
+        p.keyboard.press('Control+z')
+        self.assertEqual(self.counts(),(16,18))
+        p.click('#redo')
+        self.assertEqual(self.counts(),(16,17))
+        p.drag_and_drop('#node-1 .output_1','#node-15 .input_1')
+        self.assertIn('菱形',p.inner_text('#toast'))
+        self.assertEqual(self.counts(),(16,17))
+        p.drag_and_drop('#node-1 .output_2','#node-6 .input_1')
+        self.assertIn('力学',p.inner_text('#toast'))
+        self.assertEqual(self.counts(),(16,17))
+        p.drag_and_drop('#node-1 .output_2','#node-15 .input_1')
+        self.assertEqual(self.counts(),(16,18))
+        self.assertFalse(p.is_visible('#status.warning'))
+        self.assertEqual(parse_model(self.download('#save')),expected)
+        p.reload()
+        p.wait_for_selector('#node-15')
+        self.assertEqual(p.locator('.connection.mechanical').count(),4)
+        self.assertEqual(parse_model(self.download('#save')),expected)
+
     def test_drag_wire_and_simulate(self):
         p = self.page
         p.click("#new")
@@ -102,6 +157,8 @@ class EditorTest(unittest.TestCase):
         p.click('#new')
         p.drag_and_drop('[data-type="Heart"]','#canvas',target_position={'x':430,'y':310})
         self.assertEqual(self.counts(),(8,6))
+        self.assertEqual(p.locator('.period-pin').count(),4)
+        self.assertEqual(p.locator('.connection.mechanical').count(),0)
         pos = p.locator('#node-1').bounding_box()
         x,y = pos['x']+42,pos['y']+29
         p.mouse.move(x,y)
@@ -184,6 +241,7 @@ class EditorTest(unittest.TestCase):
         p.press('[name="hr"]','Tab')
         self.assertEqual(p.evaluate('document.activeElement.name'),'steps_per_cycle')
         self.assertIn('0.8 s',p.locator('.in-derived').text_content())
+        self.assertIn('0.8 s',p.inner_text('#show-period'))
 
     def test_examples(self):
         p = self.page

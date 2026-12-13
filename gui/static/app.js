@@ -3,6 +3,7 @@ import {fromConfig,toConfig,issues} from './model.js';
 import {layout} from './layout.js';
 import {addModule,byId,clone,empty,restore,serialize} from './project.js';
 import {createCanvas} from './canvas.js';
+import {layerInfo,mechanical,slotName} from './channels.js';
 import {renderInspector} from './inspector.js';
 import {renderResults} from './results.js';
 
@@ -83,12 +84,32 @@ function palette() {
 document.querySelector('#search input').oninput = palette;
 palette();
 
+function setLayer(channel,on) {
+  $('show-'+channel).setAttribute('aria-pressed',String(on));
+  canvas.show(channel,on);
+}
+for (const channel of ['mechanical','period']) {
+  const button = $('show-'+channel);
+  button.onclick = () => setLayer(channel,button.getAttribute('aria-pressed')!=='true');
+}
+
 function status() {
   $('undo').disabled = !past.length;
   $('redo').disabled = !future.length;
   $('title').textContent = titles.get(graph.settings.title) || graph.settings.title || '未命名模型';
   $('examples').title = graph.settings.title || '切换内置算例';
-  $('counts').textContent = `${graph.nodes.length} 个模块　${graph.edges.length} 条连线`;
+  const {blood,links,pairs,diaphragms,chambers} = layerInfo(graph);
+  $('counts').textContent = `${graph.nodes.length} 个模块　${blood} 条血流线`+(links?` · ${links} 条力学线`:'');
+  $('show-mechanical').disabled = !diaphragms;
+  $('show-mechanical').title = diaphragms ? '点击显隐力学线和菱形端口。双向虚线不输送血液。' :
+    '添加房室耦合模块或打开“KS · 房室耦合”，即可连接心房和心室的力学端口。';
+  $('pair-count').textContent = diaphragms ? ` · ${pairs} 对` : '';
+  const hr = graph.settings.hr;
+  $('show-period').disabled = chambers<2;
+  $('show-period').title = chambers<2 ? '两个或更多心腔可显示共用周期' :
+    `${chambers} 个心腔共用心率，激活相位可不同。点击显隐周期线。`;
+  $('period-label').textContent = chambers>=2 && hr>0 && Number.isFinite(60/hr) ?
+    ` · ${Number((60/hr).toPrecision(4))} s` : '';
   $('empty').hidden = !!graph.nodes.length;
   problems = issues(graph);
   $('status').classList.toggle('warning',!!problems.length);
@@ -133,9 +154,12 @@ function inspect(reset=true) {
       }
     });
   } else {
-    const msg = edge ? `${byId(graph,edge.from).data.name} → ${byId(graph,edge.to).data.name}` :
+    const target = edge && byId(graph,edge.to).data;
+    const coupling = edge && mechanical(target.type);
+    const msg = edge ? `${byId(graph,edge.from).data.name} ${coupling?'⇄':'→'} ${target.name}` :
       '在画布上选择模块，即可查看和修改参数。';
-    fields.innerHTML = '<div class="hint">'+esc(msg)+'</div>';
+    fields.innerHTML = '<div class="hint">'+esc(msg)+(coupling ?
+      `<p>力学耦合 · ${slotName(edge.port)}端</p>双向虚线表示房室相互作用，血流仍经瓣膜。` : '')+'</div>';
   }
   fields.scrollTop = scroll;
 }
@@ -180,6 +204,7 @@ function add(type,point,original=null) {
     const id = addModule(copy,type,pos,original);
     checkpoint();
     graph = copy;
+    if (mechanical(type)) setLayer('mechanical',true);
     refresh(id,!point || type==='Heart' || byId(graph,id).y!==pos.y);
   } catch(error) {toast(error.message);}
 }
