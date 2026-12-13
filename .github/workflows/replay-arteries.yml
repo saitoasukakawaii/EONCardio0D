@@ -19,8 +19,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
           python -m pip install numpy==2.2.6 scipy==1.15.3
-          make -j4 build/libeoncardio0d.a
+          make -j4 build/eon-cardio0d
           c++ -std=c++17 -Wall -Wextra -O3 -Iinclude validation/replay/arteries/run.cpp build/libeoncardio0d.a -lyaml-cpp -ljsoncpp -o build/arteries
+      - name: Check standalone YAML and CLI outputs
+        run: |
+          build/eon-cardio0d validation/replay/arteries/source_linear.yaml --out results/cli
+          python validation/replay/arteries/check_linear.py results/cli/source_linear.csv
       - run: build/arteries validation/replay/arteries/linear.yaml results
       - run: python validation/replay/arteries/check.py results
       - uses: actions/upload-artifact@v4
