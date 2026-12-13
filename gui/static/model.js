@@ -1,0 +1,255 @@
+// Graph edges use stable IDs. The solver addresses pressure nodes by label.
+// Keep the original module order, optional fields and RC/RCL inlet labels.
+const combined = new Set(['RC', 'RCL', 'RLC']);
+const branches = new Set(['R', 'RL', 'RCR', 'Valve', 'Orifice', 'Leaflet']);
+const label = m => combined.has(m.type) ? m.from : m.name;
+export const isStorage = type => combined.has(type) || ['Chamber','C','Junction'].includes(type);
+export const portCount = type => type === 'Diaphragm' ? 2 : 1;
+const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+const text = s => typeof s === 'string' && s.trim() && !s.includes('\0');
+const nameOK = s => text(s) && !/[,"\r\n]/.test(s);
+
+// Required numerical fields and their initial values in the palette.
+const rcl = {R:0.05, C:1.6, L:0.0017, Vinit:130};
+const defaults = new Map(Object.entries({
+  Chamber:{Ep:0.07, Ea:2.43, Vinit:120},
+  C:{C:1, Vinit:80}, Junction:{}, R:{R:1}, RL:{R:0.1, L:0.001},
+  RC:{R:0.075, C:20.5, Vinit:205}, RCL:rcl, RLC:rcl,
+  RCR:{Rp:0.08, Rd:0.8, C:1, Vinit:80},
+  Valve:{R:0.006}, Orifice:{CQ:350},
+  Leaflet:{CQ:350, Kp:5500, Kf:50, Kb:0, Kv:0, max_deg:75, ref_deg:75},
+  Diaphragm:{mass:0.0004, area:0.00047, Ke:9000, Kf:0.0004, Ksta:2.5, Kstv:20}
+}));
+
+export function makeModule(type, graph = {nodes:[]}) {
+  if (!defaults.has(type)) throw new Error('未知模块类型 ' + type);
+  const taken = new Set(graph.nodes.flatMap(({data}) => [data.name, label(data),
+    typeof data.name === 'string' ? data.name.replace(/^Q_/, '') : '']));
+  let i = 1;
+  while (taken.has(type + i)) ++i;
+  const data = {type, name:type + i, ...defaults.get(type)};
+  if (combined.has(type)) data.from = data.name;
+  if (type === 'Chamber') Object.assign(data, {V0:5, activation:'liang_ventricle'});
+  return data;
+}
+
+// Test a prospective edge against the existing edges, without requiring
+// the remaining graph to be complete or the integrator to be configured yet.
+export function connectionError({nodes, edges}, from, to, port = 1) {
+  const lookup = id => nodes.find(n => n.id === id)?.data;
+  const a = lookup(from), b = lookup(to);
+  if (!defaults.has(a?.type) || !defaults.has(b?.type)) return '找不到连线端点或模块类型无效';
+  if (from === to) return '不能连接模块自身';
+  if (port !== 1 && !(port === 2 && b.type === 'Diaphragm')) return '输入端口无效';
+  if (a.type === 'Diaphragm') return '房室耦合模块没有出口';
+  if (edges.some(e => e.from === from && e.to === to && e.port === port)) return '连线已存在';
+  if (!isStorage(b.type) && edges.some(e => e.to === to && e.port === port)) return '该入口已有连线';
+  if (b.type === 'Diaphragm') {
+    if (a.type !== 'Chamber') return '房室耦合的两个端口分别连接心房和心室';
+    if (edges.some(e => e.from === from && lookup(e.to)?.type === 'Diaphragm'))
+      return '一个心腔只能参与一次房室耦合';
+    return '';
+  }
+  if (combined.has(a.type) && !isStorage(b.type))
+    return 'RC / RCL / RLC 已含出口支路，请直接连接压力节点。入口分叉时请拆成 C 和 R 或 RL';
+  if (branches.has(a.type) || combined.has(a.type)) {
+    if (!isStorage(b.type)) return '两条支路之间需要压力节点，如 C 或心腔';
+    if (edges.some(e => e.from === from)) return '该支路只有一个出口';
+  } else if (isStorage(b.type)) return '两个压力节点之间需要支路，如 R 或瓣膜';
+  if (edges.some(e => e.from === to && e.to === from) &&
+      (branches.has(a.type) || branches.has(b.type))) return '支路两端不能是同一压力节点';
+  if (a.type === 'Junction' || b.type === 'Junction') {
+    const m = a.type === 'Junction' ? b : a;
+    if (!['R','RC','RCR'].includes(m.type) || (m.K ?? 0) !== 0)
+      return 'Junction 只能连接线性电阻支路，请使用 R、RC 的出口或 RCR，且 K 为零';
+  }
+  return '';
+}
+
+function checkSettings(s, errors) {
+  const keys = ['hr','title','integrator','tol','steps_per_cycle','min_cycles','max_cycles','cycle_norm','leaflet_contact'];
+  for (const k of Object.keys(s)) if (!keys.includes(k)) errors.push('未知设置 ' + k);
+  if ('title' in s && !text(s.title)) errors.push('标题应为非空文本');
+  if (!Number.isFinite(s.hr) || !(s.hr > 0) || !Number.isFinite(60/s.hr)) errors.push('心率 hr 应为有效正数');
+  for (const k of ['steps_per_cycle','min_cycles','max_cycles'])
+    if (k in s && (!Number.isInteger(s[k]) || s[k] < 2 || s[k] > 2147483647))
+      errors.push(k + ' 应为不小于 2 的 32 位正整数');
+  if ((s.min_cycles ?? 2) > (s.max_cycles ?? 80)) errors.push('min_cycles 不能超过 max_cycles');
+  if ('tol' in s && !(Number.isFinite(s.tol) && s.tol > 0 && s.tol < 1)) errors.push('tol 应在 0 和 1 之间');
+  if ('integrator' in s && !['backward_euler','rk4'].includes(s.integrator)) errors.push('请选择 backward_euler 或 rk4');
+  if ('cycle_norm' in s && !['peak','relative_l2'].includes(s.cycle_norm)) errors.push('未知周期误差定义 cycle_norm');
+  if ('leaflet_contact' in s && (s.integrator !== 'rk4' || !['bounded','end_step'].includes(s.leaflet_contact)))
+    errors.push('leaflet_contact 仅适用于 rk4，请选 bounded 或 end_step');
+}
+
+function checkModule(m, s, fail) {
+  const t = m.type, rk4 = s.integrator === 'rk4';
+  if (!defaults.has(t)) return fail('未知模块类型 ' + t);
+  const required = Object.keys(defaults.get(t)), optional = [], fields = ['type','name'];
+  if (combined.has(t)) {
+    fields.push('from');
+    if (!nameOK(m.from)) fail('请填写有效的入口压力节点名称 from');
+  }
+  if (t === 'Chamber' || 'C' in defaults.get(t)) optional.push('V0','Pext');
+  if (combined.has(t) || ['R','RL','Valve'].includes(t)) optional.push('K');
+  if (['RL','RCL','RLC','Valve'].includes(t)) optional.push('Qinit');
+  if (t === 'Valve') {
+    optional.push('L');
+    if (!(m.R > 0 || m.L > 0)) fail('R 或 L 至少有一个应为正数');
+    if (!m.L && m.Qinit) fail('L 为零时 Qinit 必须为零');
+    if (rk4 && m.L > 0) fail('惯性瓣膜需要 backward_euler');
+  }
+  if (t === 'Chamber') {
+    fields.push('activation');
+    optional.push('S','Slope');
+    if (rk4 && (m.S || m.Slope)) fail('rk4 要求 S 和 Slope 为零');
+    const T = 60/s.hr;
+    if (m.activation === 'cosine') {
+      required.push('start','rise','fall');
+      if (m.start >= T || m.rise + m.fall > T) fail('start 应小于心动周期，rise + fall 不得超过周期');
+    } else if (['liang_atrium','liang_ventricle'].includes(m.activation)) {
+      const tv = 0.714*(-0.33*T*T + 0.69*T + 0.029), ta = 0.6*tv;
+      if (!(tv > 0 && tv < T && 2*ta < T && ta+0.05 < T)) fail('Liang 激活函数不适用于当前心率');
+    } else fail('请选择心腔激活函数 activation');
+  }
+  if (t === 'Junction' && rk4) fail('Junction 需要 backward_euler');
+  if (['Orifice','Leaflet','Diaphragm'].includes(t) && !rk4) fail(t + ' 需要 rk4');
+  if (t === 'Leaflet' && !(m.max_deg <= m.ref_deg && m.ref_deg <= 90 && Math.cos(m.ref_deg*Math.PI/180) < 1))
+    fail('瓣叶角度应满足 0 < max_deg ≤ ref_deg ≤ 90，参考角不能过小');
+  for (const k of Object.keys(m))
+    if (![...fields,...required,...optional].includes(k)) fail('未知参数 ' + k);
+  for (const k of [...required,...optional]) {
+    if (!(k in m) && optional.includes(k)) continue;
+    const positive = ['C','Ep','rise','fall','Rp','Rd','CQ','Kp','max_deg','ref_deg','mass','area'].includes(k)
+      || (k === 'R' && ['R','RC'].includes(t)) || (k === 'L' && t !== 'Valve');
+    const signed = k === 'Pext' || (k === 'Qinit' && t !== 'Valve');
+    if (!Number.isFinite(m[k])) fail(k + ' 应为有限数值');
+    else if (positive && !(m[k] > 0)) fail(k + ' 应大于零');
+    else if (!signed && m[k] < 0) fail(k + ' 不能为负');
+    else if (k === 'C' && !Number.isFinite(1/m[k])) fail('C 过小');
+  }
+}
+
+export function issues(graph) {
+  if (!object(graph?.settings) || !Array.isArray(graph.nodes) || !Array.isArray(graph.edges))
+    return ['缺少模型设置、模块或连线'];
+  const {settings, nodes, edges} = graph;
+  const errors = [], ids = new Map(), names = new Set(), pressure = new Set(), flow = new Set();
+  checkSettings(settings, errors);
+  if (!nodes.length) return [...errors,'请先添加模块'];
+  for (const node of nodes) {
+    if (!object(node?.data) || !Number.isSafeInteger(node.id) || node.id < 1 || ids.has(node.id))
+      return [...errors,'模块数据缺失或模块编号无效、重复'];
+    const {id, data:m} = node;
+    ids.set(id,m);
+    const fail = reason => errors.push((m.name || '#' + id) + ' · ' + reason);
+    if (!nameOK(m.name)) fail('名称不能为空或含逗号、双引号、换行符');
+    if (names.has(m.name)) fail('模块名称重复');
+    names.add(m.name);
+    checkModule(m, settings, fail);
+    if (isStorage(m.type) || m.type === 'RCR') {
+      if (pressure.has(label(m))) fail('压力节点名称重复 ' + label(m));
+      pressure.add(label(m));
+    }
+    if (branches.has(m.type) || combined.has(m.type)) {
+      for (const key of m.type === 'RCR' ? [m.name + '.in', m.name + '.out'] : [String(m.name)]) {
+        const column = key.replace(/^Q_/, '');
+        if (flow.has(column)) fail('流量列名重复 Q_' + column);
+        flow.add(column);
+      }
+    }
+  }
+  if (!nodes.some(({data:m}) => m.type !== 'Junction' && (isStorage(m.type) || m.type === 'RCR')))
+    errors.push('至少需要一个心腔或含顺应性的储血模块');
+  const valid = [], adjacent = new Map(nodes.map(n => [n.id,[]]));
+  for (const e of edges) {
+    if (!object(e) || !Number.isInteger(e.port)) { errors.push('连线数据或输入端口无效'); continue; }
+    const why = connectionError({nodes, edges:valid}, e.from, e.to, e.port);
+    if (why) {
+      errors.push((ids.get(e.from)?.name ?? '?') + ' → ' + (ids.get(e.to)?.name ?? '?') + ' · ' + why);
+      continue;
+    }
+    valid.push(e);
+    if (ids.get(e.to).type !== 'Diaphragm') {
+      adjacent.get(e.from).push(e.to);
+      adjacent.get(e.to).push(e.from);
+    }
+  }
+  for (const {id, data:m} of nodes) {
+    if (m.type === 'Diaphragm') {
+      for (const port of [1,2]) if (!valid.some(e => e.to === id && e.port === port))
+        errors.push(m.name + (port === 1 ? ' 缺少心房连接' : ' 缺少心室连接'));
+    }
+    if (branches.has(m.type) && !valid.some(e => e.to === id)) errors.push(m.name + ' 缺少入口连接');
+    if ((branches.has(m.type) || combined.has(m.type)) && !valid.some(e => e.from === id))
+      errors.push(m.name + ' 缺少出口连接');
+  }
+  // A mechanical link cannot supply hydraulic connectivity.
+  const hydraulic = nodes.filter(n => n.data.type !== 'Diaphragm');
+  if (hydraulic.length) {
+    const seen = new Set([hydraulic[0].id]);
+    for (const id of seen) for (const next of adjacent.get(id)) seen.add(next);
+    const isolated = hydraulic.filter(n => !seen.has(n.id));
+    if (isolated.length) errors.push('存在未连通的血流网络，请检查 ' + isolated.map(n => n.data.name).join('、'));
+  }
+  return errors;
+}
+
+function assertValid(graph) {
+  const messages = issues(graph);
+  if (messages.length) throw new Error(messages.join('\n'));
+}
+
+export function toConfig(graph) {
+  assertValid(graph);
+  const {nodes, edges, settings} = graph;
+  const labels = new Map(nodes.map(n => [n.id,label(n.data)]));
+  const modules = nodes.map(({id, data}) => {
+    const m = {...data};
+    const source = port => labels.get(edges.find(e => e.to === id && e.port === port).from);
+    if (m.type === 'Diaphragm') {
+      m.atrium = source(1);
+      m.ventricle = source(2);
+    }
+    if (branches.has(m.type)) m.from = source(1);
+    if (branches.has(m.type) || combined.has(m.type)) m.to = labels.get(edges.find(e => e.from === id).to);
+    return m;
+  });
+  return {...settings, modules};
+}
+
+export function fromConfig(config) {
+  if (!object(config) || !Array.isArray(config.modules)) throw new Error('配置必须包含 modules 数组');
+  const {modules, ...settings} = config;
+  const refs = new Map(), internal = new Set(), edges = [];
+  const nodes = modules.map((m, i) => {
+    if (!object(m) || !defaults.has(m.type)) throw new Error('不支持第 ' + (i+1) + ' 个模块的类型');
+    const id = i+1, data = {...m};
+    if (isStorage(m.type)) {
+      const key = label(m);
+      if (!nameOK(key) || refs.has(key)) throw new Error('压力节点名称无效或重复 ' + key);
+      refs.set(key, id);
+    }
+    if (m.type === 'RCR') internal.add(m.name);
+    if (branches.has(m.type)) delete data.from;
+    if (branches.has(m.type) || combined.has(m.type)) delete data.to;
+    if (m.type === 'Diaphragm') { delete data.atrium; delete data.ventricle; }
+    return {id, data, x:0, y:0};
+  });
+  modules.forEach((m,i) => {
+    const id = i+1;
+    const ref = key => {
+      if (internal.has(m[key])) throw new Error(m.name + ' 引用了 RCR 内部节点，请先把 RCR 拆成 R、C、R');
+      if (!refs.has(m[key])) throw new Error(m.name + ' 找不到 ' + key + ' 引用的压力节点 ' + m[key]);
+      return refs.get(m[key]);
+    };
+    if (branches.has(m.type)) edges.push({from:ref('from'), to:id, port:1});
+    if (branches.has(m.type) || combined.has(m.type)) edges.push({from:id, to:ref('to'), port:1});
+    if (m.type === 'Diaphragm') {
+      edges.push({from:ref('atrium'), to:id, port:1}, {from:ref('ventricle'), to:id, port:2});
+    }
+  });
+  const graph = {settings, nodes, edges};
+  assertValid(graph);
+  return graph;
+}
