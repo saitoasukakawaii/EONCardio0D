@@ -2,6 +2,7 @@
 #include <fstream>
 #include <iostream>
 #include <iomanip>
+#include <string>
 
 namespace cv=eon::cardio::experimental::cvsim21;
 void header(){

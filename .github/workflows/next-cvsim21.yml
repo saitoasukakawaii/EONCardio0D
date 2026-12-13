@@ -23,19 +23,25 @@ jobs:
       - run: python -m pip install numpy
       - run: cmake -S experimental/cvsim21 -B build-cvsim21 -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build-cvsim21 --parallel 2
+      - name: Check exact archived source and volume evidence
+        id: reuse
+        run: python experimental/cvsim21/reuse.py
       - uses: actions/download-artifact@v4
+        if: steps.reuse.outputs.reuse != 'true'
         with:
           name: cvsim21-reference
           path: baseline-cvsim21
           run-id: 49114784473
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
+        if: steps.reuse.outputs.reuse != 'true'
         with:
           name: cvsim21-reference
           path: refined-cvsim21
           run-id: 49115007025
           github-token: ${{ github.token }}
       - name: Source pressure coordinate comparator and archived volume checks
+        if: steps.reuse.outputs.reuse != 'true'
         run: python experimental/cvsim21/pressure_audit.py --native build-cvsim21/pressure-comparator --baseline baseline-cvsim21 --refinement refined-cvsim21 --out results/cvsim21
       - uses: actions/upload-artifact@v4
         if: always()
