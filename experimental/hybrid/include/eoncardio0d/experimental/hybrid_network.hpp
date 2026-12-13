@@ -2,6 +2,7 @@
 #include <eoncardio0d/experimental/config_adapter.hpp>
 #include <eoncardio0d/experimental/area_endpoint.hpp>
 #include <eoncardio0d/experimental/cardiac_mechanics.hpp>
+#include <eoncardio0d/experimental/coronary_mechanics.hpp>
 #include <numeric>
 #include <utility>
 
@@ -17,9 +18,8 @@ public:
         : cfg_(cfg),base_(from_config(base_config(cfg))),model_(base_.system()),
           names_(base_.names()),mechanics_(cfg_,base_,[this](const std::string& name,bool differential,double scale){
               return append(name,scale,differential);
-          }) {
-        if(!cfg_.coronary.empty())
-            throw std::invalid_argument("Coronary coupling not supported");
+          }),coronary_(cfg_,[this](const std::string& name){return dof(name);},
+             [this](const std::string& name){return append(name,100.,false);}) {
         for(const auto& e:cfg_.branches) {
             const auto q=base_.dof("Q_"+canonical_branch(e.name));
             const auto a=base_.dof("P_"+e.from),b=base_.dof("P_"+e.to);
@@ -91,6 +91,7 @@ public:
         for(const auto& e:cfg_.branches)x[dof("Q_"+canonical_branch(e.name))]=e.qinit;
         for(const auto& m:mynard_)x[m.z]=m.e.dynamic_valve->zeta0;
         mechanics_.initial_guess(x,t);
+        if(!cfg_.coronary.empty())coronary_.initial_guess(x);
         std::vector<Mode> modes(leaves_.size(),Mode::lower);
         for(const auto& l:leaves_)x[l.theta]=l.e.min_angle;
         auto s=State{consistent_initial(system(modes,true),t,x,d,o),modes};
@@ -267,9 +268,11 @@ private:
     std::vector<AreaLink> mynard_;
     std::vector<Leaf> leaves_;
     CardiacMechanics mechanics_;
+    CoronaryMechanics coronary_;
     static Config base_config(Config cfg){
-        if(!cfg.coronary.empty())
-            throw std::invalid_argument("Unsupported coronary mechanics");
+        // Expanded passive storage and incidence remain in the base network.
+        // The optional coronary module validates and replaces their laws.
+        cfg.coronary.clear();
         // Substitute only the rows that CardiacMechanics explicitly owns.
         // The original Config is retained, validated and used by that module.
         for(auto& n:cfg.nodes)n=mechanical_base_node(n);
@@ -359,6 +362,7 @@ private:
                 }
             }
             mechanics_.residual(t,x,d,f);
+            if(!cfg_.coronary.empty())coronary_.residual(x,f);
             return f;
         };
         // Analytic base assembly plus row-local finite differences for the
@@ -429,6 +433,7 @@ private:
                 }else {j[l.theta][l.theta]=alpha;j[l.w][l.w]=alpha;}
             }
             mechanics_.jacobian(t,x,j,alpha);
+            if(!cfg_.coronary.empty())coronary_.jacobian(x,j);
             return j;
         };
         return s;

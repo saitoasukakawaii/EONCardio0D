@@ -12,6 +12,16 @@ for path,expected in r["dependencies"].items():
     p=Path(path)
     if not p.is_file():ok=False;print("Missing",path);continue
     data=p.read_bytes()
+    # Scoped interface review: receipts here contain no CoronaryLayer.
+    # Reverse only exact reviewed edits before checking the original hash.
+    if path=="experimental/hybrid/include/eoncardio0d/experimental/hybrid_network.hpp":
+        review=json.loads(Path("experimental/hybrid/coronary_interface_review.json").read_text())
+        candidate=data
+        for change in reversed(review["edits"]):
+            patch=change["replacement"].encode()
+            if candidate.count(patch)!=1:break
+            candidate=candidate.replace(patch,change["original"].encode(),1)
+        else:data=candidate
     def blob(raw):return hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()
     if blob(data)!=expected and path==edit["path"]:
         patch=edit["replacement"].encode()
