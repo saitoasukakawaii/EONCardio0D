@@ -41,7 +41,7 @@ def parse_parameters(text):
 def summarize(x,hr):
     # Use the last four complete nominal periods, same physical sample window.
     end=x[-1,32]; y=x[x[:,32]>=end-4*60/hr]
-    return dict(zip(METRICS,[hr,.06*y[:,25].mean(),y[:,3].mean(),y[:,22].mean(),y[:,28].mean(),.06*y[:,24].mean(),.06*y[:,21].mean()]))
+    return dict(zip(METRICS,map(float,[hr,.06*y[:,25].mean(),y[:,3].mean(),y[:,22].mean(),y[:,28].mean(),.06*y[:,24].mean(),.06*y[:,21].mean()])))
 def main():
     p=argparse.ArgumentParser();p.add_argument("--exe",type=Path,required=True);p.add_argument("--patient",choices=["A","B"],required=True);p.add_argument("--out",type=Path,required=True);a=p.parse_args()
     out=a.out.resolve();out.mkdir(parents=True,exist_ok=False)
@@ -83,7 +83,7 @@ def main():
         numerical_pass=bool(np.all(err<=limit) and drift<=1e-7)
         ref=summarize(raw_ref,params["fc"]);got=summarize(native,params["fc"])
         target=TARGETS[a.patient][met-1]
-        screen={} if target is None else {k:{"paper":v,"computed":got[k],"source":ref[k],"relative_error":got[k]/v-1,"within_5pct":abs(got[k]/v-1)<=.05} for k,v in zip(METRICS,target)}
+        screen={} if target is None else {k:{"paper":v,"computed":got[k],"source":ref[k],"relative_error":got[k]/v-1,"within_5pct":bool(abs(got[k]/v-1)<=.05)} for k,v in zip(METRICS,target)}
         reports[str(met)]={"input":{"weight_kg":weight,"height_cm":height,"MET":met},"source_params_sha256":hashlib.sha256((d/"parameters.f90").read_bytes()).hexdigest(),"source_initial_sha256":hashlib.sha256((d/"initVals.f90").read_bytes()).hexdigest(),"independent_stressed_volume_drift_ml":drift,"waveform_max_abs_errors":err.tolist(),"waveform_limits":limit.tolist(),"numerical_pass":numerical_pass,"author_summary":ref,"independent_summary":got,"paper_screen":screen}
         (out/"report.json").write_text(json.dumps({"patient":a.patient,"archive_sha256":PIN,"cases":reports},indent=2)+"\n")
         print(json.dumps({"patient":a.patient,"MET":met,**reports[str(met)]}),flush=True)
