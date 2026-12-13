@@ -98,6 +98,12 @@ public:
     const std::vector<BranchInfo>& branches()const override{return branches_;}
     const std::vector<Event>& events()const override{require_usable();return events_;}
     std::string backend()const override{return "hybrid_bdf";}
+    double period_s()const{return 60./cfg_.hr;}
+    std::vector<int> mode_signature()const{
+        require_usable();std::vector<int> result;
+        for(const auto mode:solver_.state().modes)result.push_back(static_cast<int>(mode));
+        return result;
+    }
     Snapshot sample()const override{
         require_usable();
         const auto& s=solver_.state();Snapshot x{s.value.time_s,{}};
@@ -130,6 +136,7 @@ class BoundFeedbackSession final:public Session {
     std::vector<Event> events_;
     std::vector<std::size_t> indices_;
     std::size_t next_beat_=0;
+    bool adaptive_;
     static std::string effector_unit(bf::Kind k){
         switch(k){
         case bf::Kind::heart_rate:return "bpm";
@@ -140,7 +147,7 @@ class BoundFeedbackSession final:public Session {
     }
 public:
     BoundFeedbackSession(Config cfg,std::vector<bf::Binding> bindings,bf::Controls ctl)
-        :cfg_(std::move(cfg)),solver_(cfg_,bindings,ctl){
+        :cfg_(std::move(cfg)),solver_(cfg_,bindings,ctl),adaptive_(ctl.integration==bf::Integration::adaptive_trapezoid){
         for(const auto& n:cfg_.nodes)nodes_.push_back({n.name,n.activation==Activation::junction?"junction":
             n.activation==Activation::pressure?"pressure_boundary":"storage"});
         for(const auto& b:cfg_.branches)branches_.push_back({canonical_branch(b.name),b.from,b.to});
@@ -167,7 +174,7 @@ public:
     const std::vector<NodeInfo>& nodes()const override{return nodes_;}
     const std::vector<BranchInfo>& branches()const override{return branches_;}
     const std::vector<Event>& events()const override{require_usable();return events_;}
-    std::string backend()const override{return "bound_feedback_be";}
+    std::string backend()const override{return adaptive_?"bound_feedback_trapezoid":"bound_feedback_be";}
     Snapshot sample()const override{
         require_usable();
         const auto& s=solver_.state();const auto& a=solver_.stats();
@@ -194,7 +201,7 @@ private:
 public:
     Statistics statistics()const override{
         require_usable();const auto& a=solver_.stats();
-        return {solver_.initial_inventory(),solver_.inventory(),solver_.external_net(),a.mass_error,a.steps,0,events_.size()};
+        return {solver_.initial_inventory(),solver_.inventory(),solver_.external_net(),a.mass_error,a.steps,a.rejected,events_.size()};
     }
 };
 class CVSimSession final:public Session {

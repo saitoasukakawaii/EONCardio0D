@@ -34,3 +34,7 @@ closed-loop reference computes live feedback and phase without using
 native waveforms as forcing; two BE resolutions, original output timestamps
 and independent cumulative incidence audit. No old CVSim/Fontan/KS case
 recalculated.
+
+## NEXT-EXT-03: opt-in adaptive trapezoid
+
+`Integration::adaptive_trapezoid` solves the same index-1 network in endpoint rate coordinates; it compares one full step with two half steps and accepts only the conservative pair. Known controller, beat and cosine activation boundaries truncate trials. No rejected trial changes feedback state or cumulative flow. The absolute tolerance is in channel-native units; the relative term scales each channel. Smooth second-order behavior is expected, but hidden static-diode crossings are not certified and no higher-order dynamic valve/coronary claim is made. BE remains the default. CLI backend: `bound_feedback_trapezoid`.

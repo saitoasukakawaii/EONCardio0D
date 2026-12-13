@@ -1,4 +1,6 @@
 #include <eoncardio0d/experimental/transient_session.hpp>
+#include <eoncardio0d/experimental/periodic_session.hpp>
+#include <optional>
 #include <yaml-cpp/yaml.h>
 #include <filesystem>
 #include <fstream>
@@ -72,7 +74,7 @@ bf::Kind feedback_kind(const std::string& s){
     if(s=="unstressed_volume")return bf::Kind::unstressed_volume;
     throw std::invalid_argument("Unknown feedback effector kind: "+s);
 }
-struct Request{std::unique_ptr<api::Session> session;double duration;unsigned hz;};
+struct Request{std::unique_ptr<api::Session> session;double duration;unsigned hz;std::optional<api::PeriodicControls> periodic{};};
 Request load(const fs::path& file){
     // Native paths and bounded read; no external references or file fetches.
     std::ifstream in(file,std::ios::binary);if(!in)throw std::runtime_error("Cannot open case");
@@ -81,9 +83,21 @@ Request load(const fs::path& file){
         if(s.size()>1024*1024)throw std::invalid_argument("Case exceeds 1 MiB");}
     if(!in.eof())throw std::runtime_error("Cannot read case");
     const auto docs=YAML::LoadAll(s);if(docs.size()!=1)throw std::invalid_argument("Expected exactly one document");
-    const auto cfg=docs.front();std::size_t count=0;check_tree(cfg,0,count);fields(cfg,{"schema_version","backend","duration_s","sample_hz","controls","model"});
+    const auto cfg=docs.front();std::size_t count=0;check_tree(cfg,0,count);fields(cfg,{"schema_version","backend","duration_s","sample_hz","controls","model","periodic"});
     if(integer(cfg["schema_version"],1)!=1)throw std::invalid_argument("Unsupported schema");
-    const auto backend=str(cfg["backend"]);const auto hz=integer(cfg["sample_hz"],2048);const auto duration=num(cfg["duration_s"]);
+    const auto backend=str(cfg["backend"]);
+    std::optional<api::PeriodicControls> periodic;
+    double duration=0.;unsigned hz=0;
+    if(cfg["periodic"]){
+        if(backend!="hybrid_bdf"||cfg["duration_s"]||cfg["sample_hz"])
+            throw std::invalid_argument("Periodic requests require fixed-HR Hybrid and no transient duration/sample rate");
+        const auto p=cfg["periodic"];fields(p,{"samples_per_cycle","max_cycles","min_cycles","stable_cycles","relative","absolute"});
+        api::PeriodicControls a;
+        a.samples_per_cycle=integer(p["samples_per_cycle"],4096);a.max_cycles=integer(p["max_cycles"],1000);
+        if(p["min_cycles"])a.min_cycles=integer(p["min_cycles"],1000);
+        if(p["stable_cycles"])a.stable_cycles=integer(p["stable_cycles"],1000);
+        a.relative=val(p,"relative",a.relative);a.absolute=val(p,"absolute",a.absolute);periodic=a;
+    }else{hz=integer(cfg["sample_hz"],2048);duration=num(cfg["duration_s"]);}
     const auto m=cfg["model"];const auto ctl=cfg["controls"];
     if(backend=="hybrid_bdf"){
         fields(ctl,{"adaptive","relative","absolute_factor","initial_dt","min_dt","max_dt"});
@@ -91,15 +105,19 @@ Request load(const fs::path& file){
         c.relative=val(ctl,"relative",c.relative);c.absolute_factor=val(ctl,"absolute_factor",c.absolute_factor);
         c.initial_dt=val(ctl,"initial_dt",c.initial_dt);c.min_dt=val(ctl,"min_dt",c.min_dt);c.max_dt=val(ctl,"max_dt",c.max_dt);
         if(!m.IsMap())throw std::invalid_argument("Hybrid model requires standard EON network mapping");
-        return {std::make_unique<api::HybridSession>(eon::cardio::parse_yaml(YAML::Dump(m)),c),duration,hz};
+        return {std::make_unique<api::HybridSession>(eon::cardio::parse_yaml(YAML::Dump(m)),c),duration,hz,periodic};
     }
-    if(backend=="bound_feedback_be"){
-        fields(ctl,{"control_dt","max_dt","attempt_budget"});
+    if(backend=="bound_feedback_be"||backend=="bound_feedback_trapezoid"){
+        const bool adaptive=backend=="bound_feedback_trapezoid";
+        if(adaptive)fields(ctl,{"control_dt","max_dt","min_dt","relative","absolute","attempt_budget"});
+        else fields(ctl,{"control_dt","max_dt","attempt_budget"});
         fields(m,{"network","bindings"});
         if(!m["network"].IsMap()||!m["bindings"].IsSequence()||m["bindings"].size()>256)
             throw std::invalid_argument("Feedback model requires a network mapping and at most 256 bindings");
         bf::Controls c;
         c.control_dt=val(ctl,"control_dt",c.control_dt);c.max_dt=val(ctl,"max_dt",c.max_dt);
+        if(adaptive){c.integration=bf::Integration::adaptive_trapezoid;c.min_dt=val(ctl,"min_dt",c.min_dt);
+            c.relative=val(ctl,"relative",c.relative);c.absolute=val(ctl,"absolute",c.absolute);}
         if(ctl["attempt_budget"])c.attempt_budget=integer(ctl["attempt_budget"],2000000);
         std::vector<bf::Binding> bindings;
         for(const auto& b:m["bindings"]){
@@ -139,10 +157,14 @@ void quote(std::ostream& f,const std::string& s){
 void csv(std::ostream& f,const std::string& s){
     f<<'"';for(char c:s){if(c=='"')f<<'"';f<<c;}f<<'"';
 }
-void metadata(std::ostream& f,const api::Session& s){
+void metadata(std::ostream& f,const api::Session& s,const std::optional<api::PeriodicResult>& p){
     const auto a=s.statistics();
     f<<std::setprecision(17)<<"{\"schema_version\":1,\"backend\":";quote(f,s.backend());
-    f<<",\"status\":\"completed_transient\",\"time_basis\":\"absolute_seconds\",\"initial_sample_included\":true"
+    f<<",\"status\":";quote(f,p?"completed_periodic":"completed_transient");
+    if(p)f<<",\"converged\":"<<(p->converged?"true":"false")<<",\"cycles\":"<<p->cycles
+        <<",\"stable_cycles\":"<<p->stable_cycles<<",\"scaled_periodic_error\":"<<p->scaled_error
+        <<",\"modes_match\":"<<(p->modes_match?"true":"false");
+    f<<",\"time_basis\":\"absolute_seconds\",\"initial_sample_included\":true"
      <<",\"duration_s\":"<<s.sample().time_s<<",\"initial_inventory_ml\":"<<a.initial_inventory_ml
      <<",\"final_inventory_ml\":"<<a.inventory_ml<<",\"external_net_ml\":"<<a.external_net_ml
      <<",\"max_balance_error_ml\":"<<a.max_balance_error_ml<<",\"accepted_steps\":"<<a.accepted
@@ -162,7 +184,7 @@ int run_cli(int argc,fs::path::value_type** argv){
         throw std::invalid_argument("Usage: eon-transient CASE.yaml|json --out NEW_DIR [--duration SECONDS]");
     auto request=load(fs::path(argv[1]));
     if(argc==6){
-        if(arg(argv[4])!="--duration")throw std::invalid_argument("Unknown option");
+        if(arg(argv[4])!="--duration"||request.periodic)throw std::invalid_argument("Duration override only for transient mode");
         request.duration=num(YAML::Node(arg(argv[5])));
     }
     auto& s=*request.session;const fs::path out=argv[3];
@@ -172,16 +194,19 @@ int run_cli(int argc,fs::path::value_type** argv){
     std::ofstream f(out/"waveform.csv"),ev(out/"events.csv");
     if(!f||!ev)throw std::runtime_error("Cannot open outputs");
     f<<std::setprecision(17)<<"time_s";for(const auto& c:s.channels()){f<<',';csv(f,c.name);}f<<'\n';
-    api::run(s,request.duration,request.hz,[&](const api::Snapshot& x){
+    const api::Sink sink=[&](const api::Snapshot& x){
         f<<x.time_s;for(double a:x.values)f<<','<<a;f<<'\n';if(!f)throw std::runtime_error("Waveform write failed");
-    });
+    };
+    std::optional<api::PeriodicResult> periodic;
+    if(request.periodic)periodic=api::run_periodic(dynamic_cast<api::HybridSession&>(s),*request.periodic,sink);
+    else api::run(s,request.duration,request.hz,sink);
     ev<<std::setprecision(17)<<"time_s,subject,kind\n";
     for(const auto& e:s.events()){ev<<e.time_s<<',';csv(ev,e.subject);ev<<',';csv(ev,e.kind);ev<<'\n';}
     f.close();ev.close();if(!f||!ev)throw std::runtime_error("Output write failed");
     const auto st=s.statistics();if(st.max_balance_error_ml>1e-7)throw std::runtime_error("Conservation audit");
-    std::ofstream meta(out/"summary.tmp");metadata(meta,s);meta.close();
+    std::ofstream meta(out/"summary.tmp");metadata(meta,s,periodic);meta.close();
     if(!meta)throw std::runtime_error("Summary write failed");
-    fs::rename(out/"summary.tmp",out/"summary.json");metadata(std::cout,s);
+    fs::rename(out/"summary.tmp",out/"summary.json");metadata(std::cout,s,periodic);
     return 0;
 }
 #ifdef _WIN32

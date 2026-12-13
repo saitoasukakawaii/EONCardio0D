@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
-project(EONHybridFeedback1D LANGUAGES CXX)
+# Enable Fortran at the common parent of the native static libraries and
+# C++ executable so CMake propagates the compiler's implicit runtime links.
+project(EONHybridFeedback1D LANGUAGES CXX Fortran)
 include(CTest)
 set(EON_COUPLING_SOURCE_DIR "" CACHE PATH "Pinned EONCardioCoupling checkout")
 if(NOT EON_COUPLING_SOURCE_DIR OR NOT EON_CARDIO1D_SOURCE_DIR)
