@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import threading
 import unittest
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 from server import ModelServer
 
 class MixedBrowser(unittest.TestCase):
@@ -23,7 +23,7 @@ class MixedBrowser(unittest.TestCase):
                     self.assertEqual(page.locator(".edge").count(),4)
                     # Drag a new module from the palette, select/edit and delete.
                     page.get_by_role("button",name="1D · TaperedVessel1D",exact=True).drag_to(page.locator("#stage"),target_position={"x":280,"y":240})
-                    page.wait_for_function("document.querySelectorAll('.node').length===6")
+                    expect(page.locator(".node")).to_have_count(6)
                     page.locator("#params label").filter(has_text="Rp").locator("input").fill("0.0029")
                     page.locator("#params label").filter(has_text="Rp").locator("input").press("Tab")
                     page.locator("#remove").click()
@@ -48,12 +48,12 @@ class MixedBrowser(unittest.TestCase):
                     self.assertEqual(dl.value.suggested_filename,"multiscale.eon")
                     page.locator("#new").click();self.assertEqual(page.locator(".node").count(),0)
                     page.locator("#file").set_input_files(dl.value.path())
-                    page.wait_for_function("document.querySelectorAll('.node').length===5")
+                    expect(page.locator(".node")).to_have_count(5)
                     if os.environ.get("EON_MULTISCALE_EXE"):
                         self.assertTrue(page.locator("#run").is_enabled())
                         page.locator("#run").click()
                         page.wait_for_selector('#links a[href$="fields.csv"]',timeout=180000)
-                        page.wait_for_function("document.querySelector('#plot polyline')!==null",timeout=15000)
+                        expect(page.locator("#plot polyline").first).to_be_visible(timeout=15000)
                         self.assertIn("completed",page.locator("#status").inner_text())
                         page.locator("#mode").select_option("profile")
                         page.locator("#frame").press("ArrowRight")
