@@ -230,6 +230,7 @@ Network::Network(Config config) : cfg_(std::move(config)) {
         for (const auto j : adjacent[connected[k]])
             if (!seen[j]) { seen[j] = true; connected.push_back(j); }
     require(connected.size() == n, "Every junction component needs storage or a pressure reference");
+    prepare_coronary();
     (void)elastance(0);
 }
 

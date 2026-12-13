@@ -10,6 +10,7 @@ on:
       - 'gui/**'
       - 'examples/**'
       - 'validation/lechuga/cases/*.yaml'
+      - 'validation/mynard/*.yaml'
       - 'cmake/**'
       - 'CMakeLists.txt'
       - 'tools/windows/**'

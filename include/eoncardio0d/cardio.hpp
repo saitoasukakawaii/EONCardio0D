@@ -53,6 +53,13 @@ struct Diaphragm {
     double mass, area, ke, kf, ksta, kstv;
 };
 
+// A layer expands to two compliant compartments and three resistances.
+// V1/V2 are reference blood volumes at Ptm1/Ptm2, not zero-pressure volumes.
+struct CoronaryLayer {
+    std::string name, from, to, heart, wall;
+    double depth, alpha, c1, c2, v1, v2, ptm1, ptm2, r1, rm, r2;
+};
+
 struct Config {
     std::string title;
     double hr = 75;
@@ -66,9 +73,11 @@ struct Config {
     bool relative_l2 = false;
     bool bounded_leaflet = false;  // constrain geometry also at RK trial stages
     std::vector<MynardHeart> hearts;
+    std::vector<CoronaryLayer> coronary;  // use add_coronary_layer to expand the ports too
 };
 
 // YAML and JSON composites are expanded before they reach the numerical kernel.
+void add_coronary_layer(Config& cfg, const CoronaryLayer& layer);
 Config parse_config(const std::string& json);
 Config parse_yaml(const std::string& yaml);
 Config load_config(const std::filesystem::path& path);
@@ -97,6 +106,11 @@ private:
     std::size_t n_motion_ = 0, zeta_offset_ = 0;
     std::vector<double> hill_norm_;
     std::vector<std::size_t> cardiac_, cardiac_index_; // LA, RA, LV, RV per heart
+    struct LayerPorts { std::size_t heart, a, v, inlet, mid, outlet; };
+    std::vector<LayerPorts> layers_;
+    std::vector<bool> coronary_leg_;
+    void prepare_coronary();
+    void coronary_flow(State& y) const;
     void cardiac_pressure(State& y, const std::vector<double>& efw) const;
     State rk_step(double time, double h, const State& previous) const;
     std::vector<double> elastance(double time) const;

@@ -22,13 +22,16 @@ State Network::rk_step(double time, double h, const State& old) const {
             y.p[i] = u.pext + E[i]*(y.v[i]-u.v0);
         }
         cardiac_pressure(y,E);
+        if (!layers_.empty()) coronary_flow(y);
         std::size_t k = 0, z = zeta_offset_;
         for (std::size_t j = 0; j < links_.size(); ++j) {
             const auto& e = cfg_.branches[j];
             const auto [a,b] = links_[j];
             const double dp = y.p[a]-y.p[b];
             double& q = y.q[j];
-            if (e.dynamic_valve) {
+            if (!layers_.empty() && coronary_leg_[j]) {
+                // T17-T19 already evaluated with this stage’s tissue pressure.
+            } else if (e.dynamic_valve) {
                 // T12-T15, in CGS. Evolve q, not q/A. The Bernoulli loss
                 // permits signed closing flow and has a closed-contact limit.
                 const auto& w = *e.dynamic_valve;

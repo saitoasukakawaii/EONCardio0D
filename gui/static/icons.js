@@ -10,6 +10,7 @@ const symbols = {
   Heart:heart+' M3 12h5l2-3 3 6 2-3h6', Chamber:heart+' M12 7c-1 4 4 6 0 13',
   MynardHeart:heart+' M12 7v13M4 11l8 1 8-1',
   MynardValve:'M3 4v16M21 4v16M3 4l7 9v6M21 4l-7 9v6M7 3l5 4 5-4',
+  CoronaryLayer:heart+' M5 6l5 5 5-1 3 3 M10 11l1 6 M14 10l2-4',
   Bed:'M2 12h4l3-7h6l3 7h4M6 12l3 7h6l3-7M6 12h12M10 5l4 14M14 5l-4 14',
   Diaphragm:'M5 4v16M19 4v16M2 12q10-10 20 0M2 14q10-10 20 0',
   Valve:'M2 12h4m12 0h4M6 5l12 7-12 7ZM18 5v14',
@@ -48,11 +49,11 @@ export function icon(name, size=17) {
 export const groups = [
   ['心脏', 'Heart', 'Chamber', 'Diaphragm','MynardHeart'],
   ['瓣膜', 'Valve', 'Orifice', 'Leaflet','MynardValve'],
-  ['血管', 'R','C','RL','RC','RCL','RCR','Bed'],
+  ['血管', 'R','C','RL','RC','RCL','RCR','Bed','CoronaryLayer'],
   ['连接', 'Junction', 'Pressure']
 ];
 export const labels = {
-  MynardHeart:'四腔耦合', MynardValve:'变面积瓣', Bed:'微血管床',
+  MynardHeart:'四腔耦合', MynardValve:'变面积瓣', Bed:'微血管床', CoronaryLayer:'冠脉层',
   Heart:'四腔心', Chamber:'时变弹性心腔', Diaphragm:'房室耦合',
   Valve:'单向瓣', Orifice:'孔口瓣', Leaflet:'动态瓣叶',
   C:'顺应性', R:'阻力', RL:'阻力惯性', RC:'二元血管', RCL:'三元血管',

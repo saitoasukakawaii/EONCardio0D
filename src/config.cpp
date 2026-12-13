@@ -65,6 +65,15 @@ struct Object {
 void expand(Config& cfg, const Object& m) {
     const auto type = m.text("type");
     const auto name = m.text("name");
+    if (type == "CoronaryLayer") {
+        m.fields({"type","name","from","to","heart","wall","depth","alpha",
+                  "C1","C2","V1","V2","Ptm1","Ptm2","R1","Rm","R2"});
+        add_coronary_layer(cfg, {name, m.text("from"), m.text("to"), m.text("heart"), m.text("wall"),
+            m.number("depth"), m.number("alpha"), m.number("C1"), m.number("C2"),
+            m.number("V1"), m.number("V2"), m.number("Ptm1"), m.number("Ptm2"),
+            m.number("R1"), m.number("Rm"), m.number("R2")});
+        return;
+    }
     if (type == "MynardHeart") {
         m.fields({"type","name","la","lv","ra","rv","Kpc","Vpc0","Phi","Vextra"});
         cfg.hearts.push_back({name, m.text("la"), m.text("lv"), m.text("ra"), m.text("rv"),
@@ -226,6 +235,7 @@ Json::Value yaml_map(const YAML::Node& map, bool top) {
         const auto& raw = v.Scalar();
         if (key == "name" || key == "title" || key == "type" || key == "activation" ||
             key == "from" || key == "to" || key == "atrium" || key == "ventricle" ||
+            key == "heart" || key == "wall" ||
             key == "la" || key == "lv" || key == "ra" || key == "rv" ||
             key == "integrator" || key == "cycle_norm" || key == "leaflet_contact") {
             result[key] = raw;

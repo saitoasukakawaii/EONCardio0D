@@ -36,5 +36,7 @@ file(COPY "${SOURCE}/examples/" DESTINATION "${APP}/examples" FILES_MATCHING
      PATTERN "*.yaml" PATTERN "*.json")
 file(COPY "${SOURCE}/validation/lechuga/cases/" DESTINATION "${APP}/examples"
      FILES_MATCHING PATTERN "ph*.yaml")
+file(COPY "${SOURCE}/validation/mynard/" DESTINATION "${APP}/examples/mynard"
+     FILES_MATCHING PATTERN "*.yaml")
 file(COPY "${LICENSES}" DESTINATION "${APP}")
 configure_file("${SOURCE}/tools/windows/START.txt" "${APP}/START.txt" COPYONLY)

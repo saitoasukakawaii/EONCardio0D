@@ -118,6 +118,19 @@ class EditorTest(unittest.TestCase):
         self.assertEqual(p.locator('.connection.mechanical').count(),4)
         self.assertEqual(parse_model(self.download('#save')),expected)
 
+    def test_mynard_coronary_import(self):
+        p = self.page
+        case = Path(__file__).resolve().parents[1]/"validation"/"mynard"/"coronary.yaml"
+        expected = parse_model(case.read_text(encoding="utf-8"))
+        p.set_input_files('#file',case)
+        p.wait_for_selector('#node-20')
+        self.assertEqual(parse_model(self.download('#save')),expected)
+        p.click('#run')
+        p.wait_for_selector('.res-trace',state='attached',timeout=90000)
+        for channel in ('P_Endo.a','V_Epi.v','Q_Mid.mid'):
+            p.select_option('[aria-label="主变量"]',channel)
+            self.assertEqual(p.input_value('[aria-label="主变量"]'),channel)
+
     def test_mynard_heart(self):
         p = self.page
         p.click('#examples')
@@ -132,6 +145,14 @@ class EditorTest(unittest.TestCase):
         self.assertIn('自由壁',p.inner_text('.in-legend'))
         p.locator('.drawflow-node').filter(has_text='四腔耦合').click()
         self.assertEqual(p.locator('.in-pair b').all_text_contents(),['LA','LV','RA','RV'])
+        screenshot = os.environ.get("EON_SCREENSHOT")
+        if screenshot:
+            # Include the entire 0D loop and the live four-port inspector.
+            p.set_viewport_size({"width":1820, "height":1120})
+            p.click('#fit')
+            p.mouse.move(0,0)
+            p.evaluate("document.fonts.ready.then(() => true)")
+            p.screenshot(path=screenshot, animations="disabled", caret="hide")
         p.click('#show-mechanical')
         self.assertEqual(p.locator('.mechanical:visible').count(),0)
         self.assertEqual(parse_model(self.download('#save')),expected)

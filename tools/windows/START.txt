@@ -20,3 +20,8 @@ Third-party notices
   Drawflow                   gui/static/vendor/LICENSE
   CPython                    runtime/LICENSE.txt
   PyYAML                     runtime/pyyaml-6.0.3.dist-info/licenses/LICENSE
+
+Mynard 四腔耦合
+从左上角示例菜单选择 Mynard 四腔耦合。洋红色虚线表示力学关系。
+可通过“打开”载入 examples\mynard 下的通用床、双入口肝床和三层冠脉床 YAML。
+这些示例使用纯 0D 负载，供研究和数值验证。

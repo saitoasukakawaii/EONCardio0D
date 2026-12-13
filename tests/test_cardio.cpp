@@ -521,6 +521,46 @@ modules:
     rejects([] { network(R"({"type":"Pressure","name":"X","Vinit":1,"P":0})"); }, "reservoir storage");
 }
 
+void mynard_valve() {
+    // A fully open valve under constant positive pressure has the solution
+    // q(t) = A*u_inf*tanh(u_inf*t/(2*length)).
+    auto cfg = parse_yaml(R"(hr: 75
+integrator: rk4
+modules:
+  - {type: Pressure, name: A, P: 3}
+  - {type: Pressure, name: B, P: 2}
+  - {type: MynardValve, name: Test, from: A, to: B, Amax: 4, Amin: 0, length: 1.5, Kvo: 0.02, Kvc: 0.04, rho: 1.06, zeta0: 1}
+)");
+    const double dt = 0.0001, velocity = std::sqrt(2*1333.22/1.06);
+    for (int mode : {0,1,2}) {
+        auto& w = *cfg.branches[0].dynamic_valve;
+        w.zeta0 = mode == 1 ? 0 : 1;
+        cfg.nodes[0].pext = mode == 2 ? 1 : 3;
+        Network net(cfg);
+        auto state = net.initial();
+        for (int i=1; i<=2000; ++i) {
+            const double t = dt*i;
+            state = net.step(t,dt,state);
+            if (mode == 0) {
+                near(state.motion.at(0),1);
+                near(state.q[0],4*velocity*std::tanh(velocity*t/3),1e-8);
+            } else if (mode == 1) {
+                near(state.motion.at(0),1-std::exp(-0.02*1333.22*t),1e-9);
+                check(state.q[0] >= 0,"forward flow during opening");
+            } else {
+                near(state.motion.at(0),std::exp(-0.04*1333.22*t),1e-9);
+                check(state.q[0] < 0,"signed closing flow");
+            }
+        }
+    }
+    cfg.branches[0].dynamic_valve->zeta0 = 0;
+    cfg.branches[0].qinit = 5;
+    rejects([&] { (void)Network(cfg); }, "nonzero flow through closed valve");
+    cfg.branches[0].qinit = 0;
+    cfg.rk4 = false;
+    rejects([&] { (void)Network(cfg); }, "MynardValve on implicit path");
+}
+
 void invalid_inputs() {
     rejects([] { parse_config("{"); }, "malformed JSON");
     rejects([] { parse_config(R"({"hr":75,"hr":70,"modules":[{"type":"C","name":"A","C":1,"Vinit":1}]})"); },
@@ -583,6 +623,7 @@ int main(int argc, char** argv) {
     run("RK4 literature examples", [&] { rk_examples(argv[1]); });
     run("YAML configuration", [&] { yaml_cases(argv[1]); });
     run("prescribed pressure and open-loop balance", pressure_boundary);
+    run("Mynard valve analytic pressure step", mynard_valve);
     run("input rejection", invalid_inputs);
     return failures ? 1 : 0;
 }

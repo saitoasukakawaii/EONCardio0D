@@ -6,7 +6,7 @@ YAML_CFLAGS ?= $(shell pkg-config --cflags yaml-cpp)
 YAML_LIBS ?= $(shell pkg-config --libs yaml-cpp)
 BUILD ?= build
 LIB := $(BUILD)/libeoncardio0d.a
-OBJ := $(addprefix $(BUILD)/,network.o mynard.o rk4.o config.o simulation.o)
+OBJ := $(addprefix $(BUILD)/,network.o mynard.o coronary.o rk4.o config.o simulation.o)
 BIN := $(BUILD)/eon-cardio0d
 TEST := $(BUILD)/test_cardio
 
