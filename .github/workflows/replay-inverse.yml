@@ -1,0 +1,32 @@
+name: Tonini EON forward comparison
+on:
+  push:
+    branches: [validation/inverse-2026]
+    paths:
+      - 'validation/replay/inverse/*.cpp'
+      - 'validation/replay/inverse/*.py'
+      - 'validation/replay/inverse/*.yaml'
+      - '.github/workflows/replay-inverse.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  forward:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - name: Reconstruct Table 2 with EON
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+          make -j4 build/libeoncardio0d.a
+          src=validation/replay/inverse
+          g++ -std=c++17 -O3 -Wall -Wextra -Iinclude "$src/forward.cpp" build/libeoncardio0d.a -ljsoncpp -lyaml-cpp -o build/tonini
+          python3 "$src/replay.py"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tonini-data
+          path: out/
+          if-no-files-found: warn
