@@ -7,7 +7,8 @@ option(EON_WINDOWS_APP "Compile the self-contained x64 Windows GUI and ZIP targe
 option(EON_GUI_TESTS "Include the Python GUI service in CTest" OFF)
 
 if(MSVC)
-  add_compile_options(/utf-8)
+  # Keep MSVC from contracting floating-point expressions across RK stages.
+  add_compile_options(/utf-8 /fp:strict)
   add_compile_definitions(NOMINMAX)
   if(EON_FETCH_DEPS)
     # Keep the CLI portable and link every target against the same runtime.

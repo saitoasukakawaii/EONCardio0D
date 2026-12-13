@@ -44,7 +44,7 @@ def test_bundle(folder, work):
     expected, raw = test_cli(app / "eon-cardio0d.exe", work)
     # No developer tools, PYTHONPATH or project directory on the DLL/module path.
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("PYTHON")}
-    env.update(PATH=os.path.join(env["SystemRoot"], "System32"), TEMP=str(work), TMP=str(work))
+    env.update(PATH=os.path.join(os.environ["SystemRoot"], "System32"), TEMP=str(work), TMP=str(work))
     proc = subprocess.Popen([str(app / "EONCardio0D-GUI.exe"), "--no-browser", "--port", "0"],
                             cwd=work, env=env, stdout=subprocess.PIPE)
     try:

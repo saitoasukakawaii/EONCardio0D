@@ -268,6 +268,7 @@ void rk_examples(const path& examples) {
     const Case cases[] = {{"ks_simple.json",11,false,74.225251,56.452897},
                           {"ks_full.json",  11,false,69.726880,52.561254},
                           {"sharma.json",   30,true, 93.928847,74.862074}};
+    std::ostringstream discrepancies;
     for (const auto& ref : cases) {
         const auto cfg = load_config(examples / ref.file);
         const auto r = simulate(cfg);
@@ -281,9 +282,17 @@ void rk_examples(const path& examples) {
             pressure += y.p.at(ao);
             stroke += r.dt*y.qmean.at(av);
         }
-        near(pressure/r.beat.size(), ref.mean_ao, 1e-4);
-        near(stroke, ref.net_av, 1e-4);
+        auto compare = [&](const char* quantity, double value, double expected) {
+            try {
+                near(value, expected, 1e-4);
+            } catch (const std::runtime_error& error) {
+                discrepancies << ref.file << ' ' << quantity << ": " << error.what() << '\n';
+            }
+        };
+        compare("P_AO_mean_mmHg", pressure/r.beat.size(), ref.mean_ao);
+        compare("AV_ml_per_beat", stroke, ref.net_av);
     }
+    check(discrepancies.str().empty(), discrepancies.str());
 }
 
 void reverse_loss() {
@@ -393,6 +402,7 @@ void regression(const path& examples) {
         {"liang_biv.json",    32, 1650, 104.2947568919, 81.1778255630, 5.4558217191},
         {"liang_fontan.json", 20, 1650,  70.9177606496, 56.1981504935, 3.4373986859}
     };
+    std::ostringstream discrepancies;
     for (const auto& ref : cases) {
         const auto cfg = load_config(examples / ref.file);
         const auto result = simulate(cfg);
