@@ -298,6 +298,17 @@ function ready() {
   return false;
 }
 $('project').onclick = () => download(serialize(graph),'eon');
+$('transient').onclick = () => {
+  try {
+    // Store a snapshot, not an editable pointer to the live graph.
+    sessionStorage.removeItem('eon-transient-draft-v1');
+    if (graph.nodes.length) {
+      if (!ready()) return;
+      sessionStorage.setItem('eon-transient-draft-v1',JSON.stringify(toConfig(graph)));
+    }
+    location.assign('/transient.html');
+  } catch(error) {toast(error.message);}
+};
 $('save').onclick = async () => {
   if (!ready()) return;
   try {

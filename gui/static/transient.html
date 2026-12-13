@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EONCardio0D · 瞬态工作台</title>
+<link rel="stylesheet" href="transient.css"><script type="module" src="transient.js"></script></head>
+<body>
+<header><a href="/">← 返回模块化建模</a><strong>EONCardio0D / 瞬态工作台</strong><span id="availability" role="status">检查求解器…</span></header>
+<main>
+<section class="panel controls">
+<h1>瞬态仿真</h1><p>绝对时间计算，包含初始状态。无需等待周期收敛。</p>
+<label>后端<select id="backend"><option value="hybrid_bdf">Hybrid BE / BDF2 · 当前网络</option><option value="cvsim21_events">CVSim-21 · 连续起搏</option></select></label>
+<div class="twocol"><label>计算时长 (s)<input id="duration" type="number" min="0.001" max="120" step="any" value="10"></label>
+<label>输出频率 (Hz)<input id="sample" type="number" min="1" max="2048" value="128"></label></div>
+<label>相对容差<input id="relative" type="number" min="1e-12" max="0.1" step="any" value="0.00001"></label>
+<div id="hybrid"><label><input id="adaptive" type="checkbox" checked> 自适应积分</label><label>模型配置 JSON<textarea id="network" rows="12" spellcheck="false" placeholder="从建模画布导入，或粘贴模型 JSON"></textarea></label>
+<button id="load-example" type="button">载入 mixed 示例</button></div>
+<div id="cv" hidden>
+<p>专用 21 分室生理模型；保留官方参数与初值，不向任意网络自动绑定反馈。</p>
+<label>反馈采样频率 (Hz)<select id="control"><option>128</option><option selected>256</option><option>512</option></select></label>
+<label><input type="checkbox" id="feedback" checked> 启用双反射反馈</label>
+<label><input type="checkbox" id="tilt" checked> 启用体位倾斜</label>
+<div class="twocol"><label>倾斜开始 (s)<input id="start" type="number" value="10" min="0" step="any"></label>
+<label>倾角 (°)<input id="angle" type="number" value="60" min="0" max="90" step="any"></label>
+<label>过渡时长 (s)<input id="ramp" type="number" value="4" min=".001" step="any"></label>
+<label>直立保持 (s)<input id="hold" type="number" value="30" min="0" step="any"></label></div>
+<p class="note">连续回落协议是工程模型，不是原文临床预测。</p></div>
+<button id="run" class="primary" disabled>运行瞬态计算</button>
+<button id="export" type="button">导出瞬态 JSON</button>
+<p id="message" role="status"></p>
+</section>
+<section class="panel result"><h2>计算结果</h2><p id="empty">运行后查看全时段压力、容积、流量与生理反馈。</p>
+<div id="output" hidden>
+<div class="metrics" id="metrics"></div>
+<div class="plot-controls"><label>波形通道<select id="signal"></select></label><label>时间起点 (s)<input id="lo" type="number" step="any" min="0"></label><label>时间终点 (s)<input id="hi" type="number" step="any" min="0"></label></div>
+<svg id="plot" viewBox="0 0 800 300" role="img" aria-label="瞬态波形"></svg>
+<p id="readout"></p><p class="note">预览使用同一抽样网格，CSV 下载保留全部采样点。</p>
+<div class="downloads"><a id="wave">完整波形 CSV</a><a id="events">事件 CSV</a><button id="summary">摘要 JSON</button></div>
+<h3>事件记录</h3><p id="event-count"></p><div class="table"><table><thead><tr><th>时间 (s)</th><th>对象</th><th>事件</th></tr></thead><tbody id="event-rows"></tbody></table></div>
+</div></section>
+</main></body></html>

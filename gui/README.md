@@ -133,3 +133,17 @@ python3 -B gui/test_editor.py
 
 - **CVSim · 六分室静息** 采用上游固定节律、无反射工况。第 24 拍的 18 条波形和 6 项积分均有[独立程序对照](../validation/replay/cvsim6/)。
 - **Sharma · 联合拟合（探索）** 可核对心房激活、二尖瓣流量、左室压容环及主动脉窦振荡。每拍 40000 步，“关瓣放大”显示 5201 个样本。该例使用图示数据估计参数，详情见[联合拟合记录](../validation/replay/sharma-joint/)。
+
+
+## 瞬态工作台（实验性）
+
+保留原“运行仿真”的周期求解流程。点击“瞬态计算”将当前已接好的网络快照交给新工作台，选择 Hybrid BE/BDF2 或固定拓扑 CVSim-21 连续起搏生理模型，设置时长、输出频率和误差容差。CVSim-21 可独立设置双反射、体位角度与过渡/保持时间；这不是任意网络的自动反馈绑定。显示绝对时间全时段波形、守恒误差、事件记录，支持完整波形 CSV、事件 CSV 与摘要 JSON 下载。预览抽样不影响完整输出；瞬态完成不代表周期收敛。回落模型属于独立工程协议，不是临床验证。
+
+先构建实验性 [统一瞬态接口](../experimental/transient-api/README.md)，然后从源码启动：
+
+```bash
+cmake -S experimental/transient-api -B build-transient -DCMAKE_BUILD_TYPE=Release
+cmake --build build-transient --config Release --target eon-transient
+python3 gui/server.py --eon build/eon-cardio0d --transient build-transient/eon-transient
+```
+Windows 使用 Release/eon-transient.exe。可通过 --transient-profile 指定本地 CVSim-21 配置；默认从接口目录读取。未安装新求解器时原 GUI 不受影响，瞬态页提示不可用。当前尚未纳入正式 Windows 便携包。图形界面保留 90 秒计算上限和输出数据量限制，长时间/大规模计算请导出 JSON 后使用命令行。
