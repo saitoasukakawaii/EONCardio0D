@@ -27,6 +27,16 @@ def inspect(doc):
         for info in page.get_image_info()[:25]:
             print("IMG",info["width"],info["height"],*[round(n,2) for n in info["bbox"]])
     page=doc[5]
+    for i,p in enumerate(page.get_drawings()):
+        x,y,x2,y2=p["rect"]
+        if y<=330 and (x2-x>=50 or y2-y>=46 or len(p["items"])>45):
+            print("VEC",i,tuple(round(c,2) for c in p["rect"]),p["type"],p["width"],p["dashes"],len(p["items"]),str(p["items"][0])[:120])
+    for word in page.get_text("words"):
+        if word[1]<329 and len(word[4])<6:
+            print("WORD",tuple(round(c,2) for c in word[:4]),word[4])
+    for word in doc[3].get_text("words"):
+        if word[1]<190 and word[0]>290:
+            print("VAL",tuple(round(c,2) for c in word[:4]),word[4])
     pix=page.get_pixmap(matrix=fitz.Matrix(2,2),colorspace=fitz.csGRAY)
     arr=np.frombuffer(pix.samples,np.uint8).reshape(pix.height,pix.width)<160
     for y1,y2 in [(70,310),(353,559)]:
