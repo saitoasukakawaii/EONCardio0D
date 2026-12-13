@@ -311,7 +311,12 @@ private:
             }
             for(std::size_t i=0;i<leaves_.size();++i) {
                 const auto& l=leaves_[i];const double dp=x[l.a]-x[l.b],th=x[l.theta];
-                f[l.q]=x[l.q]-leaf_area(l,th)*std::copysign(std::sqrt(std::abs(dp)),dp);
+                const double area=leaf_area(l,th),q=x[l.q];
+                // Solve the equivalent pressure graph when the orifice is
+                // appreciably open: the forward sqrt graph is singular at
+                // zero pressure drop. Keep the zero-area graph exact.
+                if(area>=1.) f[l.q]=q*std::abs(q)/area-area*dp;
+                else f[l.q]=q-area*std::copysign(std::sqrt(std::abs(dp)),dp);
                 if(modes[i]==Mode::free) {
                     f[l.theta]=d[l.theta]-x[l.w];f[l.w]=d[l.w]-acceleration(l,x);
                 } else {
@@ -359,11 +364,18 @@ private:
                 const double sign=(x[l.theta]>=l.e.min_angle&&x[l.theta]<=l.e.stop)?1.:0.;
                 const double denom=1-std::cos(l.e.reference),ratio=(1-std::cos(th))/denom;
                 clear(l.q);clear(l.theta);clear(l.w);
-                j[l.q][l.q]=1;
-                const double g=l.e.cq*ratio*ratio/(2*std::sqrt(std::max(std::abs(dp),1e-12)));
-                j[l.q][l.a]=-g;j[l.q][l.b]=g;
-                j[l.q][l.theta]=-2*l.e.cq*ratio*std::sin(th)/denom*
-                    std::copysign(std::sqrt(std::abs(dp)),dp)*sign;
+                const double area=l.e.cq*ratio*ratio;
+                const double da=2*l.e.cq*ratio*std::sin(th)/denom*sign;
+                if(area>=1.){
+                    j[l.q][l.q]=2*std::abs(q)/area;
+                    j[l.q][l.a]=-area;j[l.q][l.b]=area;
+                    j[l.q][l.theta]=-(q*std::abs(q)/(area*area)+dp)*da;
+                }else{
+                    j[l.q][l.q]=1;
+                    const double g=area/(2*std::sqrt(std::max(std::abs(dp),1e-12)));
+                    j[l.q][l.a]=-g;j[l.q][l.b]=g;
+                    j[l.q][l.theta]=-da*std::copysign(std::sqrt(std::abs(dp)),dp);
+                }
                 if(modes[i]==Mode::free){
                     j[l.theta][l.theta]=alpha;j[l.theta][l.w]=-1;
                     j[l.w][l.w]=alpha+l.e.kf;
