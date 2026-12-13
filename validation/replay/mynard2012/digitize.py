@@ -45,6 +45,20 @@ def gradient(case, x, start):
 
 
 out = csv.writer(sys.stdout, lineterminator="\n")
+if "--fig5" in sys.argv:
+    # Independent opening-state traces. Red and blue curves permit
+    # automatic separation, excluding points hidden under another curve.
+    pix = fitz.Pixmap(pdf, pdf[9].get_images()[0][0])
+    rgb = np.frombuffer(pix.samples, dtype="uint8").reshape(1047, 1772, 3).astype(float)
+    diff = rgb[:, :, 0] - rgb[:, :, 2]
+    out.writerow(["case", "pixel", "time_s", "zeta"])
+    for case, onset, end, signal in [("mild", 388, 1057, -diff), ("severe", 384, 1228, diff)]:
+        for x in range(onset, end+1, 4):
+            rows = np.flatnonzero(signal[:880, x] > 120)
+            if len(rows):
+                out.writerow([case, x, round((x-onset)/1538, 8), round((876-rows.mean())/792, 6)])
+    sys.exit(0)
+
 out.writerow(["case", "pixel", "dp_mmHg", "area_cm2"])
 for name, start, end in [("normal", 248, 364), ("mild", 838, 1160), ("severe", 1429, 1835)]:
     for x in range(start, end + 1, 2):

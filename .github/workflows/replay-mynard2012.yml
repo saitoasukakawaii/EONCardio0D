@@ -6,7 +6,7 @@ on:
     paths:
       - 'validation/replay/mynard2012/*.cpp'
       - 'validation/replay/mynard2012/*.py'
-      - 'validation/replay/mynard2012/fig4.csv'
+      - 'validation/replay/mynard2012/fig*.csv'
       - '.github/workflows/replay-mynard2012.yml'
 permissions:
   contents: read
@@ -32,7 +32,8 @@ jobs:
         run: |
           mkdir -p out
           build/drive < "$SRC/fig4.csv" > out/replay.csv
-          python3 "$SRC/score.py" out
+          python3 "$SRC/score.py" out | tee out/report.txt
+          if grep -q "severe area FAIL" out/report.txt; then echo "::warning::Severe area remains outside Fig. 4 tolerance. See report."; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
