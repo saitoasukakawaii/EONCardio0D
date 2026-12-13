@@ -66,7 +66,7 @@ def hemodynamics(t, y, dynamic):
     return pressures, flows, torque
 
 
-def guards(mode, start):
+def guards(mode):
     # mode -1 and +1 mean held at the lower and upper stop, 0 means free.
     # With positive inward gaps, every event is a descending zero crossing.
     events, changes = [], []
@@ -80,8 +80,12 @@ def guards(mode, start):
             for bound in (-1, 1):
                 def contact(t, y, i=i, bound=bound):
                     gap = y[14+i] if bound == -1 else STOP-y[14+i]
-                    # Do not re-detect the release at the start of this segment.
-                    return 1e-15 if t == start and gap == 0 else gap
+                    # BDF's first steps after release can have an inward
+                    # velocity but a displacement below floating-point precision.
+                    # Count impacts only on approach to the stop.
+                    if abs(gap) <= 1e-14 and bound*y[18+i] <= 0:
+                        return 1e-14
+                    return gap
                 events.append(contact)
                 changes.append((i, bound))
     for event in events:
@@ -120,7 +124,7 @@ def integrate(wave, dynamic, method):
     z = np.empty((len(y), len(t)))
     start, pos, nfev = t[0], 0, 0
     while start < t[-1]:
-        events, changes = guards(mode, start)
+        events, changes = guards(mode)
         sol = solve_ivp(rhs, (start, t[-1]), y, method=method, max_step=HMAX,
                         rtol=RTOL, atol=ATOL, events=events or None, dense_output=True)
         if not sol.success:
