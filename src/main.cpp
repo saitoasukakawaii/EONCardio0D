@@ -37,6 +37,16 @@ std::vector<std::string> columns(const Config& cfg) {
     for (const auto& node : cfg.nodes) names.push_back("P_" + node.name);
     for (const auto& node : cfg.nodes) names.push_back("V_" + node.name);
     for (const auto& branch : cfg.branches) names.push_back(flow_column(branch));
+    for (const auto& b : cfg.branches) if (b.kp > 0) {
+        names.push_back("Theta_rad_" + b.name);
+        names.push_back("Omega_rad_s_" + b.name);
+    }
+    for (const auto& d : cfg.diaphragms) {
+        names.push_back("KG_m_" + d.name);
+        names.push_back("KG_m_s_" + d.name);
+    }
+    if (cfg.rk4)
+        for (const auto& b : cfg.branches) names.push_back("Mean_" + flow_column(b));
     if (std::set<std::string>(names.begin(), names.end()).size() != names.size())
         throw std::invalid_argument("Duplicate output column after handling Q_ prefixes");
     return names;
@@ -67,7 +77,7 @@ void write_waveform(const fs::path& path, const std::vector<std::string>& names,
     for (std::size_t i = 0; i < result.beat.size(); ++i) {
         const auto& y = result.beat[i];
         out << static_cast<double>(i + 1) * result.dt;
-        for (auto member : {&State::p, &State::v, &State::q})
+        for (auto member : {&State::p, &State::v, &State::q, &State::motion, &State::qmean})
             for (double x : y.*member) out << ',' << x;
         out << '\n';
     }
@@ -77,6 +87,7 @@ void write_waveform(const fs::path& path, const std::vector<std::string>& names,
 
 std::string summary(const Config& cfg, const Result& r) {
     Json::Value data(Json::objectValue);
+    data["integrator"] = cfg.rk4 ? "rk4" : "backward_euler";
     data["nodes"] = static_cast<Json::UInt64>(cfg.nodes.size());
     data["branches"] = static_cast<Json::UInt64>(cfg.branches.size());
     data["cycles"] = r.cycles;
@@ -91,7 +102,7 @@ std::string summary(const Config& cfg, const Result& r) {
         const auto name = flow_column(cfg.branches[i]);
         if (name != "Q_AV" && name != "Q_PValve") continue;
         double sum = 0;
-        for (const auto& y : r.beat) sum += y.q[i];
+        for (const auto& y : r.beat) sum += y.qmean.empty() ? y.q[i] : y.qmean[i];
         if (name == "Q_AV") {
             data["AV_ml_per_beat"] = r.dt * sum;
             data["CO_L_min"] = 0.06 * sum / n;

@@ -4,7 +4,7 @@ JSON_CFLAGS ?= $(shell pkg-config --cflags jsoncpp)
 JSON_LIBS ?= $(shell pkg-config --libs jsoncpp)
 BUILD ?= build
 LIB := $(BUILD)/libeoncardio0d.a
-OBJ := $(addprefix $(BUILD)/,network.o config.o simulation.o)
+OBJ := $(addprefix $(BUILD)/,network.o rk4.o config.o simulation.o)
 BIN := $(BUILD)/eon-cardio0d
 TEST := $(BUILD)/test_cardio
 

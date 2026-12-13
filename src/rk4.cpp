@@ -1,0 +1,117 @@
+#include <eoncardio0d/cardio.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+namespace eon::cardio {
+
+// Explicit ODE path for elastic storage networks. Only L>0 branches carry
+// flow state. All other flows and all pressures are refreshed at every stage.
+State Network::rk_step(double time, double h, const State& old) const {
+    const auto evaluate = [&](double t, State& y) {
+        const auto E = elastance(t);
+        State dy;
+        dy.v.resize(y.v.size());
+        dy.q.resize(y.q.size());
+        dy.motion.resize(n_motion_);
+        for (std::size_t i = 0; i < y.v.size(); ++i) {
+            const auto& u = cfg_.nodes[i];
+            y.p[i] = u.pext + E[i]*(y.v[i]-u.v0);
+        }
+        std::size_t k = 0;
+        for (std::size_t j = 0; j < links_.size(); ++j) {
+            const auto& e = cfg_.branches[j];
+            const auto [a,b] = links_[j];
+            const double dp = y.p[a]-y.p[b];
+            double& q = y.q[j];
+            if (e.kp > 0) {
+                const double theta = y.motion[k], w = y.motion[k+1];
+                const double c = std::cos(theta);
+                const double ratio = (1-c)/(1-std::cos(e.reference));
+                q = e.cq*ratio*ratio*std::copysign(std::sqrt(std::abs(dp)), dp);
+                const double accel = (e.kp*dp + e.kb*q)*c - e.kf*w
+                                     - e.kv*std::max(0.0,q)*std::sin(2*theta);
+                // Hold the leaflet at contact until the torque reverses.
+                if (!((theta <= 0 && w <= 0 && accel <= 0) ||
+                      (theta >= e.stop && w >= 0 && accel >= 0))) {
+                    dy.motion[k] = w;
+                    dy.motion[k+1] = accel;
+                }
+                k += 2;
+            } else if (e.cq > 0) {
+                q = e.cq*std::sqrt(std::max(0.0,dp));
+            } else if (e.l > 0) {
+                dy.q[j] = (dp - (e.r + e.k*std::abs(q))*q)/e.l;
+            } else {
+                const double z = e.valve ? std::max(0.0,dp) : dp;
+                q = e.k == 0 ? z/e.r : z/(0.5*e.r + std::hypot(0.5*e.r,
+                                                   std::sqrt(e.k)*std::sqrt(std::abs(z))));
+            }
+            dy.v[a] -= q;
+            dy.v[b] += q;
+        }
+        // Store physical volumes. Opposite sweep rates integrate +/- A*l
+        // without adding net blood. Pressure force uses Pa and area in m^2.
+        constexpr double pa_per_mmhg = 133.322;
+        for (std::size_t j = 0; j < kg_links_.size(); ++j) {
+            const auto& d = cfg_.diaphragms[j];
+            const auto [a,b] = kg_links_[j];
+            const double x = y.motion[k], speed = y.motion[k+1];
+            dy.motion[k] = speed;
+            dy.motion[k+1] = (d.ksta*E[a] - d.kstv*E[b] +
+                (y.p[b]-y.p[a])*pa_per_mmhg*d.area - d.kf*speed - d.ke*x)/d.mass;
+            const double sweep = 1e6*d.area*speed;
+            dy.v[a] -= sweep;
+            dy.v[b] += sweep;
+            k += 2;
+        }
+        dy.qmean = y.q;
+        return dy;
+    };
+
+    State y = old;
+    if (h == 0) {
+        evaluate(time, y);
+        y.qmean = y.q;
+    } else {
+        auto stage = [&](const State& slope, double dt) {
+            for (auto member : {&State::v, &State::q, &State::motion}) {
+                auto& z = y.*member;
+                for (std::size_t i = 0; i < z.size(); ++i)
+                    z[i] = (old.*member)[i] + dt*(slope.*member)[i];
+            }
+            return evaluate(time-h+dt, y);
+        };
+        const State k1 = evaluate(time-h, y);
+        const State k2 = stage(k1, h/2);
+        const State k3 = stage(k2, h/2);
+        const State k4 = stage(k3, h);
+        for (auto member : {&State::v, &State::q, &State::motion, &State::qmean}) {
+            auto& z = y.*member;
+            for (std::size_t i = 0; i < z.size(); ++i) {
+                const double mean = ((k1.*member)[i] + 2*(k2.*member)[i] +
+                                     2*(k3.*member)[i] + (k4.*member)[i])/6;
+                z[i] = member == &State::qmean ? mean : (old.*member)[i] + h*mean;
+            }
+        }
+        // Inelastic projection at accepted step boundaries.
+        std::size_t k = 0;
+        for (const auto& e : cfg_.branches) if (e.kp > 0) {
+            double& angle = y.motion[k];
+            double& speed = y.motion[k+1];
+            if (angle <= 0) { angle = 0; speed = std::max(0.0,speed); }
+            if (angle >= e.stop) { angle = e.stop; speed = std::min(0.0,speed); }
+            k += 2;
+        }
+        evaluate(time, y);
+    }
+    for (auto member : {&State::v, &State::q, &State::p, &State::motion, &State::qmean})
+        for (double x : y.*member)
+            if (!std::isfinite(x) || (member == &State::v && x < -1e-9))
+                throw std::runtime_error("Invalid RK4 state at t=" + std::to_string(time) +
+                                         ". Check parameters and decrease dt.");
+    return y;
+}
+
+} // namespace eon::cardio

@@ -25,6 +25,13 @@ struct Branch {
     std::string name, from, to;
     double r = 0, l = 0, k = 0, qinit = 0;
     bool valve = false;
+    // CQ > 0 selects an orifice. Kp > 0 adds leaflet dynamics.
+    double cq = 0, kp = 0, kf = 0, kb = 0, kv = 0, stop = 0, reference = 0;
+};
+
+struct Diaphragm {
+    std::string name, atrium, ventricle;
+    double mass, area, ke, kf, ksta, kstv;
 };
 
 struct Config {
@@ -34,6 +41,9 @@ struct Config {
     double tol = 1e-5;
     std::vector<Node> nodes;
     std::vector<Branch> branches;
+    std::vector<Diaphragm> diaphragms;
+    bool rk4 = false;
+    int min_cycles = 2;
 };
 
 // JSON composites are expanded before they reach the numerical kernel.
@@ -43,6 +53,8 @@ void replace_rcr_with_r(Config& cfg, const std::string& bed, const std::string& 
 
 struct State {
     std::vector<double> p, v, q;  // node order for p,v and branch order for q
+    std::vector<double> motion;   // angle, rate pairs then displacement, rate pairs
+    std::vector<double> qmean;    // RK4 stage-weighted mean flows over this step
 };
 
 class Network {
@@ -50,13 +62,15 @@ public:
     explicit Network(Config config);
     const Config& config() const noexcept { return cfg_; }
     State initial() const;
-    // Backward Euler at the new time. On failure the caller retains the old state.
+    // Implicit Euler or explicit RK4 at the new time. On failure the caller retains the old state.
     State step(double t_new, double h, const State& previous) const;
 
 private:
     struct Link { std::size_t from, to; };
     Config cfg_;
-    std::vector<Link> links_;
+    std::vector<Link> links_, kg_links_;
+    std::size_t n_motion_ = 0;
+    State rk_step(double time, double h, const State& previous) const;
     std::vector<double> elastance(double time) const;
     State solve(double time, double h, const State& previous, bool initializing) const;
 };

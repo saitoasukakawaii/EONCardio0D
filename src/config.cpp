@@ -61,6 +61,32 @@ struct Object {
 void expand(Config& cfg, const Object& m) {
     const auto type = m.text("type");
     const auto name = m.text("name");
+    if (type == "Diaphragm") {
+        m.fields({"type","name","atrium","ventricle","mass","area","Ke","Kf","Ksta","Kstv"});
+        cfg.diaphragms.push_back({name, m.text("atrium"), m.text("ventricle"), m.number("mass"),
+            m.number("area"), m.number("Ke"), m.number("Kf"), m.number("Ksta"), m.number("Kstv")});
+        return;
+    }
+    if (type == "Orifice" || type == "Leaflet") {
+        Branch b{name, m.text("from"), m.text("to")};
+        b.cq = m.number("CQ");
+        if (b.cq <= 0) m.fail("CQ must be positive");
+        if (type == "Orifice") {
+            m.fields({"type","name","from","to","CQ"});
+        } else {
+            m.fields({"type","name","from","to","CQ","Kp","Kf","Kb","Kv","max_deg","ref_deg"});
+            constexpr double rad = 3.14159265358979323846 / 180;
+            b.kp = m.number("Kp");
+            if (b.kp <= 0) m.fail("Kp must be positive");
+            b.kf = m.number("Kf");
+            b.kb = m.number("Kb");
+            b.kv = m.number("Kv");
+            b.stop = rad*m.number("max_deg");
+            b.reference = rad*m.number("ref_deg");
+        }
+        cfg.branches.push_back(b);
+        return;
+    }
     if (type == "Junction") {
         m.fields({"type", "name"});
         Node n;
@@ -146,9 +172,15 @@ Config parse_config(const std::string& json) {
         throw std::invalid_argument("invalid JSON: " + error);
 
     const Object top{root, "configuration"};
-    top.fields({"title","hr","steps_per_cycle","max_cycles","tol","modules"});
+    top.fields({"title","hr","steps_per_cycle","max_cycles","tol","modules","integrator","min_cycles"});
     Config cfg;
     if (root.isMember("title")) cfg.title = top.text("title");
+    if (root.isMember("integrator")) {
+        const auto method = top.text("integrator");
+        if (method != "rk4" && method != "backward_euler") top.fail("unknown integrator");
+        cfg.rk4 = method == "rk4";
+    }
+    cfg.min_cycles = top.count("min_cycles", cfg.min_cycles);
     cfg.hr = top.number("hr");
     cfg.steps_per_cycle = top.count("steps_per_cycle", cfg.steps_per_cycle);
     cfg.max_cycles = top.count("max_cycles", cfg.max_cycles);

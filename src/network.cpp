@@ -92,6 +92,9 @@ Network::Network(Config config) : cfg_(std::move(config)) {
     for (std::size_t i = 0; i < n; ++i) {
         const auto& u = cfg_.nodes[i];
         check_name(u.name);
+        if (cfg_.rk4)
+            require(u.activation != Activation::junction && u.s == 0 && u.slope == 0,
+                    "RK4 requires elastic storage at every node: " + u.name);
         require(index.emplace(u.name, i).second, "Duplicate storage or junction: " + u.name);
         for (double x : {u.ep, u.ea, u.vinit, u.v0, u.pext, u.s, u.slope})
             require(finite(x), "Nonfinite parameter at " + u.name);
@@ -117,8 +120,23 @@ Network::Network(Config config) : cfg_(std::move(config)) {
         require(names.insert(column).second, "Duplicate flow column: " + e.name);
         require(e.from != e.to && index.count(e.from) && index.count(e.to),
                 "Invalid branch endpoints: " + e.from + " -> " + e.to);
+        for (double x : {e.cq, e.kp, e.kf, e.kb, e.kv, e.stop, e.reference})
+            require(finite(x) && x >= 0, "Invalid orifice coefficient on " + e.name);
+        if (e.cq > 0)
+            require(cfg_.rk4 && !e.valve && e.r == 0 && e.l == 0 && e.k == 0,
+                    "Orifice and Leaflet require RK4 and no series impedance: " + e.name);
+        if (e.kp > 0) {
+            require(e.cq > 0 && e.stop > 0 && e.stop <= e.reference &&
+                    e.reference <= 1.570796326794897 && std::cos(e.reference) < 1,
+                    "Leaflet requires 0 < max_deg <= ref_deg <= 90 on " + e.name);
+            n_motion_ += 2;
+        } else {
+            require(e.kf == 0 && e.kb == 0 && e.kv == 0 && e.stop == 0 && e.reference == 0,
+                    "Unexpected leaflet coefficients on " + e.name);
+        }
+        require(!(cfg_.rk4 && e.valve && e.l > 0), "RK4 cannot use inertial diodes");
         require(finite(e.r) && finite(e.l) && finite(e.k) && finite(e.qinit) &&
-                e.r >= 0 && e.l >= 0 && e.k >= 0 && (e.r > 0 || e.l > 0) &&
+                e.r >= 0 && e.l >= 0 && e.k >= 0 && (e.r > 0 || e.l > 0 || e.cq > 0) &&
                 (e.l > 0 || e.qinit == 0) && (!e.valve || e.qinit >= 0),
                 "Invalid coefficients or initial flow on " + e.name);
         const auto a = index.at(e.from), b = index.at(e.to);
@@ -128,6 +146,19 @@ Network::Network(Config config) : cfg_(std::move(config)) {
         links_.push_back({a,b});
         adjacent[a].push_back(b);
         adjacent[b].push_back(a);
+    }
+    std::unordered_set<std::string> kg_names, paired;
+    for (const auto& d : cfg_.diaphragms) {
+        check_name(d.name);
+        require(cfg_.rk4 && kg_names.insert(d.name).second &&
+                index.count(d.atrium) && index.count(d.ventricle) &&
+                paired.insert(d.atrium).second && paired.insert(d.ventricle).second,
+                "Invalid diaphragm pair or integrator: " + d.name);
+        for (double x : {d.mass, d.area, d.ke, d.kf, d.ksta, d.kstv})
+            require(finite(x) && x >= 0, "Invalid diaphragm coefficient on " + d.name);
+        require(d.mass > 0 && d.area > 0, "Require positive diaphragm mass and area");
+        kg_links_.push_back({index.at(d.atrium), index.at(d.ventricle)});
+        n_motion_ += 2;
     }
     // A floating component of junctions has no absolute pressure reference.
     std::vector<bool> seen(n, false);
@@ -183,6 +214,8 @@ State Network::initial() const {
         state.v.push_back(u.vinit);
     }
     for (const auto& e : cfg_.branches) state.q.push_back(e.qinit);
+    state.motion.resize(n_motion_);
+    if (cfg_.rk4) return rk_step(0, 0, state);
     return solve(0, 0, state, true);
 }
 
@@ -199,6 +232,10 @@ State Network::step(double t, double h, const State& old) const {
     for (std::size_t j = 0; j < links_.size(); ++j)
         if (!finite(old.q[j]) || (cfg_.branches[j].valve && old.q[j] < 0))
             throw std::invalid_argument("Invalid input flow");
+    if (old.motion.size() != n_motion_) throw std::invalid_argument("Invalid mechanical state size");
+    for (double x : old.motion)
+        if (!finite(x)) throw std::invalid_argument("Nonfinite mechanical state");
+    if (cfg_.rk4) return rk_step(t, h, old);
     return solve(t, h, old, false);
 }
 

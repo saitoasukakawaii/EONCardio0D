@@ -15,7 +15,7 @@ else()
   set(JSON_TARGET PkgConfig::JSONCPP)
 endif()
 
-add_library(eoncardio0d STATIC src/network.cpp src/config.cpp src/simulation.cpp)
+add_library(eoncardio0d STATIC src/network.cpp src/rk4.cpp src/config.cpp src/simulation.cpp)
 add_library(EON::Cardio0D ALIAS eoncardio0d)
 target_compile_features(eoncardio0d PUBLIC cxx_std_17)
 target_include_directories(eoncardio0d PUBLIC include)

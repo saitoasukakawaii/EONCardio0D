@@ -21,7 +21,7 @@ struct BeatError {
 
     void update(const State& y, const State& old) {
         std::size_t i = 0;
-        for (auto member : {&State::p, &State::v, &State::q}) {
+        for (auto member : {&State::p, &State::v, &State::q, &State::motion}) {
             const auto& a = y.*member;
             const auto& b = old.*member;
             for (std::size_t j = 0; j < a.size(); ++j, ++i) {
@@ -42,8 +42,8 @@ struct BeatError {
 } // namespace
 
 Result simulate(const Config& cfg) {
-    if (cfg.steps_per_cycle < 2 || cfg.max_cycles < 2 || !(cfg.tol > 0 && cfg.tol < 1))
-        throw std::invalid_argument("Require at least two steps, two cycles and 0 < tol < 1");
+    if (cfg.steps_per_cycle < 2 || cfg.min_cycles < 2 || cfg.max_cycles < cfg.min_cycles || !(cfg.tol > 0 && cfg.tol < 1))
+        throw std::invalid_argument("Require at least two steps, 2 <= min_cycles <= max_cycles and 0 < tol < 1");
 
     const Network net(cfg);
     const State initial = net.initial();
@@ -54,7 +54,7 @@ Result simulate(const Config& cfg) {
 
     // Reuse the previous beat in place. Compare each phase before replacing it.
     for (int cycle = 0; cycle < cfg.max_cycles; ++cycle) {
-        BeatError error(2 * cfg.nodes.size() + cfg.branches.size());
+        BeatError error(2 * cfg.nodes.size() + cfg.branches.size() + initial.motion.size());
         const State* previous = cycle == 0 ? &initial : &result.beat.back();
         for (std::size_t i = 0; i < result.beat.size(); ++i) {
             State next = net.step(static_cast<double>(i + 1) * result.dt, result.dt, *previous);
@@ -67,7 +67,7 @@ Result simulate(const Config& cfg) {
         result.cycles = cycle + 1;
         if (cycle == 0) continue;
         result.beat_error = error.maximum();
-        if (result.beat_error < cfg.tol) {
+        if (result.cycles >= cfg.min_cycles && result.beat_error < cfg.tol) {
             result.converged = true;
             break;
         }
