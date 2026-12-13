@@ -10,9 +10,11 @@ function num(id){
   return Number(el.value);
 }
 function mode(){
-  const cv=$("backend").value==="cvsim21_events",bound=$("backend").value==="bound_feedback_be";
+  const backend=$("backend").value,cv=backend==="cvsim21_events",adaptiveBound=backend==="bound_feedback_trapezoid";
+  const bound=backend==="bound_feedback_be"||adaptiveBound;
   $("cv").hidden=!cv;$("hybrid").hidden=cv;$("bound").hidden=!bound;
-  $("relative-row").hidden=bound;$("adaptive-row").hidden=bound;
+  $("relative-row").hidden=bound&&!adaptiveBound;$("adaptive-row").hidden=bound;
+  $("bound-adaptive").hidden=!adaptiveBound;
   for(const el of document.querySelectorAll(".controls input,.controls select,.controls textarea,.controls button"))el.disabled=running;
   $("backend").querySelector('[value="cvsim21_events"]').disabled=!profile;
   $("run").disabled=running||!available||(cv&&!profile);
@@ -32,10 +34,15 @@ function request(){
     const model=JSON.parse($("network").value);
     return {schema_version:1,backend,duration_s,sample_hz,controls:{adaptive:$("adaptive").checked,relative:num("relative")},model};
   }
-  if(backend==="bound_feedback_be"){
+  if(backend==="bound_feedback_be"||backend==="bound_feedback_trapezoid"){
     const network=JSON.parse($("network").value),control_dt=num("bound-dt"),max_dt=num("bound-max-dt");
     if(max_dt>control_dt)throw new Error("积分步长上限不得超过控制间隔");
-    return {schema_version:1,backend,duration_s,sample_hz,controls:{control_dt,max_dt},model:{network,bindings:readBindings()}};
+    const controls={control_dt,max_dt};
+    if(backend==="bound_feedback_trapezoid"){
+      controls.min_dt=num("bound-min-dt");controls.relative=num("relative");controls.absolute=num("bound-absolute");
+      if(controls.min_dt>max_dt)throw new Error("积分步长下限不得超过上限");
+    }
+    return {schema_version:1,backend,duration_s,sample_hz,controls,model:{network,bindings:readBindings()}};
   }
   if(!profile)throw new Error("CVSim-21 模板不可用");
   const model=JSON.parse(JSON.stringify(profile.model));

@@ -8,7 +8,7 @@
 <main>
 <section class="panel controls">
 <h1>瞬态仿真</h1><p>绝对时间计算，包含初始状态。无需等待周期收敛。</p>
-<label>后端<select id="backend"><option value="hybrid_bdf">Hybrid BE / BDF2 · 当前网络</option><option value="bound_feedback_be">命名生理反馈 · 当前网络</option><option value="cvsim21_events">CVSim-21 · 连续起搏</option></select></label>
+<label>后端<select id="backend"><option value="hybrid_bdf">Hybrid BE / BDF2 · 当前网络</option><option value="bound_feedback_be">命名生理反馈 · BE</option><option value="bound_feedback_trapezoid">命名生理反馈 · 自适应梯形法</option><option value="cvsim21_events">CVSim-21 · 连续起搏</option></select></label>
 <div class="twocol"><label>计算时长 (s)<input id="duration" type="number" min="0.001" max="120" step="any" value="10"></label>
 <label>输出频率 (Hz)<input id="sample" type="number" min="1" max="2048" value="128"></label></div>
 <label id="relative-row">相对容差<input id="relative" type="number" min="1e-12" max="0.1" step="any" value="0.00001"></label>
@@ -16,9 +16,11 @@
 <button id="load-example" type="button">载入 mixed 示例</button></div>
 <div id="bound" hidden>
 <h2>命名反馈连接</h2>
-<p>反馈连接是压力观测与参数控制，不是血流支路。支持线性储血、余弦心腔、普通 R/RL 和静态单向瓣；由 C++ 校验具体目标。固定最大步长 BE。</p>
+<p>反馈连接是压力观测与参数控制，不是血流支路。支持线性储血、余弦心腔、普通 R/RL 和静态单向瓣；由 C++ 校验具体目标。BE 保留为默认方法；自适应梯形法使用步长加倍缺陷估计，控制器采样间隔不随积分步长改变。</p>
 <div class="twocol"><label>控制间隔 (s)<input id="bound-dt" type="number" min="0.000000000001" max="1" step="any" value="0.01"></label>
 <label>积分步长上限 (s)<input id="bound-max-dt" type="number" min="0.000000000001" max="1" step="any" value="0.001"></label></div>
+<div id="bound-adaptive" hidden><div class="twocol"><label>积分步长下限 (s)<input id="bound-min-dt" type="number" min="1e-14" max="1" step="any" value="1e-7"></label>
+<label>绝对容差 (各通道原单位)<input id="bound-absolute" type="number" min="1e-14" max="1" step="any" value="1e-7"></label></div></div>
 <div id="bindings"></div>
 <button id="add-binding" type="button">添加传感器 / 执行器绑定</button>
 <button id="load-bound-example" type="button">载入解析反馈示例</button>
