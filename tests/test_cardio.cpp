@@ -147,6 +147,103 @@ void cosine_pulse() {
     rejects([&] { (void)Network(cfg); }, "invalid timing");
 }
 
+Config rk_pair() {
+    return parse_config(R"({"hr":60,"integrator":"rk4","modules":[
+        {"type":"C","name":"A","C":1,"Vinit":6},
+        {"type":"C","name":"B","C":1,"Vinit":2},
+        {"type":"Orifice","name":"ab","from":"A","to":"B","CQ":2}]})");
+}
+
+void orifice() {
+    const Network net(rk_pair());
+    auto y = net.initial();
+    near(y.q.at(0), 4);
+    // For two unit compliances, d(sqrt(Pa-Pb))/dt = -CQ until closure.
+    for (int i = 1; i <= 20; ++i) {
+        y = net.step(i*0.01, 0.01, y);
+        near(y.q.at(0), 2*(2-2*i*0.01));
+        near(total(y), 8);
+    }
+    std::swap(y.v[0], y.v[1]);
+    const auto closed = net.step(0.21, 0.01, y);
+    near(closed.q.at(0), 0);
+    near(closed.v.at(0), y.v[0]);
+}
+
+void leaflet() {
+    auto cfg = rk_pair();
+    auto& edge = cfg.branches[0];
+    edge.kp = 10;
+    edge.stop = std::acos(0.5);
+    edge.reference = std::acos(0.0);
+    const Network net(cfg);
+    const double h = 0.001;
+    auto y = net.initial();
+    near(y.q.at(0), 0);
+    y.motion = {edge.stop-0.0001, 1};
+    y = net.step(h, h, y);  // inelastic impact at 60 degrees
+    near(y.motion.at(0), edge.stop);
+    near(y.motion.at(1), 0);
+    near(y.q.at(0), 0.5*std::sqrt(y.p[0]-y.p[1]));
+    std::swap(y.v[0], y.v[1]);
+    y = net.step(2*h, h, y);
+    check(y.q.at(0) < 0 && y.motion[0] < edge.stop && y.motion[1] < 0,
+          "leaflet must allow backflow while closing");
+    y.motion = {0.0001, -1};
+    for (int i = 3; i <= 4; ++i) {
+        y = net.step(i*h, h, y);
+        near(y.motion.at(0), 0);
+        near(y.motion.at(1), 0);
+        near(y.q.at(0), 0);
+        near(total(y), 8);
+    }
+    y.motion.clear();
+    rejects([&] { net.step(5*h, h, y); }, "missing leaflet state");
+    edge.stop = edge.reference + 0.1;
+    rejects([&] { (void)Network(cfg); }, "leaflet limit above reference angle");
+}
+
+void diaphragm() {
+    auto cfg = rk_pair();
+    cfg.branches.clear();
+    // A = 1 cm^2 sweeps 100 mL per metre. The chosen spring cancels the
+    // incremental pressure force from that sweep, giving constant acceleration.
+    const double force = 133.322 * 1e-4, h = 0.01;
+    cfg.diaphragms.push_back({"kg","A","B",1,1e-4,200*force,0,0,0});
+    const Network net(cfg);
+    const auto y = net.step(h,h,net.initial());
+    near(y.motion.at(1), -4*force*h, 1e-12);
+    near(y.motion.at(0), -2*force*h*h, 1e-12);
+    near(y.v.at(0), 6-100*y.motion[0], 1e-12);
+    near(y.v.at(1), 2+100*y.motion[0], 1e-12);
+    cfg.diaphragms[0].mass = 0;
+    rejects([&] { (void)Network(cfg); }, "massless diaphragm");
+}
+
+void rk_examples(const path& examples) {
+    // Numerical regressions at each example's specified beat and step length.
+    struct Case { const char* file; int cycle; bool periodic; double mean_ao, net_av; };
+    const Case cases[] = {{"ks_simple.json",11,false,74.225251,56.452897},
+                          {"ks_full.json",  11,false,69.726880,52.561254},
+                          {"sharma.json",   30,true, 93.928847,74.862074}};
+    for (const auto& ref : cases) {
+        const auto cfg = load_config(examples / ref.file);
+        const auto r = simulate(cfg);
+        check(r.cycles == ref.cycle && r.converged == ref.periodic &&
+              (r.beat_error < cfg.tol) == ref.periodic, std::string(ref.file) + " periodicity");
+        near(r.volume_initial, 996.6);
+        near(r.volume_max_drift, 0, 1e-8);
+        const auto ao = index_of(cfg.nodes,"AO"), av = index_of(cfg.branches,"AV");
+        double pressure = 0, stroke = 0;
+        for (const auto& y : r.beat) {
+            pressure += y.p.at(ao);
+            stroke += r.dt*y.qmean.at(av);
+        }
+        near(pressure/r.beat.size(), ref.mean_ao, 1e-4);
+        near(stroke, ref.net_av, 1e-4);
+    }
+}
+
 void reverse_loss() {
     auto net = network(R"(
         {"type":"C","name":"A","C":1,"Vinit":5},
@@ -320,6 +417,12 @@ void invalid_inputs() {
         {"type":"R","name":"ab","from":"A","to":"B","R":1})"); }, "missing endpoint");
     auto net = network(R"({"type":"C","name":"A","C":1,"Vinit":1})");
     rejects([&] { net.step(0.1,0.0,net.initial()); }, "zero step size");
+    auto cfg = rk_pair();
+    cfg.rk4 = false;
+    rejects([&] { (void)Network(cfg); }, "orifice with backward Euler");
+    cfg.rk4 = true;
+    cfg.nodes[0].s = 0.1;
+    rejects([&] { (void)Network(cfg); }, "viscoelastic storage with RK4");
 }
 } // namespace
 
@@ -344,6 +447,9 @@ int main(int argc, char** argv) {
     run("inertial valve", inertial_valve);
     run("sealed chamber", sealed_chamber);
     run("periodic cosine activation", cosine_pulse);
+    run("RK4 orifice", orifice);
+    run("leaflet contacts and backflow", leaflet);
+    run("diaphragm coupling", diaphragm);
     run("signed quadratic loss", reverse_loss);
     run("floating junctions", floating_junctions);
     run("algebraic junction", junction);
@@ -351,6 +457,7 @@ int main(int argc, char** argv) {
     run("RCR replacement", [&] { bed_swap(argv[1]); });
     run("four example networks", [&] { examples_step(argv[1]); });
     run("periodic examples and bed swap", [&] { regression(argv[1]); });
+    run("RK4 literature examples", [&] { rk_examples(argv[1]); });
     run("input rejection", invalid_inputs);
     return failures ? 1 : 0;
 }

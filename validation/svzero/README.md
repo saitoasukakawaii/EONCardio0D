@@ -55,3 +55,16 @@ SV="$PWD/results/svbuild/svzerodsolver"
 EON 使用后向欧拉，sv 使用广义 α 法，ρ∞ = 0 对应 αm = 1.5、αf = 1、γ = 1。两者时间离散不同。由 [三档步长实测值](refinement.csv) 可见，步长从 0.4 ms 依次减半至 0.1 ms，主动脉窦压力均方根差从 0.03765 降至 0.02042 和 0.01101 mmHg。三十条波形中最大的归一化均方根差相应为 0.44484%、0.21706%、0.10896%。每一列的归一化分母为对应 sv 波形的峰谷差。
 
 [详细比较](comparison.json) 使用细网格末搏全部 10,000 个时刻。[对照曲线样本](trace.csv) 每 5 ms 取一点，仅用于绘图。原始 CSV 可由上面的两条原生命令重新生成。
+
+## Sharma 动态瓣膜工况的血管复算
+
+针对[健康闭环](../../examples/sharma.json)，从 EON 第 30 搏读取主动脉瓣流量和右房压作为体循环两端边界，肺动脉瓣流量和左房压作为肺循环两端边界。两个计算各含三段原生 `BloodVesselCRL`。以周期末状态近似该拍初值，在 sv 中按 0.05 ms 步长各积分一拍。对比量为每段入口压力和出口流量，排除输入的两端边界。
+
+在 20,000 个相同时刻，体循环六条波形最大 NRMSE 为 0.03097%，肺循环为 0.00471%。主动脉窦压 RMSE 为 0.01153 mmHg。[逐通道误差](replay.json)包括最大绝对差。此检验依赖 EON 提供的初值和边界，可核查包含反流时的血管响应，不能独立检验心肌和瓣叶模型。
+
+在本目录运行，输出目录包含生成的全部 sv 输入和求解结果。
+
+```sh
+"$EON" ../../examples/sharma.json --out results
+python3 replay.py "$SV" results/sharma.csv --out results/replay > results/replay.json
+```
