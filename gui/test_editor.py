@@ -80,6 +80,8 @@ class EditorTest(unittest.TestCase):
         self.assertEqual(p.locator('.period-pin').count(),4)
         self.assertEqual(p.locator('.coupling-slot').all_text_contents(),['房','室','房','室'])
         self.assertIn('2 对',p.inner_text('#show-mechanical'))
+        p.click('#node-15')
+        self.assertEqual(p.locator('.in-pair b').all_text_contents(),['LA','LV'])
         p.click('#show-mechanical')
         self.assertTrue(p.is_hidden('#node-1 .output_2'))
         self.assertTrue(p.is_hidden('#node-15 .input_1'))
@@ -115,6 +117,28 @@ class EditorTest(unittest.TestCase):
         p.wait_for_selector('#node-15')
         self.assertEqual(p.locator('.connection.mechanical').count(),4)
         self.assertEqual(parse_model(self.download('#save')),expected)
+
+    def test_pressure_boundary(self):
+        p = self.page
+        p.click('#new')
+        for kind,x in [('Pressure',180),('R',440),('C',700)]:
+            p.drag_and_drop(f'[data-type="{kind}"]','#canvas',target_position={'x':x,'y':240})
+        p.click('#node-1')
+        p.fill('[name="P"]','92.5')
+        p.press('[name="P"]','Enter')
+        for i in (1,2):
+            p.drag_and_drop(f'#node-{i} .output_1',f'#node-{i+1} .input_1')
+        self.assertEqual(self.counts(),(3,2))
+        self.assertEqual(p.locator('.period-pin,.connection.mechanical').count(),0)
+        cfg = parse_model(self.download('#save'))
+        self.assertEqual(cfg['modules'][0],dict(type='Pressure',name='Pressure1',P=92.5))
+        p.click('#run')
+        p.wait_for_selector('.res-trace')
+        table = list(csv.DictReader(io.StringIO(self.download('.res-download'))))
+        self.assertEqual(len(table),801)
+        self.assertTrue(all(float(row['P_Pressure1'])==92.5 for row in table))
+        self.assertAlmostEqual(float(table[-1]['P_C1']),92.5,delta=.01)
+        self.assertIn('最大平衡误差',p.inner_text('.res-metrics'))
 
     def test_drag_wire_and_simulate(self):
         p = self.page

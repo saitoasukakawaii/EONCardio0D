@@ -1,0 +1,58 @@
+title: 'Lechuga et al. (2026) - Fig. 4 #11 (digitized refit)'
+hr: 59
+integrator: rk4
+steps_per_cycle: 10000
+min_cycles: 40
+max_cycles: 40
+tol: 1.0e-05
+modules:
+- type: Pressure
+  name: RA
+  P: 6.0
+- type: Valve
+  name: TV
+  R: 0.0004369228458330564
+  from: RA
+  to: RV
+- type: Chamber
+  name: RV
+  Ep: 0.03529068879632793
+  Ea: 0.41228169190612834
+  V0: 0
+  Vinit: 196.61016949152543
+  activation: cosine
+  start: 0
+  rise: 0.35593217596417803
+  fall: 0.35593220844970574
+- type: Valve
+  name: PValve
+  R: 0.005172413793103448
+  from: RV
+  to: PA
+- type: RC
+  name: PA_out
+  R: 0.032768026245161924
+  C: 0.9902050481793226
+  V0: 22.610169491525426
+  Vinit: 52.76145111289665
+  from: PA
+  to: PC
+- type: RC
+  name: PC_out
+  R: 0.0003242960850657241
+  C: 1.763502383410909
+  V0: 48.16949152542373
+  Vinit: 96.33898305084746
+  from: PC
+  to: PV
+- type: RC
+  name: PV_out
+  R: 0.12303174912984817
+  C: 1.1383637809506204
+  V0: 27.52542372881356
+  Vinit: 55.05084745762712
+  from: PV
+  to: LA
+- type: Pressure
+  name: LA
+  P: 20.0

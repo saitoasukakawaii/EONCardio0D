@@ -142,8 +142,15 @@ export function renderInspector(el, graph, id, onChange) {
     } else if (t === 'Junction') {
       parts.push(note('分叉节点不储血，各端压力相等。仅可接线性纯阻力支路。'));
     } else if (t === 'Diaphragm') {
+      const endpoint = port => {
+        const edge = graph.edges.find(e=>e.to===id && e.port===port);
+        return esc(graph.nodes.find(n=>n.id===edge?.from)?.data.name ?? '未连接');
+      };
+      section('房室力学耦合', [], `<div class="in-derived in-pair">
+        <span>心房 <b>${endpoint(1)}</b></span>⇄<span>心室 <b>${endpoint(2)}</b></span>
+        </div>` + note('将心腔的菱形端口拖到“房”和“室”方口。双向虚线不输送血液。需使用 RK4。'));
       section('膈膜力学', ['mass','area','Ke','Kf']);
-      section('耦合系数', ['Ksta','Kstv'], note('入口 1 连接心房，入口 2 连接心室。需使用 RK4。'));
+      section('耦合系数', ['Ksta','Kstv']);
     } else if (t === 'Leaflet' || t === 'Orifice') {
       section('孔口流动', ['CQ']);
       if (t === 'Leaflet') {

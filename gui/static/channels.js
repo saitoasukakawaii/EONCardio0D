@@ -53,11 +53,14 @@ export function periodOverlay(precanvas,boxes,W,H) {
     let side = y===yTop || !rows.has(y-148) ? 1 : -1;
     const paired = row.find(a=>a.mate);
     if (paired) side = paired.mate.y < y ? 1 : -1;
-    const trackY = y+(side===1? H+36 : -36);
+    const vertical = a => a.ins[0].dy===side || a.out.dy===side;
+    const gap = row.some(vertical) ? 24 : 36;
+    const trackY = y+(side===1? H+gap : -gap);
     const xs = [];
     for (const a of row) {
       // Offset from the centre line, which may already carry blood.
-      const x = a.x+W*(side===1 ? .75 : .25);
+      const left = side===-1 || (vertical(a) && a.x===Math.max(...row.map(c=>c.x)));
+      const x = a.x+W*(left ? .25 : .75);
       const pinY = a.y+(side===1?H:0);
       xs.push(x);
       pins.push({x,pinY,trackY});

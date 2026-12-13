@@ -45,3 +45,5 @@
 .in-legend strong { font-size: 11.5px; font-weight: 540; color: #475569; }
 .in-preview svg { display: block; width: 100%; height: auto; overflow: visible; }
 .in-preview text { font-size: 10.5px; fill: #64748b; }
+.in-pair { color: #b32557; background: #fff2f7; overflow-wrap: anywhere; }
+.in-pair b { color: #981547; }
