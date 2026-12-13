@@ -9,6 +9,7 @@ import queue
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import urllib.request
@@ -37,7 +38,7 @@ def test_cli(exe, work):
     return summary, data
 
 
-def test_bundle(folder, work):
+def test_bundle(folder, work, editor=False):
     check(os.name == "nt", "Run the portable application test on Windows")
     app = work / "便携版 EON"
     shutil.copytree(folder, app)
@@ -72,6 +73,10 @@ def test_bundle(folder, work):
         check(data == raw, "Bundle and CLI CSV bytes differ")
         check(len(list(csv.DictReader(io.StringIO(data.decode())))) == 800, "Incomplete beat")
         print("Relocated Windows GUI, solver, examples and full CSV OK", flush=True)
+        if editor:
+            subprocess.run([sys.executable, "-B", str(ROOT / "gui/test_editor.py"), "-v"],
+                           env={**os.environ, "EON_GUI_URL": match.group()},
+                           timeout=300, check=True)
     finally:
         proc.terminate()
         proc.wait(timeout=10)
@@ -83,6 +88,7 @@ if __name__ == "__main__":
     kind = parser.add_mutually_exclusive_group(required=True)
     kind.add_argument("--cli", type=Path)
     kind.add_argument("--bundle", type=Path)
+    parser.add_argument("--editor", action="store_true", help="Exercise the unpacked app in Chromium")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp) / "中文路径 model"
@@ -90,4 +96,4 @@ if __name__ == "__main__":
         if args.cli:
             test_cli(args.cli.resolve(), directory)
         else:
-            test_bundle(args.bundle.resolve(), directory)
+            test_bundle(args.bundle.resolve(), directory, args.editor)

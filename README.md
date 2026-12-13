@@ -4,7 +4,11 @@ EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先
 
 ## 拖拽式 0D 建模
 
-在仓库根目录运行 `make -j4 gui`，浏览器会打开本机建模页面。依赖安装见下方快速开始。图形界面使用 Drawflow、Python 3 和 PyYAML，计算由同一个 C++ 程序完成。支持拖入整颗四腔心、单独心腔、瓣膜和血管，调整参数、导入导出 YAML、保存画布、查看波形和 P–V 环。
+**Windows x64** 可从 [Windows 构建记录](https://github.com/saitoasukakawaii/EONCardio0D/actions/workflows/windows.yml) 下载便携包。完整解压后双击 `EONCardio0D-GUI.exe`。从源码构建时运行 `Build-Windows.cmd` 和 `Start-GUI.cmd`。[编译、离线依赖和运行说明](docs/windows.md)
+
+**Linux** 在仓库根目录运行 `make -j4 gui`，浏览器会打开本机建模页面。依赖安装见下方快速开始。
+
+图形界面使用 Drawflow、Python 3 和 PyYAML，计算由同一个 C++ 程序完成。支持拖入整颗四腔心、单独心腔、瓣膜和血管，调整参数、导入导出 YAML、保存画布、查看波形和 P–V 环。
 
 [界面使用与四腔心搭建示例](gui/README.md) · [仿真结果预览](gui/screenshots/simulation.png)
 

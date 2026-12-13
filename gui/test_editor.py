@@ -3,6 +3,7 @@ import csv
 import io
 import json
 import os
+import re
 from pathlib import Path
 from threading import Thread
 from tempfile import TemporaryDirectory
@@ -19,13 +20,20 @@ else:
 class EditorTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        exe = os.environ.get("EON_EXE", DEFAULT_EON)
-        cls.server = ModelServer(0, exe)
-        if not cls.server.available:
-            raise RuntimeError("Build eon-cardio0d or set EON_EXE before running browser tests")
-        Thread(target=cls.server.serve_forever, daemon=True).start()
-        cls.addClassCleanup(cls.server.server_close)
-        cls.addClassCleanup(cls.server.shutdown)
+        # A packaging test can supply the URL of the running GUI executable.
+        cls.url = os.environ.get("EON_GUI_URL")
+        if cls.url:
+            if not re.fullmatch(r"http://127[.]0[.]0[.]1:[0-9]+/", cls.url):
+                raise ValueError("EON_GUI_URL must point to the local test server")
+        else:
+            exe = os.environ.get("EON_EXE", DEFAULT_EON)
+            server = ModelServer(0, exe)
+            cls.addClassCleanup(server.server_close)
+            if not server.available:
+                raise RuntimeError("Build eon-cardio0d or set EON_EXE before running browser tests")
+            Thread(target=server.serve_forever, daemon=True).start()
+            cls.addClassCleanup(server.shutdown)
+            cls.url = f"http://127.0.0.1:{server.server_port}/"
         pw = sync_playwright().start()
         cls.addClassCleanup(pw.stop)
         cls.browser = pw.chromium.launch(executable_path=os.environ.get('EON_CHROMIUM'))
@@ -37,7 +45,7 @@ class EditorTest(unittest.TestCase):
         self.addCleanup(self.page.close)
         self.page.on("pageerror", lambda error: self.errors.append(str(error)))
         self.page.set_default_timeout(8000)
-        self.page.goto(f"http://127.0.0.1:{self.server.server_port}")
+        self.page.goto(self.url)
         self.page.wait_for_selector("#node-2")
         self.assertEqual(self.counts(), (14,14))
 

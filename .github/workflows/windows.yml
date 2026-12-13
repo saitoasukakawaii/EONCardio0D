@@ -38,11 +38,8 @@ jobs:
         run: |
           python -m playwright install chromium
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $env:EON_EXE = (Resolve-Path build-windows/portable/Release/EONCardio0D/eon-cardio0d.exe).Path
-          python -B gui/test_editor.py -v
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Expand-Archive build-windows/portable/Release/EONCardio0D-windows-x64.zip -DestinationPath build-windows/unpacked
-          python tools/windows/smoke.py --bundle build-windows/unpacked/EONCardio0D
+          python tools/windows/smoke.py --bundle build-windows/unpacked/EONCardio0D --editor
       - uses: actions/upload-artifact@v4
         with:
           name: EONCardio0D-windows-x64

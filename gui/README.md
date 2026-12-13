@@ -6,7 +6,9 @@
 
 ## 启动
 
-在仓库根目录执行。以下安装命令适用于 Ubuntu 或 Debian。
+**Windows x64** 完整解压便携包，双击 `EONCardio0D-GUI.exe`。也可以在源码根目录双击 `Start-GUI.cmd`，首次启动时自动编译。参见 [Windows 构建与运行](../docs/windows.md)。
+
+**Ubuntu 或 Debian** 在仓库根目录执行以下命令。
 
 ```bash
 sudo apt-get install build-essential pkg-config libjsoncpp-dev libyaml-cpp-dev python3-yaml
@@ -19,9 +21,9 @@ make -j4 gui
 python3 gui/server.py --eon build-cmake/eon-cardio0d
 ```
 
-Windows 下可用 `py -m pip install PyYAML`，再执行 `py gui/server.py --eon "实际路径\eon-cardio0d.exe"`。需要确保求解器及其动态库可运行。无桌面浏览器的环境可用 `make gui GUI_ARGS="--no-browser --port 8765"`，在同一台机器上打开本机页面。仅支持本机访问。
+无桌面浏览器的环境可用 `make gui GUI_ARGS="--no-browser --port 8765"`，在同一台机器上打开本机页面。仅支持本机访问。
 
-运行时依赖 Python 3 和 PyYAML。网页资源已随仓库提供，无需 Node.js、前端构建步骤或在线 CDN。建议使用带鼠标的桌面浏览器。
+源码运行时依赖 Python 3 和 PyYAML，Windows 便携包已内置这两项依赖。网页资源已随仓库提供，无需 Node.js、前端构建步骤或在线 CDN。建议使用带鼠标的桌面浏览器。
 
 ## 三个组件搭建一个四腔心循环
 
