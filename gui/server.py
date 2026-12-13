@@ -64,7 +64,12 @@ class InputLoader(yaml.SafeLoader):
     def compose_node(self, parent, index):
         if self.check_event(yaml.AliasEvent) or getattr(self.peek_event(), "tag", None):
             raise ValueError("请展开 YAML 别名并移除显式标签后再导入")
-        return super().compose_node(parent, index)
+        node = super().compose_node(parent, index)
+        # yaml-cpp reads text fields verbatim, including names such as 09 and 1e5.
+        if (isinstance(index, yaml.ScalarNode) and index.value in TEXT
+                and isinstance(node, yaml.ScalarNode) and node.tag != "tag:yaml.org,2002:null"):
+            node.tag = self.DEFAULT_SCALAR_TAG
+        return node
 
 
 # Match decimal counts, 1e-5 and 1.0e-05 without converting 010 to octal.
@@ -129,7 +134,11 @@ def checked(cfg):
 def parse_model(text):
     if not isinstance(text, str):
         raise ValueError("请输入 YAML 或 JSON 文本")
-    return checked(yaml.load(text, Loader=InputLoader))
+    try:
+        config = json.loads(text, object_pairs_hook=unique)
+    except json.JSONDecodeError:
+        config = yaml.load(text, Loader=InputLoader)
+    return checked(config)
 
 
 def as_yaml(cfg):
@@ -244,8 +253,9 @@ class Handler(BaseHTTPRequestHandler):
         elif re.fullmatch(r"/[A-Za-z0-9_./-]*", path):
             file = (STATIC / (path[1:] or "index.html")).resolve()
             if STATIC in file.parents and file.is_file():
-                kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
-                return self.reply(file.read_bytes(), kind=kind)
+                # Windows may register .js as text/plain, blocked by nosniff.
+                kind = "text/javascript" if file.suffix == ".js" else mimetypes.guess_type(file.name)[0]
+                return self.reply(file.read_bytes(), kind=kind or "application/octet-stream")
         self.reply({"error": "未找到文件，计算结果可能已过期"}, 404)
 
     def do_POST(self):

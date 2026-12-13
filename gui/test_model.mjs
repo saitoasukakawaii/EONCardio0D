@@ -1,4 +1,4 @@
-// node --experimental-default-type=module gui/test_model.mjs
+// Node.js 22.7+   node gui/test_model.mjs
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fromConfig, toConfig, issues, connectionError, makeModule, isStorage, portCount} from './static/model.js';

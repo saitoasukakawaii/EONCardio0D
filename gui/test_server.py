@@ -56,10 +56,25 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(self.request("/api/parse", encoded), model)
                 self.assertEqual(self.request("/api/parse", {"text": json.dumps(model["config"])}), model)
 
+    def test_text_identifiers_and_scientific_notation(self):
+        model = self.request("/api/parse", {"text": """
+title: 心脏模型
+hr: 75
+tol: 1e-5
+modules:
+  - {type: C, name: 09, C: 1.2, Vinit: 100}
+  - {type: C, name: NO, C: 1, Vinit: 40}
+  - {type: R, name: 1e5, from: 09, to: NO, R: 0.5}
+"""})
+        self.assertEqual([m["name"] for m in model["config"]["modules"]], ["09", "NO", "1e5"])
+        self.assertEqual(model["config"]["tol"], 1e-5)
+        self.assertEqual(self.request("/api/parse", self.request("/api/yaml", model)), model)
+
     def test_reject_invalid_imports(self):
         for text in [
             "hr: 80\nhr: 90\nmodules: [{type: Junction, name: a}]",
             '{"hr":75,"modules":[{"type":"Junction","name":"a","name":"b"}]}',
+            '{"hr":75,"modules":[{"type":"Junction","name":23}]}',
             "hr: !!python/object:unknown {}\nmodules: []",
             "hr: 70\nmodules: [&a {type: Junction, name: a}, *a]",
             "hr: 75\nmodules: [{type: Unknown, name: a}]",
