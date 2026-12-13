@@ -131,6 +131,22 @@ class EditorTest(unittest.TestCase):
             p.select_option('[aria-label="主变量"]',channel)
             self.assertEqual(p.input_value('[aria-label="主变量"]'),channel)
 
+    def test_leaflet_limits(self):
+        p = self.page
+        root = Path(__file__).resolve().parents[1]
+        case = root/"validation/replay/ks2006b/aortic_regurgitation.yaml"
+        cfg = parse_model(case.read_text(encoding="utf-8"))
+        p.set_input_files("#file", case)
+        p.wait_for_function("t => document.querySelector('#examples').title === t", arg=cfg["title"])
+        self.assertEqual(parse_model(self.download("#save")), cfg)
+        p.click("#node-5")
+        field = p.locator('input[name="min_deg"]')
+        self.assertEqual(float(field.input_value()), 25)
+        field.fill("5")
+        field.press("Enter")
+        revised = parse_model(self.download("#save"))
+        self.assertEqual(revised["modules"][4]["min_deg"], 5)
+
     def test_pressure_law_and_flow_source(self):
         p=self.page
         root=Path(__file__).resolve().parents[1]

@@ -1,0 +1,42 @@
+name: Mynard 2012 aortic valve replay
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, validation/mynard2012]
+    paths:
+      - 'validation/replay/mynard2012/*.cpp'
+      - 'validation/replay/mynard2012/*.py'
+      - 'validation/replay/mynard2012/fig*.csv'
+      - '.github/workflows/replay-mynard2012.yml'
+permissions:
+  contents: read
+jobs:
+  aortic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SRC: validation/replay/mynard2012
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - name: Build EON and driver
+        run: |
+          make -j4 build/libeoncardio0d.a
+          g++ -std=c++17 -O3 -Wall -Wextra -Iinclude "$SRC/replay.cpp" build/libeoncardio0d.a -ljsoncpp -lyaml-cpp -o build/drive
+      - name: Compare against digitized area and analytic integration
+        run: |
+          set -o pipefail
+          mkdir -p out
+          build/drive < "$SRC/fig4.csv" > out/replay.csv
+          python3 "$SRC/score.py" out | tee out/report.txt
+          if grep -q "severe area FAIL" out/report.txt; then echo "::warning::Severe area remains outside Fig. 4 tolerance. See report."; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mynard2012-fig4
+          path: out/

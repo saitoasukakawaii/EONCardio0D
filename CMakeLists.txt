@@ -59,6 +59,8 @@ add_executable(compose_cardio examples/compose.cpp)
 target_link_libraries(compose_cardio PRIVATE EON::Cardio0D)
 
 # Standalone examples with model-specific constitutive laws.
+add_executable(eon-mynard2012 validation/replay/mynard2012/replay.cpp)
+target_link_libraries(eon-mynard2012 PRIVATE EON::Cardio0D)
 add_executable(eon-smith2004 validation/replay/disease/smith.cpp)
 target_link_libraries(eon-smith2004 PRIVATE EON::Cardio0D)
 add_executable(eon-tonini2025 validation/replay/inverse/forward.cpp)
@@ -74,7 +76,7 @@ endif()
 
 if(MINGW)
   if(EON_FETCH_DEPS)
-    foreach(target IN ITEMS eon-cardio0d compose_cardio test_cardio eon-smith2004 eon-tonini2025)
+    foreach(target IN ITEMS eon-cardio0d compose_cardio test_cardio eon-smith2004 eon-tonini2025 eon-mynard2012)
       if(TARGET ${target})
         target_link_options(${target} PRIVATE -static)
       endif()

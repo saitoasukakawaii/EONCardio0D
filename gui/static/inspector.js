@@ -122,6 +122,7 @@ export function renderInspector(el, graph, id, onChange) {
   const t = data.type, hr = graph.settings.hr;
   const defaults = settings ? solverDefaults : {V0:0, Pext:0, S:0, Slope:0, K:0, Qinit:0, Qsource:0, Pactive:0, beta:0};
   if (t === 'Valve') defaults.L = 0;
+  if (t === 'Leaflet') defaults.min_deg = 0;
   if (t === 'MynardValve') defaults.zeta0 = 0;
   const current = key => data[key] ?? defaults[key];
   const parts = [];

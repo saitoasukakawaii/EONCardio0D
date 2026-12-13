@@ -61,7 +61,17 @@ def test_bundle(folder, work, editor=False):
         with (app/"tonini.csv").open() as f:
             vol=[float(r["V_LV"]) for r in csv.DictReader(f) if int(r["beat"])==25]
         check(len(vol)==6000 and abs(max(vol)-min(vol)-64.10143)<.005, "Tonini SV mismatch")
-        print("Packaged Smith and Tonini paper cases OK")
+        with (app/"examples/verified/mynard2012.csv").open("rb") as src:
+            replay = subprocess.run([str(app/"eon-mynard2012.exe")], cwd=app, env=env,
+                                    stdin=src, stdout=subprocess.PIPE, check=True, timeout=60)
+        rows = list(csv.DictReader(replay.stdout.decode("ascii").splitlines()))
+        for name, n, area in [("normal", 59, 6.8), ("mild", 162, 3.4)]:
+            samples = [r for r in rows if r["case"] == name]
+            check(len(samples)==n and sum(abs(float(r["eon_cm2"])-float(r["fig4_cm2"]))
+                  for r in samples)/(area*n) <= .05, "Mynard Fig. 4 area mismatch")
+            check(all(abs(float(r["eon_cm2"])-float(r["analytic_cm2"])) <= 1e-7
+                      for r in samples), "Mynard state integration mismatch")
+        print("Packaged Smith, Mynard and Tonini paper cases OK")
     proc = subprocess.Popen([str(app / "EONCardio0D-GUI.exe"), "--no-browser", "--port", "0"],
                             cwd=work, env=env, stdout=subprocess.PIPE)
     try:

@@ -1,0 +1,26 @@
+# Tables 1-5, Korakianitis & Shi, J Biomech (2006) doi:10.1016/j.jbiomech.2005.06.016
+# Initial volumes borrowed from the Shi-Hose PMR model, NOT uniquely given by the paper.
+# V0=100 on both veins simply offsets their pressure coordinates.
+title: KS 2006 J Biomech - aortic regurgitation, table 4
+leaflet_contact: bounded
+hr: 60
+integrator: rk4
+steps_per_cycle: 10000
+min_cycles: 11
+max_cycles: 11
+tol: 0.001
+modules:
+  - {type: Chamber, name: LA, Ep: 0.15, Ea: 0.1, Pext: 1, V0: 4, Vinit: 20, activation: cosine, start: 0.92, rise: 0.045, fall: 0.045}
+  - {type: Chamber, name: LV, Ep: 0.1, Ea: 2.4, Pext: 1, V0: 5, Vinit: 500, activation: cosine, start: 0, rise: 0.3, fall: 0.15}
+  - {type: Chamber, name: RA, Ep: 0.15, Ea: 0.1, Pext: 1, V0: 4, Vinit: 20, activation: cosine, start: 0.92, rise: 0.045, fall: 0.045}
+  - {type: Chamber, name: RV, Ep: 0.1, Ea: 1.05, Pext: 1, V0: 10, Vinit: 500, activation: cosine, start: 0, rise: 0.3, fall: 0.15}
+  - {type: Leaflet, name: AV, from: LV, to: AO, CQ: 350, Kp: 5500, Kf: 50, Kb: 2, Kv: 7, min_deg: 25, max_deg: 75, ref_deg: 75}
+  - {type: Leaflet, name: MV, from: LA, to: LV, CQ: 400, Kp: 5500, Kf: 50, Kb: 2, Kv: 3.5, min_deg: 5, max_deg: 75, ref_deg: 75}
+  - {type: Leaflet, name: PValve, from: RV, to: PA, CQ: 350, Kp: 5500, Kf: 50, Kb: 2, Kv: 3.5, min_deg: 5, max_deg: 75, ref_deg: 75}
+  - {type: Leaflet, name: TV, from: RA, to: RV, CQ: 400, Kp: 5500, Kf: 50, Kb: 2, Kv: 3.5, min_deg: 5, max_deg: 75, ref_deg: 75}
+  - {type: RCL, name: AO, from: AO, to: SA, C: 0.08, Vinit: 8, R: 0.003, L: 6.2e-05, Qinit: 0}
+  - {type: RCL, name: SA, from: SA, to: SV, C: 1.6, Vinit: 160, R: 1.07, L: 0.0017, Qinit: 0}
+  - {type: RC, name: SV, from: SV, to: RA, C: 20.5, V0: 100, Vinit: 100, R: 0.075}
+  - {type: RCL, name: PA, from: PA, to: PAT, C: 0.18, Vinit: 5.4, R: 0.002, L: 5.2e-05, Qinit: 0}
+  - {type: RCL, name: PAT, from: PAT, to: PV, C: 3.8, Vinit: 114, R: 0.31, L: 0.0017, Qinit: 0}
+  - {type: RC, name: PV, from: PV, to: LA, C: 20.5, V0: 100, Vinit: 100, R: 0.006}

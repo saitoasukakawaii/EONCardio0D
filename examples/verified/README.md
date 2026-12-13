@@ -31,6 +31,17 @@ build/eon-smith2004 smith.csv
 
 Windows 便携包内运行 `.\eon-smith2004.exe smith.csv`。输出时间以秒计，压力采用参考模型的原始尺度，单位标注问题见核验记录。
 
+### Mynard 2012 的主动脉瓣面积
+
+[图 4 单瓣试验](../../validation/replay/mynard2012/README.md)使用论文曲线估读的压差作为输入，以独立的瓣口面积曲线作对照。[输入和目标](mynard2012.csv)只收录通过的两个时段。正常瓣快速开启和平台期共 59 点，轻度狭窄从开启至关闭共 162 点。面积平均绝对误差除以各自最大有效面积，分别为 0.54% 和 0.66%，验收限为 5%。只验证给定压差下的开度和面积，未验证整拍正常瓣关闭、流量或整套循环。重度狭窄未通过，原始数据和差异均留在验证目录中。
+
+```bash
+make -j4 paper-examples
+build/eon-mynard2012 < examples/verified/mynard2012.csv > areas.csv
+```
+
+Windows 的 cmd.exe 下用 `eon-mynard2012.exe < examples\verified\mynard2012.csv > areas.csv`。输出列 `fig4_cm2`、`eon_cm2`、`analytic_cm2` 依次给出读图、EON 和相同压差输入下的分段精确积分结果。
+
 ## 另列的有条件结果
 
 [Varanis 主动脉顺应性](../../validation/replay/arteries/README.md)和 [Tonini 前向算例](../../validation/replay/inverse/README.md)分别涉及两份来源的参数冲突和用一项发表结果确定初始储量。它们都有运行入口，保留在验证目录中。[所有研究及验收状态](../../validation/replay/README.md)

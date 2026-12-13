@@ -41,5 +41,8 @@ file(COPY "${SOURCE}/validation/mynard/" DESTINATION "${APP}/examples/mynard"
 file(COPY "${SOURCE}/validation/replay/arteries/native/" DESTINATION "${APP}/examples/varanis_comparison"
      FILES_MATCHING PATTERN "*.yaml")
 file(COPY "${SOURCE}/validation/replay/inverse/tonini.yaml" DESTINATION "${APP}/examples/tonini_driver")
+file(COPY "${SOURCE}/validation/replay/ks2006b/" DESTINATION "${APP}/examples/ks2006b_comparison"
+     FILES_MATCHING PATTERN "*.yaml")
+file(COPY "${SOURCE}/examples/verified/mynard2012.csv" DESTINATION "${APP}/examples/verified")
 file(COPY "${LICENSES}" DESTINATION "${APP}")
 configure_file("${SOURCE}/tools/windows/START.txt" "${APP}/START.txt" COPYONLY)
