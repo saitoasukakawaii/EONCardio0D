@@ -29,6 +29,11 @@ if _bridge_spec is None or _bridge_spec.loader is None:
     raise RuntimeError("Cannot load bundled transient bridge")
 transient_bridge=importlib.util.module_from_spec(_bridge_spec)
 _bridge_spec.loader.exec_module(transient_bridge)
+_mixed_spec=importlib.util.spec_from_file_location("eon_multiscale_bridge",Path(__file__).resolve().with_name("multiscale_bridge.py"))
+if _mixed_spec is None or _mixed_spec.loader is None:
+    raise RuntimeError("Cannot load bundled multiscale bridge")
+multiscale_bridge=importlib.util.module_from_spec(_mixed_spec)
+_mixed_spec.loader.exec_module(multiscale_bridge)
 
 
 def locate_solver(root, launcher, windows):
@@ -277,6 +282,12 @@ class ModelServer(ThreadingHTTPServer):
         self.results = {}
         self.lock = Lock()
         self.slot = BoundedSemaphore(1)
+        self.mixed_jobs=multiscale_bridge.Jobs(self.slot)
+
+    def server_close(self):
+        if hasattr(self,"mixed_jobs"):
+            self.mixed_jobs.close()
+        super().server_close()
 
     @property
     def available(self):
@@ -373,6 +384,18 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local():
             return self.reply({"error": "仅允许本机同源访问"}, 403)
         path = urlsplit(self.path).path
+        if path == "/api/multiscale":
+            return self.reply({"available":self.server.mixed_jobs.available})
+        mixed=re.fullmatch(r"/api/multiscale/jobs/([a-f0-9]{32})(?:/([a-z.]+))?",path)
+        if mixed:
+            ident,name=mixed.groups()
+            if name:
+                raw=self.server.mixed_jobs.file(ident,name)
+                if raw is not None:return self.reply(raw,kind="application/json" if name.endswith(".json") else "text/csv; charset=utf-8")
+            else:
+                data=self.server.mixed_jobs.get(ident)
+                if data is not None:return self.reply(data)
+            return self.reply({"error":"Mixed job or result not found"},404)
         if path == "/api/transient":
             return self.reply(dict(available=self.server.transient_available, profile=self.server.transient_profile.is_file()))
         if path == "/api/transient/profile":
@@ -418,6 +441,14 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length), object_pairs_hook=unique)
             if not isinstance(body, dict):
                 raise ValueError("请求格式错误")
+            if self.path == "/api/multiscale/jobs":
+                if set(body)!={"graph"}:raise ValueError("Mixed request needs graph")
+                return self.reply(self.server.mixed_jobs.submit(body["graph"]),202)
+            cancel=re.fullmatch(r"/api/multiscale/jobs/([a-f0-9]{32})/cancel",self.path)
+            if cancel:
+                if body:raise ValueError("Cancel body must be empty")
+                data=self.server.mixed_jobs.cancel(cancel.group(1))
+                return self.reply(data if data is not None else {"error":"Mixed job not found"},200 if data else 404)
             if self.path == "/api/parse":
                 return self.reply(dict(config=parse_model(body.get("text"))))
             if self.path == "/api/yaml":
