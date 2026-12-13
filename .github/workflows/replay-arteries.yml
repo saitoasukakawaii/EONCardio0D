@@ -1,0 +1,30 @@
+name: Arterial compliance replay
+on:
+  push:
+    branches: [validation/arteries-2026]
+    paths: ['validation/replay/arteries/*.cpp', 'validation/replay/arteries/*.py', 'validation/replay/arteries/*.yaml', '.github/workflows/replay-arteries.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  varanis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+          python -m pip install numpy==2.2.6 scipy==1.15.3
+          make -j4 build/libeoncardio0d.a
+          c++ -std=c++17 -Wall -Wextra -O3 -Iinclude validation/replay/arteries/run.cpp build/libeoncardio0d.a -lyaml-cpp -ljsoncpp -o build/arteries
+      - run: build/arteries validation/replay/arteries/linear.yaml results
+      - run: python validation/replay/arteries/check.py results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arterial-compliance
+          path: results
