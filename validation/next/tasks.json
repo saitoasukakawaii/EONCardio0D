@@ -13,7 +13,7 @@
       "id": "VALIDATION-NEXT-02",
       "name": "KS AV-junction mechanics",
       "status": "PARTIAL_DIAGNOSTIC",
-      "note": "Frozen local stability and pressure-work sign review; no new full-loop KS validation or sign change. Added isolated one-sign perturbation, fixed historical inputs/thresholds, actual results in advanced CI."
+      "note": "Original p619 Eqs 10–12 signs match legacy. Isolated force reversal: original 1/6, fitted 3/6 peak limits; fitted displacement -49.66 mm. Both fixed 11-beat windows nonperiodic. No sign correction accepted."
     },
     {
       "id": "VALIDATION-NEXT-03",
@@ -43,25 +43,25 @@
       "id": "VALIDATION-NEXT-07",
       "name": "Liang/Kung/Doyle Fontan",
       "status": "PARTIAL_DIAGNOSTIC",
-      "note": "Liang 2014 Table 2 targets fixed before native screen. Existing inputs unchanged, no exact author inventory. Kung author source located; Doyle source abstract located. Added prospective one-factor normal inventory calibration and frozen Fontan transfer; no original inputs changed; result classified as calibration."
+      "note": "Liang CI-only calibration inventory 1948.6328125 mL: 7/8 vs original 0/8; alternative venous allocation same result; frozen Fontan transfer 0/8, original 1650 mL Fontan 7/8. No paper-level acceptance. Kung dataset CC BY 4.0 identified, not executed."
     },
     {
       "id": "VALIDATION-NEXT-08",
       "name": "Ursino/Heldt feedback",
       "status": "PARTIAL_IMPLEMENTATION",
-      "note": "Standalone causal delayed first-order effector and separate phase clock; analytic tests added; no full Ursino/Heldt network or coupling yet."
+      "note": "Standalone exact ZOH delayed effector and continuous phase clock tested Linux/Windows; no full Ursino/Heldt network coupling."
     },
     {
       "id": "VALIDATION-NEXT-09",
       "name": "Mechanical assistance",
       "status": "PARTIAL_IMPLEMENTATION",
-      "note": "Optional native absolute-time transient driver with piecewise prescribed pressure/junction supply; no pump curve or paper validation."
+      "note": "Existing transient pressure/supply API plus experimental residual network pressure-gain pump, inertance and signed supply with differential volume ledger; synthetic tests added, no published VAD verification."
     },
     {
       "id": "VALIDATION-NEXT-10",
       "name": "Implicit DAE",
       "status": "PARTIAL_IMPLEMENTATION",
-      "note": "Experimental generic index-1 residual API, consistent initialization, dense Newton, BE/BDF2, failure rollback; no Network integration, LTE adaptivity or root/contact handling."
+      "note": "Experimental index-1 residual solver and assembled 0D network with pressure, storage, junction, R/L/K, static diode and pump head. BE/BDF2 and rollback tests; no legacy integration, LTE adaptivity or collision roots."
     },
     {
       "id": "VALIDATION-NEXT-11",
