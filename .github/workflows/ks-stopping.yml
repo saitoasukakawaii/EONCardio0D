@@ -1,0 +1,32 @@
+name: Interrupted periodic return
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/simulation.cpp'
+      - 'src/config.cpp'
+      - 'src/main.cpp'
+      - 'include/eoncardio0d/cardio.hpp'
+      - 'validation/replay/ks2006b/healthy.yaml'
+      - 'validation/replay/ks-regurgitation/stopping.py'
+      - '.github/workflows/ks-stopping.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stopping:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build CLI
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+          make -j4 build/eon-cardio0d
+      - name: Check stopping and resets at two time steps
+        run: |
+          python3 -BS validation/replay/ks-regurgitation/stopping.py
+          cat results/ks-ar-periods/stopping.csv

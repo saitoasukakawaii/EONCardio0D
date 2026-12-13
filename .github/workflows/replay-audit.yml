@@ -8,6 +8,10 @@ on:
       - 'validation/replay/**/*.yaml'
       - 'examples/verified/**'
       - 'validation/replay/audit.py'
+      - 'validation/replay/ks-motion/check.py'
+      - 'validation/replay/ks-regurgitation/*.py'
+      - 'validation/replay/varanis-figure/compare.py'
+      - 'validation/replay/varanis-figure/diastole.py'
       - '.github/workflows/replay-audit.yml'
   workflow_dispatch:
 permissions:

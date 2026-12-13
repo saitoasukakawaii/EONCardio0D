@@ -68,7 +68,64 @@ def cvsim():
           sum(int(r["within"]) for r in primary if r["clock"]=="native"),"/24")
 
 
+def followup_checks():
+    """Keep diagnostics reproducible without treating a fitted input as a pass."""
+    import runpy
+    motion = ROOT/"ks-motion"
+    ar = ROOT/"ks-regurgitation"
+    runpy.run_path(str(motion/"check.py"))["check"](motion)
+    for filename in ("check.py","periods.py"):
+        runpy.run_path(str(ar/filename))["check"](ar)
+    runpy.run_path(str(ar/"stopping.py"))["verify"](
+        table("ks-regurgitation/stopping.csv","steps required limit",7))
+
+    # Recalculate the volume differences and check that the same inferred
+    # source coefficient is used without refitting on normal and severe cases.
+    for r in table("mynard-volume/lv.csv","case pixel",107):
+        require(abs((392-number(r["row"]))/1.94-number(r["p_lv_mmHg"]))<.00027,r)
+    residuals={}
+    for r in table("mynard-volume/balance.csv","case",4):
+        e=number(r["av_ml"])-number(r["lv_ml"])-number(r["lvot_ml"])
+        require(abs(e-number(r["residual_ml"]))<1e-6 and
+                number(r["residual_min_ml"])<=e<=number(r["residual_max_ml"]),r)
+        residuals[r["case"]]=e
+    require(set(residuals)=={"normal","mild","severe_0.15","severe_0.10"},"Mynard cohorts")
+    for r in table("mynard-volume/transfer.csv","case end_px",5):
+        require(r["case"] in residuals and r["case"]!="mild" and r["start_px"]=="92",r)
+        for col,key in (("table","table"),("mild_based","mild")):
+            require(abs(number(r["av_ml"])-number(r[col+"_ml"])-number(r["residual_"+key+"_ml"]))<1e-6,r)
+    source=table("mynard-volume/source.csv","case include_storage_flow",8)
+    for flag in ("0","1"):
+        rows=[r for r in source if r["include_storage_flow"]==flag]
+        require({r["case"] for r in rows}==set(residuals) and
+                len({number(r["inferred_ks_s_ml"]) for r in rows})==1,flag)
+        for r in rows:
+            require(all(math.isfinite(float(v)) for k,v in r.items() if k!="case"),r)
+            require(abs(residuals[r["case"]]-number(r["table_end_ml"]))<1e-5,r)
+            if r["case"]=="mild":
+                require(abs(number(r["inferred_end_ml"]))<1e-6,r)
+    print("Mynard: four integrated windows, five transfers, two source-resistance hypotheses")
+
+    # Round-trip the complete digitization, fixed-clock samples and endpoints.
+    fig=ROOT/"varanis-figure"
+    comp=runpy.run_path(str(fig/"compare.py"))
+    wave,pp=comp["analyze"](comp["readings"](),table("varanis-figure/samples.csv","panel source x",2256))
+    closure=runpy.run_path(str(fig/"diastole.py"))["test"]()
+    for name,keys,rows in [("wave","quantity source",wave),("extrema","b_milli beat source",pp),
+                          ("diastole","source beat",closure)]:
+        archived=table("varanis-figure/"+name+".csv",keys,len(rows))
+        for row,calc in zip(archived,rows):
+            require(len(row)==len(calc),name)
+            for a,b in zip(row.values(),calc):
+                require(a==b if isinstance(b,str) else close(a,b), (name,a,b))
+    for r in closure:
+        if r[0]!="figure":
+            require(abs(r[9])<1e-4,r)
+    print("Varanis Fig. 13: 1208 digitized columns, 2256 native samples, six diastolic balances")
+
+
 def followups():
+    followup_checks()
     import runpy
     runpy.run_path(str(ROOT/"ks-followup/check.py"))["check"](ROOT/"ks-followup")
     runpy.run_path(str(ROOT/"lechuga-followup/check.py"))["main"](ROOT/"lechuga-followup")
