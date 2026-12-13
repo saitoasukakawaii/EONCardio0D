@@ -44,6 +44,8 @@ SV="$PWD/results/svbuild/svzerodsolver"
 
 ## 实测结果
 
+![两套求解器的主动脉窦压力、主动脉瓣流量和压力差](matched.svg)
+
 | 第 37 搏，Δt = 0.1 ms | EONCardio0D | svZeroDSolver |
 |---|---:|---:|
 | 主动脉瓣每搏流量积分 (mL) | 71.399789 | 71.406387 |

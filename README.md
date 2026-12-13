@@ -1,6 +1,12 @@
 # EONCardio0D
 
-EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。可以用 JSON 指定血管、心腔和瓣膜，也可以直接在 C++ 中组装子循环。仓库提供静态库、命令行程序和四套闭环算例，运行时无需 Python。
+EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。可以用 JSON 指定血管、心腔和瓣膜，也可以直接在 C++ 中组装子循环。仓库提供静态库、命令行程序和七套闭环配置，求解时无需 Python。
+
+## 文献复算与独立对照
+
+- [Sharma 2026 和 Korakianitis 与 Shi 2006 的复算报告](validation/literature/README.md)包括参数、初值、逐项对比和误差。Sharma 健康例第 30 拍的主动脉瓣净流量积分为 74.86 mL。KS 算例的左室峰压和房室交界位移与论文仍有明显偏差。
+- [原生 svZeroDSolver 对照](validation/svzero/README.md)包括四腔闭环、30 条波形和 Sharma 血管复算。共用线性单向瓣时，两个求解器的净搏出量为 71.3998 和 71.4064 mL。动态瓣膜另用独立压力方程核对。
+- [算例汇总表](validation/literature/metrics.csv)记录固定拍、延长计算、步长减半和按图表估计的三种病理工况。
 
 ## 快速开始
 
@@ -27,7 +33,20 @@ cmake --build build-cmake --parallel 4
 
 自定义 JsonCpp 安装位置时，Make 支持 `JSON_CFLAGS` 和 `JSON_LIBS`。CMake 优先查找 JsonCpp 的配置包，其次查询 pkg-config。编译器需支持 C++17 的标准文件系统库。
 
-## 先运行哪一个算例
+## 运行文献算例
+
+```bash
+./build/eon-cardio0d examples/sharma.json --out results/healthy
+./build/eon-cardio0d examples/ks_simple.json --cycles 60 --out results/extended
+./build/eon-cardio0d examples/ks_full.json --cycles 60 --out results/extended
+python3 -B validation/literature/run.py --independent
+```
+
+前 3 条命令直接执行 C++。最后一条使用 Python 3 标准库批量运行并独立核验，包括按 KS 论文固定在第 11 拍的两份未收敛快照。三个输入文件分别为 [sharma.json](examples/sharma.json)、[ks_simple.json](examples/ks_simple.json)、[ks_full.json](examples/ks_full.json)。
+
+![Sharma 健康工况第 30 拍](validation/literature/sharma.svg)
+
+## 后向欧拉基础算例
 
 | 配置 | 结构 | 节点 / 支路 | 收敛心搏数 | 心输出量 (L/min) | 平均主动脉压 (mmHg) |
 |---|---|---:|---:|---:|---:|
@@ -58,6 +77,9 @@ cmake --build build-cmake --parallel 4
 | R | from, to, R | 代数支路，可选二次损失系数 K |
 | RL | from, to, R, L | 惯性支路，保留前一步流量 |
 | Valve | from, to, R | 单向支路，可选 L、K |
+| Orifice | from, to, CQ | 单向平方根孔口流量，仅 RK4 |
+| Leaflet | from, to, CQ, Kp, Kf, Kb, Kv, max_deg, ref_deg | 二阶瓣叶角动力学，允许关闭过程反流，仅 RK4 |
+| Diaphragm | atrium, ventricle, mass, area, Ke, Kf, Ksta, Kstv | 成对心腔的 KG 膈位移和等量反向容积变化，仅 RK4 |
 | RC | from, to, C, Vinit, R | 在入口 from 创建储血节点，出口接 R |
 | RCL / RLC | from, to, C, Vinit, R, L | 在入口 from 创建储血节点，出口接 RL |
 | RCR | from, to, Rp, C, Vinit, Rd | 两电阻之间的储血节点名为 name，支路名以 .in 和 .out 结尾 |
@@ -65,7 +87,7 @@ cmake --build build-cmake --parallel 4
 
 各模块均需 `type`、`name`。储血节点可指定零压容积 `V0` 和恒定外压 `Pext`，默认均为零。惯性支路可指定 `Qinit`。每份顺应性只登记一次。以主动脉分叉为例，先建一个 AO 的 C，再用两条 RL 分别连接上半身和下半身。若创建两个以 AO 为入口的 RCL，程序会报告重复储血节点。
 
-心腔激活函数可选 `liang_atrium` 和 `liang_ventricle`。Ep 是基础弹性，Ea 是主动幅值。CO 和每搏量摘要使用名为 AV 的主动脉瓣，肺动脉瓣使用 PValve。平均压摘要识别 AO、PA、LA、RA、SVC、IVC。自定义名称的其他节点和支路也完整输出到波形文件。
+心腔激活函数可选 `liang_atrium`、`liang_ventricle` 或 `cosine`。最后一种用 `start`、`rise`、`fall` 指定周期内开始时刻、上升和回落时长，单位为秒，允许跨越周期末。Ep 是基础弹性，Ea 是主动幅值。CO 和每搏量摘要使用名为 AV 的主动脉瓣，肺动脉瓣使用 PValve。平均压摘要识别 AO、PA、LA、RA、SVC、IVC。自定义名称的其他节点和支路也完整输出到波形文件。
 
 ## C++ 接口
 
@@ -88,10 +110,11 @@ int main() {
 
 - [config.cpp](src/config.cpp) 检查 JSON，将复合模块展开为储血节点和输运支路。组装完后，数值内核只访问节点、支路和连接关系。
 - [network.cpp](src/network.cpp) 实现一致初始化、后向欧拉离散、局部消元、解析切线和压力 Newton 迭代。节点守恒采用容积增量，等容收缩时心室可在零流量下升压。
-- [simulation.cpp](src/simulation.cpp) 比较相邻两搏同相位的压力、容积和流量。每个变量用当前周期绝对峰值与 1 的较大者归一化，所有变量的最大相对差小于 tol 时停止。
+- [rk4.cpp](src/rk4.cpp) 在顶层设置 `"integrator":"rk4"` 时对弹性储血网络显式积分。每个子阶段更新心腔压力、孔口流量、惯性支路与机械状态。该方法不支持无储血汇合点、黏弹性或带惯性的单向 Valve。需要足够小的步长以解析瓣膜接触和刚性振动。
+- [simulation.cpp](src/simulation.cpp) 比较相邻两搏同相位的压力、容积、流量和机械状态。`cycle_norm` 默认 `peak`，各通道最大绝对差除以当前拍绝对峰值与 1 中的较大者。选 `relative_l2` 时用通道差的 L² 范数除以当前通道 L² 范数，分母下限为 1e−12。从 `min_cycles`（默认 2）开始，所有通道最大误差低于 `tol` 时停止。
 - [main.cpp](src/main.cpp) 处理命令行、波形和摘要文件。
 
-对储血节点和输运支路分别使用以下方程，其中 B 的每一列在起点取 +1，在终点取 −1。
+默认后向欧拉（`backward_euler`）对储血节点和输运支路分别使用以下方程，其中 B 的每一列在起点取 +1，在终点取 −1。
 
 $$
 \dot{V}+B Q=0,\qquad
@@ -104,13 +127,18 @@ $$
 
 每个时间步先用新时刻压力消去容积增量和支路流量，再通过全局节点守恒求解压力。单向瓣使用含历史惯性项的驱动力 $z=\Delta P+LQ^n/h$，在 $z\leq 0$ 时关闭。无惯性瓣退化为按压差开启。压力系统使用带缩放选主元的稠密直接解法，适合小型闭环。
 
+RK4 波形中 `Theta_rad_`、`Omega_rad_s_` 为瓣叶角度和角速度，`KG_m_`、`KG_m_s_` 为位移和速度。`Q_` 是步末值，`Mean_Q_` 是四阶段加权的步内平均流量，流量积分请使用后一列。摘要中的正向量、反向量均为非负值，二者之差为净量。详见[动力学公式和单位](validation/literature/README.md)。
+
 ## 验证范围
 
-[原生测试](tests/test_cardio.cpp) 覆盖双储血节点衰减、RC/RCL/RCR、惯性瓣关断、等容收缩、黏弹性、非线性损失、汇合点、错误输入及四套周期解。回归测试核对主动脉压、心输出量、周期数、各节点容积平衡和瓣膜流向。四例的 Python 原型与 C++ 输出对照见 [验证记录](docs/validation.md)。
+[原生测试](tests/test_cardio.cpp) 覆盖双储血节点衰减、RC/RCL/RCR、惯性瓣关断、等容收缩、黏弹性、非线性损失、汇合点、错误输入、瓣叶限位及反流、KG 膈运动、两种周期误差和七套闭环配置。回归测试核对主动脉压、心输出量、周期数、各节点容积平衡和瓣膜流向。四例的 Python 原型与 C++ 输出对照见 [验证记录](docs/validation.md)。
 
-Liang 两例参考论文的拓扑与参数。两例的初始分配由示例指定，模型跟踪的总容积为 1650 mL，不能直接解读为人体全血量。双心室例平均主动脉压为 81.18 mmHg，论文表 2 的平均体动脉压为 93.9 mmHg。该差异仍需标定研究。当前仅支持固定拓扑、恒定外压和固定心率的纯 0D 闭环，未实现 1D 耦合、动态瓣口面积或患者个体标定。
+Liang 两例参考论文的拓扑与参数。两例的初始分配由示例指定，模型跟踪的总容积为 1650 mL，不能直接解读为人体全血量。双心室例平均主动脉压为 81.18 mmHg，论文表 2 的平均体动脉压为 93.9 mmHg。该差异仍需标定研究。当前仅支持固定拓扑、恒定外压和固定心率的纯 0D 闭环，未实现 1D 耦合或患者个体标定。
 
 ## 参考文献
+
+- [Korakianitis & Shi, 2006](https://doi.org/10.1016/j.medengphy.2005.10.004) · 动态瓣膜、房室交界运动和体肺闭环。
+- [Sharma et al., 2026](https://doi.org/10.3389/fbioe.2026.1841734) · [补充方程和初值](https://doi.org/10.3389/fbioe.2026.1841734.s001)、健康和狭窄工况。
 
 - [Liang et al., 2009](https://doi.org/10.1016/j.jbiomech.2009.01.010) · 图 1b 和式 (4)–(9)，多级外周分室与时变弹性。
 - [Liang et al., 2014](https://doi.org/10.1152/ajpheart.00245.2014) · 图 1–2、式 (1)–(10)、表 1–2、附录 A1–A42，双心室与 Fontan 网络。

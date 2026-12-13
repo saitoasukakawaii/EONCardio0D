@@ -44,7 +44,10 @@ def panels(title, titles, labels):
 
 
 def save(fig, directory, name):
-    fig.savefig(directory/(name+".svg"), metadata={"Date": None})
+    path = directory/(name+".svg")
+    fig.savefig(path, metadata={"Date": None})
+    lines = path.read_text(encoding="utf-8").splitlines()
+    path.write_text("\n".join(line.rstrip() for line in lines)+"\n", encoding="utf-8")
     plt.close(fig)
 
 
