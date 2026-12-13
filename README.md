@@ -6,7 +6,9 @@ EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先
 
 可从 `examples/verified/shi_hose_2009.yaml` 开始，查看与 Physiome 逐点核对过的四腔闭环。`regazzoni.yaml` 对应 svZeroDSolver 的双 Hill 算例，另有 7 个稳态血管网络。Smith 2004、Mynard 2012 的六组单瓣面积对照与 [Bjørdalsbakke 体循环六组正向算例](validation/replay/forward-expansion/README.md)使用专用 C++ 程序。Bjørdalsbakke 式（11）含附加流量项，须用 `eon-bjordalsbakke` 运行。按[示例说明](examples/verified/README.md)执行 `make -j4 paper-examples` 构建。Windows 包已包含对应可执行程序。带参数矛盾、需校准或统计偏差超限的结果另列在验证目录。
 
-**新增可运行模型**　[CVSim 六分室静息](examples/verified/cvsim6.yaml)在同一心率和起搏时钟下与 MIT-LCP 原生程序逐点对照。固定节律的 18 条波形和 6 个流量积分通过，见[时钟差异排查](validation/replay/cvsim6/)。[Sharma 联合拟合](examples/joint_sharma.yaml)用于同时观察窦压、二尖瓣流量和左室压容环，单独列在探索模型中。[本轮九项研究结果](validation/replay/README.md)区分原表复现和参数假设。
+**新增可运行模型**　[CVSim 六分室静息](examples/verified/cvsim6.yaml)在同一心率和起搏时钟下与 MIT-LCP 原生程序逐点对照。固定节律的 18 条波形和 6 个流量积分通过，见[时钟差异排查](validation/replay/cvsim6/)。[Sharma 联合拟合](examples/joint_sharma.yaml)用于同时观察窦压、二尖瓣流量和左室压容环，单独列在探索模型中。[文献算例进展](validation/replay/README.md)区分原表复现和参数假设。
+
+**连续达标拍数**　YAML 和 GUI 均支持 `stable_cycles`。在 [KS 2006b 的健康闭环](validation/replay/ks-regurgitation/)中，第 17 拍达标后出现短暂超差，要求连续 3 拍时可识别这次中断。另见 [KS 房室交界运动](validation/replay/ks-motion/)、[Mynard 瓣流和容积核对](validation/replay/mynard-volume/)及 [Varanis 图 13 逐点对照](validation/replay/varanis-figure/)。
 
 ## 拖拽式 0D 建模
 
@@ -178,7 +180,7 @@ int main() {
 - [network.cpp](src/network.cpp) 实现一致初始化、后向欧拉离散、局部消元、解析切线和压力 Newton 迭代。节点守恒采用容积增量，等容收缩时心室可在零流量下升压。
 - [mynard.cpp](src/mynard.cpp) 在 RK4 每个子阶段求解四腔压力与瞬时流量的代数约束。[coronary.cpp](src/coronary.cpp) 用同一子阶段的心包压和心室压更新冠脉各层。
 - [rk4.cpp](src/rk4.cpp) 在顶层设置 `"integrator":"rk4"` 时对弹性储血网络显式积分。每个子阶段更新心腔压力、孔口流量、惯性支路与机械状态。该方法不支持无储血汇合点、黏弹性或带惯性的单向 Valve。需要足够小的步长以解析瓣膜接触和刚性振动。
-- [simulation.cpp](src/simulation.cpp) 比较相邻两搏同相位的压力、容积、流量和机械状态。`cycle_norm` 默认 `peak`，各通道最大绝对差除以当前拍绝对峰值与 1 中的较大者。选 `relative_l2` 时用通道差的 L² 范数除以当前通道 L² 范数，分母下限为 1e−12。从 `min_cycles`（默认 2）开始，所有通道最大误差低于 `tol` 时停止。
+- [simulation.cpp](src/simulation.cpp) 比较相邻两搏同相位的压力、容积、流量和机械状态。`cycle_norm` 默认 `peak`，各通道最大绝对差除以当前拍绝对峰值与 1 中的较大者。选 `relative_l2` 时用通道差的 L² 范数除以当前通道 L² 范数，分母下限为 1e−12。从第 2 拍开始，所有通道的最大误差低于 `tol` 时累计一次，超差或等于容差则清零。达到 `min_cycles`（默认 2）且连续达标次数达到 `stable_cycles`（默认 1）时停止。要求 `1 <= stable_cycles < max_cycles`。例如 `min_cycles: 11`、`max_cycles: 30`、`stable_cycles: 3` 最早可在第 11 拍结束。输出 JSON 中的 `stable_cycles` 和 `required_stable_cycles` 分别为实际连续次数和要求次数。达到总拍数上限但未满足连续次数时保存最后一拍，命令行返回 2。
 - [main.cpp](src/main.cpp) 处理命令行、波形和摘要文件。
 
 默认后向欧拉（`backward_euler`）对储血节点和输运支路分别使用以下方程，其中 B 的每一列在起点取 +1，在终点取 −1。

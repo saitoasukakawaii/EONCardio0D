@@ -76,3 +76,13 @@ c++ -std=c++17 -O3 -Iinclude validation/replay/ks-regurgitation/track.cpp build/
 python3 -B validation/replay/ks-regurgitation/periods.py
 python3 -B validation/replay/ks-regurgitation/periods.py --check results/ks-ar-periods
 ```
+
+## 使用连续达标判据
+
+[停机回归](stopping.py)在原表健康输入的副本上设置最多 30 拍，保留最少 11 拍和 0.001 的容差。默认第 17 拍停止。设置 `stable_cycles: 3` 时，每拍 10000 步与 20000 步分别在第 21、22 拍停止。[7 组结果](stopping.csv)包含中断后清零和达到上限的情况。例如 20000 步时，第 18 拍误差 0.000564，连续两次达标，但尚不满足三次的要求，命令行返回 2。第 19 拍误差升至 0.986，连续计数归零。
+
+该设置用于减少短暂达标造成的提前停机。它不保证后续始终达标。论文第 11 拍比较仍使用原输入，长期轨迹仍连续计算至第 80 拍。完整运行见 [Linux 回归](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49091982917)。
+
+~~~sh
+python3 -BS validation/replay/ks-regurgitation/stopping.py build/eon-cardio0d
+~~~

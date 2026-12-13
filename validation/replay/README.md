@@ -1,14 +1,27 @@
 # 纯 0D 文献复现与跨程序核验
 
-[运行已验证示例](../../examples/verified/README.md) · [原始文献、数据位置与复现条件](sources.md) · [离线核验程序](audit.py) · [核验记录](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49089436286)
+[运行已验证示例](../../examples/verified/README.md) · [原始文献、数据位置与复现条件](sources.md) · [离线核验程序](audit.py) · [核验记录](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49091982878)
 
 原清单去重后共 **29 项研究**。下表的 14 项有 EON 数值对照，覆盖完整公开模型、软件测试、部分工况和元件实验。其余 15 项列于末尾。另行对照了指定的 Shi 与 Hose 2009 公开模型。**有计算结果不代表整篇论文通过。** 本目录只评估纯 0D 计算。
 
 [Windows x64 便携包](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49089112287/artifacts/16665314167)来自[构建 d77e9a7](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49089112287)。通过 9 项 CTest、14 项浏览器界面测试以及便携目录迁移和五个独立算例程序的运行检查。登录 GitHub 后下载，解压外层及内层 ZIP，运行 `EONCardio0D-GUI.exe`。若构建产物到期可用根目录 `Build-Windows.cmd` 重新打包。
 
-## 新增复算与偏差定位
+## 连续达标与文献波形复核
 
-下表列出本轮实际运行的九项研究及各自适用范围。通过波形限值的拟合输入与按原表重现的输入分别归档。数据来源和命令见每一行链接。
+KS 2006b 的健康组在第 17 拍首次达标后又超差。求解器和 GUI 现在支持 [`stable_cycles`](ks-regurgitation/stopping.py)。默认值为 1。设置为 3 后，当前两档步长分别在第 21 和第 22 拍停机。详见 [7 组停机对照](ks-regurgitation/stopping.csv)和 [Linux 回归](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49091982917)。原论文固定时间窗、长期稳态与调整参数的试验分开统计。
+
+| 研究 | 新增核验 | 结果 |
+|---|---|---|
+| [KS 2006a](ks-motion/) | 房室交界位移、双侧驱动力、阻尼、4 组各 120 拍 | 校准后第 11 拍 8/10 项达限，位移最低 −28.60 mm，目标 −29.10 mm。稳态右心两瓣峰流仍偏低，未通过完整闭环验证。 |
+| [KS 2006b](ks-regurgitation/) | 8 组各 80 拍，图 12–13 与原反流判据 | 原表反流组从第 11 拍的 2/5 降至第 80 拍的 1/5。开瓣前的主动脉压略低于下限，图示校准组仍为 2/5。 |
+| [Mynard 2012](mynard-volume/) | 在同一时窗核对瓣流积分、左室容积和流出道储量 | 正常、轻度和原表重度终点残差 +14.34、+28.56 和 +41.66 mL。原有正常、轻度瓣口面积对照的适用范围不变。 |
+| [Varanis 2026](varanis-figure/) | [图 13 四条波形](varanis-figure/waveforms.svg)和肺压极值 | 图示肺脉压变化约 3.83 mmHg，历史阻力约 3.74，原表阻力约 6.25。历史阻力下主动脉压平均偏高 3.24 mmHg。 |
+
+本阶段未将这四组结果新增为已验证示例。离线检查会重算各项差值、停机判据、图示误差和积分关系，原始文献的严格判定保持不变。
+
+## 前期复算与偏差定位
+
+下表列出前期运行的九项研究及各自适用范围。通过波形限值的拟合输入与按原表重现的输入分别归档。数据来源和命令见每一行链接。
 
 | 研究 | 对照设计 | 实算结果 |
 |---|---|---|
