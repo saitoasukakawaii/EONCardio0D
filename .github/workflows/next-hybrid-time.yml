@@ -29,8 +29,12 @@ jobs:
       - run: cmake -S experimental/hybrid-time -B build-time -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build-time --config Release --target test_hybrid_time hybrid-time-replay --parallel 2
       - run: ctest --test-dir build-time -C Release -R '^hybrid_time$' --output-on-failure -V
-      - name: New BDF2 original-input literature paths
+      - name: Check fixed-grid evidence dependencies
+        id: fixed
         if: runner.os == 'Linux'
+        run: python experimental/hybrid-time/reuse_fixed.py
+      - name: New BDF2 original-input literature paths
+        if: runner.os == 'Linux' && steps.fixed.outputs.reuse != 'true'
         run: |
           python -m pip install numpy
           python experimental/hybrid-time/verify.py --exe build-time/hybrid-time-replay --out results/time
