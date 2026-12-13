@@ -1,0 +1,25 @@
+name: Sharma target uncertainty
+on:
+  push:
+    branches: [main]
+    paths: ['validation/replay/sharma-sinus/targets.py','.github/workflows/sharma-targets.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  targets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libjsoncpp-dev libyaml-cpp-dev python3-numpy python3-scipy python3-yaml
+          make -j4 build/eon-cardio0d
+          /usr/bin/python3 -u validation/replay/sharma-sinus/targets.py | grep -v '^SAMPLE '
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perturbations
+          path: results/sinus

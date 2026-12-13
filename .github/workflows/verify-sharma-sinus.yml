@@ -4,7 +4,9 @@ on:
     branches: [main]
     paths:
       - 'examples/sharma*.yaml'
-      - 'validation/replay/sharma-sinus/*.py'
+      - 'validation/replay/sharma-sinus/diagnose.py'
+      - 'validation/replay/sharma-sinus/verify.py'
+      - 'validation/replay/sharma-sinus/independent.py'
       - 'validation/replay/sharma-sinus/fig2a.csv'
       - 'validation/replay/sharma-sinus/cross.csv'
       - 'validation/replay/sharma-sinus/waves.csv'
