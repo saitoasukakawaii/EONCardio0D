@@ -133,7 +133,9 @@ class EditorTest(unittest.TestCase):
         cfg = parse_model(self.download('#save'))
         self.assertEqual(cfg['modules'][0],dict(type='Pressure',name='Pressure1',P=92.5))
         p.click('#run')
-        p.wait_for_selector('.res-trace')
+        # A constant pressure trace has a zero-height SVG bounding box.
+        p.wait_for_selector('.res-trace',state='attached')
+        self.assertEqual(p.locator('option[value="V_Pressure1"]').count(),0)
         table = list(csv.DictReader(io.StringIO(self.download('.res-download'))))
         self.assertEqual(len(table),801)
         self.assertTrue(all(float(row['P_Pressure1'])==92.5 for row in table))

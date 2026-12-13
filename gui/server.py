@@ -41,6 +41,8 @@ ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])).resol
 LAUNCHER = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
 STATIC = ROOT / "gui/static"
 EXAMPLES = {p.stem: p for p in sorted((ROOT / "examples").glob("*.yaml"))}
+# Portable builds stage these configurations directly under examples.
+EXAMPLES.update({p.stem: p for p in sorted((ROOT / "validation/lechuga/cases").glob("ph*.yaml"))})
 DEFAULT_EON = locate_solver(ROOT, LAUNCHER, os.name == "nt")
 DEFAULT_PORT = 8765
 # Windows registry mappings may give .js and .css types rejected by nosniff.

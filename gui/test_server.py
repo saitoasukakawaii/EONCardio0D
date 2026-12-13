@@ -53,7 +53,8 @@ class ServerTests(unittest.TestCase):
         index = self.request("/api/examples")
         self.assertEqual(index["solver"], self.server.available)
         self.assertCountEqual(index["examples"], [
-            "mixed", "mixed_r", "liang_biv", "liang_fontan", "ks_full", "ks_simple", "sharma"])
+            "mixed", "mixed_r", "liang_biv", "liang_fontan", "ks_full", "ks_simple", "sharma",
+            "ph4", "ph11", "ph20", "ph23"])
         for name in index["examples"]:
             with self.subTest(name=name):
                 model = self.request("/api/examples/" + name)

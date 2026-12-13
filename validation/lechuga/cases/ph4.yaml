@@ -1,7 +1,7 @@
 title: 'Lechuga et al. (2026) - Fig. 4 #4 (digitized refit)'
 hr: 60
 integrator: rk4
-steps_per_cycle: 10000
+steps_per_cycle: 20000
 min_cycles: 40
 max_cycles: 40
 tol: 1.0e-05

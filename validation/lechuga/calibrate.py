@@ -68,7 +68,7 @@ def config(subject, x, f):
                             Vinit=v0+C*pressure, **{"from": inlet, "to": outlet}))
     modules.append(dict(type="Pressure", name="LA", P=lap))
     return dict(title=f"Lechuga et al. (2026) - Fig. 4 #{subject} (digitized refit)",
-                hr=DATA[subject][0], integrator="rk4", steps_per_cycle=10000,
+                hr=DATA[subject][0], integrator="rk4", steps_per_cycle=20000,
                 min_cycles=40, max_cycles=40, tol=1e-5, modules=modules)
 
 

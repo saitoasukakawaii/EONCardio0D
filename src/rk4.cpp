@@ -49,6 +49,13 @@ State Network::rk_step(double time, double h, const State& old) const {
             } else if (e.l > 0) {
                 dy.q[j] = (dp - (e.r + e.k*std::abs(q))*q)/e.l;
             } else {
+                // Negative real axis limit of classical RK4 for a local
+                // two-node linear pressure-relaxation mode. A switching
+                // diode can otherwise repeat an erroneous waveform exactly.
+                // Passing this screen does not bound the full network spectrum.
+                if (e.k == 0 && (!e.valve || dp > 0) && h*(E[a]+E[b]) > 2.785293563*e.r)
+                    throw std::runtime_error("RK4 linear branch stability limit exceeded at " +
+                        e.name + ". Increase steps_per_cycle or use backward_euler.");
                 const double z = e.valve ? std::max(0.0,dp) : dp;
                 q = e.k == 0 ? z/e.r : z/(0.5*e.r + std::hypot(0.5*e.r,
                                                    std::sqrt(e.k)*std::sqrt(std::abs(z))));

@@ -11,6 +11,8 @@ const $ = id => document.getElementById(id);
 const exampleNames = {
   sharma:'Sharma · 四腔心闭环', mixed:'混合血管闭环', mixed_r:'混合血管闭环 · R',
   ks_simple:'KS · 简化模型', ks_full:'KS · 房室耦合',
+  ph4:'Lechuga · #4 Pre-cap', ph11:'Lechuga · #11 Ipc-PH',
+  ph20:'Lechuga · #20 Cpc-PH', ph23:'Lechuga · #23 No PH',
   liang_biv:'Liang · 双心室', liang_fontan:'Liang · Fontan'
 };
 const titles = new Map();

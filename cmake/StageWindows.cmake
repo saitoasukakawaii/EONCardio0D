@@ -34,5 +34,7 @@ stage(yaml.whl
 file(COPY "${SOURCE}/gui/server.py" "${SOURCE}/gui/static" DESTINATION "${APP}/gui")
 file(COPY "${SOURCE}/examples/" DESTINATION "${APP}/examples" FILES_MATCHING
      PATTERN "*.yaml" PATTERN "*.json")
+file(COPY "${SOURCE}/validation/lechuga/cases/" DESTINATION "${APP}/examples"
+     FILES_MATCHING PATTERN "ph*.yaml")
 file(COPY "${LICENSES}" DESTINATION "${APP}")
 configure_file("${SOURCE}/tools/windows/START.txt" "${APP}/START.txt" COPYONLY)

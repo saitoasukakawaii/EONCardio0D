@@ -118,22 +118,26 @@ LV mae(const Beat& test, const Beat& reference) {
     return {sum.v / n, sum.p / n};
 }
 
+// One-based first beat after which BOTH waveform targets stay met.
+// Empty if even the last beat misses a target.
+std::string first_accurate(const Run& run, const Beat& reference) {
+    for (auto i = run.size(); i > 0; --i) {
+        const auto e = mae(run[i-1], reference);
+        if (e.v > 0.1 || e.p > 0.1)
+            return i == run.size() ? "" : std::to_string(i+1);
+    }
+    return "1";
+}
+
 void report(const std::string& model, double dt, const Run& run, const Beat& fine) {
     const int cycles = static_cast<int>(run.size());
     std::vector<double> score(cycles);
     double drift = 0;
-    int settled = 0, accurate = 0;
+    const auto settled = first_accurate(run, run.back());
+    const auto accurate = first_accurate(run, fine);
     for (int i = 0; i < cycles; ++i) {
         if (i) score[i] = residual(run[i].mean, run[i-1].mean);
         drift = std::max(drift, run[i].drift);
-        // Report the first beat from which BOTH waveform targets stay met.
-        auto update = [i](LV error, int& start) {
-            if (error.v <= 0.1 && error.p <= 0.1) {
-                if (!start) start = i+1;
-            } else start = 0;
-        };
-        update(mae(run[i], run.back()), settled);
-        update(mae(run[i], fine), accurate);
     }
     const LV floor = mae(run.back(), fine);
     // 1e-1 on the unscaled Eq. (2.1) and 1e-1, 1e-3, 1e-4 on
@@ -149,12 +153,13 @@ void report(const std::string& model, double dt, const Run& run, const Beat& fin
                   << ',' << idx+1 << ',' << *found << ',' << same.v << ',' << same.p
                   << ',' << total.v << ',' << total.p << ',' << floor.v << ',' << floor.p
                   << ',' << settled << ',';
-        if (accurate) std::cout << accurate;
+        std::cout << accurate;
         std::cout << ',' << drift << ',' << score.back() << '\n';
     }
 }
 void controlled(double ms, const Run& run, const Beat& fine) {
     const auto& last = run.back();
+    const auto accurate = first_accurate(run, fine);
     double drift = 0;
     for (const auto& beat : run) drift = std::max(drift, beat.drift);
     // Eq. (2.5) and the authors' plotting convention scale only the
@@ -176,7 +181,7 @@ void controlled(double ms, const Run& run, const Beat& fine) {
                       << ',' << floor.v << ',' << floor.p << ',' << last.map
                       << ',' << last.mean[0] * 0.06 << ',' << last.effective_volume
                       << ',' << last.resistance << ',' << drift
-                      << ',' << score(run.size()-1) << '\n';
+                      << ',' << score(run.size()-1) << ',' << accurate << '\n';
         }
     }
 }
@@ -193,7 +198,7 @@ int main(int argc, char** argv) try {
     if (pfc) {
         std::cout << "dt_ms,flow_scale,threshold,first_beat,score,total_V_mL,total_p_mmHg,"
                      "final_V_mL,final_p_mmHg,final_MAP_mmHg,final_VR_L_min,final_volume_mL,"
-                     "final_R_mmHg_s_mL,budget_drift_mL,score_final\n";
+                     "final_R_mmHg_s_mL,budget_drift_mL,score_final,total_start\n";
         const auto cfg = load_config(std::filesystem::path(argv[1]) / "mixed_r.yaml");
         const auto fine = solve(cfg, 0.1, true);
         controlled(0.1, fine, fine.back());

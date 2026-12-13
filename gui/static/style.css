@@ -31,6 +31,7 @@ header button{height:35px;font-weight:520}
 .popover,#warnings,dialog{border:1px solid var(--line);background:white;box-shadow:0 10px 26px #152f561c,0 2px 6px #152f560a;border-radius:10px;padding:6px}
 .popover{position:absolute;min-width:200px;top:calc(100% + 7px);left:0}
 #save-options{left:auto;right:0}
+#presets{max-height:calc(100vh - 84px);overflow:auto}
 .popover button{display:flex;width:100%;justify-content:flex-start}
 .popover strong{display:block;padding:7px 10px;font-size:11px;color:var(--muted)}
 main{display:grid;grid-template-columns:214px minmax(0,1fr) 288px;flex:1;min-height:0}

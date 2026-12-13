@@ -9,6 +9,7 @@ on:
       - 'tests/**'
       - 'gui/**'
       - 'examples/**'
+      - 'validation/lechuga/cases/*.yaml'
       - 'cmake/**'
       - 'CMakeLists.txt'
       - 'tools/windows/**'

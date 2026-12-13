@@ -214,7 +214,9 @@ function dock(a,selector,[dx,dy],offset=0) {
 }
 function link(svg,a,b,coupling) {
   const path = svg.querySelector('.main-path');
-  const d = Math.min(98,Math.hypot(a.x-b.x,a.y-b.y)*.42);
+  // Opposing sockets on neighbouring rows should not cause an S-shaped overshoot.
+  const limit = coupling && a.dy===-b.dy ? Math.max(16,Math.abs(a.y-b.y)*.8) : 98;
+  const d = Math.min(98,limit,Math.hypot(a.x-b.x,a.y-b.y)*.42);
   path.setAttribute('d',`M${a.x},${a.y} C${a.x+d*a.dx},${a.y+d*a.dy} ${b.x+d*b.dx},${b.y+d*b.dy} ${b.x},${b.y}`);
   if (coupling) {
     // A wider transparent hit area keeps gaps in the dashes selectable.

@@ -6,6 +6,7 @@ on:
       - '.github/workflows/van-osta.yml'
       - 'validation/van_osta/steady.cpp'
       - 'validation/van_osta/reference.py'
+      - 'validation/van_osta/check.py'
   workflow_dispatch:
     inputs:
       reference:
@@ -30,6 +31,7 @@ jobs:
       - run: cmake --build build --config Release --target van_osta_steady --parallel 4
       - run: build/Release/van_osta_steady.exe examples | Tee-Object -FilePath eon.csv
       - run: build/Release/van_osta_steady.exe examples --pfc | Tee-Object -FilePath pfc.csv
+      - run: python validation/van_osta/check.py eon.csv pfc.csv
       - uses: actions/upload-artifact@v4
         with:
           name: EON-multi-beat

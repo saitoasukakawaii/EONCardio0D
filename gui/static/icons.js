@@ -62,7 +62,8 @@ const names = new Map(Object.entries({
 export const nameOf = m => names.get(m.from || m.name) ?? labels[m.type];
 export const color = type => ['rose','violet','blue','teal'][groups.findIndex(g => g.includes(type))] ?? 'blue';
 export const badge = type => `<span class="badge ${color(type)}">${icon(type,22)}</span>`;
+const cardTypes = new Map([['Chamber','E(t)'],['Pressure','P'],['Diaphragm','膈膜']]);
 export function card(m) {
   return `<div class="tile" title="${esc(m.name)} · ${esc(m.type)}">${badge(m.type)}
-    <span><strong>${esc(nameOf(m))}</strong><small>${esc(m.name)} · ${m.type==='Chamber'?'E(t)':esc(m.type)}</small></span></div>`;
+    <span><strong>${esc(nameOf(m))}</strong><small>${esc(m.name)} · ${esc(cardTypes.get(m.type) ?? m.type)}</small></span></div>`;
 }

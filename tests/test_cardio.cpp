@@ -512,6 +512,10 @@ modules:
             near(result.volume_max_drift, 0, 1e-11);
         }
     }
+    auto stiff = cfg;
+    stiff.branches[0].valve = true;
+    stiff.branches[0].r = .001;
+    rejects([&] { simulate(stiff); }, "unstable conducting diode with RK4");
     cfg.diaphragms.push_back({"D", "Source", "A", 1, 1, 0, 0, 0, 0});
     rejects([&] { (void)Network(cfg); }, "mechanics on pressure boundary");
     rejects([] { network(R"({"type":"Pressure","name":"X","Vinit":1,"P":0})"); }, "reservoir storage");

@@ -65,7 +65,7 @@ def test_bundle(folder, work, editor=False):
         check(b"EONCardio0D" in request("") and b"Drawflow" in request("vendor/drawflow.min.js"),
               "Bundled web resources missing")
         models = json.loads(request("api/examples"))
-        check(models["solver"] and len(models["examples"]) >= 7, "Examples or solver missing")
+        check(models["solver"] and {"ph4", "ph11", "ph20", "ph23", "mixed"} <= set(models["examples"]), "Examples or solver missing")
         model = json.loads(request("api/examples/mixed"))
         result = json.loads(request("api/run", model))
         check(result["summary"] == expected, "Bundle and CLI summaries differ")
