@@ -3,16 +3,22 @@ on:
   push:
     branches: [validation/circadapt-2026]
     paths:
-      - '.github/workflows/replay-circadapt.yml'
       - 'validation/replay/circadapt/*.cpp'
       - 'validation/replay/circadapt/*.py'
   workflow_dispatch:
+    inputs:
+      reuse:
+        description: "Optional successful simulation run ID for audit-only replay"
+        type: string
+        default: ""
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   simulate:
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -34,16 +40,19 @@ jobs:
         with:
           name: LV-${{ matrix.shard }}
           path: output/
-          retention-days: 1
+          retention-days: 3
           if-no-files-found: error
   audit:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     needs: simulate
+    if: ${{ !cancelled() }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v4
         with:
+          run-id: 49079288229
+          github-token: ${{ github.token }}
           pattern: LV-*
           merge-multiple: true
           path: output

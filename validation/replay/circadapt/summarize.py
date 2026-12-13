@@ -67,10 +67,20 @@ def main():
         for signal in ("V", "p"):
             key = prefix+"_MAE_"+signal
             summary[key] = np.percentile([r[key] for r in ok], [2.5, 50, 97.5]).tolist()
+            worst = max(ok, key=lambda r: r[key])
+            summary[key+"_max"] = [float(worst[key]), int(worst["target"]), int(worst["source"])]
         summary[prefix+"_within_0.1"] = sum(
-            max(r[prefix+"_MAE_V"], r[prefix+"_MAE_p"]) <= .1 for r in ok)
+            1 for r in ok if max(r[prefix+"_MAE_V"], r[prefix+"_MAE_p"]) <= .1)
     for k in ("PFC_pressure_error", "PFC_flow_error"):
         summary["max_abs_"+k] = max(abs(r[k]) for r in ok)
+    # Report small vs large venous return separately. Table 1 caps q0 at
+    # 6 L/min, but the authors' implementation extends to 10 L/min.
+    for label, subset in (("q0_le_6", [r for r in ok if targets[int(r["target"])]["q0_ml_s"] <= 100]),
+                          ("q0_gt_6", [r for r in ok if targets[int(r["target"])]["q0_ml_s"] > 100])):
+        if subset:
+            summary[label] = dict(count=len(subset), median_V=float(np.median(
+                [r["reference_MAE_V"] for r in subset])),
+                median_p=float(np.median([r["reference_MAE_p"] for r in subset])))
     stats = dict(EON=summary, published_CircAdapt=PAPER)
     (ROOT/"summary.json").write_text(json.dumps(stats, indent=2, allow_nan=False)+"\n")
     print("RESULT", json.dumps(stats, allow_nan=False))
