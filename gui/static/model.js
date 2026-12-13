@@ -1,10 +1,12 @@
+import {mechanical,slotName,slots} from './channels.js';
+
 // Graph edges use stable IDs. The solver addresses pressure nodes by label.
 // Keep the original module order, optional fields and RC/RCL inlet labels.
 const combined = new Set(['RC', 'RCL', 'RLC']);
-const branches = new Set(['R', 'RL', 'RCR', 'Valve', 'Orifice', 'Leaflet']);
+const branches = new Set(['R', 'RL', 'RCR', 'Valve', 'Orifice', 'Leaflet', 'MynardValve', 'Bed']);
 const label = m => combined.has(m.type) ? m.from : m.name;
 export const isStorage = type => combined.has(type) || ['Chamber','C','Junction','Pressure'].includes(type);
-export const portCount = type => type === 'Diaphragm' ? 2 : 1;
+export const portCount = type => slots(type).length || 1;
 const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const text = s => typeof s === 'string' && s.trim() && !s.includes('\0');
 const nameOK = s => text(s) && !/[,"\r\n]/.test(s);
@@ -16,6 +18,9 @@ const defaults = new Map(Object.entries({
   C:{C:1, Vinit:80}, Junction:{}, Pressure:{P:5}, R:{R:1}, RL:{R:0.1, L:0.001},
   RC:{R:0.075, C:20.5, Vinit:205}, RCL:rcl, RLC:rcl,
   RCR:{Rp:0.08, Rd:0.8, C:1, Vinit:80},
+  MynardHeart:{Kpc:0.5, Vpc0:641, Phi:40, Vextra:222},
+  MynardValve:{Amax:4.9, Amin:0, length:1, Kvo:0.02, Kvc:0.02, rho:1.06},
+  Bed:{R0:1, Ptm0:50, Pzf:0},
   Valve:{R:0.006}, Orifice:{CQ:350},
   Leaflet:{CQ:350, Kp:5500, Kf:50, Kb:0, Kv:0, max_deg:75, ref_deg:75},
   Diaphragm:{mass:0.0004, area:0.00047, Ke:9000, Kf:0.0004, Ksta:2.5, Kstv:20}
@@ -40,14 +45,14 @@ export function connectionError({nodes, edges}, from, to, port = 1) {
   const a = lookup(from), b = lookup(to);
   if (!defaults.has(a?.type) || !defaults.has(b?.type)) return '找不到连线端点或模块类型无效';
   if (from === to) return '不能连接模块自身';
-  if (port !== 1 && !(port === 2 && b.type === 'Diaphragm')) return '输入端口无效';
-  if (a.type === 'Diaphragm') return '房室耦合模块没有出口';
+  if (!Number.isInteger(port) || port < 1 || port > portCount(b.type)) return '输入端口无效';
+  if (mechanical(a.type)) return '心腔耦合模块没有血流出口';
   if (edges.some(e => e.from === from && e.to === to && e.port === port)) return '连线已存在';
   if (!isStorage(b.type) && edges.some(e => e.to === to && e.port === port)) return '该入口已有连线';
-  if (b.type === 'Diaphragm') {
-    if (a.type !== 'Chamber') return '房室耦合的两个端口分别连接心房和心室';
-    if (edges.some(e => e.from === from && lookup(e.to)?.type === 'Diaphragm'))
-      return '一个心腔只能参与一次房室耦合';
+  if (mechanical(b.type)) {
+    if (a.type !== 'Chamber') return '力学端口只能连接心腔';
+    if (edges.some(e => e.from === from && mechanical(lookup(e.to)?.type)))
+      return '同一心腔不能接多个力学端口';
     return '';
   }
   if (combined.has(a.type) && !isStorage(b.type))
@@ -90,7 +95,17 @@ function checkModule(m, s, fail) {
     fields.push('from');
     if (!nameOK(m.from)) fail('请填写有效的入口压力节点名称 from');
   }
-  if (t === 'Chamber' || 'C' in defaults.get(t)) optional.push('V0','Pext');
+  if ('C' in defaults.get(t)) optional.push('V0','Pext');
+  if (t === 'Bed') {
+    optional.push('Pext');
+    if (!(m.Ptm0 > m.Pzf)) fail('参考跨壁压 Ptm0 应大于零流量压 Pzf');
+  }
+  if (t === 'MynardValve') {
+    optional.push('zeta0','Qinit');
+    if (!(m.Amax > m.Amin)) fail('Amax 须大于 Amin');
+    if (m.zeta0 > 1) fail('开度 zeta0 应在 0 到 1 之间');
+    if (!m.zeta0 && !m.Amin && m.Qinit) fail('瓣口全闭时 Qinit 须为零');
+  }
   if (combined.has(t) || ['R','RL','Valve'].includes(t)) optional.push('K');
   if (['RL','RCL','RLC','Valve'].includes(t)) optional.push('Qinit');
   if (t === 'Valve') {
@@ -101,10 +116,15 @@ function checkModule(m, s, fail) {
   }
   if (t === 'Chamber') {
     fields.push('activation');
-    optional.push('S','Slope');
+    optional.push('V0');
+    if (m.activation !== 'mynard') optional.push('Pext','S','Slope');
     if (rk4 && (m.S || m.Slope)) fail('rk4 要求 S 和 Slope 为零');
     const T = 60/s.hr;
-    if (m.activation === 'cosine') {
+    if (m.activation === 'mynard') {
+      required.push('start','tau1','tau2','m1','m2','Ks','kappa','muAV');
+      if (!rk4) fail('Mynard 心腔需要 rk4');
+      if (m.start >= T) fail('start 应小于心动周期');
+    } else if (m.activation === 'cosine') {
       required.push('start','rise','fall');
       if (m.start >= T || m.rise + m.fall > T) fail('start 应小于心动周期，rise + fall 不得超过周期');
     } else if (['liang_atrium','liang_ventricle'].includes(m.activation)) {
@@ -113,7 +133,7 @@ function checkModule(m, s, fail) {
     } else fail('请选择心腔激活函数 activation');
   }
   if (t === 'Junction' && rk4) fail('Junction 需要 backward_euler');
-  if (['Orifice','Leaflet','Diaphragm'].includes(t) && !rk4) fail(t + ' 需要 rk4');
+  if (['Orifice','Leaflet','Diaphragm','MynardHeart','MynardValve','Bed'].includes(t) && !rk4) fail(t + ' 需要 rk4');
   if (t === 'Leaflet' && !(m.max_deg <= m.ref_deg && m.ref_deg <= 90 && Math.cos(m.ref_deg*Math.PI/180) < 1))
     fail('瓣叶角度应满足 0 < max_deg ≤ ref_deg ≤ 90，参考角不能过小');
   for (const k of Object.keys(m))
@@ -121,8 +141,9 @@ function checkModule(m, s, fail) {
   for (const k of [...required,...optional]) {
     if (!(k in m) && optional.includes(k)) continue;
     const positive = ['C','Ep','rise','fall','Rp','Rd','CQ','Kp','max_deg','ref_deg','mass','area'].includes(k)
+      || ['tau1','tau2','m1','m2','kappa','Phi','Vpc0','length','rho','Kvo','Kvc','R0'].includes(k)
       || (k === 'R' && ['R','RC'].includes(t)) || (k === 'L' && t !== 'Valve');
-    const signed = k === 'P' || k === 'Pext' || (k === 'Qinit' && t !== 'Valve');
+    const signed = ['P','Pext','Pzf','Ptm0'].includes(k) || (k === 'Qinit' && t !== 'Valve');
     if (!Number.isFinite(m[k])) fail(k + ' 应为有限数值');
     else if (positive && !(m[k] > 0)) fail(k + ' 应大于零');
     else if (!signed && m[k] < 0) fail(k + ' 不能为负');
@@ -170,22 +191,30 @@ export function issues(graph) {
       continue;
     }
     valid.push(e);
-    if (ids.get(e.to).type !== 'Diaphragm') {
+    if (!mechanical(ids.get(e.to).type)) {
       adjacent.get(e.from).push(e.to);
       adjacent.get(e.to).push(e.from);
     }
   }
   for (const {id, data:m} of nodes) {
-    if (m.type === 'Diaphragm') {
-      for (const port of [1,2]) if (!valid.some(e => e.to === id && e.port === port))
-        errors.push(m.name + (port === 1 ? ' 缺少心房连接' : ' 缺少心室连接'));
+    for (const [i,slot] of slots(m.type).entries()) {
+      const edge = valid.find(e=>e.to===id && e.port===i+1);
+      const src = ids.get(edge?.from);
+      if (!src) errors.push(m.name+' 缺少'+slotName(i+1,m.type)+'连接');
+      else if (m.type==='MynardHeart') {
+        if (src.activation!=='mynard') errors.push(src.name+' 请选择 Mynard 双 Hill 激活函数');
+        if (slot.endsWith('v') && src.muAV) errors.push(src.name+' 心室的 muAV 必须为零');
+      }
     }
+    if (m.type==='Chamber' && m.activation==='mynard' &&
+        !valid.some(e=>e.from===id && ids.get(e.to).type==='MynardHeart'))
+      errors.push(m.name+' 需要连接到四腔耦合模块');
     if (branches.has(m.type) && !valid.some(e => e.to === id)) errors.push(m.name + ' 缺少入口连接');
     if ((branches.has(m.type) || combined.has(m.type)) && !valid.some(e => e.from === id))
       errors.push(m.name + ' 缺少出口连接');
   }
   // A mechanical link cannot supply hydraulic connectivity.
-  const hydraulic = nodes.filter(n => n.data.type !== 'Diaphragm');
+  const hydraulic = nodes.filter(n => !mechanical(n.data.type));
   if (hydraulic.length) {
     const seen = new Set([hydraulic[0].id]);
     for (const id of seen) for (const next of adjacent.get(id)) seen.add(next);
@@ -207,10 +236,7 @@ export function toConfig(graph) {
   const modules = nodes.map(({id, data}) => {
     const m = {...data};
     const source = port => labels.get(edges.find(e => e.to === id && e.port === port).from);
-    if (m.type === 'Diaphragm') {
-      m.atrium = source(1);
-      m.ventricle = source(2);
-    }
+    slots(m.type).forEach((key,i)=>{ m[key] = source(i+1); });
     if (branches.has(m.type)) m.from = source(1);
     if (branches.has(m.type) || combined.has(m.type)) m.to = labels.get(edges.find(e => e.from === id).to);
     return m;
@@ -233,7 +259,7 @@ export function fromConfig(config) {
     if (m.type === 'RCR') internal.add(m.name);
     if (branches.has(m.type)) delete data.from;
     if (branches.has(m.type) || combined.has(m.type)) delete data.to;
-    if (m.type === 'Diaphragm') { delete data.atrium; delete data.ventricle; }
+    for (const key of slots(m.type)) delete data[key];
     return {id, data, x:0, y:0};
   });
   modules.forEach((m,i) => {
@@ -245,9 +271,7 @@ export function fromConfig(config) {
     };
     if (branches.has(m.type)) edges.push({from:ref('from'), to:id, port:1});
     if (branches.has(m.type) || combined.has(m.type)) edges.push({from:id, to:ref('to'), port:1});
-    if (m.type === 'Diaphragm') {
-      edges.push({from:ref('atrium'), to:id, port:1}, {from:ref('ventricle'), to:id, port:2});
-    }
+    slots(m.type).forEach((key,j)=>edges.push({from:ref(key),to:id,port:j+1}));
   });
   const graph = {settings, nodes, edges};
   assertValid(graph);

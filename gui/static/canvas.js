@@ -1,6 +1,6 @@
 import {card, color} from './icons.js';
 import {portCount, connectionError} from './model.js';
-import {channelError,mechanical,periodOverlay,slotName,sourcePort} from './channels.js';
+import {channelError,mechanical,periodOverlay,slotName,slots,sourcePort} from './channels.js';
 
 export const W = 156, H = 76;
 const nodeEl = id => document.getElementById('node-'+id);
@@ -39,7 +39,7 @@ export function createCanvas(el, actions) {
     actions.move(+id, parseFloat(left), parseFloat(top));
   });
   df.on('connectionStart', e => {
-    // Never guess a diaphragm slot from a drop on its body.
+    // Never guess a coupling slot from a drop on its body.
     const coupling = e.output_class === 'output_2';
     df.force_first_input = !coupling;
     if (coupling) df.connection_ele.setAttribute('data-mechanical','');
@@ -75,14 +75,14 @@ export function createCanvas(el, actions) {
       node.querySelectorAll('.input').forEach((p,i) => {
         if (mechanical(data.type)) {
           p.classList.add('coupling-slot');
-          p.textContent = ['房','室'][i];
-          p.title = '力学耦合 · 接'+slotName(i+1)+'的菱形端口';
+          p.textContent = data.type==='MynardHeart' ? slots(data.type)[i].toUpperCase() : ['房','室'][i];
+          p.title = '力学耦合 · 接'+slotName(i+1,data.type)+'的菱形端口';
         } else p.title = '血流入口';
       });
       const output = node.querySelector('.output');
       if (output) output.title = '血流出口 · 拖向下一模块的空心圆';
       const socket = node.querySelector('.output_2');
-      if (socket) socket.title = '力学耦合 · 拖到房室耦合模块的“房”或“室”端口';
+      if (socket) socket.title = '力学耦合 · 拖到与本心腔对应的力学方口';
       if (id === selected) {
         df.node_selected = node;
         node.classList.add('selected');
@@ -112,7 +112,12 @@ export function createCanvas(el, actions) {
       if (!to.has(b)) to.set(b,a);
     }
     for (const a of boxes.values()) {
-      if (mechanical(a.data.type)) {
+      if (a.data.type==='MynardHeart') {
+        // Left pair above, right pair below. The lower row of the loop
+        // carries blood right-to-left, so RA and RV use mirrored offsets.
+        a.ins = [[-1,-.27],[-1,.27],[1,.27],[1,-.27]].map(([side,offset],i)=>
+          dock(a,'input_'+(i+1),[0,side],offset));
+      } else if (mechanical(a.data.type)) {
         const side = to.get(a)?.y > a.y ? 1 : -1;
         a.ins = [dock(a,'input_1',[0,side],-.23),dock(a,'input_2',[0,side],.23)];
       } else {

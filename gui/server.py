@@ -54,7 +54,7 @@ MAX_POINTS = 3000
 # The editor accepts the same flat scalar fields as src/config.cpp. Actual
 # constitutive laws and topology checks remain the responsibility of the CLI.
 SETTINGS = set("title hr integrator steps_per_cycle min_cycles max_cycles tol cycle_norm leaflet_contact".split())
-TEXT = set("title type name activation from to atrium ventricle integrator cycle_norm leaflet_contact".split())
+TEXT = set("title type name activation from to atrium ventricle la lv ra rv integrator cycle_norm leaflet_contact".split())
 COUNTS = {"steps_per_cycle", "min_cycles", "max_cycles"}
 STORAGE = "Vinit V0 Pext"
 FIELD_SPEC = {
@@ -64,6 +64,9 @@ FIELD_SPEC = {
     "RCR": STORAGE + " from to Rp Rd C", "R": "from to R K",
     "RL": "from to R K L Qinit", "Valve": "from to R K L Qinit",
     "Orifice": "from to CQ", "Leaflet": "from to CQ Kp Kf Kb Kv max_deg ref_deg",
+    "MynardHeart": "la lv ra rv Kpc Vpc0 Phi Vextra",
+    "MynardValve": "from to Amax Amin length Kvo Kvc rho zeta0 Qinit",
+    "Bed": "from to R0 Ptm0 Pzf Pext",
     "Diaphragm": "atrium ventricle mass area Ke Kf Ksta Kstv"
 }
 FIELD_SPEC["RLC"] = FIELD_SPEC["RCL"]
@@ -144,7 +147,12 @@ def checked(cfg):
         optional = {"V0", "Pext", "K", "Qinit", "S", "Slope"}
         if m["type"] == "Valve":
             optional.add("L")
-        if m["type"] == "Chamber" and m.get("activation") != "cosine":
+        if m["type"] == "MynardValve":
+            optional.add("zeta0")
+        if m["type"] == "Chamber" and m.get("activation") == "mynard":
+            allowed -= {"rise", "fall", "Pext", "S", "Slope"}
+            allowed.update({"tau1", "tau2", "m1", "m2", "Ks", "kappa", "muAV"})
+        elif m["type"] == "Chamber" and m.get("activation") != "cosine":
             if m.get("activation") not in ("liang_atrium", "liang_ventricle"):
                 raise ValueError(f"模块 {i+1} 的 activation 缺失或不受支持")
             allowed -= {"start", "rise", "fall"}

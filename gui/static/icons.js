@@ -8,6 +8,9 @@ export function esc(value) {
 const heart = 'M20.6 5.8a5.45 5.45 0 0 0-7.8 0L12 6.7l-.8-.9a5.45 5.45 0 0 0-7.8 7.6L12 21l8.6-7.6a5.45 5.45 0 0 0 0-7.6Z';
 const symbols = {
   Heart:heart+' M3 12h5l2-3 3 6 2-3h6', Chamber:heart+' M12 7c-1 4 4 6 0 13',
+  MynardHeart:heart+' M12 7v13M4 11l8 1 8-1',
+  MynardValve:'M3 4v16M21 4v16M3 4l7 9v6M21 4l-7 9v6M7 3l5 4 5-4',
+  Bed:'M2 12h4l3-7h6l3 7h4M6 12l3 7h6l3-7M6 12h12M10 5l4 14M14 5l-4 14',
   Diaphragm:'M5 4v16M19 4v16M2 12q10-10 20 0M2 14q10-10 20 0',
   Valve:'M2 12h4m12 0h4M6 5l12 7-12 7ZM18 5v14',
   Orifice:'M2 5h8v5m0 4v5H2M22 5h-8v5m0 4v5h8M4 12h16m-3-2 3 2-3 2',
@@ -43,12 +46,13 @@ export function icon(name, size=17) {
 }
 
 export const groups = [
-  ['心脏', 'Heart', 'Chamber', 'Diaphragm'],
-  ['瓣膜', 'Valve', 'Orifice', 'Leaflet'],
-  ['血管', 'R','C','RL','RC','RCL','RCR'],
+  ['心脏', 'Heart', 'Chamber', 'Diaphragm','MynardHeart'],
+  ['瓣膜', 'Valve', 'Orifice', 'Leaflet','MynardValve'],
+  ['血管', 'R','C','RL','RC','RCL','RCR','Bed'],
   ['连接', 'Junction', 'Pressure']
 ];
 export const labels = {
+  MynardHeart:'四腔耦合', MynardValve:'变面积瓣', Bed:'微血管床',
   Heart:'四腔心', Chamber:'时变弹性心腔', Diaphragm:'房室耦合',
   Valve:'单向瓣', Orifice:'孔口瓣', Leaflet:'动态瓣叶',
   C:'顺应性', R:'阻力', RL:'阻力惯性', RC:'二元血管', RCL:'三元血管',
@@ -60,6 +64,8 @@ const names = new Map(Object.entries({
   PAT:'肺动脉床',PC:'肺毛细血管',PV:'肺静脉',Left:'左房室耦合',Right:'右房室耦合'
 }));
 export function nameOf(m) {
+  if (m.type==='Bed' && m.name==='systemic') return '体循环床';
+  if (m.type==='Bed' && m.name==='pulmonary') return '肺循环床';
   if (m.type==='Pressure') {
     if (m.name==='RA') return '右房定压';
     if (m.name==='LA') return '左房定压';
@@ -69,7 +75,7 @@ export function nameOf(m) {
 }
 export const color = type => ['rose','violet','blue','teal'][groups.findIndex(g => g.includes(type))] ?? 'blue';
 export const badge = type => `<span class="badge ${color(type)}">${icon(type,22)}</span>`;
-const cardTypes = new Map([['Chamber','E(t)'],['Pressure','P'],['Diaphragm','膈膜']]);
+const cardTypes = new Map([['Chamber','E(t)'],['Pressure','P'],['Diaphragm','膈膜'],['MynardHeart','Mynard'],['MynardValve','A(t)']]);
 export function card(m) {
   return `<div class="tile" title="${esc(m.name)} · ${esc(m.type)}">${badge(m.type)}
     <span><strong>${esc(nameOf(m))}</strong><small>${esc(m.name)} · ${esc(cardTypes.get(m.type) ?? m.type)}</small></span></div>`;

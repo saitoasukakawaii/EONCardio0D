@@ -1,3 +1,4 @@
+import {slots,slotName} from './channels.js';
 import {badge, nameOf, esc} from './icons.js';
 
 // Optional values use the same defaults as Config, Node and Branch in cardio.hpp.
@@ -15,6 +16,12 @@ const fields = {
   V0:['零压容积','mL'], Vinit:['初始容积','mL'], P:['规定压力','mmHg'], Pext:['外压','mmHg'], Qinit:['初始流量','mL/s'],
   Ep:['基础弹性','mmHg/mL'], Ea:['主动幅值','mmHg/mL'], S:['黏性阻力',resistance],
   Slope:['黏性斜率','s/mL'], start:['起始时刻','s'], rise:['上升时间','s'], fall:['回落时间','s'],
+  tau1:['收缩时标','s'], tau2:['舒张时标','s'], m1:['上升指数'], m2:['下降指数'],
+  Ks:['源阻系数','s/mL'], kappa:['间隔系数'], muAV:['房室平面','g·cm⁻⁷·s⁻¹'],
+  Kpc:['压力系数','mmHg'], Vpc0:['参考容积','mL'], Phi:['容积尺度','mL'], Vextra:['附加容积','mL'],
+  Amax:['最大面积','cm²'], Amin:['最小面积','cm²'], length:['有效长度','cm'], rho:['血液密度','g/cm³'],
+  Kvo:['开放系数','CGS'], Kvc:['关闭系数','CGS'], zeta0:['初始开度'],
+  R0:['参考阻力',resistance], Ptm0:['参考跨壁压','mmHg'], Pzf:['零流量压','mmHg'],
   CQ:['流量系数','mL/(s·√mmHg)'], Kp:['压差系数','1/(mmHg·s²)'],
   Kf:['阻尼系数','1/s'], Kb:['流动系数','1/(mL·s)'], Kv:['涡流系数','1/(mL·s)'],
   max_deg:['最大开角','°'], ref_deg:['参考开角','°'],
@@ -22,13 +29,31 @@ const fields = {
   Ksta:['心房耦合','N·mL/mmHg'], Kstv:['心室耦合','N·mL/mmHg']
 };
 const choices = {
-  activation:['激活函数', {liang_atrium:'Liang 心房', liang_ventricle:'Liang 心室', cosine:'余弦脉冲'}],
+  activation:['激活函数', {liang_atrium:'Liang 心房', liang_ventricle:'Liang 心室', cosine:'余弦脉冲', mynard:'Mynard 双 Hill'}],
   integrator:['积分器', {backward_euler:'后向欧拉', rk4:'四阶 Runge–Kutta'}],
   cycle_norm:['周期误差', {peak:'最大归一化误差', relative_l2:'相对 L₂ 误差'}],
   leaflet_contact:['瓣叶限位', {end_step:'整步结束时', bounded:'含中间阶段'}]
 };
 const short = v => String(Number(v.toPrecision(4)));
 const note = text => `<div class="in-note">${esc(text)}</div>`;
+
+// Figure preview shows free-wall elastance only. The septum, AV plane,
+// source resistance and pericardium enter the pressure solve at run time.
+function hillPulse(m, T) {
+  const {tau1,tau2,m1,m2} = m;
+  if (![tau1,tau2,m1,m2].every(v=>Number.isFinite(v)&&v>0)) return null;
+  const up = x=>1/(1+Math.pow(tau1/x,m1));
+  const down = x=>1/(1+Math.pow(x/tau2,m2));
+  const weight = x=>up(x)*down(x);
+  let lo=0, hi=T;
+  for (let i=0; i<54; ++i) {
+    const mid=(lo+hi)/2;
+    if (m1*(1-up(mid)) > m2*(1-down(mid))) lo=mid;
+    else hi=mid;
+  }
+  const peak = weight(hi);
+  return peak>0 ? {time:hi, pulse:x=>weight(x)/peak} : null;
+}
 
 // One complete period of Network::elastance in src/network.cpp (seconds).
 function preview(m, hr) {
@@ -40,10 +65,14 @@ function preview(m, hr) {
     return note('请检查心率与弹性参数');
   if (cosine && !(start >= 0 && start < T && rise > 0 && fall > 0 && rise + fall <= T))
     return note('起始时刻须在周期内，上升和回落时间之和不能超过周期');
-  if (!cosine && !(tv > 0 && tv < T && 2*ta < T && ta+.05 < T))
+  const hill = activation === 'mynard' ? hillPulse(m,T) : null;
+  if (activation === 'mynard' && (!hill || !(start>=0 && start<T)))
+    return note('请检查起始时刻、时标与指数');
+  if (!hill && !cosine && !(tv > 0 && tv < T && 2*ta < T && ta+.05 < T))
     return note('当前心率不适用 Liang 激活函数');
 
   function pulse(x) {
+    if (hill) return hill.pulse(x < start ? x+T-start : x-start);
     if (cosine) {
       const a = x < start ? x + (T-start) : x-start;
       if (a < rise) return .5*(1-Math.cos(Math.PI*a/rise));
@@ -61,13 +90,14 @@ function preview(m, hr) {
 
   const times = Array.from({length:201}, (_, i) => i/200*T);
   // Include the breakpoints even if a narrow pulse falls between pixels.
-  if (cosine) times.push(start, (start+rise)%T, (start+rise+fall)%T);
+  if (hill) times.push(start, (start+hill.time)%T);
+  else if (cosine) times.push(start, (start+rise)%T, (start+rise+fall)%T);
   else times.push(activation === 'liang_atrium' ? T-.05 : tv);
   const values = times.sort((a,b) => a-b).map(t => Ep + Ea*pulse(t%T));
   const top = Math.max(...values);
   const points = values.map((e,i) => (41+191*(times[i]/T)).toFixed(2)+','+(65-55*(e/top)).toFixed(2)).join(' ');
   return `<div class="in-preview">
-    <div class="in-legend"><strong>时变弹性 E(t)</strong><span>mmHg/mL</span></div>
+    <div class="in-legend"><strong>${hill?'自由壁弹性':'时变弹性'} E(t)</strong><span>mmHg/mL</span></div>
     <svg viewBox="0 0 238 84" role="img" aria-label="一个心动周期内的心腔弹性">
       <path d="M41 10H232 M41 37.5H232 M41 65H232" stroke="#e4eaf1" stroke-dasharray="3 3"/>
       <polygon points="41,65 ${points} 232,65" fill="#e34b67" fill-opacity=".08"/>
@@ -84,6 +114,7 @@ export function renderInspector(el, graph, id, onChange) {
   const t = data.type, hr = graph.settings.hr;
   const defaults = settings ? solverDefaults : {V0:0, Pext:0, S:0, Slope:0, K:0, Qinit:0};
   if (t === 'Valve') defaults.L = 0;
+  if (t === 'MynardValve') defaults.zeta0 = 0;
   const current = key => data[key] ?? defaults[key];
   const parts = [];
   function section(title, keys, suffix = '') {
@@ -134,9 +165,33 @@ export function renderInspector(el, graph, id, onChange) {
     if (t === 'Chamber') {
       const keys = ['activation','Ep','Ea'];
       if (data.activation === 'cosine') keys.push('start','rise','fall');
+      if (data.activation === 'mynard') keys.push('start','tau1','tau2','m1','m2');
       section('心腔弹性', keys, '<div class="in-pulse">'+preview(data,hr)+'</div>');
-      section('容积与外压', ['Vinit','V0','Pext']);
-      section('黏性参数', ['S','Slope'], note('使用 RK4 时，S 和 Slope 均须为零。'));
+      if (data.activation === 'mynard') {
+        section('容积与源阻', ['Vinit','V0','Ks']);
+        section('间隔与房室平面', ['kappa','muAV'],
+          note('图中仅显示自由壁弹性。心室的 muAV 应为零。请连接到四腔耦合模块的对应端口。'));
+      } else {
+        section('容积与外压', ['Vinit','V0','Pext']);
+        section('黏性参数', ['S','Slope'], note('使用 RK4 时，S 和 Slope 均须为零。'));
+      }
+    } else if (t === 'MynardHeart') {
+      const rows = slots(t).map((slot,i) => {
+        const edge = graph.edges.find(e=>e.to===id && e.port===i+1);
+        const name = graph.nodes.find(n=>n.id===edge?.from)?.data.name ?? '未连接';
+        return `<div class="in-derived in-pair"><span>${slotName(i+1,t)} · ${slot.toUpperCase()}</span><b>${esc(name)}</b></div>`;
+      });
+      section('四腔力学连接', [], rows.join('') +
+        note('四腔共用心包压力。左右心房和左右心室分别通过间隔相互作用，房室平面运动影响同侧心房。每个菱形端口只接一次。'));
+      section('心包约束', ['Kpc','Vpc0','Phi','Vextra'],
+        note('附加容积为心肌与心包液的体积总和。开度、心包压等波形可在仿真结果中选择。'));
+    } else if (t === 'MynardValve') {
+      section('有效瓣口', ['Amax','Amin','length','rho']);
+      section('开启与关闭', ['Kvo','Kvc','zeta0','Qinit'],
+        note('系数使用 CGS 单位。初始开度为 0 至 1，初始有效面积为零时流量应为零。'));
+    } else if (t === 'Bed') {
+      section('微循环', ['R0','Ptm0','Pzf','Pext'],
+        note('参考跨壁压须大于零流量压。微血管床由入口、出口压力共同驱动。'));
     } else if (t === 'Pressure') {
       section('边界条件', ['P'], note('定压边界可供血或排血，不储血。容积平衡计算将扣除边界净流入量。'));
     } else if (t === 'Junction') {
@@ -185,7 +240,21 @@ export function renderInspector(el, graph, id, onChange) {
       return;
     } else next[key] = input.type === 'number' ? input.valueAsNumber : raw;
     if (key === 'activation' && raw !== data.activation) {
-      if (raw === 'cosine') {
+      if (data.activation === 'mynard')
+        for (const k of ['start','tau1','tau2','m1','m2','Ks','kappa','muAV']) delete next[k];
+      if (raw === 'mynard') {
+        for (const k of ['Pext','S','Slope','rise','fall']) delete next[k];
+        const edge = graph.edges.find(e=>e.from===id &&
+          graph.nodes.some(n=>n.id===e.to && n.data.type==='MynardHeart'));
+        const slot = edge ? slots('MynardHeart')[edge.port-1] : data.name.toLowerCase();
+        const atrium = ['la','ra'].includes(slot) || (!edge && data.activation==='liang_atrium' && !['lv','rv'].includes(slot));
+        const right = slot==='ra' || slot==='rv';
+        // Keep user-entered volumes and elastances. Use the corrected 2016 muAV values.
+        Object.assign(next, atrium ?
+          {start:Math.min(.65,.8125*60/hr),tau1:.042,tau2:.138,m1:1.99,m2:11.2,
+           Ks:right ? .0005:.00025,kappa:2,muAV:right ? .05:.033} :
+          {start:0,tau1:.215,tau2:.362,m1:1.32,m2:21.9,Ks:right ? .001:.0005,kappa:6,muAV:0});
+      } else if (raw === 'cosine') {
         const period = 60/hr;
         next.start = 0;
         next.rise = Number((period*.3).toPrecision(8));

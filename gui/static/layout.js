@@ -1,3 +1,5 @@
+import {mechanical} from './channels.js';
+
 // Coordinates use the upper-left corner of a 156 x 76 card. Keep half-grid
 // offsets at bifurcations to let both paths share a single port.
 function place(node, column, row) {
@@ -12,6 +14,14 @@ const rightHeart = [[1,'RA TV RV']];
 const systemic = [[1,'SV SA AO']];
 const pulmonary = [[0,'PV PAT PA PValve']];
 const templates = [
+  // Pair left/right chambers across the central mechanical (non-flow) node.
+  [
+    [[0,'pulmonary PV pulmonary_return']],
+    [[0,'PA'],[2,'LA MV LV AV']],
+    [[3,'Heart'],[5,'SA']],
+    [[0,'PValve'],[2,'RV TV RA systemic']],
+    [[4,'return SV']]
+  ],
   [leftHeart, systemic, rightHeart, pulmonary],
   [[[1,'Left']], leftHeart, systemic, rightHeart, [[2,'Right']], pulmonary],
   [leftHeart, [[1,'bed SA aorta']], rightHeart, [[0,'pulmonary_return PV lung PValve']]],
@@ -58,7 +68,7 @@ function traversal({nodes, edges}) {
     next.get(from).push(byId.get(to));
     incoming.add(to);
   }
-  const priority = n => n.data.type === 'Diaphragm' ? 3 :
+  const priority = n => mechanical(n.data.type) ? 3 :
     !incoming.has(n.id) ? 0 : n.data.type === 'Chamber' ? 1 : 2;
   const order = [], seen = new Set();
   for (const start of [...nodes].sort((a,b) => priority(a)-priority(b))) {

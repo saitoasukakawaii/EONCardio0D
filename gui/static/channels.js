@@ -1,26 +1,32 @@
 // The model stores a reference to a chamber in each diaphragm slot. Derive
 // the physical channel from the *target* to keep older .eon projects valid.
-export const mechanical = type => type === 'Diaphragm';
+// Ordered YAML references also define the numbered mechanical ports.
+const roles = new Map([
+  ['Diaphragm', ['atrium','ventricle']],
+  ['MynardHeart', ['la','lv','ra','rv']]
+]);
+export const mechanical = type => roles.has(type);
+export const slots = type => roles.get(type) || [];
 export const sourcePort = type => mechanical(type) ? 'output_2' : 'output_1';
-export const slotName = port => port === 1 ? '心房' : '心室';
+export const slotName = (port,type) => type === 'MynardHeart' ?
+  ['左心房','左心室','右心房','右心室'][port-1] : port === 1 ? '心房' : '心室';
 
 export function channelError(output, target) {
   if (output === sourcePort(target)) return '';
-  return mechanical(target) ? '请从心腔的菱形端口拖到“房”或“室”端口' :
+  return mechanical(target) ? '请从心腔的菱形端口拖到对应的力学方口' :
     '菱形力学端口仅连接房室耦合模块。连接血流请使用实心圆。';
 }
 
 export function layerInfo(graph) {
-  const diaphragms = new Set(graph.nodes.filter(n=>mechanical(n.data.type)).map(n=>n.id));
-  const pairs = new Map();
-  for (const e of graph.edges) if (diaphragms.has(e.to)) {
-    if (!pairs.has(e.to)) pairs.set(e.to,new Set());
-    pairs.get(e.to).add(e.port);
-  }
-  const links = graph.edges.filter(e=>diaphragms.has(e.to)).length;
+  const mechanicalNodes = graph.nodes.filter(n=>mechanical(n.data.type));
+  const ports = new Map(mechanicalNodes.map(n=>[n.id, new Set()]));
+  const complete = type => mechanicalNodes.filter(n=>n.data.type===type &&
+    ports.get(n.id).size===slots(type).length).length;
+  const links = graph.edges.filter(e=>ports.has(e.to));
+  for (const e of links) ports.get(e.to).add(e.port);
   return {
-    blood:graph.edges.length-links, links, diaphragms:diaphragms.size,
-    pairs:[...pairs.values()].filter(slots=>slots.size===2).length,
+    blood:graph.edges.length-links.length, links:links.length, mechanisms:ports.size,
+    pairs:complete('Diaphragm'), groups:complete('MynardHeart'),
     chambers:graph.nodes.filter(n=>n.data.type==='Chamber').length
   };
 }

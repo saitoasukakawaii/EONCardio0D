@@ -4,7 +4,7 @@ const groups = [
   ['P_', '压力', 'mmHg'], ['V_', '容积', 'mL'], ['Q_', '流量', 'mL/s'],
   ['Mean_Q_', '步均流量', 'mL/s'], ['Theta_rad_', '瓣叶角', 'rad'],
   ['Omega_rad_s_', '角速度', 'rad/s'], ['KG_m_s_', '膈速度', 'm/s'],
-  ['KG_m_', '膈位移', 'm']
+  ['KG_m_', '膈位移', 'm'], ['Zeta_', '瓣膜开度', ''], ['Ppc_', '心包压', 'mmHg']
 ];
 const meta = key => groups.find(([prefix]) => key.startsWith(prefix)) || ['', '其他', ''];
 const unit = key => meta(key)[2];
