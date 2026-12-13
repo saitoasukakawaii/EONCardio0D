@@ -57,7 +57,7 @@ COUNTS = {"steps_per_cycle", "min_cycles", "max_cycles"}
 STORAGE = "Vinit V0 Pext"
 FIELD_SPEC = {
     "Chamber": STORAGE + " Ep Ea activation S Slope start rise fall",
-    "C": STORAGE + " C", "Junction": "",
+    "C": STORAGE + " C", "Junction": "", "Pressure": "P",
     "RC": STORAGE + " from to R K C", "RCL": STORAGE + " from to R K C L Qinit",
     "RCR": STORAGE + " from to Rp Rd C", "R": "from to R K",
     "RL": "from to R K L Qinit", "Valve": "from to R K L Qinit",

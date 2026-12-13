@@ -102,6 +102,11 @@ std::string summary(const Config& cfg, const Result& r) {
     if (r.beat_error > 0) data["beat_error_channel"] = columns(cfg).at(1 + r.worst_channel);
     data["volume_initial_ml"] = r.volume_initial;
     data["volume_max_drift_ml"] = r.volume_max_drift;
+    for (const auto& node : cfg.nodes)
+        if (node.activation == Activation::pressure) {
+            data["boundary_net_ml"] = r.boundary_net_ml;
+            break;
+        }
 
     const double n = static_cast<double>(r.beat.size());
     for (std::size_t i = 0; i < cfg.branches.size(); ++i) {

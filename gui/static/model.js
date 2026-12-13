@@ -3,7 +3,7 @@
 const combined = new Set(['RC', 'RCL', 'RLC']);
 const branches = new Set(['R', 'RL', 'RCR', 'Valve', 'Orifice', 'Leaflet']);
 const label = m => combined.has(m.type) ? m.from : m.name;
-export const isStorage = type => combined.has(type) || ['Chamber','C','Junction'].includes(type);
+export const isStorage = type => combined.has(type) || ['Chamber','C','Junction','Pressure'].includes(type);
 export const portCount = type => type === 'Diaphragm' ? 2 : 1;
 const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const text = s => typeof s === 'string' && s.trim() && !s.includes('\0');
@@ -13,7 +13,7 @@ const nameOK = s => text(s) && !/[,"\r\n]/.test(s);
 const rcl = {R:0.05, C:1.6, L:0.0017, Vinit:130};
 const defaults = new Map(Object.entries({
   Chamber:{Ep:0.07, Ea:2.43, Vinit:120},
-  C:{C:1, Vinit:80}, Junction:{}, R:{R:1}, RL:{R:0.1, L:0.001},
+  C:{C:1, Vinit:80}, Junction:{}, Pressure:{P:5}, R:{R:1}, RL:{R:0.1, L:0.001},
   RC:{R:0.075, C:20.5, Vinit:205}, RCL:rcl, RLC:rcl,
   RCR:{Rp:0.08, Rd:0.8, C:1, Vinit:80},
   Valve:{R:0.006}, Orifice:{CQ:350},
@@ -122,7 +122,7 @@ function checkModule(m, s, fail) {
     if (!(k in m) && optional.includes(k)) continue;
     const positive = ['C','Ep','rise','fall','Rp','Rd','CQ','Kp','max_deg','ref_deg','mass','area'].includes(k)
       || (k === 'R' && ['R','RC'].includes(t)) || (k === 'L' && t !== 'Valve');
-    const signed = k === 'Pext' || (k === 'Qinit' && t !== 'Valve');
+    const signed = k === 'P' || k === 'Pext' || (k === 'Qinit' && t !== 'Valve');
     if (!Number.isFinite(m[k])) fail(k + ' 应为有限数值');
     else if (positive && !(m[k] > 0)) fail(k + ' 应大于零');
     else if (!signed && m[k] < 0) fail(k + ' 不能为负');
@@ -159,7 +159,7 @@ export function issues(graph) {
       }
     }
   }
-  if (!nodes.some(({data:m}) => m.type !== 'Junction' && (isStorage(m.type) || m.type === 'RCR')))
+  if (!nodes.some(({data:m}) => !['Junction','Pressure'].includes(m.type) && (isStorage(m.type) || m.type === 'RCR')))
     errors.push('至少需要一个心腔或含顺应性的储血模块');
   const valid = [], adjacent = new Map(nodes.map(n => [n.id,[]]));
   for (const e of edges) {

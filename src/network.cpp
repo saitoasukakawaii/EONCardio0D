@@ -94,8 +94,8 @@ Network::Network(Config config) : cfg_(std::move(config)) {
         check_name(u.name);
         if (cfg_.rk4)
             require(u.activation != Activation::junction && u.s == 0 && u.slope == 0,
-                    "RK4 requires elastic storage at every node: " + u.name);
-        require(index.emplace(u.name, i).second, "Duplicate storage or junction: " + u.name);
+                    "RK4 requires elastic storage or prescribed pressure: " + u.name);
+        require(index.emplace(u.name, i).second, "Duplicate pressure node: " + u.name);
         for (double x : {u.ep, u.ea, u.vinit, u.v0, u.pext, u.s, u.slope})
             require(finite(x), "Nonfinite parameter at " + u.name);
         if (u.activation == Activation::cosine) {
@@ -106,6 +106,10 @@ Network::Network(Config config) : cfg_(std::move(config)) {
         if (u.activation == Activation::junction) {
             require(u.ep == 0 && u.ea == 0 && u.vinit == 0 && u.v0 == 0 && u.pext == 0 &&
                     u.s == 0 && u.slope == 0, "Junction cannot have storage: " + u.name);
+        } else if (u.activation == Activation::pressure) {
+            require(u.ep == 0 && u.ea == 0 && u.vinit == 0 && u.v0 == 0 &&
+                    u.s == 0 && u.slope == 0, "Prescribed pressure cannot store blood: " + u.name);
+            connected.push_back(i);
         } else {
             require(u.ep > 0 && u.ea >= 0 && u.vinit >= 0 && u.v0 >= 0 &&
                     u.s >= 0 && u.slope >= 0, "Invalid storage at " + u.name);
@@ -152,6 +156,8 @@ Network::Network(Config config) : cfg_(std::move(config)) {
         check_name(d.name);
         require(cfg_.rk4 && kg_names.insert(d.name).second &&
                 index.count(d.atrium) && index.count(d.ventricle) &&
+                cfg_.nodes[index.at(d.atrium)].activation != Activation::pressure &&
+                cfg_.nodes[index.at(d.ventricle)].activation != Activation::pressure &&
                 paired.insert(d.atrium).second && paired.insert(d.ventricle).second,
                 "Invalid diaphragm pair or integrator: " + d.name);
         for (double x : {d.mass, d.area, d.ke, d.kf, d.ksta, d.kstv})
@@ -166,7 +172,7 @@ Network::Network(Config config) : cfg_(std::move(config)) {
     for (std::size_t k = 0; k < connected.size(); ++k)
         for (const auto j : adjacent[connected[k]])
             if (!seen[j]) { seen[j] = true; connected.push_back(j); }
-    require(connected.size() == n, "Every junction component needs a connection to storage");
+    require(connected.size() == n, "Every junction component needs storage or a pressure reference");
     (void)elastance(0);
 }
 
@@ -227,7 +233,7 @@ State Network::step(double t, double h, const State& old) const {
         throw std::invalid_argument("State dimensions do not match this network");
     for (std::size_t i = 0; i < n; ++i)
         if (!finite(old.p[i]) || !finite(old.v[i]) || old.v[i] < -1e-9 ||
-            (cfg_.nodes[i].activation == Activation::junction && old.v[i] != 0))
+            (cfg_.nodes[i].ep == 0 && old.v[i] != 0))
             throw std::invalid_argument("Invalid input pressure or volume");
     for (std::size_t j = 0; j < links_.size(); ++j)
         if (!finite(old.q[j]) || (cfg_.branches[j].valve && old.q[j] < 0))
@@ -266,7 +272,12 @@ State Network::solve(double time, double h, const State& old, bool initializing)
             const auto& u = cfg_.nodes[i];
             const double visc = u.s + u.slope*y.p[i];
             const double delta = y.p[i] - (u.pext + E[i]*(old.v[i]-u.v0));
-            if (u.activation == Activation::junction) {
+            if (u.activation == Activation::pressure) {
+                // Replace only the reservoir equation. Keep its neighbours' flow derivatives.
+                rhs[i] = u.pext - y.p[i];
+                std::fill_n(jac.begin() + i*n, n, 0.0);
+                jac[i*n+i] = 1;
+            } else if (u.activation == Activation::junction) {
                 rhs[i] = -out[i];
             } else if (initializing) {
                 // Vinit and inertial flows fixed. Solve the remaining algebraic laws.
@@ -288,7 +299,7 @@ State Network::solve(double time, double h, const State& old, bool initializing)
         if (norm < tolerance) {
             for (std::size_t i = 0; i < n; ++i) {
                 const auto& u = cfg_.nodes[i];
-                if (!initializing && u.activation != Activation::junction)
+                if (!initializing && u.ep > 0)
                     y.v[i] = old.v[i] - h*out[i];
                 if (!finite(y.v[i]) || y.v[i] < -1e-9 || u.s+u.slope*y.p[i] < -1e-12)
                     throw std::runtime_error("Invalid volume or viscosity at " + u.name);

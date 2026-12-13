@@ -12,7 +12,7 @@ const fields = {
   max_cycles:['最多心搏','拍'], tol:['收敛容差'],
   R:['阻力',resistance], Rp:['近端阻力',resistance], Rd:['远端阻力',resistance],
   K:['二次损失','mmHg·s²/mL²'], C:['顺应性','mL/mmHg'], L:['惯性','mmHg·s²/mL'],
-  V0:['零压容积','mL'], Vinit:['初始容积','mL'], Pext:['外压','mmHg'], Qinit:['初始流量','mL/s'],
+  V0:['零压容积','mL'], Vinit:['初始容积','mL'], P:['规定压力','mmHg'], Pext:['外压','mmHg'], Qinit:['初始流量','mL/s'],
   Ep:['基础弹性','mmHg/mL'], Ea:['主动幅值','mmHg/mL'], S:['黏性阻力',resistance],
   Slope:['黏性斜率','s/mL'], start:['起始时刻','s'], rise:['上升时间','s'], fall:['回落时间','s'],
   CQ:['流量系数','mL/(s·√mmHg)'], Kp:['压差系数','1/(mmHg·s²)'],
@@ -137,6 +137,8 @@ export function renderInspector(el, graph, id, onChange) {
       section('心腔弹性', keys, '<div class="in-pulse">'+preview(data,hr)+'</div>');
       section('容积与外压', ['Vinit','V0','Pext']);
       section('黏性参数', ['S','Slope'], note('使用 RK4 时，S 和 Slope 均须为零。'));
+    } else if (t === 'Pressure') {
+      section('边界条件', ['P'], note('定压边界可供血或排血，不储血。容积平衡计算将扣除边界净流入量。'));
     } else if (t === 'Junction') {
       parts.push(note('分叉节点不储血，各端压力相等。仅可接线性纯阻力支路。'));
     } else if (t === 'Diaphragm') {

@@ -17,6 +17,7 @@ const symbols = {
   RC:'M1 8h4l2-4 3 8 3-8 3 8 2-4h5M4 8v7m-3 0h6m-6 4h6m-3 0v3',
   RCL:'M1 8h3l2-4 3 8 3-8 2 4c0-6 4-6 4 0 0-6 4-6 4 0h1M4 8v7m-3 0h6m-6 4h6m-3 0v3',
   RCR:'M1 8h2l2-4 3 8 2-4h4l2-4 3 8 2-4h2M12 8v7m-4 0h8m-8 4h8m-4 0v3',
+  Pressure:'M2 12h3m14 0h3M5 12a7 7 0 1 0 14 0 7 7 0 1 0-14 0M9 12h6',
   Junction:'M2 12h7m6 0h7M12 9V2m0 13v7M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
   pulse:'M1 12h5l4-9 4 18 4-9h5', plus:'M5 12h14M12 5v14', minus:'M5 12h14',
   open:'M3 18V5h6l3 3h8v3M3 19l3-8h16l-3 8Z', save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
@@ -45,13 +46,13 @@ export const groups = [
   ['心脏', 'Heart', 'Chamber', 'Diaphragm'],
   ['瓣膜', 'Valve', 'Orifice', 'Leaflet'],
   ['血管', 'R','C','RL','RC','RCL','RCR'],
-  ['连接', 'Junction']
+  ['连接', 'Junction', 'Pressure']
 ];
 export const labels = {
   Heart:'四腔心', Chamber:'时变弹性心腔', Diaphragm:'房室耦合',
   Valve:'单向瓣', Orifice:'孔口瓣', Leaflet:'动态瓣叶',
   C:'顺应性', R:'阻力', RL:'阻力惯性', RC:'二元血管', RCL:'三元血管',
-  RLC:'三元血管', RCR:'外周阻抗', Junction:'分叉节点'
+  RLC:'三元血管', RCR:'外周阻抗', Junction:'分叉节点', Pressure:'定压边界'
 };
 const names = new Map(Object.entries({
   LA:'左心房',LV:'左心室',RA:'右心房',RV:'右心室',MV:'二尖瓣',AV:'主动脉瓣',

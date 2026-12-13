@@ -486,6 +486,37 @@ void yaml_cases(const path& examples) {
         rejects([&] { parse_yaml(prefix+tail); }, tail);
 }
 
+void pressure_boundary() {
+    auto cfg = parse_yaml(R"(hr: 60
+steps_per_cycle: 100
+max_cycles: 2
+modules:
+  - {type: Pressure, name: Source, P: 10}
+  - {type: R, name: inlet, from: Source, to: A, R: 1}
+  - {type: C, name: A, C: 1, Vinit: 4}
+  - {type: R, name: outlet, from: A, to: Sink, R: 1}
+  - {type: Pressure, name: Sink, P: 2}
+)");
+    for (bool rk : {false, true}) {
+        cfg.rk4 = rk;
+        for (double start : {4.0, 8.0}) {
+            cfg.nodes[1].vinit = start;
+            const auto result = simulate(cfg);
+            const auto& last = result.beat.back();
+            const double exact = 6 + (start-6)*(rk ? std::exp(-4.) : std::pow(1.02,-200));
+            near(last.v[1], exact, 2e-9);
+            near(last.p[0], 10);
+            near(last.p[2], 2);
+            near(last.v[0]+last.v[2], 0);
+            near(result.boundary_net_ml, exact-start, 2e-9);
+            near(result.volume_max_drift, 0, 1e-11);
+        }
+    }
+    cfg.diaphragms.push_back({"D", "Source", "A", 1, 1, 0, 0, 0, 0});
+    rejects([&] { (void)Network(cfg); }, "mechanics on pressure boundary");
+    rejects([] { network(R"({"type":"Pressure","name":"X","Vinit":1,"P":0})"); }, "reservoir storage");
+}
+
 void invalid_inputs() {
     rejects([] { parse_config("{"); }, "malformed JSON");
     rejects([] { parse_config(R"({"hr":75,"hr":70,"modules":[{"type":"C","name":"A","C":1,"Vinit":1}]})"); },
@@ -547,6 +578,7 @@ int main(int argc, char** argv) {
     run("periodic examples and bed swap", [&] { regression(argv[1]); });
     run("RK4 literature examples", [&] { rk_examples(argv[1]); });
     run("YAML configuration", [&] { yaml_cases(argv[1]); });
+    run("prescribed pressure and open-loop balance", pressure_boundary);
     run("input rejection", invalid_inputs);
     return failures ? 1 : 0;
 }

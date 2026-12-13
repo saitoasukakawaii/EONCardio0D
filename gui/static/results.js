@@ -50,7 +50,8 @@ function summaryRow(s, hr) {
   if (Number.isFinite(s.P_AO_mean_mmHg)) add('平均主动脉压', s.P_AO_mean_mmHg.toFixed(1), 'mmHg');
   if (bar.childElementCount < 3 && Number.isFinite(hr)) add('心率', fmt(hr), 'bpm');
   if (bar.childElementCount < 4) add('时间步长', fmt(s.dt_s * 1000), 'ms');
-  add('最大容积漂移', fmt(s.volume_max_drift_ml), 'mL');
+  if ('boundary_net_ml' in s) add('累计净流入', fmt(s.boundary_net_ml), 'mL');
+  add('boundary_net_ml' in s ? '最大平衡误差' : '最大容积漂移', fmt(s.volume_max_drift_ml), 'mL');
   return bar;
 }
 
@@ -166,8 +167,10 @@ function graphView(container, series, xKey, lines) {
 export function renderResults(el, result, graph) {
   previous.get(el)?.disconnect();
   const {summary, series, csv} = result;
-  const keys = Object.keys(series).filter(k => k !== 'phase_s');
-  const pressure = keys.filter(k => k.startsWith('P_') && series['V_'+k.slice(2)]);
+  const noVolume = new Set(graph.nodes.filter(n => ['Junction','Pressure'].includes(n.data.type))
+    .map(n => 'V_' + n.data.name));
+  const keys = Object.keys(series).filter(k => k !== 'phase_s' && !noVolume.has(k));
+  const pressure = keys.filter(k => k.startsWith('P_') && keys.includes('V_'+k.slice(2)));
   const panel = html('section','panel');
   const tools = html('div','tools');
   const plot = html('div','plot');

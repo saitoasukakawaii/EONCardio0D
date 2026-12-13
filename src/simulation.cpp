@@ -4,6 +4,7 @@
 #include <cmath>
 #include <numeric>
 #include <stdexcept>
+#include <unordered_set>
 #include <utility>
 
 namespace eon::cardio {
@@ -65,6 +66,18 @@ Result simulate(const Config& cfg) {
     result.volume_initial = volume(initial);
     result.beat.resize(static_cast<std::size_t>(cfg.steps_per_cycle));
 
+    // Orient each crossing into the simulated volume. Internal and reservoir-to-
+    // reservoir flows do not change the inventory. Closed loops have no crossings.
+    std::unordered_set<std::string> boundary;
+    for (const auto& node : cfg.nodes)
+        if (node.activation == Activation::pressure) boundary.insert(node.name);
+    std::vector<std::pair<std::size_t, double>> crossings;
+    for (std::size_t j = 0; j < cfg.branches.size(); ++j) {
+        const auto& branch = cfg.branches[j];
+        const bool from = boundary.count(branch.from), to = boundary.count(branch.to);
+        if (from != to) crossings.emplace_back(j, from ? 1.0 : -1.0);
+    }
+
     // Reuse the previous beat in place. Compare each phase before replacing it.
     for (int cycle = 0; cycle < cfg.max_cycles; ++cycle) {
         BeatError error(2 * cfg.nodes.size() + cfg.branches.size() + initial.motion.size(), cfg.relative_l2);
@@ -72,7 +85,10 @@ Result simulate(const Config& cfg) {
         for (std::size_t i = 0; i < result.beat.size(); ++i) {
             State next = net.step(static_cast<double>(i + 1) * result.dt, result.dt, *previous);
             if (cycle != 0) error.update(next, result.beat[i]);
-            const double drift = std::abs(volume(next) - result.volume_initial);
+            const auto& flows = next.qmean.empty() ? next.q : next.qmean;
+            for (const auto& [j, sign] : crossings)
+                result.boundary_net_ml += result.dt * sign * flows[j];
+            const double drift = std::abs(volume(next) - result.volume_initial - result.boundary_net_ml);
             result.volume_max_drift = std::max(result.volume_max_drift, drift);
             result.beat[i] = std::move(next);
             previous = &result.beat[i];

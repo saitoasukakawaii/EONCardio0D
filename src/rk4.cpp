@@ -71,6 +71,8 @@ State Network::rk_step(double time, double h, const State& old) const {
             dy.v[b] += sweep;
             k += 2;
         }
+        for (std::size_t i = 0; i < y.v.size(); ++i)
+            if (cfg_.nodes[i].activation == Activation::pressure) dy.v[i] = 0;
         dy.qmean = y.q;
         return dy;
     };

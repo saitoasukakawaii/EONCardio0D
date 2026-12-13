@@ -91,6 +91,15 @@ void expand(Config& cfg, const Object& m) {
         cfg.branches.push_back(b);
         return;
     }
+    if (type == "Pressure") {
+        m.fields({"type", "name", "P"});
+        Node n;
+        n.name = name;
+        n.activation = Activation::pressure;
+        n.pext = m.number("P");
+        cfg.nodes.push_back(n);
+        return;
+    }
     if (type == "Junction") {
         m.fields({"type", "name"});
         Node n;
@@ -301,7 +310,8 @@ void replace_rcr_with_r(Config& cfg, const std::string& bed, const std::string& 
         return b.r > 0 && b.l == 0 && b.k == 0 && b.qinit == 0 && !b.valve;
     };
     if (removed == target || removed->activation != Activation::passive ||
-        target->activation == Activation::junction || !plain_r(*in) || !plain_r(*out) ||
+        target->activation == Activation::junction || target->activation == Activation::pressure ||
+         !plain_r(*in) || !plain_r(*out) ||
         in->to != bed || out->from != bed || in->from == bed || out->to == bed ||
         in->from == out->to)
         throw std::invalid_argument("invalid RCR replacement for '" + bed + "'");

@@ -12,6 +12,14 @@ for (const name of ['mixed','mixed_r','ks_simple','ks_full','sharma','liang_biv'
   assert.deepEqual(toConfig(graph), example(name), name);
 }
 
+const openCircuit = {hr:60, modules:[
+  {type:'Pressure', name:'source', P:10},
+  {type:'R', name:'in', from:'source', to:'PA', R:0.2},
+  {type:'RC', name:'out', from:'PA', to:'sink', Vinit:6, C:1, R:0.3},
+  {type:'Pressure', name:'sink', P:-1}
+]};
+assert.deepEqual(toConfig(fromConfig(openCircuit)), openCircuit);
+
 // Renames must update every endpoint without changing the input object.
 const mixed = example('mixed'), graph = fromConfig(mixed);
 const moduleOf = name => graph.nodes.find(n => n.data.name === name).data;
