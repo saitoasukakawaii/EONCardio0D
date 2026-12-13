@@ -1,0 +1,33 @@
+name: Archived 0D comparisons
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'validation/replay/**/*.csv'
+      - 'validation/replay/**/*.json'
+      - 'validation/replay/**/*.yaml'
+      - 'examples/verified/**'
+      - 'validation/replay/audit.py'
+      - '.github/workflows/replay-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify shipped data and report incomplete comparisons
+        run: python3 validation/replay/audit.py
+      - name: Report publication discrepancies separately
+        run: |
+          rc=0
+          python3 validation/replay/audit.py --strict || rc=$?
+          if [ "$rc" = 2 ]; then
+            echo "::warning::Some publication targets remain outside tolerance. See validation/replay/README.md"
+          else
+            exit "$rc"
+          fi
