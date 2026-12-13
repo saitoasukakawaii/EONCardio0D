@@ -21,30 +21,23 @@ def download(path):
 
 
 def inspect(doc):
-    for i in [3,5]:
-        page=doc[i]
-        print("PAGE",i+1,page.rect,len(page.get_drawings()))
-        for info in page.get_image_info()[:25]:
-            print("IMG",info["width"],info["height"],*[round(n,2) for n in info["bbox"]])
+    from base64 import b64encode
     page=doc[5]
-    for i,p in enumerate(page.get_drawings()):
-        x,y,x2,y2=p["rect"]
-        if y<=330 and (x2-x>=50 or y2-y>=46 or len(p["items"])>45):
-            print("VEC",i,tuple(round(c,2) for c in p["rect"]),p["type"],p["width"],p["dashes"],len(p["items"]),str(p["items"][0])[:120])
-    for word in page.get_text("words"):
-        if word[1]<329 and len(word[4])<6:
-            print("WORD",tuple(round(c,2) for c in word[:4]),word[4])
-    for word in doc[3].get_text("words"):
-        if word[1]<190 and word[0]>290:
-            print("VAL",tuple(round(c,2) for c in word[:4]),word[4])
-    pix=page.get_pixmap(matrix=fitz.Matrix(2,2),colorspace=fitz.csGRAY)
-    arr=np.frombuffer(pix.samples,np.uint8).reshape(pix.height,pix.width)<160
-    for y1,y2 in [(70,310),(353,559)]:
-        cropped=arr[2*y1:2*y2,:]
-        for axis in [0,1]:
-            hist=cropped.sum(axis=axis)
-            peaks=sorted(np.argsort(hist)[-18:])
-            print("HIST",y1,axis,[(float(k)/2+(0 if axis==0 else y1),int(hist[k])) for k in peaks])
+    drawings=page.get_drawings()
+    for i in (31,122,281,434):
+        parts=drawings[i]["items"]
+        print("TICKS",i,[(round(a.x,2),round(a.y,2),round(b.x,2),round(b.y,2)) for tag,a,b in parts if tag=="l"])
+    # Small numeric tick marks and parameter cells for transcription checks
+    for ix,(pageid,box) in enumerate([(5,(150,181,291,192)),(5,(138,78,151,184)),(5,(317,78,332,183)),
+                                       (5,(158,341,291,351)),(5,(142,245,158,344)),
+                                       (3,(350,94,530,158)),(3,(350,172,530,224))]):
+        img=doc[pageid].get_pixmap(matrix=fitz.Matrix(6,6),clip=fitz.Rect(*box),colorspace=fitz.csGRAY)
+        src=np.frombuffer(img.samples,np.uint8)
+        img=fitz.Pixmap(fitz.csGRAY,img.width,img.height,np.where(src>180,255,0).astype(np.uint8).tobytes(),0)
+        print("TICK",ix,b64encode(img.tobytes()).decode())
+    for i in (35,123,283,436):
+        path=drawings[i]["items"]
+        print("PTS",i,[(round(a.x,2),round(a.y,2)) for tag,a,b in path[:7]],[(round(b.x,2),round(b.y,2)) for tag,a,b in path[-6:]])
 
 
 if __name__=="__main__":
