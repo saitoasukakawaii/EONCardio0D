@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "baseline": "3329fa094dbba0f915df2b59367bf9c9a48dc289",
+  "execution": "single GPT-6.2 session; no independently dispatched agents; no numerical claim based on archived evidence",
+  "tasks": [
+    {
+      "id": "VALIDATION-NEXT-01",
+      "name": "Evidence inventory",
+      "status": "PARTIAL_IMPLEMENTATION",
+      "note": "Historical inventory and hash checker; incomplete exact per-case thresholds/external dependency hashes."
+    },
+    {
+      "id": "VALIDATION-NEXT-02",
+      "name": "KS AV-junction mechanics",
+      "status": "PENDING",
+      "note": "Not executed in first commit"
+    },
+    {
+      "id": "VALIDATION-NEXT-03",
+      "name": "KS leaflet events",
+      "status": "PARTIAL_IMPLEMENTATION",
+      "note": "Opt-in accepted-sample diagnostics; no event-aware integration or new paper case claim."
+    },
+    {
+      "id": "VALIDATION-NEXT-04",
+      "name": "Mynard momentum and volume",
+      "status": "PENDING",
+      "note": "Not executed in first commit"
+    },
+    {
+      "id": "VALIDATION-NEXT-05",
+      "name": "Varanis nonlinear compliance",
+      "status": "PENDING",
+      "note": "Not executed in first commit"
+    },
+    {
+      "id": "VALIDATION-NEXT-06",
+      "name": "Sharma sinus and frozen pathology",
+      "status": "PENDING",
+      "note": "Not executed in first commit"
+    },
+    {
+      "id": "VALIDATION-NEXT-07",
+      "name": "Liang/Kung/Doyle Fontan",
+      "status": "PENDING",
+      "note": "Not executed in first commit"
+    },
+    {
+      "id": "VALIDATION-NEXT-08",
+      "name": "Ursino/Heldt feedback",
+      "status": "PENDING",
+      "note": "Not executed in first commit"
+    },
+    {
+      "id": "VALIDATION-NEXT-09",
+      "name": "Mechanical assistance",
+      "status": "PENDING",
+      "note": "Not executed in first commit"
+    },
+    {
+      "id": "VALIDATION-NEXT-10",
+      "name": "Implicit DAE",
+      "status": "PENDING",
+      "note": "Not executed in first commit"
+    },
+    {
+      "id": "VALIDATION-NEXT-11",
+      "name": "Identification and uncertainty",
+      "status": "PENDING",
+      "note": "Not executed in first commit"
+    },
+    {
+      "id": "VALIDATION-NEXT-12",
+      "name": "GUI, CI and release",
+      "status": "PENDING",
+      "note": "Not executed in first commit"
+    }
+  ]
+}
