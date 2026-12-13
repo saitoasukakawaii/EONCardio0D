@@ -13,6 +13,26 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def contact_stats(theta, speed, limit):
+    # The C++ writer round-trips doubles with 17 significant digits. Projection
+    # sets an exact bound. A leaflet inside the interval may move toward a stop.
+    low, high = theta <= 0., theta >= limit
+    toward = ((theta <= 1e-12) & (speed < -1e-9)) | ((theta >= limit-1e-12) & (speed > 1e-9))
+    outward = (low & (speed < -1e-9)) | (high & (speed > 1e-9))
+    arrivals = np.flatnonzero(~high[:-1] & high[1:])+1
+    releases = np.flatnonzero(high[:-1] & ~high[1:])+1
+    # Report tiny detachments separately, without discarding any actual impact.
+    excursions = []
+    for i in arrivals:
+        j = np.searchsorted(releases, i)
+        if j:
+            excursions.append(float(limit - theta[releases[j-1]:i].min()))
+    micro = [x for x in excursions if x < 1e-6]
+    return dict(low_hits=int((~low[:-1] & low[1:]).sum()), high_hits=len(arrivals),
+                outward=int(outward.sum()), approaching_inside=int((toward & ~outward).sum()),
+                micro_returns=len(micro), max_micro_gap_rad=max(micro, default=0.))
+
+
 def inspect(cfg, file, label):
     y = np.genfromtxt(file, delimiter=",", names=True)
     t = y["phase_s"]
@@ -31,14 +51,10 @@ def inspect(cfg, file, label):
         limit = math.radians(b["max_deg"])
         ratio = ((1-np.cos(theta))/(1-math.cos(math.radians(b["ref_deg"]))))**2
         expected = b["CQ"]*ratio*np.sign(dp)*np.sqrt(abs(dp))
-        low, high = theta <= 1e-12, theta >= limit-1e-12
-        into_stop = (low & (speed < -1e-9)) | (high & (speed > 1e-9))
-        def arrivals(flag):
-            return int((~flag[:-1] & flag[1:]).sum())
-        yield dict(case=file.stem, variant=label, valve=name, dt_s=h, low_hits=arrivals(low),
-                   high_hits=arrivals(high), outward=int(into_stop.sum()),
+        yield dict(case=file.stem, variant=label, valve=name, dt_s=h,
+                   **contact_stats(theta, speed, limit),
                    angle_violation_rad=max(0., float(theta.max()-limit), float(-theta.min())),
-                   closed_leak=float(np.max(abs(q[low]), initial=0.)),
+                   closed_leak=float(np.max(abs(q[theta <= 0.]), initial=0.)),
                    adverse_flow=int((dp*q < -1e-10).sum()),
                    flow_law_max=float(abs(q-expected).max()), reverse_samples=int((q < -1e-6).sum()),
                    net_mL=float(y["Mean_Q_"+name].sum()*h),
