@@ -40,7 +40,7 @@
 
 | 文献与原文 | 输入、核对指标与适用边界 |
 |---|---|
-| **Heldt 等 2010** · [CVSim: An Open-Source Cardiovascular Simulator for Teaching and Research](https://doi.org/10.2174/1876536X01003010045) · [PMC3178445](https://pmc.ncbi.nlm.nih.gov/articles/PMC3178445/) | CVSim 有多种历史版本。须选定分室数、反射开关、体位及输入文件，才能比较逐拍压力与流量。此文可用于追溯具体模型。 |
+| **Heldt 等 2010** · [CVSim: An Open-Source Cardiovascular Simulator for Teaching and Research](https://doi.org/10.2174/1876536X01003010045) · [PMC3178445](https://pmc.ncbi.nlm.nih.gov/articles/PMC3178445/) | 已对照 [MIT-LCP 六分室静息模型](cvsim6/)，含固定频率和内置时钟、无反射。其他版本、体位扰动、反射与 21 分室尚未验证。 |
 | **Shi 等 2011** · [Review of zero-D and 1-D models of blood flow in the cardiovascular system](https://doi.org/10.1186/1475-925X-10-33) | 用作 0D 元件及拓扑的综述索引，数值目标需追溯至具体原始论文。排除 1D 血管传播及接口。 |
 | **van Osta 等 2025** · [Numerical accuracy of closed-loop steady state in a zero-dimensional cardiovascular model](https://doi.org/10.1098/rsta.2024.0208) · [PMC11963903](https://pmc.ncbi.nlm.nih.gov/articles/PMC11963903/) | 固定 CircAdapt 版本、患者参数、反馈开关及参考步长。对照图 4–5 的压力与容积平均绝对误差、达到阈值所需拍数。将单模型结果和队列分布分开。 |
 | **Menon 等 2025** · [svZeroDSolver: A modular package for lumped-parameter cardiovascular simulations](https://doi.org/10.21105/joss.07595) | 软件论文第 5 页指向上游 tests/cases。锁定输入版本、边界、单位、网格与末拍相位，对照压力和流量。上游算例与解析解可提供软件级验证。 |

@@ -1,10 +1,12 @@
 # EONCardio0D
 
-EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先用 YAML（兼容 JSON）指定血管、心腔和瓣膜，也可以直接在 C++ 中组装子循环。仓库提供静态库、命令行程序、十一套内置闭环配置和四套肺循环开环配置，求解时无需 Python。
+EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先用 YAML（兼容 JSON）指定血管、心腔和瓣膜，也可以直接在 C++ 中组装子循环。仓库提供静态库、命令行程序、十三套内置闭环配置和四套肺循环开环配置，求解时无需 Python。
 
 [已验证的示例](examples/verified/README.md) · [纯 0D 文献复现结果](validation/replay/README.md) · [29 项研究的来源与适用条件](validation/replay/sources.md)
 
 可从 `examples/verified/shi_hose_2009.yaml` 开始，查看与 Physiome 逐点核对过的四腔闭环。`regazzoni.yaml` 对应 svZeroDSolver 的双 Hill 算例，另有 7 个稳态血管网络。Smith 2004、Mynard 2012 的六组单瓣面积对照与 [Bjørdalsbakke 体循环六组正向算例](validation/replay/forward-expansion/README.md)使用专用 C++ 程序。Bjørdalsbakke 式（11）含附加流量项，须用 `eon-bjordalsbakke` 运行。按[示例说明](examples/verified/README.md)执行 `make -j4 paper-examples` 构建。Windows 包已包含对应可执行程序。带参数矛盾、需校准或统计偏差超限的结果另列在验证目录。
+
+**新增可运行模型**　[CVSim 六分室静息](examples/verified/cvsim6.yaml)在同一心率和起搏时钟下与 MIT-LCP 原生程序逐点对照。固定节律的 18 条波形和 6 个流量积分通过，见[时钟差异排查](validation/replay/cvsim6/)。[Sharma 联合拟合](examples/joint_sharma.yaml)用于同时观察窦压、二尖瓣流量和左室压容环，单独列在探索模型中。[本轮九项研究结果](validation/replay/README.md)区分原表复现和参数假设。
 
 ## 拖拽式 0D 建模
 
@@ -91,7 +93,9 @@ python3 -B validation/literature/run.py --independent
 
 **主动脉窦压力波形**　[原始输入](examples/sharma.yaml)的关瓣振荡偏早。[校准对照](examples/sharma_sinus_fit.yaml)保留窦部 R、L、C，只改变初始静脉储量与主动脉瓣涡旋系数。用 GUI 运行这两例后点击“关瓣放大”。窦压 57 个读图点的 RMSE 从 2.56 降至 0.70 mmHg，但左室容积误差上升。详见[误差分解与适用范围](validation/replay/sharma-sinus/README.md)。
 
-![Sharma 主动脉窦压力对照](validation/replay/sharma-sinus/pressure.svg)
+**联合拟合**　[新增的二尖瓣流量对照](validation/replay/sharma-joint/README.md)显示舒张晚期偏差集中在心房收缩时段。联合拟合的窦压 RMSE 为 0.49 mmHg，左室容积和压容轨迹误差分别为 3.48%、5.19%。图中仅拟合窦压的蓝线使用此前九组扰动中事后选出的输入，与 GUI 的“窦压校准对照”不同。
+
+![Sharma 左室和两瓣流量联合核验](validation/replay/sharma-joint/comparison.svg)
 
 [原始健康工况的左室压、主动脉窦压、容积和流量](validation/literature/sharma.svg)
 

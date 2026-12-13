@@ -1,27 +1,45 @@
 # 纯 0D 文献复现与跨程序核验
 
-[运行已验证示例](../../examples/verified/README.md) · [原始文献、数据位置与复现条件](sources.md) · [离线核验程序](audit.py) · [核验记录](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49086068306)
+[运行已验证示例](../../examples/verified/README.md) · [原始文献、数据位置与复现条件](sources.md) · [离线核验程序](audit.py) · [核验记录](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49089436286)
 
-原清单去重后共 **29 项研究**。下表的 13 项有 EON 数值对照，覆盖完整公开模型、软件测试、部分工况和元件实验。其余 16 项列于末尾。另行对照了指定的 Shi 与 Hose 2009 公开模型。**有计算结果不代表整篇论文通过。** 本目录只评估纯 0D 计算。
+原清单去重后共 **29 项研究**。下表的 14 项有 EON 数值对照，覆盖完整公开模型、软件测试、部分工况和元件实验。其余 15 项列于末尾。另行对照了指定的 Shi 与 Hose 2009 公开模型。**有计算结果不代表整篇论文通过。** 本目录只评估纯 0D 计算。
 
-[Windows x64 便携包](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49085896559/artifacts/16664506947)来自[构建 aaf4b86](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49085896559)。通过 9 项 CTest、14 项浏览器界面测试以及便携目录迁移和五个独立算例程序的运行检查。登录 GitHub 后下载，解压外层及内层 ZIP，运行 `EONCardio0D-GUI.exe`。若构建产物到期可用根目录 `Build-Windows.cmd` 重新打包。
+[Windows x64 便携包](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49089112287/artifacts/16665314167)来自[构建 d77e9a7](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49089112287)。通过 9 项 CTest、14 项浏览器界面测试以及便携目录迁移和五个独立算例程序的运行检查。登录 GitHub 后下载，解压外层及内层 ZIP，运行 `EONCardio0D-GUI.exe`。若构建产物到期可用根目录 `Build-Windows.cmd` 重新打包。
+
+## 新增复算与偏差定位
+
+下表列出本轮实际运行的九项研究及各自适用范围。通过波形限值的拟合输入与按原表重现的输入分别归档。数据来源和命令见每一行链接。
+
+| 研究 | 对照设计 | 实算结果 |
+|---|---|---|
+| [Heldt 2010](cvsim6/) | 分开固定节律和原生起搏节律 | 统一时钟后两组各 24/24。固定节律版本进入已验证示例。 |
+| [Sharma 2026](sharma-joint/) | 增加 44 个二尖瓣流量点，分开检查左室容积基准与心房时程 | [探索输入](../../examples/joint_sharma.yaml)的原七项及窦压、二尖瓣流量均达标。仅拟合窦压时压容轨迹误差为 9.49%，联合拟合后为 5.19%。原表仍为 6/7。 |
+| [KS 2006a](ks-followup/) | 只用简化心脏估计两室峰压及容积相关参数，再换回房室交界动力学 | 简化模型四条波形的 NRMSE 均低于 5%。完整模型的瓣流和房室交界位移仍超差。 |
+| [KS 2006b](ks-followup/) | 固定简化模型校准结果，迁移到健康、二尖瓣狭窄与主动脉瓣反流 | 图示角度与替代涡旋系数假设下 12/19，狭窄 3/3。原始动态判定 5/19。 |
+| [Mynard 2012](mynard-followup/) | 根据重度跨瓣压差驱动原生瓣膜，同时检查面积和累计瓣流 | 图示面积假设下误差 1.19%，射血中段瓣流积分 62.20 mL，左室压推算的容积下降约 51.73 mL。原表面积误差 23.05%。 |
+| [Scarsoglio 2014](af-followup/) | 两个新房颤工况各 5000 拍，核查缺失闭瓣事件 | 表 1 有明确方向的 31 项均一致。快速组同拍心输出量标准差 2.607 L/min，高于原文约 2.1。 |
+| [Liang 与 Liu 2005](liang-followup/) | 图示容积驱动，两室共用峰时和压力基准，仅用 22 个左室压点识别 | 双室缩放时，留出左室 78 点及全部右室压的 RMSE 分别为 4.27、1.11 mmHg。缺完整分区阻抗。 |
+| [Varanis 2026](varanis-pulmonary/) | 复算图 13 的肺毛细血管顺应性，双阻力、八组输入 | 从 0.010 到 0.040，肺毛细血管脉压变化分别为 6.25 和 3.74 mmHg，仍不同于正文的约 1 mmHg。 |
+| [Lechuga 2026](lechuga-followup/) | 80 组优化终点重算及三组三尖瓣阻力试验 | 第 20 例固定右房压和最低弹性时，最大右室容积上界 109.25 mL，小于图 6 的最小容积约 125.67 mL。 |
 
 ## 如何选择示例
 
 | 目的 | 可直接运行的模型 | 通过的检查 |
 |---|---|---|
+| 固定心率的六分室闭环 | [CVSim-6](../../examples/verified/cvsim6.yaml) | [MIT-LCP 原生 C 后端](cvsim6/README.md)，70 次/分，关闭反射。第 24 拍 18 条波形各 20000 个时刻及 6 个流量积分通过。 |
 | 先运行四腔心闭环 | [Shi 与 Hose 2009](../../examples/verified/shi_hose_2009.yaml) | 指定 [Physiome 实现](physiome/README.md)由生成的 14 状态方程独立积分。第 36 拍 24 条波形各 40000 个时刻及 4 个瓣净流量积分均达标。主动脉瓣 EON 84.448910、参考 84.448637 mL。 |
 | 与 svZeroDSolver 对照 | [双 Hill 四腔心](../../examples/verified/regazzoni.yaml)与[七个稳态血管网络](../../examples/verified/vascular) | 使用上游原生程序。第三拍 24 条波形全部达标。每个稳态网络的两个程序还分别与解析解核对。 |
 | 研究非线性室间隔与心包 | [Smith 2004](disease/README.md) | 专用 C++ 程序与 Physiome 公开模型对齐四拍。19 条波形各 12000 个时刻和末拍 4 个瓣积分达标。参考求根接口修正及压力尺度见记录。 |
 | 研究给定跨瓣压差下的瓣口运动 | [Mynard 2012](mynard2012/README.md) | 专用 C++ 程序验证图 4 正常瓣快速开启及平台期、轻度狭窄开启至关闭。[图 4 的 221 点](../../examples/verified/mynard2012.csv)和[图 6、7 的 707 点](../../examples/verified/mynard_pulmonary_mitral.csv)均提供输入及目标。 |
 | 对比体循环的两种流出压力 | [Bjørdalsbakke 2023](forward-expansion/README.md) | 六组固定参数前向计算，含原文式（11）、（15）及作者后续开源程序。专用程序逐一重放[六个输入](../../examples/verified/bjordalsbakke/)，第 5 拍每组 100 个相位。 |
 
-这五类示例的输入、版本和验收量各自固定。Shi 与 Hose 公开版本采用单向平方根孔口，不能替代两个 KS 动态瓣膜模型的验证。Smith 的四拍也不代表周期稳态。Mynard 的输入为图示压差，输出只核对开度和有效面积。单独预测流量、压力与全循环需要另设试验。
+这六类示例的输入、版本和验收量各自固定。Shi 与 Hose 公开版本采用单向平方根孔口，不能替代两个 KS 动态瓣膜模型的验证。Smith 的四拍也不代表周期稳态。Mynard 的输入为图示压差，输出只核对开度和有效面积。单独预测流量、压力与全循环需要另设试验。
 
-## 13 项已有对照的研究
+## 14 项已有对照的研究
 
 | 原清单中的研究 | 实算范围及判断 | 数据与误差 |
 |---|---|---|
+| Heldt 等 2010 | 六分室静息模型的固定周期、原生时钟输入两种同节律比较各 24/24。混用时钟时仅 9/24。未验证反射、体位负荷或 21 分室网络。 | [时钟与方法](cvsim6/README.md) · [固定节律](cvsim6/metrics.csv) · [连续计时](cvsim6/aligned-metrics.csv) |
 | Menon 等 2025 | 上游软件测试通过。原生解对 EON 的最大通道 RMSE 为压力 0.00555 mmHg、容积 0.00255 mL、流量 0.88867 mL/s。默认周期收敛结果与上游固定三拍分开。 | [方法](sv/README.md) · [数据](sv/evidence.json) |
 | Smith 等 2004 | 公开模型数值对照通过。第四拍主动脉瓣净流量积分为 65.835314 和 65.836899 mL。原始压力单位解释仍有疑问。 | [波形](disease/metrics.csv) · [瓣积分](disease/valves.csv) |
 | Mynard 等 2012 | 元件部分通过。图 4 正常、轻度、重度面积 MAE 除以各自最大有效面积为 0.542%、0.661%、23.051%，限值 5%。图 5 的轻、重度归一化开度 MAE 为 0.00462、0.00912。重度狭窄按图 5 开度及原表计算应约 1.02 cm²，图 4 约 0.67 cm²，保留原表参数。[图 6、7 四组](mynard-diagnosis/README.md)面积归一化 MAE 为 0.17%–2.14%。 | [图 4 误差](mynard2012/observed.csv) · [图 5 与适用区间](mynard2012/README.md) |
@@ -45,9 +63,9 @@ python3 validation/replay/audit.py
 python3 validation/replay/audit.py --strict
 ```
 
-默认模式检查已发布输入与验证副本、已通过项目的误差限、统计表及记录的一致性。严格模式追加 KS 2006b、Scarsoglio、Varanis 原表阻力、Mynard 图 4 的全部所选目标和 Sharma 原始窦压筛查，当前返回 **2**。这两个模式不对未计算的研究作判断。较早的 KS 2006a、Sharma 逐项判定由[既有 VAL 流程](../val/README.md)维护。重建波形请用各研究目录中的命令，GitHub Actions 大文件下载需要登录且有保留期限。
+默认模式检查已发布输入与验证副本、已通过项目的误差限、统计表及记录的一致性。严格模式追加[原始 VAL 的 28 项论文指标](../val/README.md)、KS 2006b、Scarsoglio 表 2、Varanis 表 3 原表阻力、Mynard 图 4 的所选目标和 Sharma 原始窦压与二尖瓣流量筛查。当前返回 **2**，表示仍有原始目标超差。未运行的研究、诊断性试验和事后调整均不进入该总判定。默认检查通过只表示归档一致和合格示例未退化。重建波形请用各研究目录中的命令，GitHub Actions 大文件下载需要登录且有保留期限。
 
-## 其余 16 项的复现边界
+## 其余 15 项的复现边界
 
 以下项目尚无可据以验收整项研究的 EON 对照。本次未替换成通用健康参数。更细的方程、数据与文献网址见[来源索引](sources.md)。
 
@@ -57,5 +75,5 @@ python3 validation/replay/audit.py --strict
 | 适应与辅助泵 | Arts 2005、Shi 与 Korakianitis 2006 | 组织负载与几何适应，串联泵时程和心衰基线 |
 | 单心室 | Kung 2014、Doyle 2021 | 原始 Fontan 阻抗、体型与运动缩放、健康和衰竭目标 |
 | 气体交换及复苏 | Albanese 2016、Cheng 2016、Chalumuri 2024 | 呼吸、气体反馈、失血与输注时程和验证队列 |
-| 软件与综述 | Heldt 2010、Shi 2011 | CVSim 需选定具体版本与分室，综述只作原始模型索引 |
+| 综述 | Shi 2011 | 用于追溯原始模型，不另设模拟通过项。 |
 | 反演与不确定性 | Schiavazzi 2017、Bjørdalsbakke 2022、Hanna 2025、Haghebaert 2026、Blanco 2026 | 分别核对合成真值、患者或纵向观测、先验与参数域、训练验证划分和原文统计量 |
