@@ -221,7 +221,69 @@ class HybridFeedbackNetwork {
         if(!feedback_.empty())remap(std::move(next));
         ++tick_;++stats_.ticks;
     }
-    void integrate(double end){
+    // Exact discrete tangent of a smooth held-pressure BE window. Rows are
+    // inward integrated volume ports, columns are commanded pressures (SI).
+    // Keep a separate receipt rather than differentiating a future trial.
+    struct PortTangent {
+        bool valid=true;
+        std::vector<std::size_t> p,q;
+        Vector mass;
+        Matrix incidence,dx,volume;
+    };
+    bool tangent_eligible(double end)const{
+        if(c_.adaptive||has_rate_||!cfg_.hearts.empty()||!cfg_.diaphragms.empty()||!cfg_.coronary.empty())
+            return false;
+        // Updates at the right endpoint cannot affect preceding transport.
+        // An internal remap needs controller sensitivities, not frozen gains.
+        if(!feedback_.empty()&&static_cast<double>(tick_)*c_.control_dt<end-eps)return false;
+        if(has_latched_&&static_cast<double>(beat_)*(60./cfg_.hr)<end-eps)return false;
+        for(const auto& n:cfg_.nodes)
+            if((n.activation!=Activation::passive&&n.activation!=Activation::cosine&&
+                n.activation!=Activation::pressure&&n.activation!=Activation::junction)||
+               n.beta!=0||n.s!=0||n.slope!=0)return false;
+        for(const auto& b:cfg_.branches)
+            if(b.valve||b.dynamic_valve||b.bed||b.cq!=0||b.k!=0)return false;
+        return true;
+    }
+    PortTangent make_tangent(const std::vector<std::string>& ports)const{
+        PortTangent a;const auto n=net_->names().size(),m=ports.size();
+        a.mass.assign(n,0.);
+        for(const auto& node:cfg_.nodes)
+            if(node.activation!=Activation::pressure&&node.activation!=Activation::junction)
+                a.mass[net_->dof("V_"+node.name)]=1.;
+        a.mass[net_->dof("external_net_ml")]=1.;
+        a.incidence.assign(m,Vector(cfg_.branches.size(),0.));
+        for(std::size_t j=0;j<cfg_.branches.size();++j){
+            const auto& e=cfg_.branches[j];const auto q=net_->dof("Q_"+canonical_branch(e.name));
+            a.q.push_back(q);a.mass[q]=e.l;
+            for(std::size_t i=0;i<m;++i)
+                a.incidence[i][j]=(e.from==ports[i]?1.:0.)-(e.to==ports[i]?1.:0.);
+        }
+        for(const auto& p:ports)a.p.push_back(net_->dof("P_"+p));
+        a.dx.assign(m,Vector(n,0.));a.volume.assign(m,Vector(m,0.));return a;
+    }
+    void tangent_step(PortTangent& a,const HybridNetwork::Advance& z)const{
+        if(!a.valid)return;
+        if(z.substeps!=1||!z.events.empty()){a.valid=false;return;}
+        const double h=z.state.value.time_s-state_.value.time_s;
+        const auto sys=net_->system(state_.modes,false,&state_.value);
+        const auto J=sys.jacobian(z.state.value.time_s,z.state.value.x,z.state.value.xdot,1./h);
+        try{
+            for(std::size_t j=0;j<a.p.size();++j){
+                auto rhs=a.dx[j];
+                // (F_x+F_d/h) S_new = (F_d/h) S_old - F_p.
+                // Prescribed pressure residual is P - p_SI/pa_per_mmhg.
+                for(std::size_t k=0;k<rhs.size();++k)rhs[k]*=a.mass[k]/h;
+                rhs[a.p[j]]+=1./pa_per_mmhg;
+                a.dx[j]=implicit_detail::linear_solve(J,std::move(rhs));
+                for(std::size_t i=0;i<a.p.size();++i)
+                    for(std::size_t k=0;k<a.q.size();++k)
+                        a.volume[i][j]+=h*ml_to_m3*a.incidence[i][k]*a.dx[j][a.q[k]];
+            }
+            for(const auto& row:a.volume)if(!implicit_detail::finite(row))a.valid=false;
+        }catch(const SolveFailure&){a.valid=false;}
+    }
+    void integrate(double end,PortTangent* tangent=nullptr){
         while(state_.value.time_s<end){
             if(stats_.steps>=c_.attempt_budget||stats_.attempts>=c_.attempt_budget)
                 throw SolveFailure("Hybrid feedback step/attempt budget");
@@ -285,9 +347,12 @@ class HybridFeedbackNetwork {
             stats_.max_accepted_estimate=std::max(stats_.max_accepted_estimate,time_stats.max_accepted_estimate);
             stats_.local_error=std::max(stats_.local_error,local);
             events_.insert(events_.end(),a.events.begin(),a.events.end());
+            if(tangent)tangent_step(*tangent,a);
             state_=a.state;
             // Only an actual scheduled boundary may fire the latch.
             // Coalesce numerically coincident controller/beat boundaries.
+            if(tangent&&target<end&&(std::abs(target-control)<=eps||std::abs(target-beat)<=eps)
+               &&(!feedback_.empty()||has_latched_))tangent->valid=false;
             if(has_latched_||has_rate_){
                 const bool coalesced=std::abs(control-beat)<=eps&&(target==control||target==beat);
                 if(target==beat||coalesced)latch();
@@ -431,7 +496,8 @@ public:
     // EONCardioCoupling native held-pressure contract: SI static gauge
     // pressures, integrated volume positive INTO this 0D domain.
     // The complete trial is transactional, including controller delay queues.
-    Vector advance_ports(double t,double h,const std::vector<std::string>& ports,const Vector& pa){
+    Vector advance_ports(double t,double h,const std::vector<std::string>& ports,const Vector& pa,Matrix* jacobian=nullptr){
+        if(jacobian)jacobian->clear();
         if(t!=time_s()||!std::isfinite(h)||h<=0||!std::isfinite(t+h)||t+h<=t||t+h>120||
            ports.empty()||ports.size()!=pa.size()||!implicit_detail::finite(pa))
             throw std::invalid_argument("Invalid held-pressure port request");
@@ -442,7 +508,9 @@ public:
             next.nodes[pressure_index(ports[i])].pext=pa[i]/pa_per_mmhg;
         }
         candidate->remap(std::move(next));
-        candidate->integrate(t+h);
+        std::optional<PortTangent> tangent;
+        if(jacobian&&candidate->tangent_eligible(t+h))tangent=candidate->make_tangent(ports);
+        candidate->integrate(t+h,tangent?&*tangent:nullptr);
         Vector inward(ports.size(),0.);
         for(std::size_t j=0;j<cfg_.branches.size();++j){
             const auto& b=cfg_.branches[j];const double dv=(candidate->transport_[j]-transport_[j])*ml_to_m3;
@@ -450,6 +518,7 @@ public:
                 inward[i]+=((b.from==ports[i]?1.:0.)-(b.to==ports[i]?1.:0.))*dv;
         }
         if(!implicit_detail::finite(inward))throw SolveFailure("Nonfinite port volume");
+        if(jacobian&&tangent&&tangent->valid)*jacobian=std::move(tangent->volume);
         *this=std::move(*candidate);return inward;
     }
     static constexpr double pressure_pa_per_mmhg(){return pa_per_mmhg;}
