@@ -218,6 +218,28 @@ void leaflet() {
     }
     y.motion.clear();
     rejects([&] { net.step(5*h, h, y); }, "missing leaflet state");
+    edge.min_angle = 0.4;
+    for (bool bounded : {false, true}) {
+        cfg.bounded_leaflet = bounded;
+        Network leaky(cfg);
+        auto z = leaky.initial();
+        near(z.motion.at(0), edge.min_angle);
+        std::swap(z.v[0], z.v[1]);
+        z.motion = {edge.min_angle+0.0001, -1};
+        z = leaky.step(h, h, z);
+        near(z.motion[0], edge.min_angle);
+        near(z.motion[1], 0);
+        z = leaky.step(2*h, h, z);
+        const auto ratio = (1-std::cos(edge.min_angle))/(1-std::cos(edge.reference));
+        near(z.q.at(0), -edge.cq*ratio*ratio*std::sqrt(z.p[1]-z.p[0]));
+        check(z.qmean[0] < 0, "closed leaky valve must admit reverse flow");
+        near(total(z), 8);
+    }
+    edge.min_angle = edge.stop;
+    rejects([&] { (void)Network(cfg); }, "leaflet lower stop must be below upper stop");
+    edge.min_angle = -0.01;
+    rejects([&] { (void)Network(cfg); }, "negative leaflet lower stop");
+    edge.min_angle = 0;
     edge.stop = edge.reference + 0.1;
     rejects([&] { (void)Network(cfg); }, "leaflet limit above reference angle");
 }

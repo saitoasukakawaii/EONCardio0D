@@ -107,13 +107,14 @@ void expand(Config& cfg, const Object& m) {
         if (type == "Orifice") {
             m.fields({"type","name","from","to","CQ"});
         } else {
-            m.fields({"type","name","from","to","CQ","Kp","Kf","Kb","Kv","max_deg","ref_deg"});
+            m.fields({"type","name","from","to","CQ","Kp","Kf","Kb","Kv","min_deg","max_deg","ref_deg"});
             constexpr double rad = 3.14159265358979323846 / 180;
             b.kp = m.number("Kp");
             if (b.kp <= 0) m.fail("Kp must be positive");
             b.kf = m.number("Kf");
             b.kb = m.number("Kb");
             b.kv = m.number("Kv");
+            b.min_angle = rad*m.optional("min_deg");
             b.stop = rad*m.number("max_deg");
             b.reference = rad*m.number("ref_deg");
         }

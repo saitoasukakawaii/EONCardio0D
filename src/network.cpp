@@ -155,18 +155,18 @@ Network::Network(Config config) : cfg_(std::move(config)) {
         require(names.insert(column).second, "Duplicate flow column: " + e.name);
         require(e.from != e.to && index.count(e.from) && index.count(e.to),
                 "Invalid branch endpoints: " + e.from + " -> " + e.to);
-        for (double x : {e.cq, e.kp, e.kf, e.kb, e.kv, e.stop, e.reference})
+        for (double x : {e.cq, e.kp, e.kf, e.kb, e.kv, e.min_angle, e.stop, e.reference})
             require(finite(x) && x >= 0, "Invalid orifice coefficient on " + e.name);
         if (e.cq > 0)
             require(cfg_.rk4 && !e.valve && e.r == 0 && e.l == 0 && e.k == 0,
                     "Orifice and Leaflet require RK4 and no series impedance: " + e.name);
         if (e.kp > 0) {
-            require(e.cq > 0 && e.stop > 0 && e.stop <= e.reference &&
+            require(e.cq > 0 && e.stop > e.min_angle && e.stop <= e.reference &&
                     e.reference <= 1.570796326794897 && std::cos(e.reference) < 1,
-                    "Leaflet requires 0 < max_deg <= ref_deg <= 90 on " + e.name);
+                    "Leaflet requires 0 <= min_deg < max_deg <= ref_deg <= 90 on " + e.name);
             n_motion_ += 2;
         } else {
-            require(e.kf == 0 && e.kb == 0 && e.kv == 0 && e.stop == 0 && e.reference == 0,
+            require(e.kf == 0 && e.kb == 0 && e.kv == 0 && e.min_angle == 0 && e.stop == 0 && e.reference == 0,
                     "Unexpected leaflet coefficients on " + e.name);
         }
         if (e.dynamic_valve || e.bed)
@@ -300,6 +300,11 @@ State Network::initial() const {
     }
     for (const auto& e : cfg_.branches) state.q.push_back(e.qinit);
     state.motion.resize(n_motion_);
+    std::size_t angle = 0;
+    for (const auto& b : cfg_.branches) if (b.kp > 0) {
+        state.motion[angle] = b.min_angle;
+        angle += 2;
+    }
     auto z = zeta_offset_;
     for (const auto& b : cfg_.branches) if (b.dynamic_valve)
         state.motion[z++] = b.dynamic_valve->zeta0;

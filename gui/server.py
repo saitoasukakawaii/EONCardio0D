@@ -70,7 +70,7 @@ FIELD_SPEC = {
     "RC": STORAGE + " from to R K C", "RCL": STORAGE + " from to R K C L Qinit",
     "RCR": STORAGE + " from to Rp Rd C", "R": "from to R K",
     "RL": "from to R K L Qinit", "Valve": "from to R K L Qinit",
-    "Orifice": "from to CQ", "Leaflet": "from to CQ Kp Kf Kb Kv max_deg ref_deg",
+    "Orifice": "from to CQ", "Leaflet": "from to CQ Kp Kf Kb Kv min_deg max_deg ref_deg",
     "MynardHeart": "la lv ra rv Kpc Vpc0 Phi Vextra",
     "MynardValve": "from to Amax Amin length Kvo Kvc rho zeta0 Qinit",
     "Bed": "from to R0 Ptm0 Pzf Pext",
@@ -152,7 +152,7 @@ def checked(cfg):
         if not isinstance(m, dict) or not isinstance(m.get("type"), str) or m["type"] not in FIELD_SPEC:
             raise ValueError(f"模块 {i+1} 的类型缺失或不受支持")
         allowed = {"type", "name", *FIELD_SPEC[m["type"]].split()}
-        optional = {"V0", "Pext", "K", "Qinit", "S", "Slope", "Qsource", "beta", "Pactive"}
+        optional = {"V0", "Pext", "K", "Qinit", "S", "Slope", "Qsource", "beta", "Pactive", "min_deg"}
         if m["type"] == "Valve":
             optional.add("L")
         if m["type"] == "MynardValve":

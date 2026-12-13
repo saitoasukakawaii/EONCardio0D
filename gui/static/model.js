@@ -176,8 +176,9 @@ function checkModule(m, s, fail) {
   if (t === 'Junction') optional.push('Qsource');
   if (t === 'Junction' && rk4) fail('Junction 需要 backward_euler');
   if (['Orifice','Leaflet','Diaphragm','MynardHeart','MynardValve','Bed','CoronaryLayer'].includes(t) && !rk4) fail(t + ' 需要 rk4');
-  if (t === 'Leaflet' && !(m.max_deg <= m.ref_deg && m.ref_deg <= 90 && Math.cos(m.ref_deg*Math.PI/180) < 1))
-    fail('瓣叶角度应满足 0 < max_deg ≤ ref_deg ≤ 90，参考角不能过小');
+  if (t === 'Leaflet') optional.push('min_deg');
+  if (t === 'Leaflet' && !((m.min_deg ?? 0) < m.max_deg && m.max_deg <= m.ref_deg && m.ref_deg <= 90 && Math.cos(m.ref_deg*Math.PI/180) < 1))
+    fail('瓣叶角度应满足 0 ≤ min_deg < max_deg ≤ ref_deg ≤ 90，参考角不能过小');
   for (const k of Object.keys(m))
     if (![...fields,...required,...optional].includes(k)) fail('未知参数 ' + k);
   for (const k of [...required,...optional]) {

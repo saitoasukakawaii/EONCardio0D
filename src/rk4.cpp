@@ -67,14 +67,14 @@ State Network::rk_step(double time, double h, const State& old) const {
                 // Bounded geometry prevents trial stages from admitting flow
                 // through negative angles or beyond the mechanical opening.
                 const double geometry = cfg_.bounded_leaflet ?
-                    std::clamp(theta, 0.0, e.stop) : theta;
+                    std::clamp(theta, e.min_angle, e.stop) : theta;
                 const double c = std::cos(geometry);
                 const double ratio = (1-c)/(1-std::cos(e.reference));
                 q = e.cq*ratio*ratio*std::copysign(std::sqrt(std::abs(dp)), dp);
                 const double accel = (e.kp*dp + e.kb*q)*c - e.kf*w
                                      - e.kv*std::max(0.0,q)*std::sin(2*geometry);
                 // Hold the leaflet at contact until the torque reverses.
-                if (!((theta <= 0 && w <= 0 && accel <= 0) ||
+                if (!((theta <= e.min_angle && w <= 0 && accel <= 0) ||
                       (theta >= e.stop && w >= 0 && accel >= 0))) {
                     dy.motion[k] = w;
                     dy.motion[k+1] = accel;
@@ -158,7 +158,7 @@ State Network::rk_step(double time, double h, const State& old) const {
         for (const auto& e : cfg_.branches) if (e.kp > 0) {
             double& angle = y.motion[k];
             double& speed = y.motion[k+1];
-            if (angle <= 0) { angle = 0; speed = std::max(0.0,speed); }
+            if (angle <= e.min_angle) { angle = e.min_angle; speed = std::max(0.0,speed); }
             if (angle >= e.stop) { angle = e.stop; speed = std::min(0.0,speed); }
             k += 2;
         }

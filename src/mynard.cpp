@@ -42,7 +42,7 @@ Flux flux(const Branch& e, double pa, double pb, double theta, bool bounded) {
     if (e.cq > 0) {
         double a = e.cq;
         if (e.kp > 0) {
-            const double x = bounded ? std::clamp(theta,0.0,e.stop) : theta;
+            const double x = bounded ? std::clamp(theta,e.min_angle,e.stop) : theta;
             const double ratio = (1-std::cos(x))/(1-std::cos(e.reference));
             a *= ratio*ratio;
         } else if (dp <= 0) return {0,0,0};

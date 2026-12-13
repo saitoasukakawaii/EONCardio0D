@@ -48,6 +48,7 @@ struct Branch {
     double cq = 0, kp = 0, kf = 0, kb = 0, kv = 0, stop = 0, reference = 0;
     std::optional<MynardValve> dynamic_valve{};
     std::optional<Bed> bed{};
+    double min_angle = 0;  // Leaflet lower stop in radians, also the initial angle
 };
 
 struct Diaphragm {

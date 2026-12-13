@@ -191,6 +191,11 @@ for (const change of [
   change(c);
   assert.throws(() => fromConfig(c));
 }
+const leaking = example('ks_full');
+leaking.modules[4].min_deg = 25;
+fromConfig(leaking);
+leaking.modules[4].min_deg = leaking.modules[4].max_deg;
+assert.throws(() => fromConfig(leaking), /min_deg/);
 const ks = example('ks_full');
 ks.modules[0].rise = 1;
 assert.throws(() => fromConfig(ks), /rise/);

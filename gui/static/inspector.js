@@ -30,7 +30,7 @@ const fields = {
   Ptm1:['动脉跨壁压','mmHg'], Ptm2:['静脉跨壁压','mmHg'],
   CQ:['流量系数','mL/(s·√mmHg)'], Kp:['压差系数','1/(mmHg·s²)'],
   Kf:['阻尼系数','1/s'], Kb:['流动系数','1/(mL·s)'], Kv:['涡流系数','1/(mL·s)'],
-  max_deg:['最大开角','°'], ref_deg:['参考开角','°'],
+  min_deg:['最小开角','°'], max_deg:['最大开角','°'], ref_deg:['参考开角','°'],
   mass:['质量','kg'], area:['面积','m²'], Ke:['刚度','N/m'],
   Ksta:['心房耦合','N·mL/mmHg'], Kstv:['心室耦合','N·mL/mmHg']
 };
@@ -231,7 +231,8 @@ export function renderInspector(el, graph, id, onChange) {
       section('孔口流动', ['CQ']);
       if (t === 'Leaflet') {
         section('瓣叶动力学', ['Kp','Kf','Kb','Kv']);
-        section('开角限制', ['max_deg','ref_deg']);
+        section('开角限制', ['min_deg','max_deg','ref_deg'],
+          note('最小开角默认为 0°，也是初始开角。设置非零下限可模拟瓣膜关闭不全。'));
       }
       parts.push(note('此瓣膜需使用 RK4 积分器。'));
     } else {
