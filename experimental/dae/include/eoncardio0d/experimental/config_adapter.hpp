@@ -16,7 +16,7 @@ inline std::string canonical_branch(const std::string& name) {
 }
 
 inline TimeFunction activation_function(const Node& n,double hr) {
-    constexpr double pi=3.14159265358979323846;
+    static constexpr double pi=3.14159265358979323846;
     const double T=60/hr;
     if(!std::isfinite(T)||T<=0) throw std::invalid_argument("Invalid fixed heart rate");
     if(n.activation==Activation::passive) return constant(0);
