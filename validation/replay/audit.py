@@ -40,7 +40,97 @@ def example_matches(canonical, published):
     require((ROOT / canonical).read_bytes() == (EXAMPLES / published).read_bytes(), published)
 
 
+def cvsim():
+    example_matches("cvsim6/cvsim6.yaml","cvsim6.yaml")
+    summary=read("cvsim6/summary.json")
+    require(summary["converged"] and summary["cycles"]==24 and
+            0<=number(summary["volume_max_drift_ml"])<1e-7,"CVSim-6 rest")
+    primary=table("cvsim6/metrics.csv","clock signal",48)
+    aligned=table("cvsim6/aligned-metrics.csv","clock signal",24)
+    expected={p+"_"+k for p in "PV" for k in "LV SA SV RV PA PV".split()}
+    expected.update(p+"_"+k for p in "QI" for k in "AV SYS TV PUL LUNG MV".split())
+    for data,mode in ((primary,"paced"),(primary,"native"),(aligned,"native")):
+        rows=[r for r in data if r["clock"]==mode]
+        require({r["signal"] for r in rows}==expected,mode)
+        for r in rows:
+            key=r["signal"]
+            limit={"P":.005,"V":.005,"Q":.3,"I":.01}[key[0]]
+            passed=number(r["rmse"])<=limit
+            require(0<=number(r["rmse"])<=number(r["max_abs"]) and
+                    close(r["rmse_limit"],limit) and int(passed)==int(r["within"]),key)
+            if key.startswith("I_"):
+                require(close(abs(number(r["ref_mean"])-number(r["eon_mean"])),r["rmse"])
+                        or abs(abs(float(r["ref_mean"])-float(r["eon_mean"]))-float(r["rmse"]))<2e-8,key)
+            if data is aligned or mode=="paced":
+                require(passed,"CVSim "+key)
+    for i,r in enumerate(table("cvsim6/timing.csv","beat",24),1):
+        require(int(r["beat"])==i and close(number(r["clock_s"])*1000,r["offset_ms"]),i)
+    print("CVSim-6: 24/24 paced and 24/24 with native clock input. Mixed clocks:",
+          sum(int(r["within"]) for r in primary if r["clock"]=="native"),"/24")
+
+
+def followups():
+    import runpy
+    runpy.run_path(str(ROOT/"ks-followup/check.py"))["check"](ROOT/"ks-followup")
+    for r in table("mynard-followup/metrics.csv","mst length_cm",6):
+        require(0<=number(r["max_dq"])<.001 and 0<=number(r["max_dV"])<1e-4,r["mst"])
+    for r in table("liang-followup/summary.csv","case phase",42):
+        require(0<=number(r["algebra_max"])<1e-8 and
+                (r["phase"]!="held" or int(r["n"])==78),r["case"])
+    for r in table("varanis-pulmonary/metrics.csv","source b",8):
+        require(close(number(r["A"])*math.exp(-15*number(r["b"])),2.67)
+                and close(number(r["pmax"])-number(r["pmin"]),r["pp_pul"])
+                and 0<=number(r["drift"])<1e-7,r["source"])
+    for r in table("varanis-pulmonary/numeric.csv","source b scheme",10):
+        require(0<=number(r["max_pressure_or_volume"])<=.05 and
+                0<=number(r["max_peak_flow"])<=.5,r["source"])
+    n_missing=0
+    for r in table("af-followup/rr.csv","arm",3):
+        if r["arm"]!="black":
+            require(int(r["n"])==5000 and 0<=number(r["lv_residual_mL"])<1e-8
+                    and 0<=number(r["drift_mL"])<1e-6,r["arm"])
+            n_missing+=int(r["fallback_beats"])
+    for r in table("af-followup/absent.csv","arm beat",n_missing):
+        require(abs(number(r["AV_net_ml"]))<1e-10 and
+                close(r["MV_net_ml"],r["delta_lv_ml"]),r["beat"])
+    for r in table("af-followup/outcomes.csv","arm definition",6):
+        for k,limit in [("EF_mean",.05),("CO_sd",.2)]:
+            require(int(abs(number(r[k])/number(r["paper_"+k])-1)<=limit)==int(r[k+"_ok"]),k)
+    for r in table("af-followup/trends.csv","metric",37):
+        if r["table1"] in ("+","-"):
+            sign=1 if r["table1"]=="+" else -1
+            require(number(r["eon_change_pct"])*sign>0 and r["sign_matches"]=="1",r["metric"])
+
+    folder=ROOT/"sharma-joint"
+    require((folder/"joint_fit.yaml").read_bytes()==(EXAMPLES.parent/"joint_sharma.yaml").read_bytes(),
+            "Sharma fit changed")
+    for r in table("sharma-joint/invariance.csv","case channel",147):
+        require(number(r["expected"])==(-5 if r["channel"]=="V_LV" else 0)
+                and 0<=number(r["max_error"])<1e-4,r["channel"])
+    base=table("sharma-joint/scores.csv","case",7)
+    calibrated=table("sharma-joint/verified.csv","n",2)
+    for r in base+calibrated:
+        count=sum(lo<=number(r[k])<=hi for k,lo,hi in [
+            ("LV_peak",115,120),("net",51.7,85.7),("PP",33.2,52.4)])
+        count+=sum(0<=number(r[k+"_pct"])<=10 for k in ("P","V","Q","PV"))
+        require(count==int(r["old7"]) and int(0<=number(r["MV_pct"])<=10)==int(r["mitral_ok"]),r["case"])
+    for r in calibrated:
+        require(int(r["n"]) in (40000,80000) and r["old7"]=="7" and
+                all(r[k]=="1" for k in ("mitral_ok","sinus_ok","numerical")) and
+                0<=number(r["max_pressure"])<=.05 and 0<=number(r["expm_max"])<1e-6
+                and abs(number(r["radau_ms"])-number(r["native_ms"]))<=.1,r["case"])
+    old=next(r for r in base if r["case"]=="original")
+    with (ROOT.parent/"val/evidence/acceptance.csv").open(encoding="utf-8") as f:
+        paper=[r for r in csv.DictReader(f) if r["group"]=="paper"]
+    require(len(paper)==28 and sum(r["case"]=="sharma" and r["status"]=="PASS"
+                                   for r in paper)==int(old["old7"]), "VAL cross-check")
+    print("Original KS 2006a and Sharma VAL:",sum(r["status"]=="PASS" for r in paper),
+          "/28. Sharma mitral NRMSE %:",round(number(old["MV_pct"]),3))
+    return all(r["status"]=="PASS" for r in paper) and bool(int(old["mitral_ok"]))
+
+
 def verified():
+    cvsim()
     example_matches("physiome/shi_hose_2009.yaml", "shi_hose_2009.yaml")
     example_matches("sv/regazzoni.yaml", "regazzoni.yaml")
     sv = read("sv/evidence.json")
@@ -107,7 +197,7 @@ def verified():
         example_matches("forward-expansion/"+key+".yaml", "bjordalsbakke/"+key+".yaml")
     frozen = ROOT/"forward-expansion"/"results"
     subprocess.run([sys.executable, str(frozen/"check.py"), str(frozen/"eon.csv")], check=True)
-    print("Verified examples: 9 general YAML, Smith, Mynard Fig. 4 (two windows) and Figs. 6-7, 6 Bjordalsbakke cases")
+    print("Verified examples: 10 general YAML, Smith, Mynard Fig. 4 (two windows) and Figs. 6-7, 6 Bjordalsbakke cases")
     return area
 
 
@@ -241,13 +331,14 @@ def comparisons():
     circ = read("circadapt/summary.json")["EON"]
     print("EON-only multistart within 0.1:", circ["mean_within_0.1"], "/", circ["attempted"])
     healthy = sinus()
-    return healthy and all(groups[False]) and all(int(r["passed"]) for r in ks) and all(
+    original = followups()
+    return healthy and original and all(groups[False]) and all(int(r["passed"]) for r in ks) and all(
         abs(number(r["mean_pct"])) <= 5 and abs(number(r["sd_pct"])) <= 20 for r in af)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--strict", action="store_true", help="also require every KS, AF, printed R6 and Fig. 4 target plus the baseline Sharma sinus pressure screen")
+    p.add_argument("--strict", action="store_true", help="also require every KS, AF, printed R6 and Fig. 4 target plus the baseline Sharma sinus, mitral and original VAL screens")
     args = p.parse_args()
     areas = verified()
     print("Mynard area:", areas)
