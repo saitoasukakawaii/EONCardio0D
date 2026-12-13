@@ -1,0 +1,681 @@
+{
+  "schema_version": 1,
+  "source_commit": "da4d7c3a810e14abe983283eadecf99def522b9f",
+  "merged_code_commit": "88c02e586bd4ef3732fc80483271a9d8faff7abb",
+  "scope": "New implicit cardiac mechanics, original KS fixed-window and Mynard reduced 0D. No independent external agent; independent equation reconstruction and analytic reference only.",
+  "dependencies": {
+    "CMakeLists.txt": "39b7411f478612c202ccfaff6524ee3503522f37",
+    "cmake/Dependencies.cmake": "3a23ac1ef51c8a8aa0aa4b2c77a604a128aee876",
+    "cmake/StageWindows.cmake": "9f5da71f146a7c03cced19a3bf2c6ade84d568ed",
+    "cmake/WindowsApp.cmake": "d780bcaded4fdae737951f1019b72e1837086b2c",
+    "examples/ks_full.yaml": "6c4efd6d72a4577b1fede725f9e67ed7b7ad0ffb",
+    "examples/liang_biv.yaml": "9550ddd7675d74d9c2aab3912d3b3bef616e7094",
+    "examples/liang_fontan.yaml": "a1ca216af1df41218c349fed9263e692fb6e9a54",
+    "examples/mynard.yaml": "2223574193a51c76fc3b1190fb63912214d8a048",
+    "experimental/cardiac-mechanics/CMakeLists.txt": "eaec45b94b1a9e4c7a3d7e3da44f5dab39fb3730",
+    "experimental/cardiac-mechanics/replay.cpp": "0a2878bd73f78083530f654470039e150bdf8723",
+    "experimental/cardiac-mechanics/test_mechanics.cpp": "527d4b133ec5fe508f4b827aafb647ebb7ade3a6",
+    "experimental/cardiac-mechanics/verify.py": "7da62bfdb217daa8996ffe6299cfe281754f6a3f",
+    "experimental/dae/include/eoncardio0d/experimental/config_adapter.hpp": "fc45bb0683c5d0d6f175092e7aeb34c7a3f70720",
+    "experimental/hybrid/CMakeLists.txt": "421c6a0f56de5ee1a1cb7108a10b0d8f131ac611",
+    "experimental/hybrid/include/eoncardio0d/experimental/area_endpoint.hpp": "649457ae9df31a22b8407cb3cd4c4bfa3b2ec9f6",
+    "experimental/hybrid/include/eoncardio0d/experimental/cardiac_mechanics.hpp": "fab3cfed0615d8f1288ff23fdba3599840c15892",
+    "experimental/hybrid/include/eoncardio0d/experimental/hybrid_network.hpp": "a8c95a029c2d18df5d1b943d54ef63090ccd6008",
+    "experimental/hybrid/liang_screen.py": "264813e6d577bc6a79b27f3172403b7db8a261d0",
+    "experimental/hybrid/replay.cpp": "f91b1581bb79ba481e7d13d37b34fa17d1c89391",
+    "experimental/zero-area/CMakeLists.txt": "ae9c3796b769d2b040b89f55054fc6c6cae88520",
+    "experimental/zero-area/replay.cpp": "55cf35d6194a638c3de59dca0246a48bd2a167dc",
+    "experimental/zero-area/test_zero_area.cpp": "195529f8f99f1e1afa82a88a105cf7026302ff80",
+    "experimental/zero-area/verify.py": "5eeb82ef52edee1a369a60d8cd2d69ae2a722521",
+    "include/eoncardio0d/cardio.hpp": "cb90ff5f59636e5b24b6c4bf655a12504157eca8",
+    "include/eoncardio0d/diagnostics.hpp": "909b78f8f1759d69d929a0bc8bb1a6512d399d2f",
+    "include/eoncardio0d/experimental/feedback.hpp": "8fd0b84c5d355d5744e17a347ca3adad4b111776",
+    "include/eoncardio0d/experimental/implicit.hpp": "f8a19d41f109bb7ca9e4a236a3fd37b9352a8f32",
+    "include/eoncardio0d/experimental/residual_network.hpp": "5b8ffe344ef53f743ebe18d2a8d58bbcce137b25",
+    "include/eoncardio0d/transient.hpp": "290db4012a868bb070d13fd51001bca2b7df76ad",
+    "src/config.cpp": "a0a060fb83790b745629452cd53bbfb75339a02c",
+    "src/coronary.cpp": "1e5d364b054b15f7059003565bbe5e4887647441",
+    "src/main.cpp": "4b2739107a507058881c9b2050fb5a8732a633e7",
+    "src/mynard.cpp": "8fc84dd9f0a4e5de9ebc1470a39519f551bca027",
+    "src/mynard.hpp": "f368a9b357094c5b363883dd74c1995ff7d16b6e",
+    "src/network.cpp": "43a2afe20c9cfec1861a328b610b94fc06d6e25a",
+    "src/rk4.cpp": "6254151c7ec92a5f376d4808e8d26370f5dd9b07",
+    "src/simulation.cpp": "59c75d590ba8e899ec4c2b5167c4f9e018da2375",
+    "validation/next/advanced/liang_baseline.json": "ea1749d6512dfe07fd6dbc5644ffdd9e7e5b238e",
+    "validation/next/liang2014_targets.json": "4484c316841f247317d1ba734386d5680541aee1",
+    "validation/replay/mynard2012/fig4.csv": "dfb4ba4288209a05edf2d0921572a88a6d07d077",
+    "validation/replay/mynard2012/fig5.csv": "edfdcab7d5cf9738f8f56c1a2d7c172abdf02817",
+    "validation/val/criteria.yaml": "cedf191f66be5d2a7bb4b988531cfebd63b58ee4",
+    "validation/val/evidence/literature/metrics.csv": "9f60b50efe8bf3b0ee5868f5934d2c0048d66baa"
+  },
+  "records": [
+    {
+      "run": 49111132162,
+      "id": 151070926243,
+      "kind": "mechanics",
+      "artifacts": [
+        "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49111132162/artifacts/16674583059"
+      ],
+      "reports": [
+        {
+          "ks_full": {
+            "runs": [
+              {
+                "status": "COMPUTED",
+                "command": [
+                  "/home/runner/work/EONCardio0D/EONCardio0D/build-mechanics/mechanics-replay",
+                  "/home/runner/work/EONCardio0D/EONCardio0D/examples/ks_full.yaml",
+                  "results/mechanics/ks_full_10000",
+                  "10000",
+                  "11"
+                ],
+                "input_sha256": "4ce578eaea1de89caba3251f597b42c3204ef839c6a2e1b686bfea700baec04a",
+                "meta": {
+                  "beats": 11,
+                  "steps_per_beat": 10000,
+                  "dt_s": 0.0001,
+                  "beat_error": 0.8024374276563572,
+                  "periodic": false,
+                  "volume_initial_ml": 996.6,
+                  "volume_drift_ml": 1.0118128557223827e-11,
+                  "max_local_balance_ml": 5.1226384245595113e-14,
+                  "KG_single_substep_force_residual_N": 2.1316282072803006e-14,
+                  "max_scaled_residual": 9.999510552916035e-11,
+                  "events": 174,
+                  "accepted_substeps": 110174
+                },
+                "metrics": {
+                  "P_LV_max": 85.78031535545563,
+                  "Q_AV_max": 1034.4542046861072,
+                  "Q_MV_max": 892.6646797622504,
+                  "Q_PValve_max": 803.0692706043545,
+                  "Q_TV_max": 821.3335832059404,
+                  "KG_left_min_mm": -4.99914730371061
+                },
+                "AV_net_ml": 52.597776485805845
+              },
+              {
+                "status": "COMPUTED",
+                "command": [
+                  "/home/runner/work/EONCardio0D/EONCardio0D/build-mechanics/mechanics-replay",
+                  "/home/runner/work/EONCardio0D/EONCardio0D/examples/ks_full.yaml",
+                  "results/mechanics/ks_full_20000",
+                  "20000",
+                  "11"
+                ],
+                "input_sha256": "4ce578eaea1de89caba3251f597b42c3204ef839c6a2e1b686bfea700baec04a",
+                "meta": {
+                  "beats": 11,
+                  "steps_per_beat": 20000,
+                  "dt_s": 0.00005,
+                  "beat_error": 1,
+                  "periodic": false,
+                  "volume_initial_ml": 996.6,
+                  "volume_drift_ml": 1.1254996934439987e-11,
+                  "max_local_balance_ml": 5.476001596615987e-14,
+                  "KG_single_substep_force_residual_N": 2.842170943040401e-14,
+                  "max_scaled_residual": 9.996539040990626e-11,
+                  "events": 174,
+                  "accepted_substeps": 220174
+                },
+                "metrics": {
+                  "P_LV_max": 85.75917477596987,
+                  "Q_AV_max": 1039.065817720294,
+                  "Q_MV_max": 893.8690826815413,
+                  "Q_PValve_max": 805.3449747672697,
+                  "Q_TV_max": 822.4911439421466,
+                  "KG_left_min_mm": -4.999311016826379
+                },
+                "AV_net_ml": 52.57110833360072
+              }
+            ],
+            "step_change": {
+              "P_LV_max": 0.02114057948575976,
+              "Q_AV_max": 4.611613034186803,
+              "Q_MV_max": 1.2044029192908283,
+              "Q_PValve_max": 2.27570416291519,
+              "Q_TV_max": 1.1575607362061646,
+              "KG_left_min_mm": 0.00016371311576879322
+            },
+            "paper_comparison": {
+              "P_LV_max": {
+                "paper": 102.7,
+                "computed": 85.75917477596987,
+                "relative_error": -0.16495448124664203,
+                "within_existing_5pct": false
+              },
+              "Q_AV_max": {
+                "paper": 1183.6,
+                "computed": 1039.065817720294,
+                "relative_error": -0.12211404383212732,
+                "within_existing_5pct": false
+              },
+              "Q_MV_max": {
+                "paper": 851.4,
+                "computed": 893.8690826815413,
+                "relative_error": 0.049881468970567555,
+                "within_existing_5pct": true
+              },
+              "Q_PValve_max": {
+                "paper": 879.4,
+                "computed": 805.3449747672697,
+                "relative_error": -0.08421085425600439,
+                "within_existing_5pct": false
+              },
+              "Q_TV_max": {
+                "paper": 911.4,
+                "computed": 822.4911439421466,
+                "relative_error": -0.09755195968603625,
+                "within_existing_5pct": false
+              },
+              "KG_left_min_mm": {
+                "paper": -29.1,
+                "computed": -4.999311016826379,
+                "relative_error": -0.8282023705557946,
+                "within_existing_5pct": false
+              }
+            },
+            "legacy_fixed_11_beat": {
+              "P_LV_max": 85.74066039,
+              "Q_AV_max": 1043.558705,
+              "Q_MV_max": 895.0164755,
+              "Q_PValve_max": 807.7165319,
+              "Q_TV_max": 823.6299039,
+              "KG_left_min_mm": -4.999350593
+            }
+          }
+        },
+        {
+          "mynard": {
+            "runs": [
+              {
+                "status": "COMPUTED",
+                "command": [
+                  "/home/runner/work/EONCardio0D/EONCardio0D/build-mechanics/mechanics-replay",
+                  "/home/runner/work/EONCardio0D/EONCardio0D/examples/mynard.yaml",
+                  "results/mechanics/mynard_10000",
+                  "10000",
+                  "14"
+                ],
+                "input_sha256": "1464ae14070ea5476a5558adfe984b4bdbb6a652c85d6c2d120c7c5edfef6c1d",
+                "meta": {
+                  "beats": 14,
+                  "steps_per_beat": 10000,
+                  "dt_s": 0.00008,
+                  "beat_error": 0.00009567399042575975,
+                  "periodic": true,
+                  "volume_initial_ml": 1543.7,
+                  "volume_drift_ml": 1.6370904631912708e-11,
+                  "max_local_balance_ml": 5.684168413733204e-14,
+                  "KG_single_substep_force_residual_N": 0,
+                  "max_scaled_residual": 3.410605131648481e-13,
+                  "events": 0,
+                  "accepted_substeps": 140000,
+                  "independent_pressure_error_mmHg": 2.0037305148434825e-12
+                },
+                "metrics": {
+                  "CO_L_min": 6.211575159907583,
+                  "mean_SA": 87.90725262482884,
+                  "mean_PA": 13.265183641406079,
+                  "mean_LA": 8.21915197324529,
+                  "mean_RA": 4.272456140629042,
+                  "max_LV": 136.0583871141172,
+                  "max_RV": 155.84695092013288,
+                  "max_LA": 122.94714061476097,
+                  "max_RA": 106.11896759258626,
+                  "EF_LV": 0.6198128739367426,
+                  "EF_RV": 0.5369914309914487
+                },
+                "AV_net_ml": 82.8210021321011
+              },
+              {
+                "status": "COMPUTED",
+                "command": [
+                  "/home/runner/work/EONCardio0D/EONCardio0D/build-mechanics/mechanics-replay",
+                  "/home/runner/work/EONCardio0D/EONCardio0D/examples/mynard.yaml",
+                  "results/mechanics/mynard_20000",
+                  "20000",
+                  "14"
+                ],
+                "input_sha256": "1464ae14070ea5476a5558adfe984b4bdbb6a652c85d6c2d120c7c5edfef6c1d",
+                "meta": {
+                  "beats": 14,
+                  "steps_per_beat": 20000,
+                  "dt_s": 0.00004,
+                  "beat_error": 0.00009581399410840685,
+                  "periodic": true,
+                  "volume_initial_ml": 1543.7,
+                  "volume_drift_ml": 2.319211489520967e-11,
+                  "max_local_balance_ml": 5.684515358428399e-14,
+                  "KG_single_substep_force_residual_N": 0,
+                  "max_scaled_residual": 3.410605131648481e-13,
+                  "events": 0,
+                  "accepted_substeps": 280000,
+                  "independent_pressure_error_mmHg": 2.0037305148434825e-12
+                },
+                "metrics": {
+                  "CO_L_min": 6.211604856573785,
+                  "mean_SA": 87.90726759013701,
+                  "mean_PA": 13.2651663568569,
+                  "mean_LA": 8.219193999045615,
+                  "mean_RA": 4.272446987853188,
+                  "max_LV": 136.06357393208427,
+                  "max_RV": 155.84931792901605,
+                  "max_LA": 122.94824639260675,
+                  "max_RA": 106.11918609641572,
+                  "EF_LV": 0.6198304371985014,
+                  "EF_RV": 0.5370091596072523
+                },
+                "AV_net_ml": 82.82139808765046
+              }
+            ],
+            "step_change": {
+              "CO_L_min": 0.000029696666201672883,
+              "mean_SA": 0.000014965308167802505,
+              "mean_PA": 0.000017284549178597786,
+              "mean_LA": 0.000042025800324196894,
+              "mean_RA": 0.000009152775853671358,
+              "max_LV": 0.005186817967057777,
+              "max_RV": 0.0023670088831693192,
+              "max_LA": 0.0011057778457796985,
+              "max_RA": 0.0002185038294584274,
+              "EF_LV": 0.000017563261758835047,
+              "EF_RV": 0.000017728615803513925
+            },
+            "paper_comparison": {
+              "CO_L_min": {
+                "paper": 6.2,
+                "computed": 6.211604856573785,
+                "relative_error": 0.0018717510602879184,
+                "within_existing_5pct": null
+              },
+              "mean_SA": {
+                "paper": 97,
+                "computed": 87.90726759013701,
+                "relative_error": -0.09373950938003084,
+                "within_existing_5pct": null
+              },
+              "mean_PA": {
+                "paper": 15,
+                "computed": 13.2651663568569,
+                "relative_error": -0.11565557620954003,
+                "within_existing_5pct": null
+              },
+              "mean_LA": {
+                "paper": 8,
+                "computed": 8.219193999045615,
+                "relative_error": 0.02739924988070186,
+                "within_existing_5pct": null
+              },
+              "mean_RA": {
+                "paper": 4,
+                "computed": 4.272446987853188,
+                "relative_error": 0.06811174696329703,
+                "within_existing_5pct": null
+              },
+              "max_LV": {
+                "paper": 141,
+                "computed": 136.06357393208427,
+                "relative_error": -0.035010113956849165,
+                "within_existing_5pct": null
+              },
+              "max_RV": {
+                "paper": 156,
+                "computed": 155.84931792901605,
+                "relative_error": -0.0009659107114355914,
+                "within_existing_5pct": null
+              },
+              "max_LA": {
+                "paper": 115,
+                "computed": 122.94824639260675,
+                "relative_error": 0.06911518602266731,
+                "within_existing_5pct": null
+              },
+              "max_RA": {
+                "paper": 110,
+                "computed": 106.11918609641572,
+                "relative_error": -0.0352801263962208,
+                "within_existing_5pct": null
+              },
+              "EF_LV": {
+                "paper": 0.6,
+                "computed": 0.6198304371985014,
+                "relative_error": 0.03305072866416903,
+                "within_existing_5pct": null
+              },
+              "EF_RV": {
+                "paper": 0.53,
+                "computed": 0.5370091596072523,
+                "relative_error": 0.013224829447645803,
+                "within_existing_5pct": null
+              }
+            }
+          }
+        }
+      ],
+      "tests": [
+        "1: KG analytic max position error 9.193926002459829e-15",
+        "1: Four chamber independent pressure elimination max error 3.5527136788005009e-14",
+        "100% tests passed, 0 tests failed out of 1"
+      ]
+    },
+    {
+      "run": 49111132162,
+      "id": 151070925928,
+      "kind": "mechanics-windows",
+      "artifacts": [],
+      "reports": [],
+      "tests": [
+        "1: KG analytic max position error 9.193926002459829e-15",
+        "1: Four chamber independent pressure elimination max error 3.5527136788005009e-14",
+        "100% tests passed, 0 tests failed out of 1"
+      ]
+    },
+    {
+      "run": 49111132047,
+      "id": 151070925819,
+      "kind": "hybrid-linux",
+      "artifacts": [
+        "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49111132047/artifacts/16675480048"
+      ],
+      "reports": [
+        {
+          "scope": "New hybrid complementarity BE replay; unchanged original input; no calibration, no phase or pressure adjustment",
+          "cases": {
+            "liang_biv": {
+              "input_sha256": "1bdfa15eed7c2158d03c46de6d9dfd40437aa76beaac5114d449275d00b2733e",
+              "command": [
+                "/home/runner/work/EONCardio0D/EONCardio0D/build-hybrid/hybrid-replay",
+                "/home/runner/work/EONCardio0D/EONCardio0D/examples/liang_biv.yaml",
+                "results/hybrid/liang_biv"
+              ],
+              "summary": {
+                "cycles": 32,
+                "converged": true,
+                "beat_error": 0.0000099226424844885,
+                "dt_s": 0.001,
+                "volume_initial_ml": 1650,
+                "volume_max_drift_ml": 6.139089236967266e-12,
+                "max_scaled_residual": 9.98939819751854e-11,
+                "event_count": 0,
+                "accepted_substeps": 25600
+              },
+              "metrics": [
+                {
+                  "metric": "CI_L_min_m2",
+                  "published": 3.3,
+                  "computed": 2.8415738120411813,
+                  "archived_legacy": 2.8415738120409073,
+                  "relative_error": -0.13891702665418743,
+                  "within_screen": false,
+                  "legacy_abs_difference": 2.7400304247748863e-13
+                },
+                {
+                  "metric": "SV_ml_m2",
+                  "published": 44.2,
+                  "computed": 37.88765082721575,
+                  "archived_legacy": 37.8876508272121,
+                  "relative_error": -0.14281332970100116,
+                  "within_screen": false,
+                  "legacy_abs_difference": 3.652189661806915e-12
+                },
+                {
+                  "metric": "LV_Vmax_ml_m2",
+                  "published": 65.6,
+                  "computed": 56.39112284088637,
+                  "archived_legacy": 56.39112284088214,
+                  "relative_error": -0.14037922498648822,
+                  "within_screen": false,
+                  "legacy_abs_difference": 4.227729277772596e-12
+                },
+                {
+                  "metric": "LV_Vmin_ml_m2",
+                  "published": 21.4,
+                  "computed": 18.50347201367062,
+                  "archived_legacy": 18.503472013669978,
+                  "relative_error": -0.13535177506212048,
+                  "within_screen": false,
+                  "legacy_abs_difference": 6.430411758628907e-13
+                },
+                {
+                  "metric": "LA_Pmean_mmHg",
+                  "published": 7.2,
+                  "computed": 5.856867050279008,
+                  "archived_legacy": 5.85686705025372,
+                  "relative_error": -0.18654624301680447,
+                  "within_screen": false,
+                  "legacy_abs_difference": 2.5288215965701966e-11
+                },
+                {
+                  "metric": "PA_Pmean_mmHg",
+                  "published": 15.3,
+                  "computed": 12.776593324424303,
+                  "archived_legacy": 12.776593324398362,
+                  "relative_error": -0.16492854088730052,
+                  "within_screen": false,
+                  "legacy_abs_difference": 2.5940138925761858e-11
+                },
+                {
+                  "metric": "LV_Pmax_mmHg",
+                  "published": 118.3,
+                  "computed": 103.31778272019218,
+                  "archived_legacy": 103.3177827201867,
+                  "relative_error": -0.12664596179042953,
+                  "within_screen": false,
+                  "legacy_abs_difference": 5.4853899200679734e-12
+                },
+                {
+                  "metric": "LA_Vmax_ml_m2",
+                  "published": 22,
+                  "computed": 17.326101796598632,
+                  "archived_legacy": 17.326101796566487,
+                  "relative_error": -0.21244991833642582,
+                  "within_screen": false,
+                  "legacy_abs_difference": 3.214495336578693e-11
+                }
+              ]
+            },
+            "liang_fontan": {
+              "input_sha256": "622d3b5bc960e2b1059e2c792154b5a854446acce103aafc8256ba717f5745b6",
+              "command": [
+                "/home/runner/work/EONCardio0D/EONCardio0D/build-hybrid/hybrid-replay",
+                "/home/runner/work/EONCardio0D/EONCardio0D/examples/liang_fontan.yaml",
+                "results/hybrid/liang_fontan"
+              ],
+              "summary": {
+                "cycles": 20,
+                "converged": true,
+                "beat_error": 0.000009779055696300108,
+                "dt_s": 0.001,
+                "volume_initial_ml": 1650,
+                "volume_max_drift_ml": 4.774847184307873e-12,
+                "max_scaled_residual": 9.98456872736142e-11,
+                "event_count": 0,
+                "accepted_substeps": 16000
+              },
+              "metrics": [
+                {
+                  "metric": "CI_L_min_m2",
+                  "published": 1.8,
+                  "computed": 1.7903118155639859,
+                  "archived_legacy": 1.7903118155707847,
+                  "relative_error": -0.005382324686674532,
+                  "within_screen": true,
+                  "legacy_abs_difference": 6.798783758199534e-12
+                },
+                {
+                  "metric": "SV_ml_m2",
+                  "published": 24.1,
+                  "computed": 23.87082420751981,
+                  "archived_legacy": 23.870824207610465,
+                  "relative_error": -0.009509368982580554,
+                  "within_screen": true,
+                  "legacy_abs_difference": 9.065459494195238e-11
+                },
+                {
+                  "metric": "LV_Vmax_ml_m2",
+                  "published": 36.2,
+                  "computed": 36.23283559270463,
+                  "archived_legacy": 36.232835592845944,
+                  "relative_error": 0.000907060571951074,
+                  "within_screen": true,
+                  "legacy_abs_difference": 1.4131273928796872e-10
+                },
+                {
+                  "metric": "LV_Vmin_ml_m2",
+                  "published": 11,
+                  "computed": 12.362011385184802,
+                  "archived_legacy": 12.362011385235494,
+                  "relative_error": 0.12381921683498201,
+                  "within_screen": false,
+                  "legacy_abs_difference": 5.069189512596495e-11
+                },
+                {
+                  "metric": "LA_Pmean_mmHg",
+                  "published": 3.6,
+                  "computed": 3.5402796050350904,
+                  "archived_legacy": 3.54027960501183,
+                  "relative_error": -0.016588998601363796,
+                  "within_screen": true,
+                  "legacy_abs_difference": 2.326050463352658e-11
+                },
+                {
+                  "metric": "PA_Pmean_mmHg",
+                  "published": 7.9,
+                  "computed": 7.90005808234825,
+                  "archived_legacy": 7.900058082341526,
+                  "relative_error": 0.000007352195980914189,
+                  "within_screen": true,
+                  "legacy_abs_difference": 6.723510637129948e-12
+                },
+                {
+                  "metric": "LV_Pmax_mmHg",
+                  "published": 70.3,
+                  "computed": 70.38635521071048,
+                  "archived_legacy": 70.38635521096664,
+                  "relative_error": 0.0012283813756824961,
+                  "within_screen": true,
+                  "legacy_abs_difference": 2.561648670962313e-10
+                },
+                {
+                  "metric": "LA_Vmax_ml_m2",
+                  "published": 11.4,
+                  "computed": 11.101493971547058,
+                  "archived_legacy": 11.10149397152198,
+                  "relative_error": -0.02618473933797744,
+                  "within_screen": true,
+                  "legacy_abs_difference": 2.5076829501813336e-11
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "tests": [
+        "100% tests passed, 0 tests failed out of 1"
+      ]
+    },
+    {
+      "run": 49111132050,
+      "id": 151070926183,
+      "kind": "zero-area-linux",
+      "artifacts": [
+        "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49111132050/artifacts/16675470024"
+      ],
+      "reports": [
+        {
+          "scope": "Original prescribed-gradient component; no new full-circulation validation; severe discrepancy preserved",
+          "cases": {
+            "normal": {
+              "samples": 59,
+              "amax_cm2": 6.8,
+              "normalized_area_MAE": 0.005418234468305622,
+              "original_area_screen": true,
+              "exact_opening_error_cm2": 3.552713678800501e-15,
+              "substep_area_change_cm2": 1.687538997430238e-14,
+              "substep_flow_change_ml_s": 0.2601220449957964,
+              "flow_scope": "Not scored against paper; no published flow targets in Fig.4"
+            },
+            "mild": {
+              "samples": 162,
+              "amax_cm2": 3.4,
+              "normalized_area_MAE": 0.006610298830135072,
+              "original_area_screen": true,
+              "exact_opening_error_cm2": 7.549516567451064e-15,
+              "substep_area_change_cm2": 7.72715225139109e-14,
+              "substep_flow_change_ml_s": 0.16819063274988366,
+              "flow_scope": "Not scored against paper; no published flow targets in Fig.4",
+              "fig5_zeta_MAE": 0.004619202589098752
+            },
+            "severe": {
+              "samples": 204,
+              "amax_cm2": 1.02,
+              "normalized_area_MAE": 0.23051395984041473,
+              "original_area_screen": false,
+              "exact_opening_error_cm2": 2.7200464103316335e-15,
+              "substep_area_change_cm2": 2.886579864025407e-15,
+              "substep_flow_change_ml_s": 0.21743210238196298,
+              "flow_scope": "Not scored against paper; no published flow targets in Fig.4",
+              "fig5_zeta_MAE": 0.009120148483406774
+            }
+          }
+        }
+      ],
+      "tests": [
+        "1: coupled: forward 28.185323273260646 reverse 26.343202845446154 mass drift 2.2737367544323206e-13 graph 9.978506909646967e-11",
+        "100% tests passed, 0 tests failed out of 1"
+      ]
+    },
+    {
+      "run": 49111132050,
+      "id": 151070925790,
+      "kind": "zero-area-windows",
+      "artifacts": [
+        "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49111132050/artifacts/16675017030"
+      ],
+      "reports": [
+        {
+          "scope": "Original prescribed-gradient component; no new full-circulation validation; severe discrepancy preserved",
+          "cases": {
+            "normal": {
+              "samples": 59,
+              "amax_cm2": 6.8,
+              "normalized_area_MAE": 0.005418234468305622,
+              "original_area_screen": true,
+              "exact_opening_error_cm2": 3.552713678800501e-15,
+              "substep_area_change_cm2": 1.687538997430238e-14,
+              "substep_flow_change_ml_s": 0.2601220449956827,
+              "flow_scope": "Not scored against paper; no published flow targets in Fig.4"
+            },
+            "mild": {
+              "samples": 162,
+              "amax_cm2": 3.4,
+              "normalized_area_MAE": 0.006610298830135072,
+              "original_area_screen": true,
+              "exact_opening_error_cm2": 7.993605777301127e-15,
+              "substep_area_change_cm2": 7.72715225139109e-14,
+              "substep_flow_change_ml_s": 0.16819063274988366,
+              "flow_scope": "Not scored against paper; no published flow targets in Fig.4",
+              "fig5_zeta_MAE": 0.004619202589098752
+            },
+            "severe": {
+              "samples": 204,
+              "amax_cm2": 1.02,
+              "normalized_area_MAE": 0.23051395984041473,
+              "original_area_screen": false,
+              "exact_opening_error_cm2": 2.7200464103316335e-15,
+              "substep_area_change_cm2": 2.886579864025407e-15,
+              "substep_flow_change_ml_s": 0.21743210238210509,
+              "flow_scope": "Not scored against paper; no published flow targets in Fig.4",
+              "fig5_zeta_MAE": 0.009120148483406776
+            }
+          }
+        }
+      ],
+      "tests": [
+        "1: coupled: forward 28.185323273260639 reverse 26.34320284544615 mass drift 2.2737367544323206e-13 graph 9.978684545330907e-11",
+        "100% tests passed, 0 tests failed out of 1"
+      ]
+    }
+  ]
+}

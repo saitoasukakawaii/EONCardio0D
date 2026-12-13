@@ -29,8 +29,12 @@ jobs:
       - run: cmake -S experimental/cardiac-mechanics -B build-mechanics -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build-mechanics --config Release --target test_cardiac_mechanics mechanics-replay --parallel 2
       - run: ctest --test-dir build-mechanics -C Release -R '^cardiac_mechanics$' --output-on-failure -V
-      - name: Literature fixed-window experiments
+      - name: Check exact fixed-window evidence
+        id: replay
         if: runner.os == 'Linux'
+        run: python experimental/cardiac-mechanics/reuse.py
+      - name: Literature fixed-window experiments
+        if: runner.os == 'Linux' && steps.replay.outputs.reuse != 'true'
         run: |
           python -m pip install numpy PyYAML
           python experimental/cardiac-mechanics/verify.py --exe build-mechanics/mechanics-replay --out results/mechanics
