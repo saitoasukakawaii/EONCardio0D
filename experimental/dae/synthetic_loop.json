@@ -1,0 +1,56 @@
+{
+  "title": "Synthetic coupled 0D transient; not a published or clinical case",
+  "hr": 60,
+  "integrator": "backward_euler",
+  "modules": [
+    {
+      "type": "Chamber",
+      "name": "LV",
+      "Ep": 0.1,
+      "Ea": 1.5,
+      "V0": 10,
+      "Vinit": 100,
+      "activation": "cosine",
+      "start": 0,
+      "rise": 0.3,
+      "fall": 0.2
+    },
+    {
+      "type": "C",
+      "name": "A",
+      "C": 2,
+      "Vinit": 100
+    },
+    {
+      "type": "C",
+      "name": "V",
+      "C": 20,
+      "V0": 100,
+      "Vinit": 300
+    },
+    {
+      "type": "Valve",
+      "name": "AV",
+      "from": "LV",
+      "to": "A",
+      "R": 0.05
+    },
+    {
+      "type": "RL",
+      "name": "bed",
+      "from": "A",
+      "to": "V",
+      "R": 1.2,
+      "L": 0.03,
+      "Qinit": 30,
+      "K": 0.001
+    },
+    {
+      "type": "Valve",
+      "name": "MV",
+      "from": "V",
+      "to": "LV",
+      "R": 0.08
+    }
+  ]
+}
