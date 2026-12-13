@@ -1,0 +1,42 @@
+name: NEXT implicit cardiac mechanics
+on:
+  pull_request:
+    paths:
+      - 'experimental/cardiac-mechanics/**'
+      - 'experimental/hybrid/include/**'
+      - '.github/workflows/next-cardiac-mechanics.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mechanics:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - run: cmake -S experimental/cardiac-mechanics -B build-mechanics -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-mechanics --config Release --target test_cardiac_mechanics mechanics-replay --parallel 2
+      - run: ctest --test-dir build-mechanics -C Release -R '^cardiac_mechanics$' --output-on-failure -V
+      - name: Literature fixed-window experiments
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install numpy PyYAML
+          python experimental/cardiac-mechanics/verify.py --exe build-mechanics/mechanics-replay --out results/mechanics
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cardiac-mechanics-${{ runner.os }}
+          path: results/mechanics
+          if-no-files-found: warn
