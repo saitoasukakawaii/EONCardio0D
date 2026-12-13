@@ -20,26 +20,43 @@ def download(path):
     print("SOURCE_SHA256",hashlib.sha256(path.read_bytes()).hexdigest(),flush=True)
 
 
-def inspect(doc):
-    from base64 import b64encode
-    page=doc[5]
-    drawings=page.get_drawings()
-    for i in (31,122,281,434):
-        parts=drawings[i]["items"]
-        print("TICKS",i,[(round(a.x,2),round(a.y,2),round(b.x,2),round(b.y,2)) for tag,a,b in parts if tag=="l"])
-    # Small numeric tick marks and parameter cells for transcription checks
-    for ix,(pageid,box) in enumerate([(3,(293,93,540,171)),(3,(292,204,540,253)),(5,(313,165,335,188)),(5,(136,160,152,188))]):
-        img=doc[pageid].get_pixmap(matrix=fitz.Matrix(6,6),clip=fitz.Rect(*box),colorspace=fitz.csGRAY)
-        src=np.frombuffer(img.samples,np.uint8)
-        img=fitz.Pixmap(fitz.csGRAY,img.width,img.height,np.where(src>180,255,0).astype(np.uint8).tobytes(),0)
-        print("TICK",ix,b64encode(img.tobytes()).decode())
-    for i in (35,123,283,436):
-        path=drawings[i]["items"]
-        print("PTS",i,[(round(a.x,2),round(a.y,2)) for tag,a,b in path[:7]],[(round(b.x,2),round(b.y,2)) for tag,a,b in path[-6:]])
+def trace(paths, axis_id, curve_id, low, high, grid):
+    # Axis stroke at index 9, labelled upper limit at bottom of item list.
+    # For pressures the first labelled tick is above the lower frame edge.
+    axes=paths[axis_id]["items"]
+    _,start,end=axes[9]
+    _,_,top=axes[-1]
+    _,_,zero=axes[11 if axis_id in (31,122) else 10]
+    curve=paths[curve_id]["items"]
+    points=[curve[0][1]]+[q[2] for q in curve]
+    x,y=np.asarray([(p.x,p.y) for p in points]).T
+    t=800*(x-start.x)/(end.x-start.x)
+    value=low+(high-low)*(zero.y-y)/(zero.y-top.y)
+    if not (all(q[0]=="l" for q in curve) and np.all(np.diff(t)>0)
+            and abs(t[0])<.1 and t[-1]>800):
+        raise ValueError(f"Unexpected path {curve_id}: {t}")
+    print("AXIS",axis_id,curve_id,len(t),start.x,end.x,zero.y,top.y,min(value),max(value))
+    return np.interp(grid,t,value)
 
 
 if __name__=="__main__":
     path=Path(sys.argv[1])
     download(path)
+    if hashlib.sha256(path.read_bytes()).hexdigest()!="5889d542e1dc67755dc136362541a067f6d832f5b8fbad5cb00727c5a2f42a4f":
+        raise ValueError("Recheck page layout and path IDs for this PDF")
     with fitz.open(path) as doc:
-        inspect(doc)
+        paths=doc[5].get_drawings()
+        from base64 import b64encode
+        for ix,box in enumerate([(298,163,555,204),(295,205,560,241),(308,483,420,560),(42,373,291,447)]):
+            img=doc[3].get_pixmap(matrix=fitz.Matrix(5,5),clip=fitz.Rect(*box),colorspace=fitz.csGRAY)
+            src=np.frombuffer(img.samples,np.uint8)
+            img=fitz.Pixmap(fitz.csGRAY,img.width,img.height,np.where(src>180,255,0).astype(np.uint8).tobytes(),0)
+            print("TICK",ix,b64encode(img.tobytes()).decode())
+    grid=np.arange(0,800,8)
+    out=np.column_stack((grid,trace(paths,434,436,40,130,grid),
+                         trace(paths,281,283,40,130,grid),
+                         trace(paths,122,123,0,140,grid),
+                         trace(paths,31,35,0,30,grid)))
+    np.savetxt(sys.argv[2],out,fmt=["%d"]+["%.10f"]*4,delimiter=",",
+               comments="",header="ms,LV,RV,PL,PR")
+    for row in out[::5]: print("SAMPLE",*row)
