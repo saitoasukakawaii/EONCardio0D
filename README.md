@@ -1,6 +1,10 @@
 # EONCardio0D
 
-EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先用 YAML（兼容 JSON）指定血管、心腔和瓣膜，也可以直接在 C++ 中组装子循环。仓库提供静态库、命令行程序、八套内置闭环配置和四套肺循环开环配置，求解时无需 Python。
+EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先用 YAML（兼容 JSON）指定血管、心腔和瓣膜，也可以直接在 C++ 中组装子循环。仓库提供静态库、命令行程序、十套内置闭环配置和四套肺循环开环配置，求解时无需 Python。
+
+[已验证的示例](examples/verified/README.md) · [纯 0D 文献复现结果](validation/replay/README.md) · [29 项研究的来源与适用条件](validation/replay/sources.md)
+
+可从 `examples/verified/shi_hose_2009.yaml` 开始，查看与 Physiome 逐点核对过的四腔闭环。`regazzoni.yaml` 对应 svZeroDSolver 的双 Hill 算例，另有 7 个稳态血管网络。Smith 2004 和 Mynard 2012 单瓣面积对照使用专用 C++ 示例，运行 `make -j4 paper-examples` 构建。Windows 包已包含对应可执行程序。带参数矛盾、需校准或统计偏差超限的结果另列在验证目录。
 
 ## 拖拽式 0D 建模
 
@@ -113,13 +117,13 @@ python3 -B validation/literature/run.py --independent
 
 | 模块 | 主要参数 | 展开规则 |
 |---|---|---|
-| C | C, Vinit | 在 name 处储血，基础弹性为 1/C |
+| C | C, Vinit | 在 name 处储血，基础弹性为 1/C。可选指数衰减系数 beta，仅 RK4 |
 | Chamber | Ep, Ea, activation, Vinit | 使用心房或心室时变弹性，可选 S、Slope |
 | R | from, to, R | 代数支路，可选二次损失系数 K |
 | RL | from, to, R, L | 惯性支路，保留前一步流量 |
 | Valve | from, to, R | 单向支路，可选 L、K |
 | Orifice | from, to, CQ | 单向平方根孔口流量，仅 RK4 |
-| Leaflet | from, to, CQ, Kp, Kf, Kb, Kv, max_deg, ref_deg | 二阶瓣叶角动力学，允许关闭过程反流，仅 RK4 |
+| Leaflet | from, to, CQ, Kp, Kf, Kb, Kv, max_deg, ref_deg | 二阶瓣叶角动力学，可选最小开角 min_deg，允许反流，仅 RK4 |
 | MynardHeart | la, lv, ra, rv, Kpc, Vpc0, Phi, Vextra | 四个不同的 `activation: mynard` 心腔，共用心包并联立求压，仅 RK4 |
 | MynardValve | from, to, Amax, Amin, length, Kvo, Kvc, rho | 跨瓣压差驱动开度，按变化的惯性和伯努利阻力更新流量，仅 RK4 |
 | Bed | from, to, R0, Ptm0, Pzf, Pext | 由上游跨壁压控制电导的微循环支路，仅 RK4 |
@@ -129,13 +133,17 @@ python3 -B validation/literature/run.py --independent
 | RCL / RLC | from, to, C, Vinit, R, L | 在入口 from 创建储血节点，出口接 RL |
 | RCR | from, to, Rp, C, Vinit, Rd | 两电阻之间的储血节点名为 name，支路名以 .in 和 .out 结尾 |
 | Pressure | P | 定压边界，单位 mmHg，无储血状态，可作开环入口或出口 |
-| Junction | name | 无储血的压力节点，当前只允许接线性纯阻力支路 |
+| Junction | name, Qsource | 无储血节点，Qsource 默认为 0，正值注入、负值抽出。后向欧拉，静态正阻力支路可含 K |
 
 开环示例见 [Lechuga #4](validation/lechuga/cases/ph4.yaml)。定压边界可写为 `{type: Pressure, name: RA, P: 6}`。CSV 保留定压边界与分叉节点的零容积占位列，GUI 不给这些节点绘制 P–V 环。`boundary_net_ml` 表示从起始时刻累计至末拍的边界净流入量。`volume_max_drift_ml` 表示储血容积变化扣除边界交换后的最大绝对余差。RK4 用各子阶段加权流量，后向欧拉用步末流量。
 
 各模块均需 `type`、`name`。储血节点可指定零压容积 `V0` 和恒定外压 `Pext`，默认均为零。Mynard 心腔的外压由心包方程给定，保持 `Pext` 为零。惯性支路可指定 `Qinit`。每份顺应性只登记一次。以主动脉分叉为例，先建一个 AO 的 C，再用两条 RL 分别连接上半身和下半身。若创建两个以 AO 为入口的 RCL，程序会报告重复储血节点。
 
-Mynard 心腔采用双 Hill 激活，参数和单位见[四腔说明](validation/mynard/README.md)。其他心腔激活函数可选 `liang_atrium`、`liang_ventricle` 或 `cosine`。最后一种用 `start`、`rise`、`fall` 指定周期内开始时刻、上升和回落时长，单位为秒，允许跨越周期末。Ep 是基础弹性，Ea 是主动幅值。CO 和每搏量摘要使用名为 AV 的主动脉瓣，肺动脉瓣使用 PValve。平均压摘要识别 AO、PA、LA、RA、SVC、IVC。自定义名称的其他节点和支路也完整输出到波形文件。
+Mynard 心腔采用双 Hill 激活，参数和单位见[四腔说明](validation/mynard/README.md)。独立双 Hill 心腔使用 `activation: two_hill` 并给定 `start, tau1, tau2, m1, m2`，无需心包模块。其他心腔激活函数可选 `liang_atrium`、`liang_ventricle` 或 `cosine`。最后一种用 `start`、`rise`、`fall` 指定周期内开始时刻、上升和回落时长，单位为秒，允许跨越周期末。Ep 是基础弹性，Ea 是主动幅值。CO 和每搏量摘要使用名为 AV 的主动脉瓣，肺动脉瓣使用 PValve。平均压摘要识别 AO、PA、LA、RA、SVC、IVC。自定义名称的其他节点和支路也完整输出到波形文件。
+
+[Varanis 的 12 份输入](validation/replay/arteries/native)展示了指数顺应性和主动压力源。`C` 节点设置 `beta > 0` 后，顺应性为 $C_0\exp(-\beta P_{tm})$，`C` 字段给出 $C_0$，`beta` 单位为 1/mmHg。`cosine` 心腔设置正的 `Pactive` 时要求 `Ea > 0`，压力增加 `Pactive × 激活度`。这两个功能均使用 RK4。
+
+`Leaflet` 的初始角度和闭合下限均为 `min_deg`，默认 0°。需满足 `0 ≤ min_deg < max_deg ≤ ref_deg ≤ 90`。设置 `leaflet_contact: bounded` 还会约束 RK4 中间阶段的几何。非零下限在逆压差时允许持续反流。
 
 RK4 对导通的线性电阻支路检查局部稳定条件。若提示超过限制，请增加每拍步数，或在模块支持时使用后向欧拉。逐拍稳定仍须结合步长误差核对，详见[第 4 例的数值检验](validation/lechuga/README.md#数值核验)。
 
@@ -184,7 +192,7 @@ RK4 波形中 `Theta_rad_`、`Omega_rad_s_` 为瓣叶角度和角速度，`KG_m_
 
 [原生测试](tests/test_cardio.cpp) 覆盖双储血节点衰减、RC/RCL/RCR、惯性瓣关断、等容收缩、黏弹性、非线性损失、汇合点、错误输入、瓣叶限位及反流、KG 膈运动、两种周期误差、Mynard 变面积瓣和原有七套闭环配置。Mynard 四腔闭环另用[独立脚本](validation/mynard/compare.py)核验。回归测试核对主动脉压、心输出量、周期数、各节点容积平衡和瓣膜流向。四例的 Python 原型与 C++ 输出对照见 [验证记录](docs/validation.md)。
 
-Liang 两例参考论文的拓扑与参数。两例的初始分配由示例指定，模型跟踪的总容积为 1650 mL，不能直接解读为人体全血量。双心室例平均主动脉压为 81.18 mmHg，论文表 2 的平均体动脉压为 93.9 mmHg。该差异仍需标定研究。当前支持固定拓扑和固定心率的纯 0D 闭环及定压开环。普通节点外压恒定，Mynard 心包压及冠脉心肌内压随状态更新。肺循环重拟合为独立验证脚本，未实现 1D 耦合。
+Liang 两例参考论文的拓扑与参数。两例的初始分配由示例指定，模型跟踪的总容积为 1650 mL，不能直接解读为人体全血量。双心室例平均主动脉压为 81.18 mmHg，论文表 2 的平均体动脉压为 93.9 mmHg。该差异仍需标定研究。标准 CLI 采用固定拓扑和固定心率，支持纯 0D 闭环与定压、恒流开环。[房颤研究](validation/replay/af/README.md)以专用驱动按拍改变节律。普通节点外压恒定，Mynard 心包压及冠脉心肌内压随状态更新。肺循环重拟合为独立验证脚本，未实现 1D 耦合。
 
 ## 参考文献
 
