@@ -1,0 +1,9 @@
+case,Kf,invalid_at_s
+table_both_10000_published,0.0004,0.254100
+table_both_20000_published,0.0004,0.254050
+table_left_10000_published,0.0004,0.254100
+table_left_20000_published,0.0004,0.254000
+simple_transfer_both_10000_published,0.0004,0.959900
+simple_transfer_both_20000_published,0.0004,0.959900
+simple_transfer_left_10000_published,0.0004,0.960000
+simple_transfer_left_20000_published,0.0004,0.959900
