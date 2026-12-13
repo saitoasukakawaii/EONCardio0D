@@ -169,7 +169,7 @@ public:
             double target=end;unsigned halvings=0;
             ImplicitState trial;
             while(true){
-                try{trial=implicit_step(sys,target,old,nullptr,o);break;}
+                try{trial=rate_step(sys,target,old,o);break;}
                 catch(const SolveFailure&){
                     if(halvings++>=max_halvings)throw;
                     target=old.time_s+(target-old.time_s)/2;
@@ -198,19 +198,53 @@ public:
                 while(hi-lo>root_tol){
                     const double mid=lo+(hi-lo)/2;
                     if(!(mid>lo&&mid<hi))break;
-                    const auto t=implicit_step(sys,mid,old,nullptr,o);
+                    const auto t=rate_step(sys,mid,old,o);
                     if(test(i,candidate,t))hi=mid;else lo=mid;
                 }
                 if(best==leaves_.size()||hi<earliest){best=i;earliest=hi;bracket_left=lo;next_mode=candidate;}
             }
             if(best==leaves_.size()){accept(std::move(trial));audit();continue;}
-            auto v=earliest==target?std::move(trial):implicit_step(sys,earliest,old,nullptr,o);
+            auto v=earliest==target?std::move(trial):rate_step(sys,earliest,old,o);
             accept(v);reset(best,next_mode,bracket_left,earliest,std::move(v));audit();
         }
         return out;
     }
 
 private:
+    // Solve BE in rate coordinates. At a very short event-root trial,
+    // subtraction (V_new-V_old)/h can amplify rounding and stall Newton.
+    // Use the exact rate unknown in the residual, reconstruct the accepted
+    // state once, and scale Jacobian columns by h for differential DOFs.
+    static ImplicitState rate_step(const ResidualSystem& sys,double t,
+            const ImplicitState& previous,const NewtonOptions& o) {
+        using namespace implicit_detail;
+        validate(sys,o);state_dimensions(sys,previous);
+        const double h=t-previous.time_s;
+        if(!(std::isfinite(h)&&h>0))throw std::invalid_argument("Invalid hybrid rate step");
+        const auto n=sys.differential.size();
+        Vector guess=previous.x;
+        for(std::size_t i=0;i<n;++i)if(sys.differential[i])guess[i]=0;
+        auto unpack=[&](const Vector& z){
+            Vector x=z,d(n,0);
+            for(std::size_t i=0;i<n;++i)if(sys.differential[i]){
+                d[i]=z[i];x[i]=previous.x[i]+h*z[i];
+            }
+            return std::make_pair(std::move(x),std::move(d));
+        };
+        auto f=[&](const Vector& z){auto a=unpack(z);return scaled(sys,t,a.first,a.second);};
+        Derivative jac=[&](const Vector& z){
+            auto a=unpack(z);auto j=sys.jacobian(t,a.first,a.second,1/h);
+            for(std::size_t i=0;i<n;++i)for(std::size_t k=0;k<n;++k)
+                j[i][k]*=(sys.differential[k]?h:1.)/sys.residual_scale[i];
+            return j;
+        };
+        try{
+            auto root=newton(std::move(guess),f,jac,o);auto a=unpack(root.value);
+            return {t,std::move(a.first),std::move(a.second),root.error,root.iterations,1};
+        }catch(const SolveFailure& e){
+            throw SolveFailure(std::string(e.what())+" in hybrid rate step t="+std::to_string(t)+" h="+std::to_string(h));
+        }
+    }
     struct Link {Branch e;std::size_t q,a,b;};
     struct AreaLink {Branch e;std::size_t q,a,b,z;};
     struct Leaf {Branch e;std::size_t q,a,b,theta,w;};
@@ -280,11 +314,8 @@ private:
                 f[l.q]=x[l.q]-leaf_area(l,th)*std::copysign(std::sqrt(std::abs(dp)),dp);
                 if(modes[i]==Mode::free) {
                     f[l.theta]=d[l.theta]-x[l.w];f[l.w]=d[l.w]-acceleration(l,x);
-                } else if(initial) {
-                    f[l.theta]=d[l.theta];f[l.w]=d[l.w];
                 } else {
-                    f[l.theta]=th-(modes[i]==Mode::lower?l.e.min_angle:l.e.stop);
-                    f[l.w]=x[l.w];
+                    f[l.theta]=d[l.theta];f[l.w]=d[l.w];
                 }
             }
             return f;
@@ -340,7 +371,7 @@ private:
                     j[l.w][l.q]=-l.e.kb*std::cos(th)+(q>0?l.e.kv*std::sin(2*th):0.);
                     j[l.w][l.theta]=((l.e.kp*dp+l.e.kb*q)*std::sin(th)+
                         2*l.e.kv*std::max(0.,q)*std::cos(2*th))*sign;
-                }else {j[l.theta][l.theta]=1;j[l.w][l.w]=1;}
+                }else {j[l.theta][l.theta]=alpha;j[l.w][l.w]=alpha;}
             }
             return j;
         };

@@ -92,7 +92,8 @@ void compatibility(const std::filesystem::path& path){
 }
 int main(int argc,char** argv){
     if(argc!=2)throw std::runtime_error("Expected examples directory");
-    diode();area();coupled();
+    std::cerr<<"test diode\n";diode();std::cerr<<"test area\n";area();std::cerr<<"test coupled\n";coupled();
+    std::cerr<<"test Liang\n";
     compatibility(std::filesystem::path(argv[1])/"liang_biv.yaml");
     compatibility(std::filesystem::path(argv[1])/"liang_fontan.yaml");
 }
