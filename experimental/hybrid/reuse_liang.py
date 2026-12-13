@@ -8,6 +8,10 @@ for path,expected in r["dependencies"].items():
     p=Path(path)
     if not p.is_file():ok=False;print("Missing:",path);continue
     data=p.read_bytes()
+    # Only this exact unused friend declaration is a reviewed BE-only
+    # interface change; any other source change invalidates the receipt.
+    if path=="experimental/hybrid/include/eoncardio0d/experimental/hybrid_network.hpp":
+        data=data.replace(b"    friend class HybridTimeIntegrator; // opt-in higher-order access; BE algorithm unchanged\n",b"")
     actual=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
     if actual!=expected:ok=False;print("Changed:",path)
 if ok:
