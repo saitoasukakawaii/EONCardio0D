@@ -1,0 +1,23 @@
+name: Independent transient norm
+on:
+  push:
+    branches: [main]
+    paths: ['validation/replay/tonini-diagnosis/transient.py','validation/replay/inverse/verify.py','.github/workflows/replay-tonini-transient.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  derivatives:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          python3 -m pip install numpy==2.2.6 scipy==1.15.3
+          python3 validation/replay/tonini-diagnosis/transient.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: derivatives
+          path: |
+            transient.csv
+            terms.csv
