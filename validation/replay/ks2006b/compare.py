@@ -34,6 +34,8 @@ def configure(condition, variation):
         for v in m.values():
             if v['type'] == 'Leaflet':
                 v['min_deg'] = 0.
+    if variation == 'extended':
+        cfg['max_cycles'] = 80
     if variation == 'half':
         cfg['steps_per_cycle'] *= 2
     if variation == 'sharma':
@@ -59,7 +61,7 @@ def measure(exe, out, variation, condition):
     p = subprocess.run([exe, path, '--out', out], stdout=subprocess.PIPE, text=True)
     need(p.returncode in (0, 2), str(path))
     r = json.loads(p.stdout)
-    need(r['cycles'] == 11 and r['volume_max_drift_ml'] < 1e-7, 'Time window or mass error')
+    need(11 <= r['cycles'] <= cfg['max_cycles'] and r['volume_max_drift_ml'] < 1e-7, 'Time window or mass error')
     y = np.genfromtxt(path.with_suffix('.csv'), names=True, delimiter=',')
     n = cfg['steps_per_cycle']
     t = y['phase_s']
@@ -81,7 +83,10 @@ def measure(exe, out, variation, condition):
     early = (t >= .37) & (t < .85)
     late = t >= .92
     middle = (t >= .50) & (t <= .90)
-    z = dict(variant=variation, case=condition, converged=int(r['converged']),
+    z = dict(variant=variation, case=condition, cycles=r['cycles'], converged=int(r['converged']),
+             worst=r['beat_error_channel'], PA_mean=float(np.mean(y['P_PA'])),
+             PV_mean=float(np.mean(y['P_PV'])), PA_peak=float(np.max(y['P_PA'])),
+             pulmonary_net=r['pulmonic_ml_per_beat'],
              periodic_error=r['beat_error'], drift_ml=r['volume_max_drift_ml'], orifice_error=error,
              AV_net=r['AV_ml_per_beat'], AV_reverse_ml=r['AV_reverse_ml_per_beat'],
              LV_peak=max(y['P_LV']), RV_peak=max(y['P_RV']), AV_peak=max(y['Q_AV']),
@@ -100,7 +105,7 @@ def main(exe, out):
         targets = csv.writer(g)
         targets.writerow(['case','metric','paper','computed','abs_diff','limit','passed'])
         passed, total = 0, 0
-        for variant in ['baseline', 'half', 'zero', 'sharma', 'table2']:
+        for variant in ['baseline', 'half', 'zero', 'sharma', 'table2', 'extended']:
             onset = None
             for case, ref in TARGETS.items():
                 z = measure(exe, out, variant, case)
