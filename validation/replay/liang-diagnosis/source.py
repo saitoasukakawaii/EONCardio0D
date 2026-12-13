@@ -28,9 +28,7 @@ def inspect(doc):
         parts=drawings[i]["items"]
         print("TICKS",i,[(round(a.x,2),round(a.y,2),round(b.x,2),round(b.y,2)) for tag,a,b in parts if tag=="l"])
     # Small numeric tick marks and parameter cells for transcription checks
-    for ix,(pageid,box) in enumerate([(5,(150,181,291,192)),(5,(138,78,151,184)),(5,(317,78,332,183)),
-                                       (5,(158,341,291,351)),(5,(142,245,158,344)),
-                                       (3,(350,94,530,158)),(3,(350,172,530,224))]):
+    for ix,(pageid,box) in enumerate([(3,(293,93,540,171)),(3,(292,204,540,253)),(5,(313,165,335,188)),(5,(136,160,152,188))]):
         img=doc[pageid].get_pixmap(matrix=fitz.Matrix(6,6),clip=fitz.Rect(*box),colorspace=fitz.csGRAY)
         src=np.frombuffer(img.samples,np.uint8)
         img=fitz.Pixmap(fitz.csGRAY,img.width,img.height,np.where(src>180,255,0).astype(np.uint8).tobytes(),0)
