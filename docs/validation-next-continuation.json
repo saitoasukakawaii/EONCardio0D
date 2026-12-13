@@ -1,0 +1,666 @@
+{
+  "schema_version": 1,
+  "merged_code_commit": "3385a294165664c99f1f8f775eda544981fb12f8",
+  "scope": "Partial engineering acceptance, experimental opt-in modules, no physical paper promotion",
+  "historical_strict": {
+    "run_id": 49096056044,
+    "job_id": 151023185119,
+    "exit_code": 2,
+    "status": "FAILED_ORIGINAL_LITERATURE",
+    "criteria_unchanged": true
+  },
+  "task_delta": {
+    "VALIDATION-NEXT-03": "PARTIAL_IMPLEMENTATION: prescribed-drive impact/release event component tested; coupled event integration pending",
+    "VALIDATION-NEXT-10": "PARTIAL_IMPLEMENTATION: fixed-HR Config bridge and standalone DAE CLI validated; inertial diode, dynamic valve and coupled heart unsupported",
+    "VALIDATION-NEXT-12": "PARTIAL_IMPLEMENTATION: Linux/Windows targeted tests; no new GUI or portable package for experimental modules"
+  },
+  "evidence": [
+    {
+      "name": "dae",
+      "pull_request": 2,
+      "producing_commit": "b0112305c7107c79abcfa3423c0b9869dfcc99f0",
+      "run_id": 49105397238,
+      "source_git_blob_sha1": {
+        ".github/workflows/dae-integration.yml": "08edf9ed32f7c0c803875523660ae6f8ec2baf30",
+        "CMakeLists.txt": "39b7411f478612c202ccfaff6524ee3503522f37",
+        "cmake/Dependencies.cmake": "3a23ac1ef51c8a8aa0aa4b2c77a604a128aee876",
+        "cmake/StageWindows.cmake": "9f5da71f146a7c03cced19a3bf2c6ade84d568ed",
+        "cmake/WindowsApp.cmake": "d780bcaded4fdae737951f1019b72e1837086b2c",
+        "examples/ks_full.yaml": "6c4efd6d72a4577b1fede725f9e67ed7b7ad0ffb",
+        "examples/liang_biv.yaml": "9550ddd7675d74d9c2aab3912d3b3bef616e7094",
+        "examples/mixed.yaml": "a8eefd9f726a524bc8af68a048d4d5ec52351661",
+        "examples/verified/regazzoni.yaml": "4bf114794d6073bdd75b4a19018940dd80a7f841",
+        "examples/verified/shi_hose_2009.yaml": "afd1eb9c51edee81d48ba516be15d80969c11e82",
+        "experimental/dae/CMakeLists.txt": "6a2f0a0294aa9ccb6ce373288166f5460421d159",
+        "experimental/dae/README.md": "b5abfd88934c1e37739a927334fc82e469d3c6b0",
+        "experimental/dae/include/eoncardio0d/experimental/config_adapter.hpp": "fc45bb0683c5d0d6f175092e7aeb34c7a3f70720",
+        "experimental/dae/main.cpp": "51e75398195da93162e36472969c5e6484442b4f",
+        "experimental/dae/synthetic_loop.json": "8b86b587e0e3f86c37993c5d6db45a6e79e74574",
+        "experimental/dae/test_adapter.cpp": "3bf765effe4b5a8f2d3dbf133806d729fb795324",
+        "experimental/dae/verify_independent.py": "af0c88e11c24e835ef7279189dc77a49ff9d38aa",
+        "include/eoncardio0d/cardio.hpp": "cb90ff5f59636e5b24b6c4bf655a12504157eca8",
+        "include/eoncardio0d/diagnostics.hpp": "909b78f8f1759d69d929a0bc8bb1a6512d399d2f",
+        "include/eoncardio0d/experimental/feedback.hpp": "8fd0b84c5d355d5744e17a347ca3adad4b111776",
+        "include/eoncardio0d/experimental/implicit.hpp": "f8a19d41f109bb7ca9e4a236a3fd37b9352a8f32",
+        "include/eoncardio0d/experimental/residual_network.hpp": "5b8ffe344ef53f743ebe18d2a8d58bbcce137b25",
+        "include/eoncardio0d/transient.hpp": "290db4012a868bb070d13fd51001bca2b7df76ad",
+        "src/config.cpp": "a0a060fb83790b745629452cd53bbfb75339a02c",
+        "src/coronary.cpp": "1e5d364b054b15f7059003565bbe5e4887647441",
+        "src/main.cpp": "4b2739107a507058881c9b2050fb5a8732a633e7",
+        "src/mynard.cpp": "8fc84dd9f0a4e5de9ebc1470a39519f551bca027",
+        "src/mynard.hpp": "f368a9b357094c5b363883dd74c1995ff7d16b6e",
+        "src/network.cpp": "43a2afe20c9cfec1861a328b610b94fc06d6e25a",
+        "src/rk4.cpp": "6254151c7ec92a5f376d4808e8d26370f5dd9b07",
+        "src/simulation.cpp": "59c75d590ba8e899ec4c2b5167c4f9e018da2375"
+      },
+      "results": [
+        {
+          "platform": "Linux",
+          "job_id": 151052745133,
+          "conclusion": "success",
+          "artifact": {
+            "id": 16672920523,
+            "expires_at": "2027-03-13T11:44:13Z",
+            "size_bytes": 540378,
+            "url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49105397238/artifacts/16672920523"
+          },
+          "report": {
+            "scope": "Synthetic native BDF2 vs independent Radau; no physical publication acceptance",
+            "command": [
+              "/home/runner/work/EONCardio0D/EONCardio0D/build-dae/eon-cardio0d-dae",
+              "/home/runner/work/EONCardio0D/EONCardio0D/experimental/dae/synthetic_loop.json",
+              "--duration",
+              "2.0",
+              "--steps",
+              "4000",
+              "--method",
+              "bdf2",
+              "--out",
+              "results/dae/native"
+            ],
+            "input_sha256": "39dd2ae796365cb930bc55696f6b35e95d2d151a9b7604f77b1dcddc2ef2a17c",
+            "samples": 4001,
+            "criteria": {
+              "pressure": 0.1,
+              "volume": 0.1,
+              "flow": 2,
+              "inventory": 1e-7
+            },
+            "channels": {
+              "V_LV": {
+                "max_abs": 0.0011722634204289761,
+                "rmse": 0.00021056433504393734,
+                "limit": 0.1,
+                "passed": true
+              },
+              "V_A": {
+                "max_abs": 0.0011481293860242658,
+                "rmse": 0.00020974097108989863,
+                "limit": 0.1,
+                "passed": true
+              },
+              "V_V": {
+                "max_abs": 0.00028405418061083765,
+                "rmse": 0.00004440213471081381,
+                "limit": 0.1,
+                "passed": true
+              },
+              "P_LV": {
+                "max_abs": 0.0006430324007382637,
+                "rmse": 0.0001294283784352431,
+                "limit": 0.1,
+                "passed": true
+              },
+              "P_A": {
+                "max_abs": 0.0005740646930121329,
+                "rmse": 0.00010487048554494932,
+                "limit": 0.1,
+                "passed": true
+              },
+              "P_V": {
+                "max_abs": 0.000014202709030186611,
+                "rmse": 0.000002220106735519969,
+                "limit": 0.1,
+                "passed": true
+              },
+              "Q_AV": {
+                "max_abs": 0.02434194187494043,
+                "rmse": 0.0031395650330477195,
+                "limit": 2,
+                "passed": true
+              },
+              "Q_bed": {
+                "max_abs": 0.0008113448842692605,
+                "rmse": 0.00010371738254002262,
+                "limit": 2,
+                "passed": true
+              },
+              "Q_MV": {
+                "max_abs": 0.0006537672549860041,
+                "rmse": 0.0001953313563965289,
+                "limit": 2,
+                "passed": true
+              }
+            },
+            "max_volume_residual_ml": 1.7053025658242404e-12,
+            "native_summary": {
+              "experimental": true,
+              "periodic_claim": false,
+              "method": "bdf2",
+              "duration_s": 2,
+              "requested_steps": 4000,
+              "accepted_steps": 4000,
+              "recovered_intervals": 0,
+              "be_steps": 1,
+              "bdf2_steps": 3999,
+              "newton_iterations": 7861,
+              "initial_inventory_ml": 500,
+              "max_volume_residual_ml": 1.7053025658242404e-12,
+              "max_scaled_residual": 9.946333534571749e-11,
+              "min_accepted_dt_s": 0.0004999999999999449
+            },
+            "reference_evaluations": 10873,
+            "passed": true
+          }
+        },
+        {
+          "platform": "Windows",
+          "job_id": 151052745345,
+          "conclusion": "success",
+          "artifact": {
+            "id": 16672378521,
+            "expires_at": "2027-03-13T11:44:13Z",
+            "size_bytes": 540545,
+            "url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49105397238/artifacts/16672378521"
+          },
+          "report": {
+            "scope": "Synthetic native BDF2 vs independent Radau; no physical publication acceptance",
+            "command": [
+              "D:\\a\\EONCardio0D\\EONCardio0D\\build-dae\\Release\\eon-cardio0d-dae.exe",
+              "D:\\a\\EONCardio0D\\EONCardio0D\\experimental\\dae\\synthetic_loop.json",
+              "--duration",
+              "2.0",
+              "--steps",
+              "4000",
+              "--method",
+              "bdf2",
+              "--out",
+              "results\\dae\\native"
+            ],
+            "input_sha256": "d80ca8011bf5b46366e4291fe740f606a8778019fcea78f1f28bb8c861a7e83c",
+            "samples": 4001,
+            "criteria": {
+              "pressure": 0.1,
+              "volume": 0.1,
+              "flow": 2,
+              "inventory": 1e-7
+            },
+            "channels": {
+              "V_LV": {
+                "max_abs": 0.0011722634204289761,
+                "rmse": 0.00021056566233163074,
+                "limit": 0.1,
+                "passed": true
+              },
+              "V_A": {
+                "max_abs": 0.0011481293860242658,
+                "rmse": 0.00020974127096881097,
+                "limit": 0.1,
+                "passed": true
+              },
+              "V_V": {
+                "max_abs": 0.0002840605109781791,
+                "rmse": 0.00004440241517058732,
+                "limit": 0.1,
+                "passed": true
+              },
+              "P_LV": {
+                "max_abs": 0.0006430324007382637,
+                "rmse": 0.00012942850286603466,
+                "limit": 0.1,
+                "passed": true
+              },
+              "P_A": {
+                "max_abs": 0.0005740646930121329,
+                "rmse": 0.00010487063548440549,
+                "limit": 0.1,
+                "passed": true
+              },
+              "P_V": {
+                "max_abs": 0.000014203025548553683,
+                "rmse": 0.0000022201207585224964,
+                "limit": 0.1,
+                "passed": true
+              },
+              "Q_AV": {
+                "max_abs": 0.02434194187494043,
+                "rmse": 0.003139564299989505,
+                "limit": 2,
+                "passed": true
+              },
+              "Q_bed": {
+                "max_abs": 0.0008113448842692605,
+                "rmse": 0.00010371744634668605,
+                "limit": 2,
+                "passed": true
+              },
+              "Q_MV": {
+                "max_abs": 0.0006537672550082085,
+                "rmse": 0.00019533447488212174,
+                "limit": 2,
+                "passed": true
+              }
+            },
+            "max_volume_residual_ml": 1.7053025658242404e-12,
+            "native_summary": {
+              "experimental": true,
+              "periodic_claim": false,
+              "method": "bdf2",
+              "duration_s": 2,
+              "requested_steps": 4000,
+              "accepted_steps": 4000,
+              "recovered_intervals": 0,
+              "be_steps": 1,
+              "bdf2_steps": 3999,
+              "newton_iterations": 7861,
+              "initial_inventory_ml": 500,
+              "max_volume_residual_ml": 1.7053025658242404e-12,
+              "max_scaled_residual": 9.946333534571749e-11,
+              "min_accepted_dt_s": 0.0004999999999999449
+            },
+            "reference_evaluations": 10827,
+            "passed": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "valve-events",
+      "pull_request": 3,
+      "producing_commit": "55e065b1586f5f2be2baaacf663e578398aed8a6",
+      "run_id": 49105576507,
+      "source_git_blob_sha1": {
+        ".github/workflows/valve-events.yml": "f2ad79b264f5503e4c9fe7ef5cb9029c2b8d4532",
+        "experimental/valve-events/CMakeLists.txt": "08f110d8dcf020d719770f8894e86f2593171ded",
+        "experimental/valve-events/README.md": "952c4676104aff5d135c3ce4bfcaac2a8fb385c6",
+        "experimental/valve-events/include/eoncardio0d/experimental/valve_events.hpp": "5bb5cdb8b22dca5c6d41388f9ce8e24c7f7fb175",
+        "experimental/valve-events/replay.cpp": "b07e54538bfdcef407c197b858e38eb84b53ff36",
+        "experimental/valve-events/test_events.cpp": "ca73e02498824154313a82b2f8a71a48e77cd9ed",
+        "experimental/valve-events/verify_independent.py": "7268af6ba24d0b5e9bed9b49564c36ac83166202"
+      },
+      "results": [
+        {
+          "platform": "Linux",
+          "job_id": 151053299478,
+          "conclusion": "success",
+          "artifact": {
+            "id": 16672224246,
+            "expires_at": "2027-03-13T11:46:07Z",
+            "size_bytes": 144216,
+            "url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49105576507/artifacts/16672224246"
+          },
+          "report": {
+            "scope": "Synthetic prescribed-gradient KS leaflet; not closed-loop or literature verification",
+            "command": [
+              "/home/runner/work/EONCardio0D/EONCardio0D/build-events/valve_event_replay",
+              "results/events/native"
+            ],
+            "samples": 2001,
+            "events": [
+              {
+                "kind": "lower_release",
+                "time_s": "0.12500000009536744",
+                "left_s": "0.125",
+                "right_s": "0.12500000009536744",
+                "angle_rad": "0.087266462599716474",
+                "omega_before": "0",
+                "omega_after": "0"
+              },
+              {
+                "kind": "upper_impact",
+                "time_s": "0.16064276828765861",
+                "left_s": "0.16064276819229117",
+                "right_s": "0.16064276828765861",
+                "angle_rad": "1.3089969389957472",
+                "omega_before": "69.31222732413454",
+                "omega_after": "0"
+              },
+              {
+                "kind": "upper_release",
+                "time_s": "0.62500000009536749",
+                "left_s": "0.625",
+                "right_s": "0.62500000009536749",
+                "angle_rad": "1.3089969389957472",
+                "omega_before": "0",
+                "omega_after": "0"
+              },
+              {
+                "kind": "lower_impact",
+                "time_s": "0.67009558258056634",
+                "left_s": "0.67009558248519885",
+                "right_s": "0.67009558258056634",
+                "angle_rad": "0.087266462599716474",
+                "omega_before": "-105.42594150404305",
+                "omega_after": "0"
+              },
+              {
+                "kind": "lower_release",
+                "time_s": "1.1250000000953675",
+                "left_s": "1.125",
+                "right_s": "1.1250000000953675",
+                "angle_rad": "0.087266462599716474",
+                "omega_before": "0",
+                "omega_after": "0"
+              },
+              {
+                "kind": "upper_impact",
+                "time_s": "1.1606427682876586",
+                "left_s": "1.1606427681922911",
+                "right_s": "1.1606427682876586",
+                "angle_rad": "1.3089969389957472",
+                "omega_before": "69.31222732413471",
+                "omega_after": "0"
+              },
+              {
+                "kind": "upper_release",
+                "time_s": "1.6250000000953675",
+                "left_s": "1.625",
+                "right_s": "1.6250000000953675",
+                "angle_rad": "1.3089969389957472",
+                "omega_before": "0",
+                "omega_after": "0"
+              },
+              {
+                "kind": "lower_impact",
+                "time_s": "1.6700955825805663",
+                "left_s": "1.6700955824851988",
+                "right_s": "1.6700955825805663",
+                "angle_rad": "0.087266462599716474",
+                "omega_before": "-105.42594150404292",
+                "omega_after": "0"
+              }
+            ],
+            "reference_events": [
+              {
+                "kind": "lower_release",
+                "time_s": 0.125,
+                "omega_before": 0
+              },
+              {
+                "kind": "upper_impact",
+                "time_s": 0.16064276824349535,
+                "omega_before": 69.31222736251702
+              },
+              {
+                "kind": "upper_release",
+                "time_s": 0.625,
+                "omega_before": 0
+              },
+              {
+                "kind": "lower_impact",
+                "time_s": 0.6700955825257733,
+                "omega_before": -105.42594114136266
+              },
+              {
+                "kind": "lower_release",
+                "time_s": 1.125,
+                "omega_before": 0
+              },
+              {
+                "kind": "upper_impact",
+                "time_s": 1.160642768243496,
+                "omega_before": 69.31222736260527
+              },
+              {
+                "kind": "upper_release",
+                "time_s": 1.625,
+                "omega_before": 0
+              },
+              {
+                "kind": "lower_impact",
+                "time_s": 1.6700955825257737,
+                "omega_before": -105.42594112887402
+              }
+            ],
+            "checks": {
+              "angle_rad": {
+                "max_abs": 1.7613577263375646e-11,
+                "limit": 0.0002,
+                "passed": true
+              },
+              "omega_rad_s": {
+                "max_abs": 5.6474789289495675e-9,
+                "limit": 0.03,
+                "passed": true
+              },
+              "Q_ml_s": {
+                "max_abs": 5.2452264753810596e-9,
+                "limit": 0.1,
+                "passed": true
+              },
+              "forward_ml": {
+                "max_abs": 0.00014243968803384632,
+                "limit": 0.02,
+                "passed": true
+              },
+              "reverse_ml": {
+                "max_abs": 0.00014164584177578377,
+                "limit": 0.02,
+                "passed": true
+              },
+              "net_ml": {
+                "max_abs": 0.00007161458188420511,
+                "limit": 0.04,
+                "passed": true
+              },
+              "event_s": {
+                "max_abs": 9.536749168148617e-11,
+                "limit": 0.000005,
+                "passed": true
+              },
+              "impact_speed": {
+                "max_abs": 3.751689092723609e-7,
+                "limit": 0.03,
+                "passed": true
+              },
+              "event_bracket_s": {
+                "max_abs": 9.536749168148617e-11,
+                "limit": 1.00001e-10,
+                "passed": true
+              }
+            },
+            "passed": true
+          }
+        },
+        {
+          "platform": "Windows",
+          "job_id": 151053299242,
+          "conclusion": "success",
+          "artifact": {
+            "id": 16672483253,
+            "expires_at": "2027-03-13T11:46:07Z",
+            "size_bytes": 144739,
+            "url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49105576507/artifacts/16672483253"
+          },
+          "report": {
+            "scope": "Synthetic prescribed-gradient KS leaflet; not closed-loop or literature verification",
+            "command": [
+              "D:\\a\\EONCardio0D\\EONCardio0D\\build-events\\Release\\valve_event_replay.exe",
+              "results\\events\\native"
+            ],
+            "samples": 2001,
+            "events": [
+              {
+                "kind": "lower_release",
+                "time_s": "0.12500000009536744",
+                "left_s": "0.125",
+                "right_s": "0.12500000009536744",
+                "angle_rad": "0.087266462599716474",
+                "omega_before": "0",
+                "omega_after": "0"
+              },
+              {
+                "kind": "upper_impact",
+                "time_s": "0.16064276828765861",
+                "left_s": "0.16064276819229117",
+                "right_s": "0.16064276828765861",
+                "angle_rad": "1.3089969389957472",
+                "omega_before": "69.31222732413454",
+                "omega_after": "0"
+              },
+              {
+                "kind": "upper_release",
+                "time_s": "0.62500000009536749",
+                "left_s": "0.625",
+                "right_s": "0.62500000009536749",
+                "angle_rad": "1.3089969389957472",
+                "omega_before": "0",
+                "omega_after": "0"
+              },
+              {
+                "kind": "lower_impact",
+                "time_s": "0.67009558258056634",
+                "left_s": "0.67009558248519885",
+                "right_s": "0.67009558258056634",
+                "angle_rad": "0.087266462599716474",
+                "omega_before": "-105.42594150404305",
+                "omega_after": "0"
+              },
+              {
+                "kind": "lower_release",
+                "time_s": "1.1250000000953675",
+                "left_s": "1.125",
+                "right_s": "1.1250000000953675",
+                "angle_rad": "0.087266462599716474",
+                "omega_before": "0",
+                "omega_after": "0"
+              },
+              {
+                "kind": "upper_impact",
+                "time_s": "1.1606427682876586",
+                "left_s": "1.1606427681922911",
+                "right_s": "1.1606427682876586",
+                "angle_rad": "1.3089969389957472",
+                "omega_before": "69.31222732413471",
+                "omega_after": "0"
+              },
+              {
+                "kind": "upper_release",
+                "time_s": "1.6250000000953675",
+                "left_s": "1.625",
+                "right_s": "1.6250000000953675",
+                "angle_rad": "1.3089969389957472",
+                "omega_before": "0",
+                "omega_after": "0"
+              },
+              {
+                "kind": "lower_impact",
+                "time_s": "1.6700955825805663",
+                "left_s": "1.6700955824851988",
+                "right_s": "1.6700955825805663",
+                "angle_rad": "0.087266462599716474",
+                "omega_before": "-105.42594150404292",
+                "omega_after": "0"
+              }
+            ],
+            "reference_events": [
+              {
+                "kind": "lower_release",
+                "time_s": 0.125,
+                "omega_before": 0
+              },
+              {
+                "kind": "upper_impact",
+                "time_s": 0.16064276824349538,
+                "omega_before": 69.31222736225023
+              },
+              {
+                "kind": "upper_release",
+                "time_s": 0.625,
+                "omega_before": 0
+              },
+              {
+                "kind": "lower_impact",
+                "time_s": 0.6700955825257732,
+                "omega_before": -105.42594114137655
+              },
+              {
+                "kind": "lower_release",
+                "time_s": 1.125,
+                "omega_before": 0
+              },
+              {
+                "kind": "upper_impact",
+                "time_s": 1.160642768243496,
+                "omega_before": 69.31222736260528
+              },
+              {
+                "kind": "upper_release",
+                "time_s": 1.625,
+                "omega_before": 0
+              },
+              {
+                "kind": "lower_impact",
+                "time_s": 1.6700955825257742,
+                "omega_before": -105.42594112877666
+              }
+            ],
+            "checks": {
+              "angle_rad": {
+                "max_abs": 1.7614465441795346e-11,
+                "limit": 0.0002,
+                "passed": true
+              },
+              "omega_rad_s": {
+                "max_abs": 5.647521561513713e-9,
+                "limit": 0.03,
+                "passed": true
+              },
+              "Q_ml_s": {
+                "max_abs": 5.24528331879992e-9,
+                "limit": 0.1,
+                "passed": true
+              },
+              "forward_ml": {
+                "max_abs": 0.00014243972236727132,
+                "limit": 0.02,
+                "passed": true
+              },
+              "reverse_ml": {
+                "max_abs": 0.00014164584163367522,
+                "limit": 0.02,
+                "passed": true
+              },
+              "net_ml": {
+                "max_abs": 0.0000716146162176301,
+                "limit": 0.04,
+                "passed": true
+              },
+              "event_s": {
+                "max_abs": 9.536749168148617e-11,
+                "limit": 0.000005,
+                "passed": true
+              },
+              "impact_speed": {
+                "max_abs": 3.7526626783801476e-7,
+                "limit": 0.03,
+                "passed": true
+              },
+              "event_bracket_s": {
+                "max_abs": 9.536749168148617e-11,
+                "limit": 1.00001e-10,
+                "passed": true
+              }
+            },
+            "passed": true
+          }
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "CI artifacts are time-limited; the reports and exact source hashes are preserved here.",
+    "No independent external agent dispatch; independent mathematical reference implementations only.",
+    "Do not repeat these computations solely because a separate module was added. Recheck dependency hashes and environment/protocol impact before reusing evidence."
+  ]
+}
