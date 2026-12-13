@@ -37,3 +37,5 @@ The full 70 s example matches the previously validated policy; tests only
 execute 1 s prefix and RC analytic fixture, compare archived native samples.
 Do not claim GUI integration or arbitrary-topology dynamic HR in Hybrid.
 Existing source-discrete strict tilt FAILED stays unchanged.
+
+The C++ session rejects invalid time requests before advancement, and becomes explicitly faulted if an internal integration fails after partial progress. A faulted session cannot expose a stale transport snapshot, statistics, events, or resume; discard it. Expanded YAML depth/node count and duplicate keys are checked before conversion. Tests cover an actual accepted subinterval followed by an exhausted attempt budget, invalid times, nested duplicates and recursive aliases.

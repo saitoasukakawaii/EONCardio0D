@@ -21,6 +21,23 @@ void fields(const YAML::Node& n,std::initializer_list<const char*> allowed){
             throw std::invalid_argument("Duplicate or unknown field: "+k);
     }
 }
+// Bound expanded YAML structure as well as raw bytes. In particular a
+// cyclic alias or repeated alias expansion must not reach YAML::Dump.
+void check_tree(const YAML::Node& n,unsigned depth,std::size_t& count){
+    if(depth>32||++count>50000)throw std::invalid_argument("Case tree exceeds structural limits");
+    if(n.IsMap()){
+        std::set<std::string> seen;
+        for(const auto& kv:n){
+            if(!kv.first.IsScalar()||!seen.insert(kv.first.Scalar()).second)
+                throw std::invalid_argument("Non-scalar or duplicate mapping key");
+            check_tree(kv.second,depth+1,count);
+        }
+    }else if(n.IsSequence()){
+        for(const auto& v:n)check_tree(v,depth+1,count);
+    }else if(!n.IsScalar()&&!n.IsNull()){
+        throw std::invalid_argument("Unsupported YAML node");
+    }
+}
 std::string str(const YAML::Node& n){
     if(!n.IsScalar()||n.Scalar().empty())throw std::invalid_argument("Required scalar");
     return n.Scalar();
@@ -56,7 +73,7 @@ Request load(const fs::path& file){
         if(s.size()>1024*1024)throw std::invalid_argument("Case exceeds 1 MiB");}
     if(!in.eof())throw std::runtime_error("Cannot read case");
     const auto docs=YAML::LoadAll(s);if(docs.size()!=1)throw std::invalid_argument("Expected exactly one document");
-    const auto cfg=docs.front();fields(cfg,{"schema_version","backend","duration_s","sample_hz","controls","model"});
+    const auto cfg=docs.front();std::size_t count=0;check_tree(cfg,0,count);fields(cfg,{"schema_version","backend","duration_s","sample_hz","controls","model"});
     if(integer(cfg["schema_version"],1)!=1)throw std::invalid_argument("Unsupported schema");
     const auto backend=str(cfg["backend"]);const auto hz=integer(cfg["sample_hz"],2048);const auto duration=num(cfg["duration_s"]);
     const auto m=cfg["model"];const auto ctl=cfg["controls"];

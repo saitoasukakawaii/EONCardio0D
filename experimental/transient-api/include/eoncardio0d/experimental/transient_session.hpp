@@ -18,13 +18,27 @@ struct Statistics {
     std::size_t accepted=0,rejected=0,events=0;
 };
 class Session {
+    bool faulted_=false;
+protected:
+    void require_usable()const{
+        if(faulted_)throw std::logic_error("Session faulted after failed advancement; discard it");
+    }
+    virtual void advance_impl(double t)=0;
 public:
     virtual ~Session()=default;
+    bool faulted()const noexcept{return faulted_;}
+    // A backend may have accepted some internal intervals before a later
+    // interval fails. Do not expose a partial state with stale accumulators.
+    // Invalid time requests are rejected before calling the backend.
+    void advance(double t){
+        require_usable();
+        if(!std::isfinite(t)||!(t>sample().time_s))throw std::invalid_argument("Nonincreasing sample request");
+        try{advance_impl(t);}catch(...){faulted_=true;throw;}
+    }
     virtual const std::vector<Channel>& channels()const=0;
     virtual const std::vector<NodeInfo>& nodes()const=0;
     virtual const std::vector<BranchInfo>& branches()const=0;
     virtual Snapshot sample()const=0;
-    virtual void advance(double t)=0;
     virtual const std::vector<Event>& events()const=0;
     virtual Statistics statistics()const=0;
     virtual std::string backend()const=0;
@@ -78,21 +92,25 @@ public:
     const std::vector<Channel>& channels()const override{return channels_;}
     const std::vector<NodeInfo>& nodes()const override{return nodes_;}
     const std::vector<BranchInfo>& branches()const override{return branches_;}
-    const std::vector<Event>& events()const override{return events_;}
+    const std::vector<Event>& events()const override{require_usable();return events_;}
     std::string backend()const override{return "hybrid_bdf";}
     Snapshot sample()const override{
+        require_usable();
         const auto& s=solver_.state();Snapshot x{s.value.time_s,{}};
         for(auto i:indices_)x.values.push_back(s.value.x[i]);
         x.values.insert(x.values.end(),transport_.begin(),transport_.end());
         const double inv=net_.inventory(s),ext=net_.exchange(s);
         x.values.insert(x.values.end(),{inv,ext,inv-ext-initial_});return x;
     }
-    void advance(double t)override{
+private:
+    void advance_impl(double t)override{
         const auto result=solver_.advance(t);
         for(std::size_t i=0;i<transport_.size();++i)transport_[i]+=result.net_ml[i];
         for(const auto& e:result.events)events_.push_back({e.t,e.branch,e.kind});
     }
+public:
     Statistics statistics()const override{
+        require_usable();
         const auto& s=solver_.state();const auto& a=solver_.stats();
         return {initial_,net_.inventory(s),net_.exchange(s),a.max_inventory_drift,a.be+a.bdf2,a.rejected,events_.size()};
     }
@@ -136,9 +154,10 @@ public:
     const std::vector<Channel>& channels()const override{return channels_;}
     const std::vector<NodeInfo>& nodes()const override{return nodes_;}
     const std::vector<BranchInfo>& branches()const override{return branches_;}
-    const std::vector<Event>& events()const override{return events_;}
+    const std::vector<Event>& events()const override{require_usable();return events_;}
     std::string backend()const override{return "cvsim21_events";}
     Snapshot sample()const override{
+        require_usable();
         const auto f=solver_.fields();const auto& v=solver_.volume();const auto& q=solver_.transport();
         const auto& c=solver_.clock();const auto& e=solver_.effects();
         Snapshot s{solver_.time(),{}};
@@ -150,7 +169,8 @@ public:
         const double inv=std::accumulate(v.begin(),v.end(),0.),ext=-solver_.loss();
         s.values.insert(s.values.end(),{inv,ext,inv-ext-solver_.initial_volume()});return s;
     }
-    void advance(double t)override{
+private:
+    void advance_impl(double t)override{
         solver_.advance(t);const auto& ev=solver_.events();
         for(;last_event_<ev.size();++last_event_){
             const auto& e=ev[last_event_];
@@ -158,7 +178,9 @@ public:
             if(e.atrium)events_.push_back({e.time,"atria","onset"});
         }
     }
+public:
     Statistics statistics()const override{
+        require_usable();
         const auto& s=solver_.stats();const auto& v=solver_.volume();
         return {solver_.initial_volume(),std::accumulate(v.begin(),v.end(),0.),-solver_.loss(),
             s.mass_error,s.accepted,s.rejected,events_.size()};

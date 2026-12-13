@@ -56,13 +56,17 @@ def main():
     bad.write_text((ROOT/"cases/rc.yaml").read_text()+"\nschema_version: 1\n")
     run(a.exe,bad,a.out/"bad_duplicate",success=False)
     run(a.exe,ROOT/"cases/rc.yaml",a.out/"bad_fraction","--duration","0.123",success=False)
+    bad.write_text((ROOT/"cases/rc.yaml").read_text().replace("  hr: 60","  hr: 60\n  hr: 75"))
+    run(a.exe,bad,a.out/"bad_nested_duplicate",success=False)
+    bad.write_text((ROOT/"cases/rc.yaml").read_text().replace("model:","model: &loop").replace("  hr: 60","  recursive: *loop\n  hr: 60"))
+    run(a.exe,bad,a.out/"bad_cycle",success=False)
     previous=(a.out/"rc/summary.json").read_bytes()
     failed=subprocess.run([str(a.exe.resolve()),str(ROOT/"cases/rc.yaml"),"--out",str(a.out/"rc")],capture_output=True)
     assert failed.returncode!=0 and (a.out/"rc/summary.json").read_bytes()==previous
     report={"scope":"Unified interface only; no new 70 s reproduction","rc_analytic_max_volume_error_ml":err,
             "cvsim_prefix_max_channel_difference":max_error,"rc_samples":len(rows),"cvsim_samples":len(rows2),
             "cv_summary":{k:v for k,v in m2.items() if k not in ("channels","nodes","branches")},
-            "invalid_requests_rejected":5}
+            "invalid_requests_rejected":7}
     (a.out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
     print("EON_INTERFACE_REPORT "+json.dumps(report))
 if __name__=="__main__":main()
