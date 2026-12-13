@@ -126,3 +126,8 @@ python3 -m pip install playwright
 python3 -m playwright install chromium
 python3 -B gui/test_editor.py
 ```
+
+### 新增的两个闭环
+
+- **CVSim · 六分室静息** 采用上游固定节律、无反射工况。第 24 拍的 18 条波形和 6 项积分均有[独立程序对照](../validation/replay/cvsim6/)。
+- **Sharma · 联合拟合（探索）** 可核对心房激活、二尖瓣流量、左室压容环及主动脉窦振荡。每拍 40000 步，“关瓣放大”显示 5201 个样本。该例使用图示数据估计参数，详情见[联合拟合记录](../validation/replay/sharma-joint/)。

@@ -170,28 +170,31 @@ class EditorTest(unittest.TestCase):
 
     def test_aortic_closure(self):
         p = self.page
-        for stem, event in [("sharma",.3399),("sharma_sinus_fit",.342)]:
+        for stem, event in [("sharma",.3399),("sharma_sinus_fit",.342),("joint_sharma",.343175)]:
+            cfg=parse_model(EXAMPLES[stem].read_text(encoding="utf-8"))
+            steps=cfg["steps_per_cycle"]
+            size=round(.13*steps)+1
             if stem!="sharma":
                 p.click("#examples")
-                p.click('[data-example="sharma_sinus_fit"]')
-                p.wait_for_function("() => document.querySelector('#examples').title.startsWith('Sharma 2026 - calibrated')")
+                p.click(f'[data-example="{stem}"]')
+                p.wait_for_function("t => document.querySelector('#examples').title === t",arg=cfg["title"])
             with p.expect_response("**/api/run",timeout=95000) as reply:
                 p.click("#run")
             payload=reply.value.json()
             self.assertTrue(payload.get("closure"),str(payload)[:180])
             local=payload["closure"]
             self.assertAlmostEqual(local["time"],event,delta=.0001)
-            self.assertEqual(len(local["series"]["phase_s"]),2601)
+            self.assertEqual(len(local["series"]["phase_s"]),size)
             self.assertEqual(len(local["paper"]),10)
             p.get_by_role("button",name="关瓣放大").click()
             p.wait_for_selector(".res-seat",state="attached")
             self.assertEqual(p.locator(".res-paper").count(),10)
             self.assertEqual(p.locator(".res-trace").count(),2)
             data=list(csv.DictReader(io.StringIO(self.download(".res-download"))))
-            self.assertEqual(len(data),20000)
-            first=round(local["series"]["phase_s"][0]*20000)-1
+            self.assertEqual(len(data),steps)
+            first=round(local["series"]["phase_s"][0]*steps)-1
             for key,values in local["series"].items():
-                self.assertEqual(values,[float(r[key]) for r in data[first:first+2601]])
+                self.assertEqual(values,[float(r[key]) for r in data[first:first+size]])
             p.locator(".res-plot").press("ArrowRight")
             self.assertIn("P_AO",p.inner_text(".res-tip"))
             p.click(".res-mode:first-child")
@@ -200,7 +203,8 @@ class EditorTest(unittest.TestCase):
 
     def test_verified_examples(self):
         p = self.page
-        for name, sv, output in [("regazzoni",72.666382,6.321977),("shi_hose_2009",84.448910,5.066935)]:
+        for name, sv, output in [("regazzoni",72.666382,6.321977),("shi_hose_2009",84.448910,5.066935),
+                                 ("cvsim6",84.719009,5.930331)]:
             with self.subTest(name=name):
                 p.click('#examples')
                 p.click(f'[data-example="{name}"]')

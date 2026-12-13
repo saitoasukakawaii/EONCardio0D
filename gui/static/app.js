@@ -13,6 +13,7 @@ const exampleNames = {
   mynard:'Mynard · 四腔耦合',
   shi_hose_2009:'Shi & Hose · Physiome',
   regazzoni:'Regazzoni · svZeroDSolver',
+  cvsim6:'CVSim · 六分室静息', joint_sharma:'Sharma · 联合拟合（探索）',
   ks_simple:'KS · 简化模型', ks_full:'KS · 房室耦合',
   ph4:'Lechuga · #4 Pre-cap', ph11:'Lechuga · #11 Ipc-PH',
   ph20:'Lechuga · #20 Cpc-PH', ph23:'Lechuga · #23 No PH',
@@ -387,7 +388,7 @@ async function start() {
   const {examples,solver} = await api('examples');
   $('solver').textContent = solver?'C++ 就绪':'未找到求解器';
   $('solver').classList.toggle('ok',solver);
-  const verified = ['shi_hose_2009','regazzoni'].filter(k=>examples.includes(k));
+  const verified = ['shi_hose_2009','regazzoni','cvsim6'].filter(k=>examples.includes(k));
   $('presets').innerHTML = '';
   const order = [...verified, ...examples.filter(k=>!verified.includes(k))];
   for (const [index,stem] of order.entries()) {

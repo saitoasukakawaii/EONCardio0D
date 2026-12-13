@@ -43,7 +43,7 @@ STATIC = ROOT / "gui/static"
 EXAMPLES = {p.stem: p for p in sorted((ROOT / "examples").glob("*.yaml"))}
 # Only publish the explicitly verified circuits. Scripts and literature
 # protocols under validation/ are not standalone fixed-rate models.
-VERIFIED = ("shi_hose_2009", "regazzoni")
+VERIFIED = ("shi_hose_2009", "regazzoni", "cvsim6")
 for stem in VERIFIED:
     path = ROOT / "examples" / "verified" / (stem+".yaml")
     if path.is_file():
@@ -192,7 +192,7 @@ def as_yaml(cfg):
 
 def sinus_landmarks(cfg):
     # Do not label a modified patient model as the published Sharma test.
-    for name in ("sharma","sharma_sinus_fit"):
+    for name in ("sharma","sharma_sinus_fit","joint_sharma"):
         path = EXAMPLES.get(name)
         if path and cfg == parse_model(path.read_text(encoding="utf-8")):
             source = ROOT/"validation/replay/sharma-sinus/fig2a.csv"

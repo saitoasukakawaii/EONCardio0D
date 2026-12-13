@@ -8,13 +8,15 @@
 |---|---|---|
 | [Shi & Hose](shi_hose_2009.yaml) | [Physiome CellML 的 14 个状态](../../validation/replay/physiome/README.md) | 第 36 拍 24 条曲线和四瓣净搏出量，主动脉瓣 84.44891 mL，参考 84.44864 mL |
 | [Regazzoni](regazzoni.yaml) | [svZeroDSolver 上游 four-chamber two-Hill 算例](../../validation/replay/sv/README.md) | 原始第三拍 24 条曲线，另检查 EON 延长到第 20 拍的周期稳定性 |
+| [CVSim 六分室静息](cvsim6.yaml) | [MIT-LCP CVSim C 后端](../../validation/replay/cvsim6/README.md) | 固定 70 次/分、无反射，第 24 拍 18 条曲线及 6 个积分通过。上游自身节律另行核对。 |
 | [七个血管网络](vascular) | [svZeroDSolver 原生结果及解析解](../../validation/replay/sv/README.md) | 恒流下的阻力、末端定压、RCR、狭窄、对称和非对称分叉及汇流 |
 
-前两例在 GUI 内置菜单顶部。血管例可通过“打开”导入。仓库和 Windows 包的 YAML 相对路径相同。使用命令行时，从项目根目录执行以下命令，在 Windows 下将可执行文件换成 `.\eon-cardio0d.exe`。
+前三例在 GUI 内置菜单顶部。血管例可通过“打开”导入。仓库和 Windows 包的 YAML 相对路径相同。使用命令行时，从项目根目录执行以下命令，在 Windows 下将可执行文件换成 `.\eon-cardio0d.exe`。
 
 ```bash
 build/eon-cardio0d examples/verified/shi_hose_2009.yaml --out results/shi
 build/eon-cardio0d examples/verified/regazzoni.yaml --out results/regazzoni
+build/eon-cardio0d examples/verified/cvsim6.yaml --out results/cvsim6
 build/eon-cardio0d examples/verified/vascular/bifurcationR_R2.yaml --out results/branches
 ```
 
