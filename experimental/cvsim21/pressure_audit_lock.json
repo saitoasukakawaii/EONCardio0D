@@ -1,0 +1,36 @@
+{
+  "source_commit": "e8fb2b242c301bcc754e2eb6e23c8e8b8319e1b4",
+  "baseline_run": 49114784473,
+  "refinement_run": 49115007025,
+  "dependencies": [
+    {
+      "path": "experimental/cvsim21/baseline_lock.json",
+      "blob": "67bfc92b4bc0161a8bd4e7018288446f37cc7c8c"
+    },
+    {
+      "path": "experimental/cvsim21/include/eoncardio0d/experimental/cvsim21.hpp",
+      "blob": "998fe8c70a51e08f124b4c50f42eae43cd27a69b"
+    },
+    {
+      "path": "experimental/cvsim21/reference.c",
+      "blob": "09efa7732c66f765be67f09ad4bbe1e0ea3dae12"
+    },
+    {
+      "path": "experimental/cvsim21/refine.py",
+      "blob": "92024c78942621b6c46246aba87e2240b446f6af"
+    },
+    {
+      "path": "experimental/cvsim21/replay.cpp",
+      "blob": "e36a4a8ae1b2f696eb48dbed9d780b8c0f235c16"
+    },
+    {
+      "path": "experimental/cvsim21/verify.py",
+      "blob": "01a66ad3cba5712585896b973eb7abd1e69d4745"
+    },
+    {
+      "path": "experimental/heldt-reflex/include/eoncardio0d/experimental/heldt_reflex.hpp",
+      "blob": "7724d230696726ee12478256e8a9e6d7a4cc30ad"
+    }
+  ],
+  "friend_line": "    friend class SourcePressureModel; // audit-only pressure formulation; no volume path change\n"
+}

@@ -1,0 +1,34 @@
+{
+  "source_commit": "c85ab37dc3aa317298d659a30f8f3b29582b39d3",
+  "run": 49114784473,
+  "job": 151082474847,
+  "artifact": 16676228495,
+  "dependencies": [
+    {
+      "path": "experimental/cvsim21/CMakeLists.txt",
+      "blob": "04227f6c2b32609107d776855c20b73399d4ab06"
+    },
+    {
+      "path": "experimental/cvsim21/include/eoncardio0d/experimental/cvsim21.hpp",
+      "blob": "998fe8c70a51e08f124b4c50f42eae43cd27a69b"
+    },
+    {
+      "path": "experimental/cvsim21/reference.c",
+      "blob": "430c507008a7bfbc3b3651c356ba3adfe84119fd"
+    },
+    {
+      "path": "experimental/cvsim21/replay.cpp",
+      "blob": "b7a39b7d6eaa491c8ce7fc41521c93b658ed0292"
+    },
+    {
+      "path": "experimental/cvsim21/verify.py",
+      "blob": "01a66ad3cba5712585896b973eb7abd1e69d4745"
+    },
+    {
+      "path": "experimental/heldt-reflex/include/eoncardio0d/experimental/heldt_reflex.hpp",
+      "blob": "7724d230696726ee12478256e8a9e6d7a4cc30ad"
+    }
+  ],
+  "grid_guard_original": "(denom!=2048&&denom!=4096)",
+  "grid_guard_extension": "(denom!=2048&&denom!=4096&&denom!=8192&&denom!=16384&&denom!=32768)"
+}
