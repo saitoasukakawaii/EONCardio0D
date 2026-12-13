@@ -1,0 +1,350 @@
+#pragma once
+#include <eoncardio0d/experimental/config_adapter.hpp>
+#include <numeric>
+#include <utility>
+
+namespace eon::cardio::experimental {
+
+// Additive extension: reuse the base network's storage, incidence and ledger
+// equations. Replace only the selected constitutive rows, never the legacy
+// production integrator or published input files.
+class HybridNetwork {
+public:
+    explicit HybridNetwork(const Config& cfg)
+        : cfg_(cfg),base_(from_config(base_config(cfg))),model_(base_.system()),
+          names_(base_.names()) {
+        if(!cfg_.diaphragms.empty()||!cfg_.hearts.empty()||!cfg_.coronary.empty())
+            throw std::invalid_argument("Coupled KG/Mynard heart/coronary mechanics not supported");
+        for(const auto& e:cfg_.branches) {
+            const auto q=base_.dof("Q_"+canonical_branch(e.name));
+            const auto a=base_.dof("P_"+e.from),b=base_.dof("P_"+e.to);
+            if(e.valve&&e.l>0) {
+                if(!std::isfinite(e.qinit)||e.qinit<0)throw std::invalid_argument("Invalid inertial valve IC");
+                diodes_.push_back({e,q,a,b});
+            } else if(e.dynamic_valve) {
+                const auto v=*e.dynamic_valve;
+                if(!implicit_detail::finite({v.amax,v.amin,v.length,v.rho,v.kvo,v.kvc,v.zeta0,e.qinit})||
+                   !(v.amin>0&&v.amax>v.amin&&v.length>0&&v.rho>0&&v.kvo>0&&v.kvc>0&&v.zeta0>=0&&v.zeta0<=1))
+                    throw std::invalid_argument("Mynard requires strictly positive supplied Amin; zero-area contact is unsupported");
+                const auto z=append("zeta_"+canonical_branch(e.name),1.);
+                mynard_.push_back({e,q,a,b,z});
+            } else if(e.cq>0) {
+                if(!implicit_detail::finite({e.cq,e.kp,e.kf,e.kb,e.kv,e.min_angle,e.stop,e.reference})||
+                   e.cq<=0||e.kp<0||e.kf<0||e.kb<0||e.kv<0||e.qinit!=0)
+                    throw std::invalid_argument("Invalid orifice/leaflet");
+                if(e.kp==0) {
+                    if(e.kf!=0||e.kb!=0||e.kv!=0||e.min_angle!=0||e.stop!=0||e.reference!=0)
+                        throw std::invalid_argument("Unexpected fixed-orifice coefficients");
+                    orifices_.push_back({e,q,a,b});
+                } else {
+                    if(!(e.min_angle>=0&&e.stop>e.min_angle&&e.reference>=e.stop&&
+                         e.reference<=1.570796326794897&&1-std::cos(e.reference)>0))
+                        throw std::invalid_argument("Invalid leaflet stop");
+                    auto th=append("Theta_rad_"+canonical_branch(e.name),1.);
+                    auto w=append("Omega_rad_s_"+canonical_branch(e.name),1000.);
+                    leaves_.push_back({e,q,a,b,th,w});
+                }
+            }
+        }
+    }
+    enum class Mode { free, lower, upper };
+    struct State {ImplicitState value;std::vector<Mode> modes;};
+    struct Event {
+        std::string branch,kind;
+        double t,lo,hi,before,after;
+    };
+    struct Advance {
+        State state;
+        std::vector<Event> events;
+        Vector net_ml,forward_ml,reverse_ml;
+        std::size_t substeps=0,iterations=0;
+        double mass_error=0,scaled_error=0;
+    };
+    const std::vector<std::string>& names()const noexcept{return names_;}
+    std::size_t dof(const std::string& name)const {
+        auto it=std::find(names_.begin(),names_.end(),name);
+        if(it==names_.end())throw std::invalid_argument("Unknown hybrid DOF: "+name);
+        return static_cast<std::size_t>(it-names_.begin());
+    }
+    double inventory(const State& s)const{return base_.inventory(s.value);}
+    double exchange(const State& s)const{return base_.external_volume(s.value);}
+    double invariant(const State& s)const{return inventory(s)-exchange(s);}
+    State initial(double t=0,const NewtonOptions& o={})const {
+        Vector x(names_.size(),0),d(names_.size(),0);
+        for(const auto& n:cfg_.nodes) {
+            const auto p=dof("P_"+n.name);
+            x[p]=n.pext;
+            if(n.activation!=Activation::junction&&n.activation!=Activation::pressure){
+                x[dof("V_"+n.name)]=n.vinit;
+                const double E=n.ep+n.ea*activation_function(n,cfg_.hr)(t);
+                const double v=n.vinit-n.v0;
+                x[p]+=n.beta==0?E*v:-std::log1p(-n.beta*E*v)/n.beta;
+            }
+        }
+        for(const auto& e:cfg_.branches)x[dof("Q_"+canonical_branch(e.name))]=e.qinit;
+        for(const auto& m:mynard_)x[m.z]=m.e.dynamic_valve->zeta0;
+        std::vector<Mode> modes(leaves_.size(),Mode::lower);
+        for(const auto& l:leaves_)x[l.theta]=l.e.min_angle;
+        auto s=State{consistent_initial(system(modes,true),t,x,d,o),modes};
+        for(std::size_t i=0;i<leaves_.size();++i)
+            if(acceleration(leaves_[i],s.value.x)>0)s.modes[i]=Mode::free;
+        if(s.modes!=modes)s.value=consistent_initial(system(s.modes,true),t,s.value.x,s.value.xdot,o);
+        return s;
+    }
+
+    // BE step with complementarity for inertial diodes and mode-consistent
+    // leaflet integration. Localize the first bracketed leaflet event using
+    // whole-network trial solves from the same accepted state. No claim of
+    // hidden-event detection inside an endpoint scan or higher-order contact.
+    Advance advance(const State& previous,double end,double root_tol=1e-9,
+                    unsigned max_halvings=8,const NewtonOptions& o={})const {
+        if(!std::isfinite(end)||!(end>previous.value.time_s)||!(root_tol>0&&std::isfinite(root_tol))||
+           max_halvings>20||previous.modes.size()!=leaves_.size())
+            throw std::invalid_argument("Invalid hybrid advance");
+        implicit_detail::state_dimensions(system(previous.modes,false),previous.value);
+        Advance out;out.state=previous;
+        out.net_ml.assign(cfg_.branches.size(),0);out.forward_ml=out.net_ml;out.reverse_ml=out.net_ml;
+        const double inventory0=invariant(previous);
+        auto audit=[&](){
+            const auto& s=out.state;
+            for(const auto& z:diodes_)
+                if(s.value.x[z.q]<-1e-8)throw SolveFailure("Negative inertial valve flow");
+            for(const auto& m:mynard_)
+                if(s.value.x[m.z]<-1e-9||s.value.x[m.z]>1+1e-9)throw SolveFailure("Mynard opening outside bounds");
+            for(std::size_t i=0;i<leaves_.size();++i) {
+                const auto& l=leaves_[i];const auto angle=s.value.x[l.theta],w=s.value.x[l.w];
+                if(angle<l.e.min_angle-1e-8||angle>l.e.stop+1e-8||
+                   (s.modes[i]!=Mode::free&&std::abs(w)>1e-7))throw SolveFailure("Invalid accepted leaflet contact");
+            }
+            for(const auto& n:cfg_.nodes)
+                if(n.slope!=0&&n.s+n.slope*s.value.x[dof("P_"+n.name)]< -1e-12)
+                    throw SolveFailure("Negative effective viscosity");
+            out.mass_error=std::max(out.mass_error,std::abs(invariant(s)-inventory0));
+            out.scaled_error=std::max(out.scaled_error,s.value.scaled_residual);
+        };
+        auto accept=[&](ImplicitState v) {
+            const double h=v.time_s-out.state.value.time_s;
+            if(!(h>0))throw SolveFailure("Nonincreasing accepted step");
+            for(std::size_t j=0;j<cfg_.branches.size();++j) {
+                const double q=v.x[dof("Q_"+canonical_branch(cfg_.branches[j].name))];
+                out.net_ml[j]+=h*q;out.forward_ml[j]+=h*std::max(q,0.);
+                out.reverse_ml[j]+=h*std::max(-q,0.);
+            }
+            ++out.substeps;out.iterations+=v.iterations;
+            out.state.value=std::move(v);
+        };
+        // Detect and handle active changes at current time, including a
+        // contact that opens as a consequence of algebraic pressure reset.
+        auto reset=[&](std::size_t i,Mode mode,double lo,double hi,ImplicitState event_state){
+            const auto& l=leaves_[i];
+            auto& v=out.state.value;
+            const double w=event_state.x[l.w];
+            const auto old=out.state.modes[i];
+            std::string kind;
+            if(mode==Mode::free)kind=old==Mode::lower?"lower_release":"upper_release";
+            else kind=mode==Mode::lower?"lower_impact":"upper_impact";
+            if(mode!=Mode::free){
+                v.x[l.theta]=mode==Mode::lower?l.e.min_angle:l.e.stop;
+                v.x[l.w]=0;
+            }
+            out.state.modes[i]=mode;
+            v=consistent_initial(system(out.state.modes,true),v.time_s,v.x,v.xdot,o);
+            out.events.push_back({l.e.name,kind,v.time_s,lo,hi,w,v.x[l.w]});
+            if(out.events.size()>256)throw SolveFailure("Too many leaflet events in one requested step");
+        };
+        while(out.state.value.time_s<end) {
+            bool changed=false;
+            for(std::size_t i=0;i<leaves_.size();++i) {
+                const auto& l=leaves_[i];const auto& x=out.state.value.x;
+                const auto mode=out.state.modes[i];
+                if((mode==Mode::lower&&acceleration(l,x)>0)||(mode==Mode::upper&&acceleration(l,x)<0)){
+                    const double t=out.state.value.time_s;
+                    reset(i,Mode::free,t,t,out.state.value);changed=true;
+                }
+            }
+            if(changed)continue;
+            const auto old=out.state.value;
+            const auto modes=out.state.modes;
+            const auto sys=system(modes,false);
+            double target=end;unsigned halvings=0;
+            ImplicitState trial;
+            while(true){
+                try{trial=implicit_step(sys,target,old,nullptr,o);break;}
+                catch(const SolveFailure&){
+                    if(halvings++>=max_halvings)throw;
+                    target=old.time_s+(target-old.time_s)/2;
+                    if(!(target>old.time_s))throw;
+                }
+            }
+            std::size_t best=leaves_.size();Mode next_mode=Mode::free;
+            double earliest=target,bracket_left=old.time_s;
+            auto test=[&](std::size_t i,Mode mode,const ImplicitState& v){
+                const auto& l=leaves_[i];
+                if(mode==Mode::lower)return v.x[l.theta]<l.e.min_angle||
+                    (v.x[l.theta]==l.e.min_angle&&v.x[l.w]<0);
+                if(mode==Mode::upper)return v.x[l.theta]>l.e.stop||
+                    (v.x[l.theta]==l.e.stop&&v.x[l.w]>0);
+                const double a=acceleration(l,v.x);
+                return modes[i]==Mode::lower?a>0:a<0;
+            };
+            for(std::size_t i=0;i<leaves_.size();++i) {
+                Mode candidate=Mode::free;
+                if(modes[i]==Mode::free) {
+                    if(test(i,Mode::lower,trial))candidate=Mode::lower;
+                    else if(test(i,Mode::upper,trial))candidate=Mode::upper;
+                    else continue;
+                } else if(!test(i,Mode::free,trial))continue;
+                double lo=old.time_s,hi=target;
+                while(hi-lo>root_tol){
+                    const double mid=lo+(hi-lo)/2;
+                    if(!(mid>lo&&mid<hi))break;
+                    const auto t=implicit_step(sys,mid,old,nullptr,o);
+                    if(test(i,candidate,t))hi=mid;else lo=mid;
+                }
+                if(best==leaves_.size()||hi<earliest){best=i;earliest=hi;bracket_left=lo;next_mode=candidate;}
+            }
+            if(best==leaves_.size()){accept(std::move(trial));audit();continue;}
+            auto v=earliest==target?std::move(trial):implicit_step(sys,earliest,old,nullptr,o);
+            accept(v);reset(best,next_mode,bracket_left,earliest,std::move(v));audit();
+        }
+        return out;
+    }
+
+private:
+    struct Link {Branch e;std::size_t q,a,b;};
+    struct AreaLink {Branch e;std::size_t q,a,b,z;};
+    struct Leaf {Branch e;std::size_t q,a,b,theta,w;};
+    Config cfg_;
+    ResidualNetwork base_;
+    ResidualSystem model_;
+    std::vector<std::string> names_;
+    std::vector<Link> diodes_,orifices_;
+    std::vector<AreaLink> mynard_;
+    std::vector<Leaf> leaves_;
+    static Config base_config(Config cfg){
+        if(!cfg.diaphragms.empty()||!cfg.hearts.empty()||!cfg.coronary.empty())
+            throw std::invalid_argument("Unsupported coupled heart/diaphragm/coronary mechanics");
+        for(auto& e:cfg.branches){
+            if(e.bed)throw std::invalid_argument("Unsupported pressure-dependent bed");
+            if(e.dynamic_valve||e.cq>0) {
+                if(e.valve||e.r!=0||e.l!=0||e.k!=0||(e.dynamic_valve&&e.cq>0))
+                    throw std::invalid_argument("Conflicting branch laws");
+                const bool area=bool(e.dynamic_valve);
+                e.r=1;e.l=area?1:0;e.dynamic_valve.reset();e.cq=e.kp=e.kf=e.kb=e.kv=e.stop=e.reference=e.min_angle=0;
+                if(!area)e.qinit=0;
+            } else if(e.valve&&e.l>0)e.valve=false;
+        }
+        return cfg;
+    }
+    std::size_t append(const std::string& name,double scale){
+        if(std::find(names_.begin(),names_.end(),name)!=names_.end())throw std::invalid_argument("Duplicate hybrid state");
+        names_.push_back(name);model_.differential.push_back(true);model_.residual_scale.push_back(scale);
+        return names_.size()-1;
+    }
+    static double leaf_area(const Leaf& l,double theta){
+        const double x=std::clamp(theta,l.e.min_angle,l.e.stop);
+        const double ratio=(1-std::cos(x))/(1-std::cos(l.e.reference));
+        return l.e.cq*ratio*ratio;
+    }
+    static double acceleration(const Leaf& l,const Vector& x){
+        const double th=std::clamp(x[l.theta],l.e.min_angle,l.e.stop);
+        return (l.e.kp*(x[l.a]-x[l.b])+l.e.kb*x[l.q])*std::cos(th)
+            -l.e.kf*x[l.w]-l.e.kv*std::max(0.,x[l.q])*std::sin(2*th);
+    }
+    ResidualSystem system(std::vector<Mode> modes,bool initial)const {
+        auto s=model_;
+        const auto n=base_.names().size();
+        s.residual=[this,modes,initial,n](double t,const Vector& x,const Vector& d){
+            Vector bx(x.begin(),x.begin()+static_cast<std::ptrdiff_t>(n));
+            Vector bd(d.begin(),d.begin()+static_cast<std::ptrdiff_t>(n));
+            auto f=model_.residual(t,bx,bd);f.resize(names_.size(),0);
+            for(const auto& z:diodes_) {
+                const double q=x[z.q],dp=x[z.a]-x[z.b];
+                const double mom=z.e.l*d[z.q]+(z.e.r+z.e.k*std::abs(q))*q-dp;
+                if(initial) f[z.q]=q==0?z.e.l*d[z.q]-std::max(0.,dp):mom;
+                else f[z.q]=std::min(q,mom/std::max(z.e.r,1e-3));
+            }
+            for(const auto& z:orifices_)
+                f[z.q]=x[z.q]-z.e.cq*std::sqrt(std::max(0.,x[z.a]-x[z.b]));
+            for(const auto& m:mynard_) {
+                const auto& v=*m.e.dynamic_valve;
+                const double pressure=1333.22*(x[m.a]-x[m.b]),z=x[m.z],q=x[m.q];
+                const double area=v.amin+(v.amax-v.amin)*z;
+                if(!(area>0))throw SolveFailure("Nonpositive trial valve area");
+                const double rate=(pressure>=0?v.kvo:v.kvc)*pressure;
+                f[m.z]=d[m.z]-rate*(pressure>=0?1-z:z);
+                f[m.q]=v.length*d[m.q]-area*pressure/v.rho+.5*q*std::abs(q)/area;
+            }
+            for(std::size_t i=0;i<leaves_.size();++i) {
+                const auto& l=leaves_[i];const double dp=x[l.a]-x[l.b],th=x[l.theta];
+                f[l.q]=x[l.q]-leaf_area(l,th)*std::copysign(std::sqrt(std::abs(dp)),dp);
+                if(modes[i]==Mode::free) {
+                    f[l.theta]=d[l.theta]-x[l.w];f[l.w]=d[l.w]-acceleration(l,x);
+                } else if(initial) {
+                    f[l.theta]=d[l.theta];f[l.w]=d[l.w];
+                } else {
+                    f[l.theta]=th-(modes[i]==Mode::lower?l.e.min_angle:l.e.stop);
+                    f[l.w]=x[l.w];
+                }
+            }
+            return f;
+        };
+        // Analytic base assembly plus row-local finite differences for the
+        // added nonlinear laws. No differencing of the entire dense system.
+        // At complementarity kinks, use the branch of min selected by the
+        // current state (active constraint q=0 versus open momentum).
+        s.jacobian=[this,modes,n](double t,const Vector& x,const Vector& d,double alpha) {
+            Vector bx(x.begin(),x.begin()+static_cast<std::ptrdiff_t>(n));
+            Vector bd(d.begin(),d.begin()+static_cast<std::ptrdiff_t>(n));
+            auto j=model_.jacobian(t,bx,bd,alpha);j.resize(names_.size());
+            for(auto& row:j)row.resize(names_.size(),0);
+            auto clear=[&](std::size_t row){std::fill(j[row].begin(),j[row].end(),0);};
+            for(const auto& z:diodes_){
+                const double q=x[z.q],dp=x[z.a]-x[z.b],scale=std::max(z.e.r,1e-3);
+                const double mom=z.e.l*d[z.q]+(z.e.r+z.e.k*std::abs(q))*q-dp;
+                clear(z.q);
+                if(q<=mom/scale)j[z.q][z.q]=1;
+                else {j[z.q][z.q]=(z.e.l*alpha+z.e.r+2*z.e.k*std::abs(q))/scale;
+                    j[z.q][z.a]=-1/scale;j[z.q][z.b]=1/scale;}
+            }
+            for(const auto& z:orifices_) {
+                const double dp=x[z.a]-x[z.b];clear(z.q);j[z.q][z.q]=1;
+                if(dp>0){const double g=z.e.cq/(2*std::sqrt(std::max(dp,1e-12)));j[z.q][z.a]=-g;j[z.q][z.b]=g;}
+            }
+            for(const auto& m:mynard_){
+                const auto& v=*m.e.dynamic_valve;const double p=1333.22*(x[m.a]-x[m.b]);
+                const double z=x[m.z],q=x[m.q],delta=v.amax-v.amin,area=v.amin+delta*z;
+                const double k=p>=0?v.kvo:v.kvc,rate=k*p;
+                clear(m.z);clear(m.q);
+                j[m.z][m.z]=alpha+(p>=0?rate:-rate);
+                const double g=-1333.22*k*(p>=0?1-z:z);j[m.z][m.a]=g;j[m.z][m.b]=-g;
+                j[m.q][m.q]=v.length*alpha+std::abs(q)/area;
+                j[m.q][m.z]=-delta*(p/v.rho+.5*q*std::abs(q)/(area*area));
+                j[m.q][m.a]=-1333.22*area/v.rho;j[m.q][m.b]=-j[m.q][m.a];
+            }
+            for(std::size_t i=0;i<leaves_.size();++i){
+                const auto& l=leaves_[i];const double dp=x[l.a]-x[l.b],q=x[l.q];
+                const double th=std::clamp(x[l.theta],l.e.min_angle,l.e.stop);
+                const double sign=(x[l.theta]>=l.e.min_angle&&x[l.theta]<=l.e.stop)?1.:0.;
+                const double denom=1-std::cos(l.e.reference),ratio=(1-std::cos(th))/denom;
+                clear(l.q);clear(l.theta);clear(l.w);
+                j[l.q][l.q]=1;
+                const double g=l.e.cq*ratio*ratio/(2*std::sqrt(std::max(std::abs(dp),1e-12)));
+                j[l.q][l.a]=-g;j[l.q][l.b]=g;
+                j[l.q][l.theta]=-2*l.e.cq*ratio*std::sin(th)/denom*
+                    std::copysign(std::sqrt(std::abs(dp)),dp)*sign;
+                if(modes[i]==Mode::free){
+                    j[l.theta][l.theta]=alpha;j[l.theta][l.w]=-1;
+                    j[l.w][l.w]=alpha+l.e.kf;
+                    j[l.w][l.a]=-l.e.kp*std::cos(th);j[l.w][l.b]=-j[l.w][l.a];
+                    j[l.w][l.q]=-l.e.kb*std::cos(th)+(q>0?l.e.kv*std::sin(2*th):0.);
+                    j[l.w][l.theta]=((l.e.kp*dp+l.e.kb*q)*std::sin(th)+
+                        2*l.e.kv*std::max(0.,q)*std::cos(2*th))*sign;
+                }else {j[l.theta][l.theta]=1;j[l.w][l.w]=1;}
+            }
+            return j;
+        };
+        return s;
+    }
+};
+} // namespace eon::cardio::experimental
