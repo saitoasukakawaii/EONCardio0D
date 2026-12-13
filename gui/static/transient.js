@@ -186,6 +186,15 @@ async function start(){
     const warning=sessionStorage.getItem("eon-transient-draft-warning");sessionStorage.removeItem("eon-transient-draft-warning");
     if(warning)msg(warning);
     if(draft)$("network").value=JSON.stringify(JSON.parse(draft),null,2);
+    const bindings=sessionStorage.getItem("eon-transient-feedback-v1");
+    sessionStorage.removeItem("eon-transient-feedback-v1");
+    if(draft&&bindings){
+      const list=JSON.parse(bindings);
+      if(!Array.isArray(list)||list.length>256)throw new Error("反馈草稿无效");
+      $("bindings").replaceChildren();for(const b of list)addBinding(b);
+      $("backend").value="bound_feedback_be";
+      msg("已导入画布及命名反馈绑定；确认时间步与控制间隔后运行。");
+    }
   }catch(e){msg("无法读取画布快照："+e.message);}
   try{
     const s=await api("transient");available=s.available;

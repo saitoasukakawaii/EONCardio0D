@@ -63,6 +63,7 @@
           <svg width="30" height="16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-dasharray="1 4" stroke-linecap="round" d="M1 8H9 M23 8H30"/><circle cx="15" cy="8" r="6"/><path d="M15 4V8L18 10"/></g></svg>
           <span>共用周期<span id="period-label"></span></span>
         </button>
+        <span class="control-legend" title="紫色虚线是反馈控制信号，不输送血液">┄ 控制反馈</span>
       </div>
       <div id="zoom">
         <button id="out" title="缩小"><i data-icon="minus"></i></button>
@@ -98,6 +99,7 @@
   <p>洋红双向虚线表示房室力学耦合。添加房室耦合模块后，把心房、心室的菱形端口分别拖到标有“房”“室”的方口。动态瓣叶、孔口瓣和房室耦合需要在“仿真设置”中选择 RK4。</p>
   <p>使用 Mynard 模型时，把四个心腔的菱形端口分别连到四腔耦合模块的 LA、LV、RA、RV。心包、间隔和房室平面通过同一组机械连线共同作用。</p>
   <p>青绿点线表示各心腔共用心动周期，激活相位可不同。点击左下角图例可显隐力学线或周期线，计算设置保持不变。</p>
+  <p>生理反馈模块的紫色端口独立于血流：P → 测，控 → 执。心率执行器直接作用于全局 HR。可拖动或依次点击两个端口；在参数栏断开连接。含反馈模型使用瞬态工作台。</p>
   <p>选中模块或连线后按 Delete 删除。拖动空白平移，滚轮缩放，F 适应画布。Ctrl+Z 撤销，Ctrl+Shift+Z 重做，Ctrl+S 保存工程。</p>
   <p>模型在当前浏览器自动暂存。使用“导出 YAML”交给求解器，使用旁边的下拉菜单保存含布局的 .eon 工程，草稿也能保存。</p>
 </dialog>
