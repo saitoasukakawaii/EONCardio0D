@@ -27,30 +27,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
       - run: cmake -S experimental/transient-api -B build-transient -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build-transient --config Release --target eon-transient test_transient_session --parallel 2
-      - run: ctest --test-dir build-transient -C Release -R '^transient_session_fault_isolation
-      - uses: actions/download-artifact@v4
-        with:
-          name: cvsim21-reference
-          path: source-cvsim21
-          run-id: 49114784473
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: continuous-events
-          path: native-events
-          run-id: 49116469395
-          github-token: ${{ github.token }}
-      - if: runner.os == 'Linux'
-        run: python experimental/transient-api/test_interface.py --exe build-transient/eon-transient --source source-cvsim21 --native native-events --out results/interface
-      - if: runner.os == 'Windows'
-        run: python experimental/transient-api/test_interface.py --exe build-transient/Release/eon-transient.exe --source source-cvsim21 --native native-events --out results/interface
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: transient-interface-${{ runner.os }}
-          path: results/interface
-          if-no-files-found: warn
- --output-on-failure -V
+      - run: ctest --test-dir build-transient -C Release -R '^transient_session_fault_isolation$' --output-on-failure -V
       - uses: actions/download-artifact@v4
         with:
           name: cvsim21-reference
