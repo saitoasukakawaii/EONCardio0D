@@ -35,7 +35,7 @@ jobs:
       - name: Compile targeted native and diagnostics binaries
         run: cmake --build build-next --config Release --target eon-cardio0d test_diagnostics test_transient --parallel 2
       - name: Run new C++ diagnostics test
-        run: ctest --test-dir build-next -C Release -R '^cardio_(diagnostics|transient) --output-on-failure
+        run: ctest --test-dir build-next -C Release -R '^cardio_(diagnostics|transient)$' --output-on-failure
       - name: Check default output invariance and optional diagnostics
         run: python validation/next/smoke_diagnostics.py --build build-next --out results/next-smoke
       - name: Verify archived evidence inventory (no expensive rerun)
@@ -48,22 +48,6 @@ jobs:
         run: python -m unittest discover -s validation/next -p 'test_identification.py' -v
       - name: Recompute diagnostics from archived samples
         run: python validation/next/diagnose_archives.py results/next-smoke/archive_diagnostics.json
-      - name: Archive fresh targeted test outputs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: validation-next-${{ runner.os }}
-          path: results/next-smoke
-          if-no-files-found: warn
- --output-on-failure
-      - name: Check default output invariance and optional diagnostics
-        run: python validation/next/smoke_diagnostics.py --build build-next --out results/next-smoke
-      - name: Verify archived evidence inventory (no expensive rerun)
-        run: python validation/next/check_impact.py
-      - name: Install independent reference dependencies
-        run: python -m pip install numpy scipy
-      - name: Verify independent mathematical components
-        run: python -m unittest discover -s validation/next -p 'test_reference.py' -v
       - name: Archive fresh targeted test outputs
         if: always()
         uses: actions/upload-artifact@v4
