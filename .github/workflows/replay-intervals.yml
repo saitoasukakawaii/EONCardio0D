@@ -1,0 +1,31 @@
+name: Beat indexing and published AF relationships
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'validation/replay/af/intervals.py'
+      - '.github/workflows/replay-intervals.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  interval:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: beats-*
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 49079719961
+          path: work
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y python3-numpy
+          /usr/bin/python3 validation/replay/af/intervals.py work
+      - uses: actions/upload-artifact@v4
+        with:
+          name: af-intervals
+          path: work/*.csv
+          if-no-files-found: error
