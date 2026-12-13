@@ -185,10 +185,14 @@ void leaflet() {
     near(y.motion.at(0), edge.stop);
     near(y.motion.at(1), 0);
     near(y.q.at(0), 0.5*std::sqrt(y.p[0]-y.p[1]));
+    near(y.qforward.at(0), y.qmean.at(0));
+    near(y.v[0], 6-h*y.qmean[0], 1e-12);
     std::swap(y.v[0], y.v[1]);
     y = net.step(2*h, h, y);
     check(y.q.at(0) < 0 && y.motion[0] < edge.stop && y.motion[1] < 0,
           "leaflet must allow backflow while closing");
+    near(y.qforward.at(0), 0);
+    check(y.qmean.at(0) < 0, "missing reverse integral");
     y.motion = {0.0001, -1};
     for (int i = 3; i <= 4; ++i) {
         y = net.step(i*h, h, y);

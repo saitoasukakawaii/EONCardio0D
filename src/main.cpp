@@ -1,6 +1,7 @@
 #include <eoncardio0d/cardio.hpp>
 #include <json/json.h>
 
+#include <algorithm>
 #include <charconv>
 #include <fstream>
 #include <iomanip>
@@ -94,6 +95,7 @@ std::string summary(const Config& cfg, const Result& r) {
     data["dt_s"] = r.dt;
     data["converged"] = r.converged;
     data["beat_error"] = r.beat_error;
+    if (r.beat_error > 0) data["beat_error_channel"] = columns(cfg).at(1 + r.worst_channel);
     data["volume_initial_ml"] = r.volume_initial;
     data["volume_max_drift_ml"] = r.volume_max_drift;
 
@@ -101,8 +103,14 @@ std::string summary(const Config& cfg, const Result& r) {
     for (std::size_t i = 0; i < cfg.branches.size(); ++i) {
         const auto name = flow_column(cfg.branches[i]);
         if (name != "Q_AV" && name != "Q_PValve") continue;
-        double sum = 0;
-        for (const auto& y : r.beat) sum += y.qmean.empty() ? y.q[i] : y.qmean[i];
+        double sum = 0, forward = 0;
+        for (const auto& y : r.beat) {
+            sum += y.qmean.empty() ? y.q[i] : y.qmean[i];
+            forward += y.qforward.empty() ? std::max(0.0, y.q[i]) : y.qforward[i];
+        }
+        const auto key = name.substr(2);
+        data[key + "_forward_ml_per_beat"] = r.dt * forward;
+        data[key + "_reverse_ml_per_beat"] = r.dt * (forward - sum);
         if (name == "Q_AV") {
             data["AV_ml_per_beat"] = r.dt * sum;
             data["CO_L_min"] = 0.06 * sum / n;

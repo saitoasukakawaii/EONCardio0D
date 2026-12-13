@@ -31,10 +31,13 @@ struct BeatError {
         }
     }
 
-    double maximum() const {
+    double maximum(std::size_t& worst) const {
         double error = 0;
         for (std::size_t i = 0; i < diff.size(); ++i)
-            error = std::max(error, diff[i] / scale[i]);
+            if (diff[i] / scale[i] > error) {
+                worst = i;
+                error = diff[i] / scale[i];
+            }
         return error;
     }
 };
@@ -66,7 +69,7 @@ Result simulate(const Config& cfg) {
         }
         result.cycles = cycle + 1;
         if (cycle == 0) continue;
-        result.beat_error = error.maximum();
+        result.beat_error = error.maximum(result.worst_channel);
         if (result.cycles >= cfg.min_cycles && result.beat_error < cfg.tol) {
             result.converged = true;
             break;

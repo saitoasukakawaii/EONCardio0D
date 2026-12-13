@@ -71,9 +71,13 @@ State Network::rk_step(double time, double h, const State& old) const {
     };
 
     State y = old;
+    y.qmean.resize(links_.size());
+    y.qforward.resize(links_.size());
     if (h == 0) {
         evaluate(time, y);
         y.qmean = y.q;
+        for (std::size_t j = 0; j < links_.size(); ++j)
+            y.qforward[j] = std::max(0.0, y.q[j]);
     } else {
         auto stage = [&](const State& slope, double dt) {
             for (auto member : {&State::v, &State::q, &State::motion}) {
@@ -95,6 +99,10 @@ State Network::rk_step(double time, double h, const State& old) const {
                 z[i] = member == &State::qmean ? mean : (old.*member)[i] + h*mean;
             }
         }
+        // Split before averaging. At closure a single step may contain both signs.
+        for (std::size_t j = 0; j < links_.size(); ++j)
+            y.qforward[j] = (std::max(0.0,k1.qmean[j]) + 2*std::max(0.0,k2.qmean[j]) +
+                             2*std::max(0.0,k3.qmean[j]) + std::max(0.0,k4.qmean[j]))/6;
         // Inelastic projection at accepted step boundaries.
         std::size_t k = 0;
         for (const auto& e : cfg_.branches) if (e.kp > 0) {
@@ -106,7 +114,7 @@ State Network::rk_step(double time, double h, const State& old) const {
         }
         evaluate(time, y);
     }
-    for (auto member : {&State::v, &State::q, &State::p, &State::motion, &State::qmean})
+    for (auto member : {&State::v, &State::q, &State::p, &State::motion, &State::qmean, &State::qforward})
         for (double x : y.*member)
             if (!std::isfinite(x) || (member == &State::v && x < -1e-9))
                 throw std::runtime_error("Invalid RK4 state at t=" + std::to_string(time) +

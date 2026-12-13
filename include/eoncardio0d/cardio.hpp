@@ -54,6 +54,7 @@ void replace_rcr_with_r(Config& cfg, const std::string& bed, const std::string& 
 struct State {
     std::vector<double> p, v, q;  // node order for p,v and branch order for q
     std::vector<double> motion;   // angle, rate pairs then displacement, rate pairs
+    std::vector<double> qforward; // RK4 step mean of max(Q,0) at the stages
     std::vector<double> qmean;    // RK4 stage-weighted mean flows over this step
 };
 
@@ -79,6 +80,7 @@ struct Result {
     std::vector<State> beat;  // right endpoints dt, 2*dt, ..., T
     int cycles = 0;
     bool converged = false;
+    std::size_t worst_channel = 0;  // index in p, v, q, motion order
     double dt = 0, beat_error = 0, volume_initial = 0, volume_max_drift = 0;
 };
 
