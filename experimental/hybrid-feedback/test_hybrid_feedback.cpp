@@ -1,0 +1,94 @@
+#include <eoncardio0d/experimental/hybrid_feedback.hpp>
+#include <iostream>
+#include <iomanip>
+using namespace eon::cardio;
+using namespace eon::cardio::experimental;
+void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+void near(double a,double b,double tol,const char* why){
+    if(!std::isfinite(a)||std::abs(a-b)>tol){
+        std::cerr<<std::setprecision(17)<<why<<" "<<a<<" versus "<<b<<'\n';throw std::runtime_error(why);
+    }
+}
+void port(){
+    auto cfg=parse_yaml("hr: 60\nmodules:\n - {type: Pressure, name: S, P: 10}\n - {type: C, name: A, C: 2, Vinit: 1}\n - {type: R, name: feed, from: S, to: A, R: 3}\n");
+    HybridFeedbackControls c;c.control_dt=.125;c.max_dt=.01;
+    HybridResistanceBinding r{"r","S","feed",12,.1,.5,.5,.25,.5,3};
+    HybridFeedbackNetwork n(cfg,{r},c);
+    auto a=n.clone(),b=n.clone();
+    const double pressure=HybridFeedbackNetwork::pressure_pa_per_mmhg();
+    const auto va=a->advance_ports(0,.25,{"S"},{10*pressure});
+    const auto vb=b->advance_ports(0,.25,{"S"},{20*pressure});
+    check(va[0]>0&&vb[0]>va[0],"Inward sign and pressure response");
+    near(va[0],(a->inventory_ml()-1)*1e-6,1e-13,"SI port inventory");
+    near(vb[0],(b->inventory_ml()-1)*1e-6,1e-13,"SI port inventory B");
+    near(n.time_s(),0,0,"Clone clock");near(n.inventory_ml(),1,0,"Clone volume");
+    auto repeat=n.clone();const auto vr=repeat->advance_ports(0,.25,{"S"},{10*pressure});
+    near(vr[0],va[0],0,"Deterministic clone");check(repeat->state().value.x==a->state().value.x,"Clone state mismatch");
+    a->advance(.75);repeat->advance(.75);
+    near(a->scale("r"),repeat->scale("r"),0,"Controller history clone");
+    check(a->state().value.x==repeat->state().value.x,"Accepted history mismatch");
+    const auto before=n.state().value.x;
+    bool bad=false;try{n.advance_ports(0,.25,{"A"},{10*pressure});}catch(const std::invalid_argument&){bad=true;}
+    check(bad&&n.state().value.x==before&&n.time_s()==0,"Bad port mutated state");
+    bad=false;try{n.advance_ports(0,.25,{"S","S"},{10*pressure,20*pressure});}catch(const std::invalid_argument&){bad=true;}
+    check(bad&&n.state().value.x==before,"Duplicate port mutated state");
+    c.attempt_budget=1;HybridFeedbackNetwork limited(cfg,{},c);
+    const auto old=limited.state().value.x;
+    bad=false;try{limited.advance_ports(0,.25,{"S"},{20*pressure});}catch(const SolveFailure&){bad=true;}
+    check(bad&&limited.state().value.x==old&&limited.time_s()==0,"Partial trial rollback");
+    std::cout<<std::setprecision(17)<<"Port SI inward "<<va[0]<<" / "<<vb[0]<<" rollback passed\n";
+}
+void leaf(){
+    auto cfg=parse_yaml(R"YAML(hr: 60
+integrator: rk4
+modules:
+ - {type: Chamber, name: LV, Vinit: 50, Ep: 0.1, Ea: 1.0, activation: cosine, start: 0, rise: 0.3, fall: 0.2}
+ - {type: C, name: A, Vinit: 100, C: 4}
+ - {type: Leaflet, name: AV, from: LV, to: A, CQ: 25, Kp: 150, Kf: 20, Kb: 0, Kv: 0, max_deg: 75, ref_deg: 75}
+ - {type: R, name: ret, from: A, to: LV, R: 2}
+)YAML");
+    HybridResistanceBinding r{"r","A","ret",30,.1,.01,.15,.03,.5,2};
+    HybridFeedbackNetwork n(cfg,{r});
+    n.advance(2.);
+    check(n.stats().ticks==200&&n.stats().events>=4,"Dynamic valve events or cadence not exercised");
+    check(std::abs(n.scale("r")-1)>1e-4,"No feedback response");
+    near(n.inventory_ml(),150,1e-7,"Leaf inventory");
+    near(n.stats().remap_error,0,0,"Leaf differential reset");
+    near(n.state().value.x[n.dof("V_A")]-100,n.transport_ml()[0]-n.transport_ml()[1],1e-7,"Leaf signed incidence");
+    for(const auto& e:n.events())if(e.kind.find("impact")!=std::string::npos)near(e.after,0,1e-8,"Leaf impact");
+    std::cout<<"Leaf events "<<n.stats().events<<" control "<<n.scale("r")<<" balance "<<n.stats().mass_error<<'\n';
+}
+void coronary(){
+    Config cfg;cfg.hr=75;
+    for(const auto* name:{"LA","RA","LV","RV"}){
+        Node n;n.name=name;n.activation=Activation::mynard;n.vinit=100;n.v0=10;
+        n.ep=n.name=="LV"?1.:.5;n.kappa=2;n.tau1=.2;n.tau2=.36;n.m1=1.32;n.m2=21.9;
+        cfg.nodes.push_back(n);
+    }
+    cfg.hearts.push_back({"H","LA","LV","RA","RV",.5,500,40,100});
+    Node a;a.name="A";a.activation=Activation::pressure;a.pext=100;
+    Node v;v.name="V";v.activation=Activation::pressure;v.pext=5;cfg.nodes.push_back(a);cfg.nodes.push_back(v);
+    const double pl=(68.+(.5+270./7.)/4.)/(1-1./28.),q=95./59.4;
+    const double pim=.15*.5+.85*pl+8.2*pl/90.;
+    add_coronary_layer(cfg,{"CLV","A","V","H","LV",.85,8.2,.02,.05,.834,2.667,
+        100-26.4*q-pim,5+11*q-pim,26.4,22,11});
+    HybridFeedbackControls c;c.control_dt=.125;c.max_dt=.005;
+    HybridResistanceBinding r{"cor","A","CLV.mid",120,.1,.05,.5,.25,.5,3};
+    HybridFeedbackNetwork n(cfg,{r},c);
+    n.advance(1.);
+    const double scale=2-std::exp(-(.625)/.5);
+    near(n.scale("cor"),scale,1e-12,"Coronary exact delayed response");
+    near(n.config().coronary[0].rm,22*scale,1e-10,"Coronary owner resistance");
+    near(n.config().branches[1].r,22*scale,1e-10,"Expanded resistance sync");
+    const auto& x=n.state().value.x;
+    const double va=x[n.dof("V_CLV.a")],vv=x[n.dof("V_CLV.v")];
+    check(va>0&&vv>0,"Coronary volume");
+    const double expected=(x[n.dof("P_CLV.a")]-x[n.dof("P_CLV.v")])/
+        (22*scale*(.75*std::pow(.834/va,2)+.25*std::pow(2.667/vv,2)));
+    near(x[n.dof("Q_CLV.mid")],expected,1e-7,"Independent coronary law");
+    near(va-.834,n.transport_ml()[0]-n.transport_ml()[1],1e-7,"Arterial incidence");
+    near(vv-2.667,n.transport_ml()[1]-n.transport_ml()[2],1e-7,"Venous incidence");
+    near(n.stats().remap_error,0,0,"Coronary conserved reset");
+    std::cout<<"Coronary scale "<<scale<<" mid flow "<<expected<<" balance "<<n.stats().mass_error<<'\n';
+}
+int main(){port();leaf();coronary();}
