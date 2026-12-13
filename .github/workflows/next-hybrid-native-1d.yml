@@ -1,0 +1,48 @@
+name: NEXT hybrid feedback native 1D coupling
+on:
+  pull_request:
+    paths:
+      - 'validation/native/hybrid-feedback-1d/**'
+      - '.github/workflows/next-hybrid-native-1d.yml'
+      - 'experimental/hybrid-feedback/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardioCoupling
+          ref: 0a01e1a7c8cad56e9360a4c028d95939e3bd432e
+          path: coupling-source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardio1D
+          ref: 2515d1f1d9487499c12ac8f14ae8bebbd9868ba6
+          path: native-cardio1d
+          persist-credentials: false
+      - run: |
+          git -C native-cardio1d apply --check "$PWD/coupling-source/patches/cardio1d-state-2515d1f1.patch"
+          git -C native-cardio1d apply "$PWD/coupling-source/patches/cardio1d-state-2515d1f1.patch"
+      - run: sudo apt-get update && sudo apt-get install -y gfortran libeigen3-dev libfftw3-dev libyaml-cpp-dev libjsoncpp-dev pkg-config
+      - run: cmake -S validation/native/hybrid-feedback-1d -B build-native-hybrid -DCMAKE_BUILD_TYPE=Release -DEON_COUPLING_SOURCE_DIR="$PWD/coupling-source" -DEON_CARDIO1D_SOURCE_DIR="$PWD/native-cardio1d" -DHREATS_NATIVE=OFF -DHREATS_STRICT_FP=ON -DUSE_OpenMP=OFF -DEONCARDIO1D_ALLOW_FETCH_DEPS=OFF
+      - run: cmake --build build-native-hybrid --target test_hybrid_native_1d --parallel 2 --verbose
+      - run: ctest --test-dir build-native-hybrid -R '^hybrid_native_1d$' --output-on-failure -V
+      - run: python validation/native/hybrid-feedback-1d/audit.py build-native-hybrid/native_hybrid_1d.csv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hybrid-native-1d-evidence
+          path: |
+            build-native-hybrid/native_hybrid_1d.*
+            build-native-hybrid/Testing/Temporary/LastTest.log
+            build-native-hybrid/CMakeCache.txt
+            build-native-hybrid/CMakeFiles/test_hybrid_native_1d.dir/link.txt
+          if-no-files-found: warn
