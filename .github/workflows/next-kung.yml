@@ -16,9 +16,16 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 experimental/kung/reuse_A.py
-  author-B-reference:
+  author-B-receipt:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 experimental/kung/reuse_B.py
+  full-table3:
+    needs: [author-A-receipt, author-B-receipt]
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
         with:
@@ -26,25 +33,23 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Reuse exact previously acquired public source archive
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: kung-source-receipt
-          path: kung-source
-          run-id: 49108461219
+          name: kung-reference-A
+          path: archive-A
+          run-id: 49109081743
           github-token: ${{ github.token }}
-      - name: Install open-source reference toolchain
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends octave gfortran
-          python -m pip install numpy requests
-      - run: cmake -S experimental/kung -B build-kung -DCMAKE_BUILD_TYPE=Release
-      - run: cmake --build build-kung --parallel 2
-      - name: Author and independent graph B 1–6 MET (pinned source)
-        run: python experimental/kung/verify.py --exe build-kung/kung-volume --patient B --source-archive kung-source/download_00.bin --out results/kung
+      - uses: actions/download-artifact@v4
+        with:
+          name: kung-reference-B
+          path: archive-B
+          run-id: 49109557696
+          github-token: ${{ github.token }}
+      - run: python -m pip install numpy
+      - run: python experimental/kung/score_table3.py --a archive-A --b archive-B --out results/kung-table3
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: kung-reference-B
-          path: results/kung
+          name: kung-full-table3
+          path: results/kung-table3
           if-no-files-found: warn
