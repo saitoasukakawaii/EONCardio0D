@@ -1,0 +1,369 @@
+import {groups,labels,badge,icon,esc,card} from './icons.js';
+import {fromConfig,toConfig,issues} from './model.js';
+import {layout} from './layout.js';
+import {addModule,byId,clone,empty,restore,serialize} from './project.js';
+import {createCanvas} from './canvas.js';
+import {renderInspector} from './inspector.js';
+import {renderResults} from './results.js';
+
+const $ = id => document.getElementById(id);
+const exampleNames = {
+  sharma:'Sharma · 四腔心闭环', mixed:'混合血管闭环', mixed_r:'混合血管闭环 · R',
+  ks_simple:'KS · 简化模型', ks_full:'KS · 房室耦合',
+  liang_biv:'Liang · 双心室', liang_fontan:'Liang · Fontan'
+};
+const titles = new Map();
+const cache = 'eon-cardio0d-project-v1';
+const past = [], future = [];
+let graph = empty(), selected = null, edge = null, settings = false;
+let timer, problems = [], result = null, cleanup, running = false, version = 0;
+const fields = $('fields');
+for (const el of document.querySelectorAll('[data-icon]'))
+  el.innerHTML = icon(el.dataset.icon, el.parentNode.id==='brand'?26:16);
+
+function toast(message) {
+  clearTimeout(timer);
+  $('toast').textContent = message;
+  $('toast').hidden = false;
+  timer = setTimeout(() => $('toast').hidden = true,4300);
+}
+async function api(path,payload) {
+  const res = await fetch('/api/'+path,payload ? {
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
+  } : {});
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || '本机服务请求失败');
+  return body;
+}
+
+const canvas = createCanvas($('canvas'),{
+  select,add,error:toast,
+  zoom:p => $('percent').textContent = p+'%',
+  move(id,x,y) {
+    const n = byId(graph,id);
+    if (!n || (n.x===x && n.y===y)) return;
+    checkpoint();
+    Object.assign(n,{x,y});
+    status();
+  },
+  connect(e) {
+    checkpoint();
+    graph.edges.push(e);
+    refresh(null);
+  }
+});
+
+function palette() {
+  const filter = document.querySelector('#search input').value.toLowerCase().trim();
+  $('palette').replaceChildren();
+  for (const [group,...types] of groups) {
+    const list = document.createElement('details');
+    list.open = true;
+    list.innerHTML = `<summary>${icon('down',13)}${group}</summary>`;
+    for (const type of types) {
+      if (!(type+group+labels[type]).toLowerCase().includes(filter)) continue;
+      const button = document.createElement('button');
+      button.className = 'item';
+      button.dataset.type = type;
+      button.draggable = true;
+      button.title = `${labels[type]} · ${type}，拖放或点击添加`;
+      const short = ['R','C','RL','RC','RCL','RCR'].includes(type);
+      button.innerHTML = `${badge(type)}${labels[type]}<span class="spacer"></span>${short?'<small>'+type+'</small>':''}${icon('grip',14)}`;
+      button.ondragstart = e => {
+        e.dataTransfer.setData('application/x-eon',type);
+        e.dataTransfer.effectAllowed = 'copy';
+      };
+      button.onclick = () => add(type);
+      list.append(button);
+    }
+    if (list.childElementCount>1) $('palette').append(list);
+  }
+  if (!$('palette').childElementCount) $('palette').innerHTML = '<p class="hint">未找到模块</p>';
+}
+document.querySelector('#search input').oninput = palette;
+palette();
+
+function status() {
+  $('undo').disabled = !past.length;
+  $('redo').disabled = !future.length;
+  $('title').textContent = titles.get(graph.settings.title) || graph.settings.title || '未命名模型';
+  $('examples').title = graph.settings.title || '切换内置算例';
+  $('counts').textContent = `${graph.nodes.length} 个模块　${graph.edges.length} 条连线`;
+  $('empty').hidden = !!graph.nodes.length;
+  problems = issues(graph);
+  $('status').classList.toggle('warning',!!problems.length);
+  $('status').innerHTML = problems.length ?
+    icon('warn',14)+problems.length+' 项待检查' : icon('check',14)+'模型检查通过';
+  $('warnings').innerHTML = problems.length ?
+    '<strong>模型检查</strong>'+problems.map(p => '<p>'+esc(p)+'</p>').join('') :
+    '<p>模块参数、端口与网络连通性检查通过。运行仿真后可查看周期收敛情况。</p>';
+  try {localStorage.setItem(cache,serialize(graph));}
+  catch {toast('浏览器暂存不可用，请保存 .eon 工程');}
+}
+
+function inspect(reset=true) {
+  const active = selected && byId(graph,selected);
+  $('params').classList.toggle('active',!settings);
+  $('settings').classList.toggle('active',settings);
+  $('actions').hidden = settings || (!active && !edge);
+  $('copy').hidden = !active;
+  $('delete').querySelector('span').textContent = edge?'删除连线':'删除';
+  const scroll = reset ? 0 : fields.scrollTop;
+  if (settings || active) {
+    const editSettings = settings;
+    renderInspector(fields,graph,editSettings?null:selected,next => {
+      const before = editSettings ? graph.settings : active.data;
+      if (JSON.stringify(before)===JSON.stringify(next)) return;
+      checkpoint();
+      if (editSettings) graph.settings = next;
+      else active.data = next;
+      invalidate();
+      status();
+      // Preserve the clicked node and the next field's focus during blur.
+      if (!editSettings) {
+        const tile = $('node-'+active.id).querySelector('.drawflow_content_node');
+        tile.innerHTML = card(next);
+      }
+      const focused = document.activeElement;
+      const name = fields.contains(focused) && focused.name;
+      const replacement = () => {
+        if (settings!==editSettings || (!editSettings && selected!==active.id)) return;
+        const key = fields.contains(document.activeElement) && document.activeElement.name;
+        inspect(false);
+        const target = key || name;
+        if (target) fields.querySelector('[name="'+target+'"]')?.focus({preventScroll:true});
+      };
+      setTimeout(replacement,0);
+    });
+  } else {
+    const msg = edge ? `${byId(graph,edge.from).data.name} → ${byId(graph,edge.to).data.name}` :
+      '在画布上选择模块，即可查看和修改参数。';
+    fields.innerHTML = '<div class="hint">'+esc(msg)+'</div>';
+  }
+  fields.scrollTop = scroll;
+}
+function select(id,wire=null) {
+  selected = id;
+  edge = wire;
+  settings = false;
+  inspect();
+}
+function checkpoint() {
+  past.push({graph:clone(graph),selected});
+  if (past.length>70) past.shift();
+  future.length = 0;
+}
+function restoreHistory(stack,other) {
+  if (!stack.length) return;
+  other.push({graph:clone(graph),selected});
+  const state = stack.pop();
+  graph = state.graph;
+  refresh(state.selected,true);
+}
+function refresh(id,fit=false,changed=true) {
+  if (changed) invalidate();
+  canvas.draw(graph,id);
+  select(id);
+  if (!graph.nodes.length) {settings=true;inspect();}
+  $('warnings').hidden = true;
+  status();
+  if (fit) canvas.fit();
+}
+function replace(g,remember=true) {
+  if (remember) checkpoint();
+  graph = g;
+  refresh((g.nodes.find(n=>n.data.name==='LV') || g.nodes[0])?.id ?? null,true);
+}
+function add(type,point,original=null) {
+  if (!Object.prototype.hasOwnProperty.call(labels,type)) return;
+  const copy = clone(graph);
+  try {
+    const pos = point || canvas.point();
+    const id = addModule(copy,type,pos,original);
+    checkpoint();
+    graph = copy;
+    refresh(id,!point || type==='Heart' || byId(graph,id).y!==pos.y);
+  } catch(error) {toast(error.message);}
+}
+function remove() {
+  if (edge) {
+    checkpoint();
+    graph.edges = graph.edges.filter(e => e.from!==edge.from || e.to!==edge.to || e.port!==edge.port);
+  } else if (selected) {
+    checkpoint();
+    graph.nodes = graph.nodes.filter(n=>n.id!==selected);
+    graph.edges = graph.edges.filter(e=>e.from!==selected && e.to!==selected);
+  } else return;
+  refresh(null);
+}
+function duplicate() {
+  const node = byId(graph,selected);
+  if (node) add(node.data.type,undefined,node.data);
+}
+$('params').onclick = () => {settings=false;inspect();};
+$('settings').onclick = () => {settings=true;inspect();};
+$('delete').onclick = remove;
+$('copy').onclick = duplicate;
+$('undo').onclick = () => restoreHistory(past,future);
+$('redo').onclick = () => restoreHistory(future,past);
+$('layout').onclick = () => {checkpoint();layout(graph);refresh(selected,true,false);};
+$('fit').onclick = canvas.fit;
+$('in').onclick = () => canvas.zoom(1.15);
+$('out').onclick = () => canvas.zoom(1/1.15);
+$('percent').onclick = () => canvas.zoom(0);
+$('status').onclick = () => $('warnings').hidden = !$('warnings').hidden;
+$('help').onclick = () => $('manual').showModal();
+document.querySelector('#manual button').onclick = () => $('manual').close();
+window.addEventListener('resize',canvas.fit);
+
+function menu(id,target) {
+  const toggle = open => {
+    $(target).hidden = !open;
+    $(id).setAttribute('aria-expanded',String(open));
+  };
+  $(id).onclick = () => toggle($(target).hidden);
+  document.addEventListener('click',e => {if (!$(id).contains(e.target)) toggle(false);});
+  window.addEventListener('keydown',e => {if (e.key==='Escape') toggle(false);});
+}
+menu('examples','presets');
+menu('more','save-options');
+document.addEventListener('click',e => {
+  if (!e.target.closest('#status,#warnings,#save,#run')) $('warnings').hidden = true;
+});
+
+async function example(stem,remember=true) {
+  const {config} = await api('examples/'+encodeURIComponent(stem));
+  const g = fromConfig(config);
+  titles.set(config.title,exampleNames[stem]);
+  layout(g);
+  replace(g,remember);
+}
+$('new').onclick = () => replace(empty());
+$('open').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    if (file.size>2*1024*1024) throw new Error('文件超过 2 MiB');
+    const text = await file.text();
+    if (/\.eon$/i.test(file.name)) return replace(restore(text));
+    const {config} = await api('parse',{text});
+    const g = fromConfig(config);
+    layout(g);
+    replace(g);
+  } catch(error) {toast(error.message);}
+};
+function download(text,ext) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+  link.download = 'eon-model.'+ext;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+function ready() {
+  if (!problems.length) return true;
+  $('warnings').hidden = false;
+  return false;
+}
+$('project').onclick = () => download(serialize(graph),'eon');
+$('save').onclick = async () => {
+  if (!ready()) return;
+  try {
+    const {text} = await api('yaml',{config:toConfig(graph)});
+    download(text,'yaml');
+  } catch(error) {toast(error.message);}
+};
+
+function showResults(open,full=false) {
+  $('results').classList.toggle('full',open && full);
+  $('plot').hidden = !open;
+  $('expand').hidden = !open;
+  $('expand').innerHTML = icon(full?'close':'expand');
+  $('collapse').innerHTML = icon(open?'down':'up');
+  if (open && !result) $('plot').innerHTML = '<div class="hint">运行仿真后，在这里查看末拍波形、压力容积环和收敛状态。</div>';
+}
+function invalidate() {
+  ++version;
+  if (!result) return;
+  cleanup?.();
+  cleanup = null;
+  result = null;
+  $('plot').replaceChildren();
+  showResults(false);
+  $('result-info').textContent = '模型已更改，请重新运行';
+}
+$('toggle').onclick = $('collapse').onclick = () => showResults($('plot').hidden,innerWidth<680);
+$('expand').onclick = () => showResults(true,!$('results').classList.contains('full'));
+$('run').onclick = async () => {
+  if (running || !ready()) return;
+  invalidate();
+  const stamp = version;
+  running = $('run').disabled = true;
+  $('run').querySelector('span').textContent = '计算中…';
+  $('result-info').textContent = 'C++ 求解中…';
+  try {
+    const data = await api('run',{config:toConfig(graph)});
+    if (stamp!==version) {
+      $('result-info').textContent = '模型已更改，请重新运行';
+      return;
+    }
+    result = data;
+    const s = result.summary;
+    $('result-info').textContent = `第 ${s.cycles} 拍 · ${s.converged?'已收敛':'未收敛'}`;
+    showResults(true,innerWidth<680);
+    cleanup = renderResults($('plot'),result,graph);
+    if (!s.converged) toast('达到最大心搏数，尚未收敛。显示最后一拍结果。');
+  } catch(error) {
+    $('result-info').textContent = '运行失败';
+    toast(error.message);
+  } finally {
+    running = $('run').disabled = false;
+    $('run').querySelector('span').textContent = '运行仿真';
+  }
+};
+
+window.addEventListener('keydown',e => {
+  if ($('manual').open) return;
+  if (e.key==='Escape') {
+    $('warnings').hidden = true;
+    showResults(false);
+  }
+  if (e.target.matches('input,select,textarea')) {
+    if (e.key==='Enter') e.target.blur();
+    return;
+  }
+  const mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase();
+  if (mod && key==='s') $('project').click();
+  else if (mod && key==='d') duplicate();
+  else if (mod && key==='z') $(e.shiftKey?'redo':'undo').click();
+  else if (mod && key==='y') $('redo').click();
+  else if (!mod && key==='delete') remove();
+  else if (!mod && key==='f') canvas.fit();
+  else return;
+  e.preventDefault();
+},true);
+
+async function start() {
+  const {examples,solver} = await api('examples');
+  $('solver').textContent = solver?'C++ 就绪':'未找到求解器';
+  $('solver').classList.toggle('ok',solver);
+  $('presets').innerHTML = '<strong>内置模型</strong>';
+  for (const stem of examples) {
+    const button = document.createElement('button');
+    button.textContent = exampleNames[stem] || stem;
+    button.dataset.example = stem;
+    button.onclick = () => example(stem).catch(e=>toast(e.message));
+    $('presets').append(button);
+  }
+  try {
+    const saved = localStorage.getItem(cache);
+    if (saved) return replace(restore(saved),false);
+  } catch {toast('暂存工程无法读取，已加载示例');}
+  if (examples.includes('sharma')) await example('sharma',false);
+  else replace(empty(),false);
+}
+start().catch(error => {
+  toast(error.message);
+  replace(empty(),false);
+});

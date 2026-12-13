@@ -46,3 +46,7 @@ validate: test
 
 validate-numerical: test
 	python3 -B validation/val/run.py --eon $(BIN) --numerical-only
+
+.PHONY: gui
+gui: $(BIN)
+	python3 -B gui/server.py --eon $(BIN) $(GUI_ARGS)

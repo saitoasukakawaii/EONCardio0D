@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>EONCardio0D · 循环系统建模</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="vendor/drawflow.min.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="inspector.css">
+  <link rel="stylesheet" href="results.css">
+  <script defer src="vendor/drawflow.min.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <div id="brand"><span data-icon="pulse"></span>EONCardio<span>0D</span></div>
+  <div class="menu">
+    <button id="examples" title="切换内置算例" aria-expanded="false"><span id="title">示例模型</span><i data-icon="down"></i></button>
+    <div class="popover" id="presets" hidden></div>
+  </div>
+  <span class="spacer"></span>
+  <span id="solver">连接中</span>
+  <button id="new" title="新建空白模型"><i data-icon="plus"></i><span>新建</span></button>
+  <button id="open" title="打开 YAML、JSON 或工程文件"><i data-icon="open"></i><span>打开</span></button>
+  <input type="file" id="file" accept=".yaml,.yml,.json,.eon" hidden>
+  <div class="menu split">
+    <button id="save" title="导出求解器 YAML 配置"><i data-icon="save"></i><span>导出 YAML</span></button>
+    <button id="more" title="其他保存选项" aria-expanded="false"><i data-icon="down"></i></button>
+    <div class="popover" id="save-options" hidden>
+      <button id="project">保存工程与布局 (.eon)</button>
+    </div>
+  </div>
+  <button class="primary" id="run"><i data-icon="play"></i><span>运行仿真</span></button>
+</header>
+<main>
+  <aside id="library">
+    <div class="heading"><i data-icon="nodes"></i>模块库<span class="spacer"></span><button id="help" title="操作帮助"><i data-icon="help"></i></button></div>
+    <label id="search"><i data-icon="search"></i><input type="search" placeholder="搜索模块" aria-label="搜索模块"></label>
+    <div id="palette"></div>
+  </aside>
+  <section id="workspace">
+    <div class="toolbar">
+      <button id="undo" title="撤销 Ctrl+Z"><i data-icon="undo"></i></button>
+      <button id="redo" title="重做 Ctrl+Shift+Z"><i data-icon="redo"></i></button>
+      <b></b><button id="layout" title="按血流方向重新排列模块"><i data-icon="layout"></i>自动布局</button>
+      <span class="spacer"></span><span id="counts"></span>
+      <button id="status" title="检查模型"></button>
+    </div>
+    <div id="stage">
+      <div id="canvas"></div>
+      <div id="empty" hidden>从左侧拖入模块，开始搭建循环模型</div>
+      <div id="guide"><span></span>出口拖向空心入口</div>
+      <div id="zoom">
+        <button id="out" title="缩小"><i data-icon="minus"></i></button>
+        <button id="percent" title="恢复 100%">100%</button>
+        <button id="in" title="放大"><i data-icon="plus"></i></button>
+        <b></b><button id="fit" title="适应画布 (F)"><i data-icon="fit"></i></button>
+      </div>
+      <div id="warnings" hidden></div>
+    </div>
+    <section id="results">
+      <div class="result-bar">
+        <button id="toggle"><i data-icon="pulse"></i>仿真结果<span id="result-info">尚未运行</span></button>
+        <button id="expand" title="全屏查看结果" hidden><i data-icon="expand"></i></button>
+        <button id="collapse" title="展开或收起"><i data-icon="up"></i></button>
+      </div>
+      <div id="plot" hidden></div>
+    </section>
+  </section>
+  <aside id="inspector">
+    <div id="tabs"><button id="params">模块参数</button><button id="settings">仿真设置</button></div>
+    <div id="fields"></div>
+    <div id="actions">
+      <button id="copy" title="复制模块 Ctrl+D"><i data-icon="copy"></i>复制模块</button>
+      <button id="delete" title="删除所选对象 Delete"><i data-icon="trash"></i><span>删除</span></button>
+    </div>
+  </aside>
+</main>
+<div id="toast" role="status" hidden></div>
+<dialog id="manual">
+  <button title="关闭" data-icon="close"></button><h2>搭建 0D 循环模型</h2>
+  <p>从左栏拖入或点击模块。四腔心会展开成四个心腔和四个单向瓣，可分别调整。点击顶部模型名称可载入示例。</p>
+  <p>从实心出口拖到空心入口。箭头给出流量正方向。心腔和 C 节点之间插入瓣膜、R、RL 或 RCR。RC 和 RCL 已自带出口支路，直接连到下游压力节点。</p>
+  <p>房室耦合用虚线表示，左、右入口分别接心房与心室。动态瓣叶、孔口瓣、房室耦合需要 RK4。切换积分器请打开“仿真设置”。</p>
+  <p>选中模块或连线后按 Delete 删除。拖动空白平移，滚轮缩放，F 适应画布。Ctrl+Z 撤销，Ctrl+Shift+Z 重做，Ctrl+S 保存工程。</p>
+  <p>模型在当前浏览器自动暂存。使用“导出 YAML”交给求解器，使用旁边的下拉菜单保存含布局的 .eon 工程，草稿也能保存。</p>
+</dialog>
+</body>
+</html>
