@@ -1,6 +1,6 @@
 # EONCardio0D
 
-EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先用 YAML（兼容 JSON）指定血管、心腔和瓣膜，也可以直接在 C++ 中组装子循环。仓库提供静态库、命令行程序和七套闭环配置，求解时无需 Python。
+EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先用 YAML（兼容 JSON）指定血管、心腔和瓣膜，也可以直接在 C++ 中组装子循环。仓库提供静态库、命令行程序、七套闭环配置和四套肺循环开环配置，求解时无需 Python。
 
 ## 拖拽式 0D 建模
 
@@ -12,7 +12,9 @@ EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先
 
 [界面使用与四腔心搭建示例](gui/README.md) · [仿真结果预览](gui/screenshots/simulation.png)
 
-![EONCardio0D 拖拽建模界面](gui/screenshots/editor.png)
+选择 **KS · 房室耦合** 可查看三类连线。蓝灰实线带箭头，指示血流正方向。洋红双向虚线表示房室膈膜的力学耦合。青绿点线连接共用心动周期的心腔，各腔的激活相位可不同。后两种连线可以分别显隐，隐藏不会改变方程。
+
+![四腔心、血流、机械耦合及共同心动周期](gui/screenshots/coupling.png)
 
 ## VAL-01～09 验收
 
@@ -23,6 +25,11 @@ YAML 是首选配置格式。可以直接编辑 [Sharma 健康模型](examples/s
 **数值一致性通过，论文定量复现仅部分通过。** KS 的压力与房室交界位移仍有明显偏差。Sharma 的病理情景为估计参数，固定初压与固定闭环储量两种约定会改变结果趋势。
 
 ## 文献复算与独立对照
+
+| 研究 | 计算与证据 | 当前结论 |
+|---|---|---|
+| [van Osta 等，2025](validation/van_osta/README.md) | [闭环](validation/van_osta/eon.csv)与[外置反馈](validation/van_osta/pfc.csv)，[Windows 核验](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49074112782) | mixed_r 在 1 ms 下分别从第 11 和 48 拍持续满足双目标。5 ms 下终拍容积误差超标。原文 CircAdapt 队列未重跑。 |
+| [Lechuga 等，2026](validation/lechuga/README.md) | [四例图示对照](validation/lechuga/evidence/comparison.png)，[独立积分检查](https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49074424356) | 四例共 40 条波形通过独立积分核对。与论文图示相比，每搏量偏差不超过 5.31%，收缩末容积偏差可达 50.74%。仅完成公开曲线的重新拟合。 |
 
 - [Sharma 2026 和 Korakianitis 与 Shi 2006 的复算报告](validation/literature/README.md)包括参数、初值、逐项对比和误差。Sharma 健康例第 30 拍的主动脉瓣净流量积分为 74.86 mL。KS 算例的左室峰压和房室交界位移与论文仍有明显偏差。
 - [原生 svZeroDSolver 对照](validation/svzero/README.md)包括四腔闭环、30 条波形和 Sharma 血管复算。共用线性单向瓣时，两个求解器的净搏出量为 71.3998 和 71.4064 mL。动态瓣膜另用独立压力方程核对。
@@ -112,11 +119,16 @@ python3 -B validation/literature/run.py --independent
 | RC | from, to, C, Vinit, R | 在入口 from 创建储血节点，出口接 R |
 | RCL / RLC | from, to, C, Vinit, R, L | 在入口 from 创建储血节点，出口接 RL |
 | RCR | from, to, Rp, C, Vinit, Rd | 两电阻之间的储血节点名为 name，支路名以 .in 和 .out 结尾 |
+| Pressure | P | 定压边界，单位 mmHg，无储血状态，可作开环入口或出口 |
 | Junction | name | 无储血的压力节点，当前只允许接线性纯阻力支路 |
+
+开环示例见 [Lechuga #4](validation/lechuga/cases/ph4.yaml)。定压边界可写为 `{type: Pressure, name: RA, P: 6}`。CSV 保留定压边界与分叉节点的零容积占位列，GUI 不给这些节点绘制 P–V 环。`boundary_net_ml` 表示从起始时刻累计至末拍的边界净流入量。`volume_max_drift_ml` 表示储血容积变化扣除边界交换后的最大绝对余差。RK4 用各子阶段加权流量，后向欧拉用步末流量。
 
 各模块均需 `type`、`name`。储血节点可指定零压容积 `V0` 和恒定外压 `Pext`，默认均为零。惯性支路可指定 `Qinit`。每份顺应性只登记一次。以主动脉分叉为例，先建一个 AO 的 C，再用两条 RL 分别连接上半身和下半身。若创建两个以 AO 为入口的 RCL，程序会报告重复储血节点。
 
 心腔激活函数可选 `liang_atrium`、`liang_ventricle` 或 `cosine`。最后一种用 `start`、`rise`、`fall` 指定周期内开始时刻、上升和回落时长，单位为秒，允许跨越周期末。Ep 是基础弹性，Ea 是主动幅值。CO 和每搏量摘要使用名为 AV 的主动脉瓣，肺动脉瓣使用 PValve。平均压摘要识别 AO、PA、LA、RA、SVC、IVC。自定义名称的其他节点和支路也完整输出到波形文件。
+
+RK4 对导通的线性电阻支路检查局部稳定条件。若提示超过限制，请增加每拍步数，或在模块支持时使用后向欧拉。逐拍稳定仍须结合步长误差核对，详见[第 4 例的数值检验](validation/lechuga/README.md#数值核验)。
 
 ## C++ 接口
 
@@ -162,7 +174,7 @@ RK4 波形中 `Theta_rad_`、`Omega_rad_s_` 为瓣叶角度和角速度，`KG_m_
 
 [原生测试](tests/test_cardio.cpp) 覆盖双储血节点衰减、RC/RCL/RCR、惯性瓣关断、等容收缩、黏弹性、非线性损失、汇合点、错误输入、瓣叶限位及反流、KG 膈运动、两种周期误差和七套闭环配置。回归测试核对主动脉压、心输出量、周期数、各节点容积平衡和瓣膜流向。四例的 Python 原型与 C++ 输出对照见 [验证记录](docs/validation.md)。
 
-Liang 两例参考论文的拓扑与参数。两例的初始分配由示例指定，模型跟踪的总容积为 1650 mL，不能直接解读为人体全血量。双心室例平均主动脉压为 81.18 mmHg，论文表 2 的平均体动脉压为 93.9 mmHg。该差异仍需标定研究。当前仅支持固定拓扑、恒定外压和固定心率的纯 0D 闭环，未实现 1D 耦合或患者个体标定。
+Liang 两例参考论文的拓扑与参数。两例的初始分配由示例指定，模型跟踪的总容积为 1650 mL，不能直接解读为人体全血量。双心室例平均主动脉压为 81.18 mmHg，论文表 2 的平均体动脉压为 93.9 mmHg。该差异仍需标定研究。当前支持固定拓扑、恒定外压和固定心率的纯 0D 闭环及定压开环。肺循环重拟合为独立验证脚本，未实现 1D 耦合。
 
 ## 参考文献
 
