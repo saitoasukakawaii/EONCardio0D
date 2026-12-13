@@ -12,6 +12,7 @@ namespace eon::cardio::experimental {
 // equations. Replace only the selected constitutive rows, never the legacy
 // production integrator or published input files.
 class HybridNetwork {
+    friend class HybridFeedbackNetwork; // conservative parameter and port remapping
     friend class HybridTimeIntegrator; // opt-in higher-order access; BE algorithm unchanged
 public:
     explicit HybridNetwork(const Config& cfg)
