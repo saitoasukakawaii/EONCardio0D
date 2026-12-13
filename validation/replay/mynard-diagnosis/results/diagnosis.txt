@@ -1,0 +1,7 @@
+RATIO mild count 161 plateau 89 median 3.392951 mst 0.498963 annulus 6.785902 bounds 3.305977 3.479688
+AREA mild scale 3.4 MAE 0.015002 NMAE 0.004412
+PEAK mild state_Fig5 0.960859 state_needed_by_Fig4 0.957735
+RATIO severe count 204 plateau 96 median 0.67315 mst 0.098993 annulus 4.487668 bounds 0.606976 0.740038
+AREA severe scale 1.02 MAE 0.232973 NMAE 0.228404
+AREA severe scale 0.68 MAE 0.010058 NMAE 0.009861
+PEAK severe state_Fig5 0.998737 state_needed_by_Fig4 0.659118
