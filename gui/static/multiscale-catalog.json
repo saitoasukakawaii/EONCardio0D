@@ -1,0 +1,140 @@
+{
+  "Junction": {
+    "dimension": "topology",
+    "ports": [
+      "p"
+    ],
+    "defaults": {
+      "P_pa": 10000
+    }
+  },
+  "Pressure": {
+    "dimension": "0d",
+    "ports": [
+      "p"
+    ],
+    "defaults": {
+      "P": 75
+    }
+  },
+  "C": {
+    "dimension": "0d",
+    "ports": [
+      "p"
+    ],
+    "defaults": {
+      "C": 1,
+      "Vinit": 80,
+      "V0": 0
+    }
+  },
+  "Chamber": {
+    "dimension": "0d",
+    "ports": [
+      "p"
+    ],
+    "defaults": {
+      "Ep": 0.07,
+      "Ea": 2.43,
+      "Vinit": 120,
+      "V0": 5,
+      "activation": "liang_ventricle"
+    }
+  },
+  "R": {
+    "dimension": "0d",
+    "ports": [
+      "in",
+      "out"
+    ],
+    "defaults": {
+      "R": 1
+    }
+  },
+  "RL": {
+    "dimension": "0d",
+    "ports": [
+      "in",
+      "out"
+    ],
+    "defaults": {
+      "R": 0.1,
+      "L": 0.001
+    }
+  },
+  "Valve": {
+    "dimension": "0d",
+    "ports": [
+      "in",
+      "out"
+    ],
+    "defaults": {
+      "R": 0.03
+    }
+  },
+  "RCR": {
+    "dimension": "0d",
+    "ports": [
+      "in",
+      "out"
+    ],
+    "defaults": {
+      "Rp": 0.08,
+      "Rd": 0.8,
+      "C": 1,
+      "Vinit": 80
+    }
+  },
+  "Vessel1D": {
+    "dimension": "1d",
+    "ports": [
+      "in",
+      "out"
+    ],
+    "defaults": {
+      "L": 0.1,
+      "M": 20,
+      "R0": 0.003,
+      "E": 700000,
+      "h0": 0.0003,
+      "Pd": 10000
+    }
+  },
+  "TaperedVessel1D": {
+    "dimension": "1d",
+    "ports": [
+      "in",
+      "out"
+    ],
+    "defaults": {
+      "L": 0.1,
+      "M": 20,
+      "Rp": 0.003,
+      "Rd": 0.0028,
+      "E": 700000,
+      "h0": 0.0003,
+      "Pd": 10000
+    }
+  },
+  "Vein1D": {
+    "dimension": "1d",
+    "ports": [
+      "in",
+      "out"
+    ],
+    "defaults": {
+      "L": 0.1,
+      "M": 20,
+      "R0": 0.005,
+      "E": 70000,
+      "h0": 0.0005,
+      "Pinit": 1000
+    }
+  },
+  "Network1D": {
+    "dimension": "1d",
+    "ports": [],
+    "defaults": {},
+    "importOnly": true
+  }
+}
