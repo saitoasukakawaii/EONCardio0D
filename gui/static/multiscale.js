@@ -534,7 +534,16 @@ $("network-file").onchange=async()=>{
         });
     }catch(e){status(e.message);}finally{$("network-file").value="";}
 };
-function saveDocument(doc,name,pretty=true){const url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,pretty?2:0)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+// Attach the download anchor to the active document and retain its Blob URL
+// beyond the click dispatch. Chromium may start a download asynchronously,
+// especially after a sequence of report exports in the same workbench.
+function downloadBlob(raw,type,name){
+    const url=URL.createObjectURL(new Blob([raw],{type})),a=document.createElement("a");
+    a.href=url;a.download=name;a.hidden=true;
+    try{document.body.append(a);a.click();}
+    finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+}
+function saveDocument(doc,name,pretty=true){downloadBlob(JSON.stringify(doc,null,pretty?2:0),"application/json",name);}
 $("save").onclick=()=>{if(!editingLocked())saveDocument(graph,"multiscale.eon");};
 $("save-workspace").onclick=()=>{if(!editingLocked())saveDocument(workspaceDocument(graph,layout),"multiscale-workspace.json");};
 $("remove").onclick=()=>{if(editingLocked()||!selected)return;const id=selected;graph.nodes=graph.nodes.filter(n=>n.id!==id);graph.edges=graph.edges.filter(e=>e.a.node!==id&&e.b.node!==id);first=null;selected=null;selectedEdge=null;invalidate("删除 "+id);render();};
@@ -793,7 +802,7 @@ const parameterEditOptions={getGraph:()=>graph,getLayout:()=>layout,catalog,isLo
     }};
 const batchEditor=createBatchEditor(parameterEditOptions);
 const parameterPlanEditor=createParameterPlanEditor({...parameterEditOptions,saveCase:(name,candidate)=>caseCampaign.capture(name,workspaceDocument(candidate,layout))});
-const caseCampaign=createCaseCampaign({getWorkspace:()=>workspaceDocument(graph,layout),
+const caseCampaign=createCaseCampaign({getWorkspace:()=>workspaceDocument(graph,layout),catalog,
     normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},
     isLocked:editingLocked,available:()=>available,serviceId:()=>campaignServiceId,withLock:withProjectLoad,
     submit:request=>campaignJsonRequest("/api/multiscale/campaign-jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)}),
@@ -805,8 +814,8 @@ createRevisionLibrary({getWorkspace:()=>workspaceDocument(graph,layout),normaliz
 const canvasNavigation=createCanvasNavigation({getRectangles:()=>nodeRectangles($("stage").getBoundingClientRect()),isDragging:()=>dragging,onChange:wires});
 const fieldOverlay=createFieldOverlay({download:saveDocument,redraw:paintFieldStrips,onEnable:()=>{$("flow-overlay-enable").checked=false;flowOverlay.stop();drawFlowArrows();}});
 const flowOverlay=createNativeFlowOverlay({redraw:drawFlowArrows,onEnable:()=>{$("field-overlay-enable").checked=false;fieldOverlay.stop();paintFieldStrips();}});
-function downloadHtml(html,name){const url=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-function downloadCsv(csv,name){const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function downloadHtml(html,name){downloadBlob(html,"text/html;charset=utf-8",name);}
+function downloadCsv(csv,name){downloadBlob(csv,"text/csv;charset=utf-8",name);}
 const resultArchive=createResultArchive({plot:(series,x,y,title,target="run-compare-plot",xunit="s",discrete=false)=>plotSeries(series,x,y,title,xunit,target,discrete),download:saveDocument,downloadHtml,downloadCsv,isLocked:editingLocked});
 const syncPlayback=createSynchronizedPlayback({field:fieldOverlay,flow:flowOverlay,stopOther:()=>{stop();fieldOverlay.stop();flowOverlay.stop();}});
 const probeWorkbench=createProbeWorkbench({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","probe-plot"),stop});

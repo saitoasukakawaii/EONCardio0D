@@ -133,6 +133,76 @@ class MixedBrowser(unittest.TestCase):
                     self.assertFalse(errors,errors);browser.close()
             finally:server.shutdown();worker.join()
 
+    def test_parameter_sweep_serial_queue_recovery(self):
+        """Use a mocked native HTTP service; never run an extra numerical case."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    service="a"*32;submitted=[];polled=[]
+                    page.route("**/api/multiscale",lambda route:route.fulfill(json={"available":True,"compiler_available":True,"inverse_available":False,"global_available":False,"campaign_service_id":service}))
+                    def completed(request):
+                        return {"id":request["job_id"],"status":"completed","campaign_receipt":{k:request[k] for k in ("service_id","job_id","graph_sha256")},
+                            "summary":{"mode":"transient","native_file_inventory":{"manifest.json":{"bytes":1,"sha256":"b"*64}},
+                                "provenance":{"manifest_sha256":"b"*64,"source_graph_sha256":request["graph_sha256"]}}}
+                    def post(route):
+                        request=route.request.post_data_json;submitted.append(request)
+                        if len(submitted)==2:route.fulfill(status=503,json={"error":"synthetic lost POST response"})
+                        else:route.fulfill(json=completed(request))
+                    def get(route):
+                        ident=route.request.url.rsplit("/",1)[-1];polled.append(ident)
+                        route.fulfill(json=completed(next(r for r in submitted if r["job_id"]==ident)))
+                    page.route("**/api/multiscale/campaign-jobs",post)
+                    page.route("**/api/multiscale/campaign-jobs/"+service+"/*",get)
+                    page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                    expect(page.locator("#campaign-open")).to_be_enabled()
+                    page.locator("#campaign-open").click()
+                    page.get_by_text("单参数扫描 · 候选工况生成",exact=True).click()
+                    page.locator("#campaign-sweep-kind").select_option("R")
+                    page.locator("#campaign-sweep-field").select_option("R")
+                    page.locator("#campaign-sweep-target").select_option(value=json.dumps(["inR",None],separators=(",",":")))
+                    page.locator("#campaign-sweep-prefix").fill("scan")
+                    page.locator("#campaign-sweep-values").fill(".11,.12,.13")
+                    page.locator("#campaign-sweep-preview").click()
+                    expect(page.locator("#campaign-sweep-rows tr")).to_have_count(3)
+                    expect(page.locator("#campaign-sweep-add")).to_be_enabled()
+                    page.locator("#campaign-sweep-add").click()
+                    expect(page.locator("#campaign-rows tr")).to_have_count(3)
+                    self.assertEqual(submitted,[])
+                    page.once("dialog",lambda dialog:dialog.accept())
+                    page.locator("#campaign-queue-run").click()
+                    expect(page.locator("#campaign-status")).to_contain_text("已阻止",timeout=20000)
+                    self.assertEqual(len(submitted),2)
+                    expect(page.locator('#campaign-rows tr[data-case-name="scan-02"]')).to_contain_text("提交状态未知")
+                    expect(page.locator('#campaign-rows tr[data-case-name="scan-03"]')).to_contain_text("未运行")
+                    expect(page.locator("#campaign-queue-run")).to_be_disabled()
+                    journal=page.evaluate("JSON.parse(sessionStorage.getItem('eon-native-case-recovery-v1'))")
+                    self.assertEqual(len(journal["receipts"]),2)
+                    page.reload()
+                    expect(page.locator("#campaign-open")).to_be_enabled()
+                    page.locator("#campaign-open").click()
+                    expect(page.locator("#campaign-queue-run")).to_be_disabled()
+                    self.assertEqual(len(submitted),2)
+                    for name in ("scan-01","scan-02"):
+                        page.locator("#campaign-select").select_option(name)
+                        page.locator("#campaign-reconnect").click()
+                        expect(page.locator('#campaign-rows tr[data-case-name="'+name+'"]')).to_contain_text("完成")
+                    expect(page.locator("#campaign-queue-run")).to_be_enabled()
+                    self.assertEqual(len(submitted),2);self.assertEqual(len(polled),2)
+                    page.once("dialog",lambda dialog:dialog.accept())
+                    page.locator("#campaign-queue-run").click()
+                    expect(page.locator("#campaign-status")).to_contain_text("队列 完成",timeout=20000)
+                    self.assertEqual(len(submitted),3)
+                    self.assertEqual(len({r["job_id"] for r in submitted}),3)
+                    values=[next(n for n in json.loads(r["graph_json"])["nodes"] if n["id"]=="inR")["params"]["R"] for r in submitted]
+                    self.assertEqual(values,[.11,.12,.13])
+                    self.assertEqual(server.mixed_jobs.jobs,{})
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
     def test_case_campaign_definition_and_candidate_capture(self):
         """Capture distinct physical cases and restore/archive without running a solver."""
         with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
@@ -1667,8 +1737,15 @@ class MixedBrowser(unittest.TestCase):
                     self.assertEqual(aligned["alignment"],"piecewise_linear_common_window")
                     self.assertEqual(aligned["cases"],comparison["cases"])
                     self.assertGreater(aligned["metrics"][0]["rmse_si"],0)
-                    with paced_download(page) as printable:page.locator("#run-comparison-html").click()
-                    html=Path(printable.value.path()).read_text(encoding="utf-8")
+                    expect(page.locator("#run-comparison-html")).to_be_enabled()
+                    try:
+                        with paced_download(page) as printable:
+                            page.locator("#run-comparison-html").click()
+                        html=Path(printable.value.path()).read_text(encoding="utf-8")
+                    except Exception as exc:
+                        self.fail("Aligned HTML download failed: "
+                                  +page.locator("#run-archive-status").inner_text()
+                                  +"; page errors="+repr(errors)+"; "+str(exc))
                     self.assertIn("共同窗口时间加权比较",html)
                     self.assertIn("原生采样覆盖",html)
                     self.assertNotIn("<script",html)
