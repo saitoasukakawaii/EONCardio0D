@@ -720,7 +720,7 @@ class MixedBrowser(unittest.TestCase):
                         page.locator("#periodic-space").click()
                         expect(page.locator("#plot polyline")).to_have_count(2)
                         # Native result-derived fixture tests the import/metric path, not literature reproduction.
-                        page.locator("#reference-workbench summary").click()
+                        page.locator("#reference-workbench > summary").click()
                         fixture=page.evaluate("""async () => {
                             const labels=await (await fetch(document.querySelector('[download="periodic_labels.csv"]').href)).text();
                             const channel=labels.trim().split(/\\r?\\n/)[0].split(",").indexOf("channel");
