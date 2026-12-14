@@ -112,7 +112,8 @@ def cost_model(explicit, matrix_free):
     }
 
 
-def scenario(exe, scheme, rows, parameters, actions, replicates, timeout):
+def scenario(exe, scheme, rows, parameters, actions, replicates, timeout,
+             include_action_vectors=False):
     samples = {mode: [] for mode in MODES}
     max_error = 0.0
     for i in range(replicates):
@@ -131,7 +132,7 @@ def scenario(exe, scheme, rows, parameters, actions, replicates, timeout):
                 max_error = max(max_error, compare(samples[mode][0], batch[mode]))
             samples[mode].append(batch[mode])
     medians = {mode: summarize(records, actions) for mode, records in samples.items()}
-    return {
+    result = {
         "scheme": scheme, "rows": rows, "parameters": parameters,
         "nodes": 3 if parameters <= 15 else 13,
         "max_action_difference": max_error,
@@ -142,6 +143,11 @@ def scenario(exe, scheme, rows, parameters, actions, replicates, timeout):
             {key: result[key] for key in METRICS} for result in records]
             for mode, records in samples.items()},
     }
+    if include_action_vectors:
+        result["replicate_action_vectors"] = {mode: [
+            {"warmup": record["warmup"], "outputs": record["outputs"]}
+            for record in records] for mode, records in samples.items()}
+    return result
 
 
 def main():
@@ -151,6 +157,8 @@ def main():
     parser.add_argument("--parameters", nargs="+", type=int, default=[4], choices=PARAMETERS)
     parser.add_argument("--actions", type=int, default=20)
     parser.add_argument("--replicates", type=int, default=3)
+    parser.add_argument("--include-action-vectors", action="store_true",
+                        help="Retain bounded raw action vectors for independent numerical checking")
     parser.add_argument("--timeout", type=int, default=300,
                         help="Timeout in seconds per fresh process")
     args = parser.parse_args()
@@ -163,17 +171,22 @@ def main():
         parser.error("Invalid executable, row sizes or work budget")
     if 6 * len(args.rows) * len(args.parameters) * args.replicates > 320:
         parser.error("Too many fresh processes")
+    vector_values = (6 * len(args.rows) * sum(args.parameters) * args.replicates
+                     * (args.actions + 1))
+    if args.include_action_vectors and vector_values > 200000:
+        parser.error("Too many raw action-vector values; use a smaller campaign")
     digest = hashlib.sha256(exe.read_bytes()).hexdigest()
     report = {"schema_version": 2, "executable_sha256": digest,
               "platform": platform.platform(), "machine": platform.machine(),
               "actions": args.actions, "replicates": args.replicates,
+              "action_vectors_retained": args.include_action_vectors,
               "scenarios": []}
     for scheme in ("be", "trapezoidal"):
         for parameters in args.parameters:
             for rows in args.rows:
                 report["scenarios"].append(
                     scenario(exe, scheme, rows, parameters, args.actions,
-                             args.replicates, args.timeout))
+                             args.replicates, args.timeout, args.include_action_vectors))
     if hashlib.sha256(exe.read_bytes()).hexdigest() != digest:
         raise RuntimeError("Benchmark executable changed during campaign")
     print(json.dumps(report, indent=2, allow_nan=False))
