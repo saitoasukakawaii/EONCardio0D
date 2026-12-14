@@ -100,6 +100,7 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
     function invalidateSelection(){
         clearComparison();
         for(const id of ["run-align-start","run-align-end","run-align-gap"])$(id).value="";
+        msg("比较选择已变化；请重新执行比较，原始工况档案不变。");
     }
     function selectedCases(){return selectComparisonCases(cases,[...selected],baselineId);}
     function render(){
@@ -111,8 +112,8 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
         for(const [i,c] of cases.entries()){
             const tr=make("tr"),td=make("td"),button=make("button","移除");
             button.type="button";button.disabled=locked();button.onclick=()=>{if(locked())return;cases.splice(i,1);reports.delete(c.job_id);imported.delete(c.job_id);offlineSources.delete(c.job_id);selected.delete(c.job_id);invalidateSelection();render();};td.append(button);
-            const pick=make("input");pick.type="checkbox";pick.checked=selected.has(c.job_id);pick.disabled=locked();pick.setAttribute("aria-label","纳入比较 "+c.name);
-            pick.onchange=()=>{if(locked())return;if(pick.checked)selected.add(c.job_id);else selected.delete(c.job_id);invalidateSelection();render();};
+            const pick=make("input");pick.type="checkbox";pick.id="run-select-"+c.job_id;pick.checked=selected.has(c.job_id);pick.disabled=locked();pick.setAttribute("aria-label","纳入比较 "+c.name);
+            pick.onchange=()=>{if(locked())return;if(pick.checked)selected.add(c.job_id);else selected.delete(c.job_id);invalidateSelection();render();$(pick.id)?.focus();};
             const selection=make("td");selection.append(pick);tr.append(selection);
             for(const v of [c.name,c.job_id.slice(0,8),c.mode==="periodic"?(c.converged?"周期收敛":"周期未收敛"):"瞬态",c.location.object+" / "+c.quantity,c.rows.length])tr.append(make("td",String(v)));
             const source=make("td",imported.has(c.job_id)?"导入档案 · 未核原始文件":offlineSources.has(c.job_id)?"离线原生证据 · 已核文件":"本次会话捕获");
