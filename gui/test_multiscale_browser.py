@@ -291,6 +291,7 @@ class MixedBrowser(unittest.TestCase):
                     def baseline(pressure):
                         page.locator("#file").set_input_files({"name":"case.eon","mimeType":"application/json",
                             "buffer":json.dumps(graph(pressure,.1)).encode("utf-8")})
+                        expect(page.locator("#file")).to_have_value("")
                         expect(page.locator("#study-workbench")).to_be_hidden()
                         expect(page.locator("#run")).to_be_enabled()
                         page.locator("#run").click()
@@ -327,6 +328,14 @@ class MixedBrowser(unittest.TestCase):
                     self.assertEqual(report["native_evaluations"],len(report["native_receipts"]))
                     expect(page.locator("#study-fisher tr")).to_have_count(2)
                     expect(page.locator("#study-intervals tr")).to_have_count(1)
+                    expect(page.locator("#study-covariance tr")).to_have_count(2)
+                    bundle_link=page.locator('#study-downloads a[download="calibrated_cases.json"]')
+                    bundle=page.request.get(bundle_link.evaluate("(a)=>a.href")).json()
+                    self.assertEqual(len(bundle["cases"]),2)
+                    self.assertEqual(len({c["observation_sha256"] for c in report["case_reports"]}),2)
+                    for c in bundle["cases"]:
+                        self.assertAlmostEqual(next(n for n in c["graph"]["nodes"] if n["id"]=="inR")["params"]["R"],.12,delta=.003)
+                    self.assertEqual([next(n for n in c["graph"]["nodes"] if n["id"]=="source")["params"]["P"] for c in bundle["cases"]],[85,80])
                     page.locator("#study-result-channel").select_option("1:0")
                     expect(page.locator("#plot polyline")).to_have_count(3)
                     self.assertFalse(errors,errors);browser.close()

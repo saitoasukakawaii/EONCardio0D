@@ -8,3 +8,5 @@
 #study-workbench [hidden]{display:none!important}#study-param-filter{width:100%;max-width:320px;margin:4px 0}#study-global-table td{overflow-wrap:anywhere}
 
 #study-priors{display:block;width:100%;max-width:900px}#study-cases td,#study-case-results td,#study-fisher th,#study-correlation th{overflow-wrap:anywhere}#study-fisher td,#study-correlation td{font-variant-numeric:tabular-nums;text-align:right}#study-diagnostic-summary{overflow-wrap:anywhere}
+
+#study-covariance td{font-variant-numeric:tabular-nums;text-align:right}#study-covariance th{overflow-wrap:anywhere}

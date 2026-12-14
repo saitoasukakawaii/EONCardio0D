@@ -87,7 +87,7 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
     const state=s=>{$("study-status").textContent=s;};
     function clearReport(){
         const had=report!==null;report=null;candidateURL=null;$("study-output").hidden=true;if(had)resetPlot();$("study-apply").disabled=true;
-        $("study-rows").replaceChildren();$("study-sensitivity").replaceChildren();$("study-history").replaceChildren();$("study-downloads").replaceChildren();$("study-global-results").hidden=true;$("study-global-table").replaceChildren();$("study-case-results").replaceChildren();$("study-fisher").replaceChildren();$("study-correlation").replaceChildren();$("study-intervals").replaceChildren();$("study-diagnostics").hidden=true;$("study-case-panel").hidden=true;
+        $("study-rows").replaceChildren();$("study-sensitivity").replaceChildren();$("study-history").replaceChildren();$("study-downloads").replaceChildren();$("study-global-results").hidden=true;$("study-global-table").replaceChildren();$("study-case-results").replaceChildren();$("study-fisher").replaceChildren();$("study-covariance").replaceChildren();$("study-correlation").replaceChildren();$("study-intervals").replaceChildren();$("study-diagnostics").hidden=true;$("study-case-panel").hidden=true;
     }
     function selection(){
         return [...$("study-channels").selectedOptions].map(o=>channels[Number(o.value)]);
@@ -273,6 +273,7 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
             (info.active_bounds?.length?" · 存在活跃边界，局部高斯未考虑截断":"");
         matrix("study-fisher",info.fisher_unit,names,false);
         if(!post)return;
+        matrix("study-covariance",post.covariance_physical,names,false);
         matrix("study-correlation",post.correlation,names,true);
         for(const [i,n] of names.entries()){
             const interval=post.marginal_95_unconstrained[i];
@@ -303,6 +304,7 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
         const reason=d.calibration?.reason;
         $("study-result-summary").textContent=(d.mode==="inverse"?"反演停止原因："+reason+" · 算法 "+(d.algorithm||"gauss_newton")+" · 训练数据目标函数 "+fmt(d.objective_initial)+" → "+fmt(d.objective_final):"局部敏感性分析完成")+" · 新原生求解 "+d.native_evaluations+" 次 · 基线复用";
         for(const [i,p] of d.parameters.entries())row($("study-rows"),[parameterName(p),fmt(d.initial_parameters[i]),fmt(d.final_parameters[i]),fmt(p.lower),fmt(p.upper)]);
+        if(d.mode==="inverse")$("study-result-summary").textContent+=" · 先验目标 "+fmt(d.prior_objective_initial??0)+" → "+fmt(d.prior_objective_final??0);
         const rank=d.local_rank;$("study-rank").textContent="局部数值秩 "+rank.rank+"/"+rank.parameters+(rank.rank<rank.parameters?" · 参数可能不可区分，建议增添独立观测或重新选择参数。":" · 当前局部矩阵满秩，不代表全局唯一。");
         const cols=d.sensitivity_columns.slice().sort((a,b)=>b.rms_normalized-a.rms_normalized),max=Math.max(...cols.map(c=>c.rms_normalized),1e-30);
         for(const c of cols){const tr=el("tr"),v=el("td",fmt(c.rms_normalized)),bar=el("progress");bar.max=max;bar.value=c.rms_normalized;bar.setAttribute("aria-label",c.parameter+" normalized RMS sensitivity");const td=el("td");td.append(bar);tr.append(el("td",c.parameter),v,td);$("study-sensitivity").append(tr);}

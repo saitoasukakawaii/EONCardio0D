@@ -23,7 +23,7 @@ MAX_OUTPUT=64*1024*1024
 TIMEOUT=600
 STUDY_TIMEOUT=1800
 MAX_RETAINED_JOBS=6
-STUDY_FILES={"study_report.json","calibrated_graph.json"}
+STUDY_FILES={"study_report.json","calibrated_graph.json","calibrated_cases.json"}
 
 def configured(name):
     p=os.environ.get(name)
@@ -332,6 +332,13 @@ class Jobs:
         files={"study_report.json"}
         if candidate is not None:
             (out/"calibrated_graph.json").write_text(json.dumps(candidate,allow_nan=False,indent=2),encoding="utf-8");files.add("calibrated_graph.json")
+        if "campaign" in problem:
+            bundle={"schema":1,"shared_parameters":report["final_parameters"],"cases":[
+                {"name":e["name"],"role":e["role"],"data_id":e["data_id"],
+                 "graph":study_api.changed_graph(e["graph"],problem["parameters"],report["final_parameters"])}
+                for e in problem["campaign"]["cases"]]}
+            (out/"calibrated_cases.json").write_text(json.dumps(bundle,allow_nan=False,indent=2),encoding="utf-8")
+            files.add("calibrated_cases.json")
         self.change(j,files=files,summary={"mode":"study","study_mode":problem["mode"],"evaluations":calls})
 
     def close(self):

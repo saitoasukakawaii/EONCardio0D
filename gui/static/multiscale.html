@@ -32,7 +32,7 @@
 <h3>归一化局部敏感性</h3><p id="study-rank" role="status"></p><p>参数按边界跨度缩放，响应按通道基线峰值或测量标准差缩放；并非全局敏感性。</p><table><thead><tr><th>参数</th><th>RMS</th><th>相对幅度</th></tr></thead><tbody id="study-sensitivity"></tbody></table>
 <h3>反演迭代</h3><table><thead><tr><th>迭代</th><th>目标函数</th><th>参数</th></tr></thead><tbody id="study-history"></tbody></table>
 <div id="study-case-panel" hidden><h3>分工况目标函数（不含先验）</h3><table><thead><tr><th>工况</th><th>用途</th><th>数据</th><th>基线误差</th><th>拟合后误差</th></tr></thead><tbody id="study-case-results"></tbody></table></div>
-<div id="study-diagnostics" hidden><h3>Fisher 信息矩阵与局部 SVD</h3><p id="study-diagnostic-summary"></p><p>Fisher 矩阵使用按参数区间及测量标准差归一化的训练 Jacobian。</p><div class="study-scroll"><table id="study-fisher"></table></div><h3>局部协方差与相关矩阵</h3><div class="study-scroll"><table id="study-correlation"></table></div>
+<div id="study-diagnostics" hidden><h3>Fisher 信息矩阵与局部 SVD</h3><p id="study-diagnostic-summary"></p><p>Fisher 矩阵使用按参数区间及测量标准差归一化的训练 Jacobian。</p><div class="study-scroll"><table id="study-fisher"></table></div><h3>局部协方差（物理参数坐标）</h3><div class="study-scroll"><table id="study-covariance"></table></div><h3>参数相关矩阵</h3><div class="study-scroll"><table id="study-correlation"></table></div>
 <table><thead><tr><th>参数</th><th>标准差（物理单位）</th><th>95% 下限</th><th>95% 上限</th></tr></thead><tbody id="study-intervals"></tbody></table>
 <p>局部无约束高斯近似，不截断区间；非线性、活跃边界或未收敛结果不可当作严格后验可信区间。秩不足时不伪造协方差。</p></div>
 <label>波形对照 <select id="study-result-channel"></select></label></div><div id="study-global-results" hidden><p id="study-global-scope"></p><div class="study-scroll"><table><thead><tr id="study-global-head"></tr></thead><tbody id="study-global-table"></tbody></table></div></div>

@@ -124,10 +124,11 @@ class Study(unittest.TestCase):
         p=prepare_campaign(req,"a",sources.__getitem__)
         self.assertEqual(p["baseline"],[2,4,6,12]);self.assertEqual(p["targets"],[3,6,9,18])
         self.assertEqual(p["campaign"]["native_limit"],65)
-        for kind in ("duplicate_data","duplicate_material","inconsistent_parameter","over_budget"):
+        for kind in ("duplicate_data","duplicate_material","duplicate_payload","inconsistent_parameter","over_budget"):
             ss,rr=self.campaign_fixture()
             if kind=="duplicate_data":rr["cases"][0]["data_id"]="data-a"
             elif kind=="duplicate_material":ss["b"]=(*ss["b"][:3],"manifest-a")
+            elif kind=="duplicate_payload":rr["cases"][0]["series"]=rr["series"]
             elif kind=="inconsistent_parameter":ss["b"][0]["nodes"][0]["params"]["R"]=2.1
             else:rr["budget"]=96
             with self.assertRaises(ValueError):prepare_campaign(rr,"a",ss.__getitem__)

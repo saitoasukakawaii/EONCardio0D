@@ -414,6 +414,10 @@ def selected_types(graph,params):
         out.append((node["type"],v.get("vesselType"),"Rp" in v,"Rd" in v))
     return out
 
+def observation_digest(series):
+    payload=json.dumps(series,sort_keys=True,separators=(",",":"),allow_nan=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
 def prepare_campaign(study,source_job,load_source):
     """Resolve completed immutable source jobs. No arbitrary paths or solver commands."""
     require(study.get("mode")=="inverse","Campaign is only available for inverse")
@@ -426,9 +430,9 @@ def prepare_campaign(study,source_job,load_source):
     primary=prepare(graph,request,root,periodic)
     def entry(name,role,source,data,g,problem,period,material):
         return {"name":name,"role":role,"source_job":source,"data_id":data,"graph":g,
-                "problem":problem,"periodic":period,"material":material}
+                "problem":problem,"periodic":period,"material":material,"data_sha256":observation_digest(problem["series"])}
     cases=[entry("current","train",source_job,data_id.strip(),graph,primary,periodic,identity)]
-    ids={source_job};names={"current"};datasets={data_id.strip()};materials={identity}
+    ids={source_job};names={"current"};datasets={data_id.strip()};materials={identity};data_hashes={cases[0]["data_sha256"]}
     types=selected_types(graph,primary["parameters"])
     for e in extra:
         require(isinstance(e,dict) and set(e)=={"name","role","source_job","data_id","series"},"Invalid campaign case")
@@ -442,7 +446,9 @@ def prepare_campaign(study,source_job,load_source):
         require(selected_types(g,p["parameters"])==types and parameter_values(g,p["parameters"])==parameter_values(graph,primary["parameters"]),
                 "Shared parameter types and baseline values must match across cases")
         cases.append(entry(name,role,sid,did,g,p,period,material))
-        ids.add(sid);names.add(name);datasets.add(did);materials.add(material)
+        digest=cases[-1]["data_sha256"]
+        require(digest not in data_hashes,"Duplicate observation payload")
+        ids.add(sid);names.add(name);datasets.add(did);materials.add(material);data_hashes.add(digest)
     train=[e for e in cases if e["role"]=="train"];held=[e for e in cases if e["role"]=="holdout"]
     require(sum(len(e["problem"]["baseline"]) for e in cases)<=1536,"Campaign observation budget exceeded")
     native_limit=len(train)*(primary["budget"]+2*len(primary["parameters"]))+len(held)
@@ -478,7 +484,7 @@ def run_campaign(graph, problem, forward, calibrate, cancel, diagnostics=None):
         else:final=run_case(e,x)
         def cost(y):return number(.5*math.fsum(((a-b)/s)**2 for a,b,s in zip(y,p["targets"],p["scales"])))
         case_reports.append({"name":e["name"],"role":e["role"],"source_job":e["source_job"],"data_id":e["data_id"],
-            "compiled_manifest_sha256":e["material"],"series":p["series"],"initial_values_si":base,"final_values_si":final,
+            "compiled_manifest_sha256":e["material"],"observation_sha256":e["data_sha256"],"series":p["series"],"initial_values_si":base,"final_values_si":final,
             "objective_initial":cost(base),"objective_final":cost(final)})
     report["case_reports"]=case_reports
     report["parameter_evaluations"]=report["native_evaluations"]
