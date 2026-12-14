@@ -1,6 +1,7 @@
 """Opt-in qualification of a relocated, real Windows mixed-solver bundle."""
 import argparse
 import csv
+import hashlib
 import io
 import json
 import math
@@ -21,7 +22,7 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
-def smoke(bundle):
+def smoke(bundle, evidence_path=None):
     check(os.name == "nt", "Run the portable mixed qualification on Windows")
     with tempfile.TemporaryDirectory(prefix="eon-mixed-") as tmp:
         work = Path(tmp)
@@ -73,6 +74,19 @@ def smoke(bundle):
             fields = list(csv.DictReader(io.StringIO(request(files["fields.csv"]).decode("utf-8"))))
             check(fields and all(math.isfinite(float(r["area_m2"])) and float(r["area_m2"]) > 0 for r in fields),
                   "Invalid committed native area")
+            inventory=job["summary"]["native_file_inventory"]
+            check(set(inventory)==set(files),"Native evidence inventory incomplete")
+            for name,entry in inventory.items():
+                raw=request(files[name])
+                check(len(raw)==entry["bytes"] and hashlib.sha256(raw).hexdigest()==entry["sha256"],
+                      "Native evidence digest mismatch: "+name)
+            if evidence_path:
+                evidence_path.write_text(json.dumps({"format":"eon-windows-mixed-smoke-receipt",
+                    "scope":"relocated Windows short native transient qualification, not a release or literature claim",
+                    "job_id":ident,"accepted_steps":receipt["accepted_steps"],"raw_fields_rows":len(fields),
+                    "max_interface_residual_m3":max(abs(float(r["residual_m3"])) for r in rows),
+                    "native_file_inventory":inventory,"provenance":job["summary"]["provenance"]},
+                    indent=2),encoding="utf-8")
             print("Relocated Windows mixed bundle: compiler, solver, native receipt and interface audit OK", flush=True)
         finally:
             proc.terminate()
@@ -83,4 +97,6 @@ def smoke(bundle):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, required=True)
-    smoke(parser.parse_args().bundle)
+    parser.add_argument("--receipt", type=Path)
+    args=parser.parse_args()
+    smoke(args.bundle,args.receipt)
