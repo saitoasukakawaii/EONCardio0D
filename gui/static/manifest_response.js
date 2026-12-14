@@ -78,7 +78,7 @@ export function diffNativeManifests(before,after){
 function validateReport(r,id){
     require(r?.format==="eon-native-computation-report"&&r.schema_version===1&&r.job_id===id&&r.native_completion?.status==="completed"&&["transient","periodic"].includes(r.mode),"缺少已完成原生作业报告");
     const p=r.provenance;
-    require(hash(p?.source_graph_sha256)&&hash(p.manifest_sha256)&&hash(p.completion_sha256)&&plain(p.runtime)&&Object.values(p.runtime).length>=3&&Object.values(p.runtime).every(hash),"缺少原生计算来源摘要");
+    require(hash(p?.source_graph_sha256)&&hash(p.manifest_sha256)&&hash(p.completion_sha256)&&plain(p.runtime)&&["compiler_sha256","runner_sha256","python_sha256"].every(k=>hash(p.runtime[k])),"缺少原生计算来源摘要");
     validateManifest(r.manifest);
 }
 export function buildManifestResponseComparison({reports,jobIds,baselineJobId,sourceStates={},response=null}){
@@ -102,6 +102,7 @@ export function buildManifestResponseComparison({reports,jobIds,baselineJobId,so
     }
     const candidates=ordered.slice(1).map(id=>{
         const r=reports.get(id),d=diffNativeManifests(base.manifest,r.manifest);
+        require(base.provenance.manifest_sha256!==r.provenance.manifest_sha256||d.changes.length===0,"相同 manifest 摘要对应不同编译内容");
         return {candidate:evidence(id),...d,graph_digest_changed:base.provenance.source_graph_sha256!==r.provenance.source_graph_sha256,
             manifest_digest_changed:base.provenance.manifest_sha256!==r.provenance.manifest_sha256,runtime_equal:equal(base.provenance.runtime,r.provenance.runtime),
             response_metrics:responseRows.filter(x=>x.job_id===id)};
