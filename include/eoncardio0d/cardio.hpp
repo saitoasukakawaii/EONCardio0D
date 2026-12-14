@@ -9,7 +9,7 @@
 namespace eon::cardio {
 
 // Units: mmHg, mL, seconds. HR is in beats per minute.
-enum class Activation { passive, atrium, ventricle, junction, cosine, pressure, mynard, two_hill };
+enum class Activation { passive, atrium, ventricle, junction, cosine, pressure, mynard, two_hill, cosine_exp };
 
 // One pressure per node. Junctions and prescribed pressures (p=pext) have no storage.
 // Mynard chambers use the coupled law in mynard.cpp. At other storage nodes
@@ -23,6 +23,8 @@ struct Node {
     double ks = 0, kappa = 0, mu_av = 0;  // s/mL, dimensionless, CGS
     double beta = 0, pactive = 0; // C(Ptm)=C exp(-beta Ptm), cosine chamber pressure amplitude
     double qsource = 0; // Junction only, signed external supply (mL/s)
+    // Mixed exponential-passive/linear-active chamber (RK4 only). ep=A*B, ea=Ees.
+    double passive_amplitude = 0, passive_exponent = 0, transition = 0, relaxation = 0;
 };
 
 struct MynardHeart {

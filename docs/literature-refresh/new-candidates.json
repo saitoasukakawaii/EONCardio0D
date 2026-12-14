@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "policy": "Source screening only: no numerical verification until pinned parameter, initial-condition, observable and acceptance protocol is independently executed. Pure 0D ODE/DAE only. No re-run of frozen historical scopes without new evidence.",
+  "candidates": [
+    {
+      "id": "ZENKER-2007",
+      "doi": "10.1371/journal.pcbi.0030204",
+      "correction_doi": "10.1371/journal.pcbi.1007155",
+      "paper": "https://journals.plos.org/ploscompbiol/article?id=10.1371/journal.pcbi.0030204",
+      "author_code_doi": "10.1371/journal.pcbi.0030204.sd001",
+      "status": "SOURCE_SCREENED",
+      "scope": "Beat-averaged cardiovascular dynamics and baroreflex, Figures 3–4. Start with deterministic forward response; exclude Bayesian inference and clinical claims.",
+      "blocker": "Author MATLAB archive contents not yet retrieved; pin archive hash and corrected k3 sign before coding."
+    },
+    {
+      "id": "TLALKA-2026",
+      "doi": "10.1371/journal.pone.0362073",
+      "paper": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0362073",
+      "publication_date": "2026-11-06",
+      "author_code": "https://github.com/ktlalka/Global_personalization_Tlalka_et_al",
+      "source_tree_ref": "8ba11d4b5c4f6a5285beb9347b17172922fe2480",
+      "status": "SOURCE_SCREENED",
+      "scope": "Pure 0D four-chamber mechanical model and baroreflex; baseline Table 1 and Figure 3 before cohort calibration.",
+      "blocker": "Public repository contains Codes_and_data.zip; binary contents and redistribution license not yet audited."
+    },
+    {
+      "id": "ZEN-CUR-2020",
+      "doi": "10.1155/2020/7936895",
+      "paper": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7781723/",
+      "status": "SOURCE_SCREENED",
+      "scope": "Beat-averaged hemorrhage and transcapillary refill. Reproduce deterministic baseline before animal fits; separate simulated from measured traces.",
+      "blocker": "Audit equations, units and initial conditions, and raw trajectories vs digitized plots."
+    },
+    {
+      "id": "ROSALIA-2021",
+      "doi": "10.1002/adts.202000216",
+      "paper": "https://dspace.mit.edu/entities/publication/edd86eff-cf81-4f96-93eb-0aeccf3a7cd1",
+      "author_library": "https://www.mathworks.com/matlabcentral/fileexchange/87342-cardiovascular-library-for-lumped-parameter-modeling",
+      "status": "SOURCE_SCREENED",
+      "scope": "Standalone lumped Windkessel physiological baseline; no 1D or 3D coupling.",
+      "blocker": "Simscape Fluids dependency and author model parameter/reference-data availability must be checked."
+    }
+  ]
+}

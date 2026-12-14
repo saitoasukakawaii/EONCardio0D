@@ -1,0 +1,20 @@
+# Author source baseline, DOI 10.1016/j.artmed.2024.102995
+# Native mmHg, mL, s; source Pa, mL, ms. Pa/mmHg=133.322, exact source diode.
+title: Naghavi 2024 author-code baseline exact diode
+hr: 75
+integrator: rk4
+steps_per_cycle: 8000
+min_cycles: 2
+max_cycles: 15
+tol: 0.0001
+modules:
+  - {type: Chamber, name: LV, activation: cosine_exp, Ees: 3.0002550216768427, A: 1.0000850072256142, B: 0.027, V0: 10, Vinit: 104, start: 0, Tmax: 0.28, transition: 0.42, tau: 0.025}
+  - {type: C, name: AO, C: 0.333305, V0: 100, Vinit: 130}
+  - {type: C, name: ART, C: 3.33305, V0: 900, Vinit: 1092}
+  - {type: C, name: VC, C: 133.322, V0: 2800, Vinit: 3780.4}
+  - {type: Chamber, name: LA, activation: cosine_exp, Ees: 0.45003825325152635, A: 0.44003740317927026, B: 0.05, V0: 10, Vinit: 93.6, start: 0.7, Tmax: 0.15, transition: 0.225, tau: 0.025}
+  - {type: Valve, name: AV, from: LV, to: AO, R: 0.006000510043353685}
+  - {type: R, name: AOR, from: AO, to: ART, R: 0.2400204017341474}
+  - {type: R, name: ARTR, from: ART, to: VC, R: 1.125095633128816}
+  - {type: R, name: VCR, from: VC, to: LA, R: 0.009000765065030527}
+  - {type: Valve, name: MV, from: LA, to: LV, R: 0.004125350654805658}

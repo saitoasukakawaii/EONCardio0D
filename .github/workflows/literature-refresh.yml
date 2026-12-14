@@ -1,0 +1,49 @@
+name: Literature refresh - Naghavi exact-diode
+on:
+  pull_request:
+    paths:
+      - 'validation/literature-refresh/**'
+      - 'include/eoncardio0d/cardio.hpp'
+      - 'src/config.cpp'
+      - 'src/network.cpp'
+      - 'src/rk4.cpp'
+      - '.github/workflows/literature-refresh.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  archive-and-naghavi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Archive receipt (no old simulations)
+        run: python3 validation/literature-refresh/check_archive.py
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install numerical dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+          python -m pip install numpy scipy
+      - name: Build native production kernel and driver
+        run: |
+          cmake -S . -B build-lit -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-lit --target eoncardio0d test_cardio --parallel 2
+          c++ -std=c++17 -O3 -Wall -Wextra -Werror -Iinclude validation/literature-refresh/native.cpp build-lit/libeoncardio0d.a -lyaml-cpp -ljsoncpp -o build-lit/naghavi
+      - name: New fixed-beat calculations
+        run: |
+          mkdir -p results/literature-refresh
+          build-lit/naghavi validation/literature-refresh/naghavi2024.yaml 8000 > results/literature-refresh/coarse.csv
+          build-lit/naghavi validation/literature-refresh/naghavi2024.yaml 16000 > results/literature-refresh/fine.csv
+          python validation/literature-refresh/reference.py --coarse results/literature-refresh/coarse.csv --fine results/literature-refresh/fine.csv --out results/literature-refresh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: literature-refresh-raw
+          path: results/literature-refresh
+          if-no-files-found: warn

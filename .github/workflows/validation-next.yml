@@ -43,7 +43,9 @@ jobs:
       - name: Check default output invariance and optional diagnostics
         run: python validation/next/smoke_diagnostics.py --build build-next --out results/next-smoke
       - name: Verify archived evidence inventory (no expensive rerun)
-        run: python validation/next/check_impact.py
+        run: |
+          python -m unittest discover -s validation/next -p 'test_impact_profiles.py' -v
+          python validation/next/check_impact.py
       - name: Install independent reference dependencies
         run: python -m pip install numpy scipy
       - name: Verify independent mathematical components
