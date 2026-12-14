@@ -40,7 +40,9 @@ jobs:
           python -m pip install pyyaml==6.0.3 playwright==1.56.0
           python -m playwright install --with-deps chromium
       - name: Archive identity regressions without native execution
-        run: python -B tools/linux/test_candidate.py
+        run: |
+          python -B tools/linux/test_candidate.py
+          python -B tools/linux/test_native_download.py
       - name: Build current 0D and transient binaries
         run: |
           cmake -S experimental/transient-api -B build-linux-legacy -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DEON_FETCH_DEPS=OFF
