@@ -29,6 +29,7 @@ const $=id=>document.getElementById(id), ns="http://www.w3.org/2000/svg";
 const fetchJson=async(url,options)=>{const r=await fetch(url,options);const j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j;};
 const post=(url,body)=>fetchJson(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
 const catalog=await fetchJson("multiscale-catalog.json");
+let campaignServiceId=null;
 let graph={version:2,nodes:[],edges:[],settings:{...defaultSettings}},selected=null,selectedEdge=null,first=null,job=null,available=false,compilerAvailable=false,checking=false,compiled=null,compiledSnapshot=null,fieldRows=[],interfaceRows=[],lumpedRows=[],frames=[],timer=null,periodicData=null;
 let interfaceGroups=[],groupMapping=new Map(),mappingSource="",mappingError="",exchangeRows=[],failureNodes=new Set(),failureGroup=null;
 const graphHistory=createGraphHistory();
@@ -787,9 +788,9 @@ const batchEditor=createBatchEditor(parameterEditOptions);
 const parameterPlanEditor=createParameterPlanEditor({...parameterEditOptions,saveCase:(name,candidate)=>caseCampaign.capture(name,workspaceDocument(candidate,layout))});
 const caseCampaign=createCaseCampaign({getWorkspace:()=>workspaceDocument(graph,layout),
     normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},
-    isLocked:editingLocked,available:()=>available,withLock:withProjectLoad,
-    submit:g=>post("/api/multiscale/jobs",{graph:g}),
-    get:id=>fetchJson("/api/multiscale/jobs/"+id),cancel:id=>post("/api/multiscale/jobs/"+id+"/cancel",{}),
+    isLocked:editingLocked,available:()=>available,serviceId:()=>campaignServiceId,withLock:withProjectLoad,
+    submit:request=>post("/api/multiscale/campaign-jobs",request),
+    get:r=>fetchJson("/api/multiscale/campaign-jobs/"+r.service_id+"/"+r.job_id),cancel:r=>post("/api/multiscale/campaign-cancel",r),
     restore,download:saveDocument});
 createRevisionLibrary({getWorkspace:()=>workspaceDocument(graph,layout),normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},restore,download:(d,n)=>saveDocument(d,n,false),isLocked:editingLocked});
 const canvasNavigation=createCanvasNavigation({getRectangles:()=>nodeRectangles($("stage").getBoundingClientRect()),isDragging:()=>dragging,onChange:wires});
@@ -902,7 +903,7 @@ async function poll(id){
 $("run").onclick=async()=>{if(editingLocked())return;invalidate();job="submitting";busy(true);$("cancel").disabled=true;try{const d=await post("/api/multiscale/jobs",{graph});job=d.id;busy(true);poll(job);}catch(e){status(e.message);job=null;busy(false);}};
 $("cancel").onclick=async()=>{if(!job||job==="submitting")return;try{await post("/api/multiscale/jobs/"+job+"/cancel",{});}catch(e){status(e.message);}};
 window.addEventListener("resize",wires);
-try{const d=await fetchJson("/api/multiscale");available=d.available;compilerAvailable=d.compiler_available;studyWorkbench.setInverse(d.inverse_available===true);studyWorkbench.setGlobal(d.global_available===true);status(available?"原生混合求解器已配置":"可编辑工程；原生求解器尚未配置（见 GUI README）");}catch(e){status(e.message);}
+try{const d=await fetchJson("/api/multiscale");available=d.available;compilerAvailable=d.compiler_available;campaignServiceId=d.campaign_service_id??null;studyWorkbench.setInverse(d.inverse_available===true);studyWorkbench.setGlobal(d.global_available===true);status(available?"原生混合求解器已配置":"可编辑工程；原生求解器尚未配置（见 GUI README）");}catch(e){status(e.message);}
 let handoff=null,homeError=null;
 try{
     const doc=takeProject(sessionStorage,"mixed");
@@ -917,4 +918,5 @@ if(handoff){
     try{restore(JSON.parse(handoff));}
     catch(e){restore({version:2,nodes:[],edges:[]});status("原画布未迁移："+e.message+"。原 0D 工程保持不变。");}
 }else{restore(await fetchJson("multiscale-example.json"));if(homeError)status("首页工程未载入："+homeError);}
+await caseCampaign.recover();
 busy(false);

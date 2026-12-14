@@ -82,41 +82,6 @@ export function nativeCaseStatus(job,jobId,mode){
     }
     return out;
 }
-// Submission is attempted ONCE. A lost POST response is ambiguous; never
-// silently submit again. Reconnect polls the same known job ID only.
-export async function executeNativeCase({workspace,previous,submit,get,update,wait=ms=>new Promise(r=>setTimeout(r,ms)),maxPolls=1800}){
-    const mode=workspace.graph.settings.periodic?"periodic":"transient";
-    let jobId=previous.job_id??null;
-    if(previous.state==="ready"){
-        update({state:"submitting",message:"正在提交一次原生作业"});
-        try{
-            const response=await submit(workspace.graph);
-            require(id(response?.id),"未收到有效原生作业编号");
-            jobId=response.id;
-        }catch(e){
-            const out={state:"submission_unknown",message:"提交状态不确定；不会自动重试："+String(e.message??e).slice(0,1000)};
-            update(out);return out;
-        }
-    }else require(["disconnected","queued","running"].includes(previous.state)&&id(jobId),"该工况不可重新提交；已有作业或终态记录");
-    update({state:"queued",job_id:jobId,message:"查询原生作业"});
-    let failures=0;
-    for(let k=0;k<maxPolls;k++){
-        try{
-            const out=nativeCaseStatus(await get(jobId),jobId,mode);
-            update(out);failures=0;
-            if(terminal.has(out.state))return out;
-        }catch(e){
-            failures++;
-            if(failures>=3){
-                const out={state:"disconnected",job_id:jobId,message:"状态查询中断；作业可能仍在运行。可重新连接同一编号。"+String(e.message??e).slice(0,1000)};
-                update(out);return out;
-            }
-        }
-        await wait(failures?2000:500);
-    }
-    const out={state:"disconnected",job_id:jobId,message:"已达到本次查询上限；可重新连接同一原生作业。"};
-    update(out);return out;
-}
 const reconnectable=new Set(["recovered","disconnected","queued","running","submission_unknown","submitting"]);
 export function createCaseCampaign({getWorkspace,normalize,isLocked,available,serviceId,withLock,submit,get,cancel,restore,download,storage=()=>sessionStorage}){
     const $=id=>document.getElementById(id),dialog=$("campaign-dialog"),select=$("campaign-select");
