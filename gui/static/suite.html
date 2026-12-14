@@ -11,7 +11,7 @@
 <p><label>计划 JSON <input id="plan-file" type="file" accept=".json,application/json"></label></p>
 <p><label>原始 problem JSON <input id="problem-file" type="file" accept=".json,application/json"></label></p>
 <button id="verify-plan" type="button">复核本地文件</button><p id="plan-status" role="status">请选择文件。</p><pre id="plan-result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></section>
-<section class="panel"><h2>Windows 候选包证据检查</h2><p>独立检查现有 CI 生成的 <code>mixed-windows-smoke.json</code>、候选 ZIP 原始字节及 <code>mixed-package-sha256.txt</code>。ZIP 最大 256 MiB，不解压、不执行。冒烟收据未绑定 ZIP 摘要，两个检查不能替代同包验收。</p>
+<section class="panel"><h2>Windows 候选包证据检查</h2><p>独立检查现有 CI 生成的 <code>mixed-windows-smoke.json</code>、候选 ZIP 原始字节及 <code>mixed-package-sha256.txt</code>。ZIP 最大 256 MiB，不在浏览器中解压或执行。新版 v2 冒烟收据绑定实际执行的私有 ZIP 副本；匹配 SHA-256 及字节数时才显示同包一致。旧版收据保持未绑定。该检查不是独立数值复验或签名。</p>
 <p><label>冒烟收据 JSON <input id="smoke-file" type="file" accept=".json,application/json"></label></p>
 <button id="check-smoke" type="button">检查收据结构</button><p id="smoke-status" role="status">未检查。</p>
 <p><label>候选 ZIP <input id="package-file" type="file" accept=".zip"></label></p>
