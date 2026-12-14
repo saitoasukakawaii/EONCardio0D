@@ -18,4 +18,4 @@ if(WIN32)
   target_compile_definitions(phase-operator-benchmark PRIVATE NOMINMAX)
   target_link_libraries(phase-operator-benchmark PRIVATE psapi)
 endif()
-# Deliberately opt-in: no CTest registration or automatic CI workload.
+# Deliberately opt-in: no CTest registration or default-build workload.
