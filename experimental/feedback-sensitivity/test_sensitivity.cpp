@@ -49,7 +49,10 @@ modules:
         const double expected=(analytic(p[0],p[1])-analytic(m[0],m[1]))/(2*h);
         check(std::abs(J[2][j]-expected)<2e-5&&std::abs(J[2][j]-J[3][j])<1e-5,"Physical volume sensitivity");
     }
-    check(model.evaluate(physical)==y,"Evaluation isolation");
+    // The Evaluator denormalizes the unit coordinates. Compare identical
+    // physical floating-point inputs rather than requiring log/exp roundtrip
+    // to preserve the last bit of the user-supplied tau.
+    check(model.evaluate(model.space().denormalize(unit))==y,"Evaluation isolation");
     // EONOpt pattern search on a synthetic two-output identification.
     // No clinical parameter or inverse claim; each evaluation is fresh.
     const eonopt::Vector truth{.032,.41};const auto target=model.evaluate(truth);

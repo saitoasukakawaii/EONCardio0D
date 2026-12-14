@@ -19,4 +19,4 @@ The user must supply that checkout; no implicit download by CMake.
 
     cmake -S experimental/feedback-sensitivity -B build-sensitivity -DEONOPT_SOURCE_DIR=/path/to/EONOpt
     cmake --build build-sensitivity --config Release --target test_feedback_sensitivity
-    ctest --test-dir build-sensitivity -C Release --output-on-failure -V
+    ctest --test-dir build-sensitivity -C Release -R '^feedback_sensitivity$' --output-on-failure -V
