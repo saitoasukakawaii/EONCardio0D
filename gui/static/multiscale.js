@@ -1,3 +1,4 @@
+import {createFieldOverlay,drawNativeStrip} from "./native_field_overlay.js";
 import {createCanvasNavigation} from "./canvas_navigation.js";
 import {createStudyCanvas} from "./study_canvas.js";
 import {createNativeFlowOverlay,arrowDirection} from "./native_flow_overlay.js";
@@ -56,7 +57,7 @@ function moveHistory(direction){
 }
 $("undo").onclick=()=>moveHistory("undo");
 $("redo").onclick=()=>moveHistory("redo");
-function invalidate(label="编辑工程",record=true){if(job)return;flowOverlay.clear();if(record)recordHistory(label);else updateHistoryButtons();waveWorkbench.invalidate();probeWorkbench.invalidate();clearNativeMonitor();couplingAudit.clear();groupMapping=new Map();mappingSource="";mappingError="";exchangeRows=[];$("exchange-controls").hidden=true;setPlotView(false);refreshMixedGroups();wires();stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
+function invalidate(label="编辑工程",record=true){if(job)return;fieldOverlay.clear();flowOverlay.clear();if(record)recordHistory(label);else updateHistoryButtons();waveWorkbench.invalidate();probeWorkbench.invalidate();clearNativeMonitor();couplingAudit.clear();groupMapping=new Map();mappingSource="";mappingError="";exchangeRows=[];$("exchange-controls").hidden=true;setPlotView(false);refreshMixedGroups();wires();stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
 function edge(a,b){
     if(editingLocked()||!a||!b||a.node===b.node||!lookup(a.node)||!lookup(b.node))return;
     if(!portsFor(lookup(a.node),catalog).includes(a.port)||!portsFor(lookup(b.node),catalog).includes(b.port))return;
@@ -175,7 +176,7 @@ function wires(){
         const hit=svg("path",{...geometry,class:"edge-hit","data-edge":key,fill:"none"});
         hit.addEventListener("click",()=>chooseEdge(e));layer.append(line,hit);
     });
-    drawFlowArrows();paintStudyMarks(projection);canvasNavigation.refresh();
+    drawFlowArrows();paintStudyMarks(projection);paintFieldStrips();canvasNavigation.refresh();
     $("routing-status").textContent=layout.routing==="straight"?"直线参考布线。":preview?"大型网络拖动时使用直线预览，松开后重算。":fallbacks?fallbacks+" 条连线未找到安全正交路径，使用虚线直连提示；物理连接不变。":"正交布线完成；未发现模块遮挡。";
 }
 function paintStudyMarks(projection=collapsedProjection(layout,graph)){
@@ -202,6 +203,24 @@ function locateStudyParameter(p){
     render();
     [...$("nodes").querySelectorAll(".node")].find(el=>el.dataset.nodeId===n.id)?.scrollIntoView({block:"nearest",inline:"nearest"});
     status("已定位研究参数 "+p.id+"；未修改物理配置。");
+}
+function paintFieldStrips(){
+    const current=fieldOverlay.current();
+    const byNode=new Map();
+    if(current){
+        for(const v of current.data.vessels.values()){
+            if(v.inner===null||current.selected?.id===v.id)byNode.set(v.node,v);
+        }
+    }
+    for(const node of $("nodes").querySelectorAll(".node")){
+        const v=byNode.get(node.dataset.nodeId),values=v&&current.frame.get(v.id)?.[current.q];
+        let strip=node.querySelector(".native-cell-strip");
+        if(!values){strip?.remove();continue;}
+        if(!strip){strip=document.createElement("canvas");strip.className="native-cell-strip";node.append(strip);}
+        strip.dataset.fieldVessel=v.vessel;strip.dataset.fieldQuantity=current.q;
+        strip.title=v.vessel+" · "+current.q+" · t="+current.t+" s";
+        drawNativeStrip(strip,values,current.range,current.q);
+    }
 }
 function drawFlowArrows(){
     const layer=$("flow-arrows");layer.replaceChildren();const values=flowOverlay.values();if(!values.size)return;
@@ -750,6 +769,7 @@ function periodicSpace(){
     plotSeries(series,"x","y",cs[0].object+" · "+q+" ("+unit+") · phase "+(periodicData.last[phase]?.phase_s||"")+" s","m");
 }
 const canvasNavigation=createCanvasNavigation({getRectangles:()=>nodeRectangles($("stage").getBoundingClientRect()),isDragging:()=>dragging,onChange:wires});
+const fieldOverlay=createFieldOverlay({redraw:paintFieldStrips});
 const flowOverlay=createNativeFlowOverlay({redraw:drawFlowArrows});
 const probeWorkbench=createProbeWorkbench({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","probe-plot"),stop});
 const waveWorkbench=createWaveWorkbench({plot:(series,x,y,title,target)=>plotSeries(series,x,y,title,"s",target),stop});
@@ -757,7 +777,7 @@ const studyCanvas=createStudyCanvas({getGraph:()=>graph,redraw:()=>paintStudyMar
 const studyWorkbench=createStudyWorkbench({canvas:studyCanvas,submit:submitStudy,plot:plotSeries,resetPlot:()=>{if(periodicData)periodicTrace();else if(fieldRows.length)fieldPlot();},applyGraph:d=>{if(!editingLocked()){const next=restoreGraph(d,catalog);restore(workspaceDocument(next,pruneLayout(layout,next)),"应用反演参数");}},fetchJson});
 async function submitStudy(source_job,study){
     if(editingLocked())throw Error("已有原生任务或编辑操作");
-    flowOverlay.stop();clearNativeMonitor();job="submitting";busy(true);$("cancel").disabled=true;
+    fieldOverlay.stop();flowOverlay.stop();clearNativeMonitor();job="submitting";busy(true);$("cancel").disabled=true;
     try{const d=await post("/api/multiscale/studies",{source_job,study});job=d.id;busy(true);poll(job);}
     catch(e){job=null;busy(false);throw e;}
 }
@@ -798,6 +818,7 @@ async function getPeriodicResults(info,csv,manifest){
     probeWorkbench.configure({periodic:periodicData,id:info.id});
     waveWorkbench.configure(probeWorkbench.dataset(),manifest);
     flowOverlay.configure(graph,catalog,manifest,{periodic:periodicData});
+    fieldOverlay.configure(graph,catalog,manifest,{periodic:periodicData,id:info.id});
     studyWorkbench.configure(info,graph,{periodic:periodicData});
 }
 async function getResults(info){
@@ -818,6 +839,7 @@ async function getResults(info){
         flowOverlay.configure(graph,catalog,manifest,{rows:raw,audit});
     }catch(e){exchangeRows=[];couplingAudit.unavailable("收支重建不可用："+e.message+"；原始文件仍可下载。");flowOverlay.unavailable("独立交换量审计未通过，端口箭头不可用。");}
     fieldRows=parseCSV(await csv("fields.csv"));lumpedRows=parseCSV(await csv("lumped.csv"));configureLumped();
+    fieldOverlay.configure(graph,catalog,manifest,{fields:fieldRows,id:info.id});
     labeledOptions("vessel",new Map(fieldRows.map(r=>[vesselKey(r),r.vessel+" [域 "+r.domain+"]"])));
     options("junction",interfaceRows.map(r=>r.junction));
     const active=groupMapping.get($("mixed-group").value);if(active&&[...$("junction").options].some(o=>o.value===active))$("junction").value=active;
