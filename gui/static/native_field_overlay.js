@@ -77,7 +77,7 @@ export function nativeFieldFrames(graph,catalog,manifest,{fields=[],periodic=nul
 }
 export function fieldColors(value,range,quantity){
     if(!Number.isFinite(value)||!Number.isFinite(range.min)||!Number.isFinite(range.max))return [168,178,189,255];
-    const t=range.max===range.min?.5:Math.max(0,Math.min(1,(value-range.min)/(range.max-range.min)));
+    const t=range.max===range.min ? .5 :Math.max(0,Math.min(1,(value-range.min)/(range.max-range.min)));
     const mix=(a,b,w)=>a.map((v,i)=>Math.round(v+(b[i]-v)*w));
     const rgb=quantity==="flow_m3_s"?(t<.5?mix([36,91,156],[244,246,248],t*2):mix([244,246,248],[174,80,43],(t-.5)*2)):mix([219,235,249],[25,70,121],t);
     return [...rgb,255];
@@ -88,7 +88,7 @@ export function drawNativeStrip(canvas,values,range,quantity){
     for(const [i,v] of values.entries())pixels.data.set(fieldColors(v,range,quantity),4*i);
     ctx.putImageData(pixels,0,0);
 }
-export function createFieldOverlay({redraw}){
+export function createFieldOverlay({redraw,onEnable}){
     const $=id=>document.getElementById(id);
     let data=null,timer=null;
     const panel=$("field-overlay"),quantity=$("field-overlay-quantity"),select=$("field-overlay-vessel"),frame=$("field-overlay-frame"),enabled=$("field-overlay-enable");
@@ -124,7 +124,7 @@ export function createFieldOverlay({redraw}){
             paint();
         }catch(e){data=null;enabled.disabled=true;frame.disabled=true;quantity.disabled=true;select.disabled=true;$("field-overlay-play").disabled=true;$("field-overlay-status").textContent="原生空间场不可用："+e.message;}
     }
-    enabled.onchange=()=>{if(!enabled.checked)stop();redraw();};quantity.onchange=paint;select.onchange=paint;frame.oninput=paint;
-    $("field-overlay-play").onclick=()=>{if(timer!==null){stop();return;}if(!data||data.times.length<2)return;enabled.checked=true;paint();$("field-overlay-play").textContent="暂停";timer=setInterval(()=>{frame.value=(Number(frame.value)+1)%data.times.length;paint();},200);};
+    enabled.onchange=()=>{if(!enabled.checked)stop();else onEnable?.();redraw();};quantity.onchange=paint;select.onchange=paint;frame.oninput=paint;
+    $("field-overlay-play").onclick=()=>{if(timer!==null){stop();return;}if(!data||data.times.length<2)return;enabled.checked=true;onEnable?.();paint();$("field-overlay-play").textContent="暂停";timer=setInterval(()=>{frame.value=(Number(frame.value)+1)%data.times.length;paint();},200);};
     return {configure,clear,stop,current};
 }
