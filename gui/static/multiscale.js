@@ -1,4 +1,7 @@
 import {createCaseCampaign} from "./case_campaign.js";
+import {prepareRetainedCase,prepareOfflineCase} from "./case_result_reopen.js";
+import {MAX_EVIDENCE_ZIP_BYTES} from "./native_evidence_zip.js";
+import {campaignJsonRequest} from "./case_recovery.js";
 import {createParameterPlanEditor} from "./parameter_plan.js";
 import {createBatchEditor} from "./batch_editor.js";
 import {takeProject} from "./home_router.js";
@@ -29,6 +32,7 @@ const $=id=>document.getElementById(id), ns="http://www.w3.org/2000/svg";
 const fetchJson=async(url,options)=>{const r=await fetch(url,options);const j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j;};
 const post=(url,body)=>fetchJson(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
 const catalog=await fetchJson("multiscale-catalog.json");
+let campaignServiceId=null;
 let graph={version:2,nodes:[],edges:[],settings:{...defaultSettings}},selected=null,selectedEdge=null,first=null,job=null,available=false,compilerAvailable=false,checking=false,compiled=null,compiledSnapshot=null,fieldRows=[],interfaceRows=[],lumpedRows=[],frames=[],timer=null,periodicData=null;
 let interfaceGroups=[],groupMapping=new Map(),mappingSource="",mappingError="",exchangeRows=[],failureNodes=new Set(),failureGroup=null;
 const graphHistory=createGraphHistory();
@@ -547,7 +551,7 @@ function busy(v){
     const locked=v||editingLocked();
     renderStorageInfo(interfaceGroups.find(g=>g.key===$("mixed-group").value));studyWorkbench.setBusy(locked);syncPlayback.setBusy(locked);resultArchive.setBusy(locked);
     $("run").disabled=locked||!available;$("check").disabled=locked||!compilerAvailable;$("manifest").disabled=locked||!compiled;$("cancel").disabled=!v;
-    for(const id of ["new","example","open","preset","import-network","case-library-open","save","save-workspace","version-open","batch-open","plan-open","campaign-open"])$(id).disabled=locked;
+    for(const id of ["new","example","open","preset","import-network","case-library-open","save","save-workspace","version-open","batch-open","plan-open","campaign-open","offline-evidence-open"])$(id).disabled=locked;
     for(const b of $("nodes").querySelectorAll(".proxy-expand"))b.disabled=locked;
     updateHistoryButtons();groupControls();inspector();batchEditor.refresh();parameterPlanEditor.refresh();caseCampaign.refresh();
 }
@@ -787,10 +791,12 @@ const batchEditor=createBatchEditor(parameterEditOptions);
 const parameterPlanEditor=createParameterPlanEditor({...parameterEditOptions,saveCase:(name,candidate)=>caseCampaign.capture(name,workspaceDocument(candidate,layout))});
 const caseCampaign=createCaseCampaign({getWorkspace:()=>workspaceDocument(graph,layout),
     normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},
-    isLocked:editingLocked,available:()=>available,withLock:withProjectLoad,
-    submit:g=>post("/api/multiscale/jobs",{graph:g}),
-    get:id=>fetchJson("/api/multiscale/jobs/"+id),cancel:id=>post("/api/multiscale/jobs/"+id+"/cancel",{}),
-    restore,download:saveDocument});
+    isLocked:editingLocked,available:()=>available,serviceId:()=>campaignServiceId,withLock:withProjectLoad,
+    submit:request=>campaignJsonRequest("/api/multiscale/campaign-jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)}),
+    get:r=>campaignJsonRequest("/api/multiscale/campaign-jobs/"+r.service_id+"/"+r.job_id),
+    cancel:r=>campaignJsonRequest("/api/multiscale/campaign-cancel",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(r)}),
+    seal:r=>campaignJsonRequest("/api/multiscale/campaign-seal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(r)}),
+    reopenResult:reopenCampaignResult,restore,download:saveDocument});
 createRevisionLibrary({getWorkspace:()=>workspaceDocument(graph,layout),normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},restore,download:(d,n)=>saveDocument(d,n,false),isLocked:editingLocked});
 const canvasNavigation=createCanvasNavigation({getRectangles:()=>nodeRectangles($("stage").getBoundingClientRect()),isDragging:()=>dragging,onChange:wires});
 const fieldOverlay=createFieldOverlay({download:saveDocument,redraw:paintFieldStrips,onEnable:()=>{$("flow-overlay-enable").checked=false;flowOverlay.stop();drawFlowArrows();}});
@@ -819,8 +825,8 @@ $("periodic-error").onclick=()=>{
     plotSeries([{name:"误差",rows:rows.map(r=>({cycle:r.cycle,error:r.worst_scaled_error}))},
         {name:"达标阈值",rows:[{cycle:rows[0].cycle,error:1},{cycle:rows.at(-1).cycle,error:1}]}],"cycle","error","最大归一化周期误差（≤1 达标）","拍");
 };
-async function getPeriodicResults(info,csv,manifest){
-    const meta=await fetchJson(info.files["periodic.json"]);
+async function getPeriodicResults(info,csv,manifest,json){
+    const meta=await json("periodic.json");
     $("periodic-summary").textContent=(meta.converged?"已达到周期收敛":"计算完成 · 未收敛")+" · "+meta.cycles+"/"+meta.max_cycles+" 拍 · 连续达标 "+meta.stable_cycles+"/"+meta.required_stable_cycles+" · 最大归一化误差 "+(meta.worst_scaled_error===null?"首拍无比较":Number(meta.worst_scaled_error).toPrecision(5))+" · 净体积残差 "+Number(meta.global_budget_m3).toExponential(3)+" m³";
     status("completed · "+(meta.converged?"已达到周期收敛":"达到拍数上限，未收敛"));
     $("periodic-controls").hidden=false;
@@ -847,16 +853,19 @@ async function getPeriodicResults(info,csv,manifest){
     flowOverlay.configure(graph,catalog,manifest,{periodic:periodicData,id:info.id});
     fieldOverlay.configure(graph,catalog,manifest,{periodic:periodicData,id:info.id});
     syncPlayback.configure(probeWorkbench.dataset());
-    resultArchive.configure(info,manifest,await fetchJson(info.files["complete.json"]),{periodic:meta,sync:syncPlayback.summary()},probeWorkbench.dataset());
-    studyWorkbench.configure(info,graph,{periodic:periodicData});
+    resultArchive.configure(info,manifest,await json("complete.json"),{periodic:meta,sync:syncPlayback.summary()},probeWorkbench.dataset());
+    if(!info.offline)studyWorkbench.configure(info,graph,{periodic:periodicData});
 }
-async function getResults(info){
+async function getResults(info,loaded=null){
+    if(info.offline&&!loaded)throw Error("离线结果必须从已核对的本地证据读取");
     if(info.summary?.mode==="study"){studyWorkbench.render(info,await fetchJson(info.files["study_report.json"]));return;}
     $("links").replaceChildren();
-    for(const [name,url] of Object.entries(info.files)){
+    if(info.offline){
+        const note=document.createElement("p");note.id="offline-evidence-notice";note.textContent="离线原生证据：已核对本地 ZIP 文件摘要及元数据，不是当前服务作业；原始文件仍在您打开的 ZIP 中。在线参数研究不可用。";$("links").append(note);
+    }else for(const [name,url] of Object.entries(info.files)){
         const link=document.createElement("a");link.href=url;link.download=name;link.textContent=name;$("links").append(link);
     }
-    if(info.summary?.native_file_inventory){
+    if(!info.offline&&info.summary?.native_file_inventory){
         const link=document.createElement("a");
         link.href="/api/multiscale/jobs/"+info.id+"/evidence.zip";
         link.download="native_evidence.zip";link.textContent="下载完整原始证据 ZIP";
@@ -864,14 +873,15 @@ async function getResults(info){
         $("links").prepend(link);
     }
     // Bound the interactive parse; full raw files remain downloadable.
-    const csv=async name=>{const r=await fetch(info.files[name]);if(!r.ok)throw Error("结果已过期");const raw=await r.text();if(raw.length>8*1024*1024)throw Error("结果过大，请下载 CSV 后处理");return raw;};
+    const csv=loaded?loaded.csv:async name=>{const r=await fetch(info.files[name]);if(!r.ok)throw Error("结果已过期");const raw=await r.text();if(raw.length>8*1024*1024)throw Error("结果过大，请下载 CSV 后处理");return raw;};
+    const json=loaded?loaded.json:name=>fetchJson(info.files[name]);
     let manifest=null;
-    if(info.files["manifest.json"])try{manifest=await fetchJson(info.files["manifest.json"]);mapManifest(manifest,"本次原生求解 manifest");}catch(e){mappingError=e.message;refreshMixedGroups();}
-    if(info.summary?.mode==="periodic"){await getPeriodicResults(info,csv,manifest);return;}
+    if(info.files["manifest.json"])try{manifest=await json("manifest.json");mapManifest(manifest,info.offline?"离线原生证据 manifest":"本次原生求解 manifest");}catch(e){mappingError=e.message;refreshMixedGroups();}
+    if(info.summary?.mode==="periodic"){await getPeriodicResults(info,csv,manifest,json);return;}
     interfaceRows=parseCSV(await csv("interfaces.csv"));
     let receipt=null,audit=null;
     try{
-        receipt=await fetchJson(info.files["complete.json"]);
+        receipt=await json("complete.json");
         const [ledger,exchanges]=await Promise.all([csv("ledger.csv"),csv("exchanges.csv")]);
         const raw=parseCSV(exchanges);audit=auditCoupling(interfaceRows,parseCSV(ledger),raw,receipt);couplingAudit.render(audit);exchangeRows=raw;
         flowOverlay.configure(graph,catalog,manifest,{rows:raw,audit,id:info.id});
@@ -886,8 +896,46 @@ async function getResults(info){
     syncPlayback.configure(probeWorkbench.dataset());
     resultArchive.configure(info,manifest,receipt,{audit,sync:syncPlayback.summary()},probeWorkbench.dataset());
     waveWorkbench.configure(probeWorkbench.dataset(),manifest);
-    studyWorkbench.configure(info,graph,{fields:fieldRows,lumped:lumpedRows,interfaces:interfaceRows});
+    if(!info.offline)studyWorkbench.configure(info,graph,{fields:fieldRows,lumped:lumpedRows,interfaces:interfaceRows});
 }
+async function reopenCampaignResult(workspace,receipt,info,name){
+    // Verify all retained bytes before replacing the current editor graph.
+    const loaded=await prepareRetainedCase({workspace,receipt,info});
+    restore(workspace,"恢复已完成工况 "+name);
+    try{
+        await getResults(info,loaded);
+        $("run-name").value=name;
+        $("run-name").dispatchEvent(new Event("input"));
+        status("已恢复原生工况 "+name+" · "+info.id+"；未重新求解"+(info.summary.mode==="periodic"&&!info.summary.converged?"；周期未收敛，仅诊断。":"。"));
+    }catch(e){
+        invalidate("",false);render();
+        status("已恢复工况工程，但结果显示失败；未重新求解："+e.message);
+        throw Error("工程已恢复，旧结果已清除；无法显示本次原生结果："+e.message);
+    }
+}
+$("offline-evidence-open").onclick=()=>{if(!editingLocked())$("offline-evidence-file").click();};
+$("offline-evidence-file").onchange=async()=>{
+    const input=$("offline-evidence-file"),file=input.files[0];input.value="";
+    if(!file||editingLocked())return;
+    if(!window.confirm("打开离线原生证据 ZIP？核对成功后将替换当前画布和当前结果，保留历史观测档案；不会运行求解器。ZIP 不含视觉分组布局。"))return;
+    try{
+        await withProjectLoad(async()=>{
+            if(file.size>MAX_EVIDENCE_ZIP_BYTES)throw Error("原生证据 ZIP 超过容量限制");
+            status("正在核对离线原生证据，尚未替换当前工程…");
+            const loaded=await prepareOfflineCase({raw:await file.arrayBuffer(),normalize:g=>restoreGraph(g,catalog)});
+            restore(loaded.graph,"打开离线原生证据");
+            try{
+                await getResults(loaded.info,loaded);
+                $("run-name").value="离线-"+loaded.info.id.slice(0,8);
+                $("run-name").dispatchEvent(new Event("input"));
+                status("已打开离线原生证据 "+loaded.info.id+"；未执行求解，仅为历史数值诊断"+(loaded.info.summary.mode==="periodic"&&!loaded.info.summary.converged?"；原周期未收敛。":"。"));
+            }catch(e){
+                invalidate("",false);render();
+                throw Error("工程已恢复，但离线结果显示失败；已清除部分结果："+e.message);
+            }
+        });
+    }catch(e){status("离线证据打开失败："+e.message);}
+};
 async function poll(id){
     if(job!==id)return;
     try{
@@ -902,7 +950,7 @@ async function poll(id){
 $("run").onclick=async()=>{if(editingLocked())return;invalidate();job="submitting";busy(true);$("cancel").disabled=true;try{const d=await post("/api/multiscale/jobs",{graph});job=d.id;busy(true);poll(job);}catch(e){status(e.message);job=null;busy(false);}};
 $("cancel").onclick=async()=>{if(!job||job==="submitting")return;try{await post("/api/multiscale/jobs/"+job+"/cancel",{});}catch(e){status(e.message);}};
 window.addEventListener("resize",wires);
-try{const d=await fetchJson("/api/multiscale");available=d.available;compilerAvailable=d.compiler_available;studyWorkbench.setInverse(d.inverse_available===true);studyWorkbench.setGlobal(d.global_available===true);status(available?"原生混合求解器已配置":"可编辑工程；原生求解器尚未配置（见 GUI README）");}catch(e){status(e.message);}
+try{const d=await fetchJson("/api/multiscale");available=d.available;compilerAvailable=d.compiler_available;campaignServiceId=d.campaign_service_id??null;studyWorkbench.setInverse(d.inverse_available===true);studyWorkbench.setGlobal(d.global_available===true);status(available?"原生混合求解器已配置":"可编辑工程；原生求解器尚未配置（见 GUI README）");}catch(e){status(e.message);}
 let handoff=null,homeError=null;
 try{
     const doc=takeProject(sessionStorage,"mixed");
@@ -917,4 +965,5 @@ if(handoff){
     try{restore(JSON.parse(handoff));}
     catch(e){restore({version:2,nodes:[],edges:[]});status("原画布未迁移："+e.message+"。原 0D 工程保持不变。");}
 }else{restore(await fetchJson("multiscale-example.json"));if(homeError)status("首页工程未载入："+homeError);}
+await caseCampaign.recover();
 busy(false);

@@ -15,8 +15,8 @@ from playwright.sync_api import sync_playwright, expect
 from server import ModelServer
 
 class MixedBrowser(unittest.TestCase):
-    def test_case_campaign_submission_and_reconnect_ui(self):
-        """Synthetic HTTP receipt fixture; tests wiring, not native numerical execution."""
+    def test_case_campaign_seals_unaccepted_id(self):
+        """Lost client POST, real seal endpoint and reload; no native solve."""
         with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
             worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
             try:
@@ -24,21 +24,67 @@ class MixedBrowser(unittest.TestCase):
                     browser=pw.chromium.launch()
                     page=browser.new_page(viewport={"width":1440,"height":1000})
                     errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-                    ident="a"*32;submitted=[];polls=[]
-                    page.route("**/api/multiscale",lambda route:route.fulfill(json={"available":True,"compiler_available":True,"inverse_available":False,"global_available":False}))
+                    service=server.mixed_jobs.service_id;submitted=[]
+                    page.route("**/api/multiscale",lambda route:route.fulfill(json={"available":True,"compiler_available":True,"inverse_available":False,"global_available":False,"campaign_service_id":service}))
+                    def lost(route):
+                        submitted.append(route.request.post_data_json)
+                        route.fulfill(status=503,json={"error":"synthetic unaccepted POST"})
+                    page.route("**/api/multiscale/campaign-jobs",lost)
+                    page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                    expect(page.locator("#campaign-open")).to_be_enabled()
+                    page.locator("#campaign-open").click()
+                    page.locator("#campaign-name").fill("unaccepted")
+                    page.locator("#campaign-add").click()
+                    page.locator("#campaign-run").click()
+                    expect(page.locator("#campaign-rows")).to_contain_text("提交状态未知",timeout=20000)
+                    expect(page.locator("#campaign-seal")).to_be_enabled()
+                    page.once("dialog",lambda d:d.accept())
+                    page.locator("#campaign-seal").click()
+                    expect(page.locator("#campaign-rows")).to_contain_text("未接收 · 已封存")
+                    expect(page.locator("#campaign-run")).to_be_disabled()
+                    expect(page.locator("#campaign-reconnect")).to_be_disabled()
+                    expect(page.locator("#campaign-remove")).to_be_enabled()
+                    ident=submitted[0]["job_id"]
+                    self.assertEqual(server.mixed_jobs.campaign_status(service,ident)["status"],"sealed")
+                    self.assertEqual(server.mixed_jobs.jobs,{})
+                    self.assertEqual(len(submitted),1)
+                    page.reload()
+                    expect(page.locator("#campaign-open")).to_be_enabled()
+                    page.locator("#campaign-open").click()
+                    page.locator("#campaign-select").select_option("unaccepted")
+                    expect(page.locator("#campaign-rows")).to_contain_text("恢复待核实")
+                    page.locator("#campaign-reconnect").click()
+                    expect(page.locator("#campaign-rows")).to_contain_text("未接收 · 已封存")
+                    self.assertEqual(len(submitted),1)
+                    self.assertEqual(server.mixed_jobs.jobs,{})
+                    page.locator("#campaign-close").click()
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
+    def test_case_campaign_submission_and_reconnect_ui(self):
+        """Synthetic lost response, refresh and same-ID recovery; no numerical solve."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    service="a"*32;submitted=[];polls=[]
+                    page.route("**/api/multiscale",lambda route:route.fulfill(json={"available":True,"compiler_available":True,"inverse_available":False,"global_available":False,"campaign_service_id":service}))
                     def submit(route):
-                        submitted.append(route.request.post_data_json["graph"])
-                        route.fulfill(json={"id":ident,"status":"queued","progress":"queued","error":""})
+                        request=route.request.post_data_json
+                        submitted.append(request)
+                        route.fulfill(status=503,json={"error":"synthetic lost POST response"})
                     def receipt(route):
-                        polls.append(ident)
-                        if len(polls)<=3:
-                            route.fulfill(status=503,json={"error":"synthetic lost status"})
-                        else:
-                            route.fulfill(json={"id":ident,"status":"completed","progress":"completed","error":"",
-                                "summary":{"mode":"transient","native_file_inventory":{"manifest.json":{"bytes":1,"sha256":"b"*64}},
-                                           "provenance":{"manifest_sha256":"b"*64}}})
-                    page.route("**/api/multiscale/jobs",submit)
-                    page.route("**/api/multiscale/jobs/"+ident,receipt)
+                        request=submitted[0];ident=request["job_id"]
+                        polls.append(route.request.url)
+                        route.fulfill(json={"id":ident,"status":"completed","progress":"completed","error":"",
+                            "campaign_receipt":{k:request[k] for k in ("service_id","job_id","graph_sha256")},
+                            "summary":{"mode":"transient","native_file_inventory":{"manifest.json":{"bytes":1,"sha256":"b"*64}},
+                                       "provenance":{"manifest_sha256":"b"*64,"source_graph_sha256":request["graph_sha256"]}}})
+                    page.route("**/api/multiscale/campaign-jobs",submit)
+                    page.route("**/api/multiscale/campaign-jobs/"+service+"/*",receipt)
                     page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
                     expect(page.locator("#campaign-open")).to_be_enabled()
                     def project():
@@ -49,16 +95,29 @@ class MixedBrowser(unittest.TestCase):
                     page.locator("#campaign-name").fill("baseline")
                     page.locator("#campaign-add").click()
                     page.locator("#campaign-run").click()
-                    expect(page.locator("#campaign-rows")).to_contain_text("连接中断",timeout=20000)
+                    expect(page.locator("#campaign-rows")).to_contain_text("提交状态未知",timeout=20000)
                     expect(page.locator("#campaign-run")).to_be_disabled()
                     expect(page.locator("#campaign-reconnect")).to_be_enabled()
-                    self.assertEqual(submitted,[original])
+                    self.assertEqual(len(submitted),1)
+                    self.assertEqual(json.loads(submitted[0]["graph_json"]),original)
+                    ident=submitted[0]["job_id"]
+                    journal=page.evaluate("JSON.parse(sessionStorage.getItem('eon-native-case-recovery-v1'))")
+                    self.assertEqual(journal["receipts"][0]["receipt"]["job_id"],ident)
+                    with page.expect_download() as recovery_file:page.locator("#campaign-export-recovery").click()
+                    self.assertEqual(json.loads(Path(recovery_file.value.path()).read_text(encoding="utf-8")),journal)
+                    page.reload()
+                    expect(page.locator("#campaign-open")).to_be_enabled()
+                    page.locator("#campaign-open").click()
+                    page.locator("#campaign-select").select_option("baseline")
+                    expect(page.locator("#campaign-rows")).to_contain_text("恢复待核实")
+                    expect(page.locator("#campaign-run")).to_be_disabled()
+                    self.assertEqual(len(submitted),1);self.assertEqual(len(polls),0)
                     page.locator("#campaign-reconnect").click()
                     expect(page.locator("#campaign-rows")).to_contain_text("完成",timeout=20000)
                     expect(page.locator("#campaign-run")).to_be_disabled()
                     expect(page.locator("#campaign-reconnect")).to_be_disabled()
                     expect(page.locator("#campaign-rows a")).to_have_attribute("href","/api/multiscale/jobs/"+ident+"/evidence.zip")
-                    self.assertEqual(submitted,[original])
+                    self.assertEqual(len(submitted),1);self.assertTrue(polls[0].endswith(service+"/"+ident))
                     page.locator("#campaign-close").click()
                     self.assertEqual(project(),original)
                     self.assertFalse(errors,errors);browser.close()
@@ -1282,7 +1341,27 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#file")).to_have_value("")
                         expect(page.locator("#study-workbench")).to_be_hidden()
                         expect(page.locator("#run")).to_be_enabled()
-                        page.locator("#run").click()
+                        if pressure==80:
+                            # Use the existing baseline solve through the campaign
+                            # API, then reopen its result; do not add a solve.
+                            page.locator("#campaign-open").click()
+                            page.locator("#campaign-name").fill("retained-80")
+                            page.locator("#campaign-add").click()
+                            expect(page.locator("#campaign-run")).to_be_enabled()
+                            page.locator("#campaign-run").click()
+                            expect(page.locator("#campaign-rows")).to_contain_text("完成",timeout=180000)
+                            expect(page.locator("#campaign-reopen")).to_be_enabled()
+                            journal=page.evaluate("JSON.parse(sessionStorage.getItem('eon-native-case-recovery-v1'))")
+                            original_id=journal["receipts"][0]["receipt"]["job_id"]
+                            self.assertEqual(server.mixed_jobs.get(original_id)["status"],"completed")
+                            before_jobs=set(server.mixed_jobs.jobs)
+                            page.once("dialog",lambda d:d.accept())
+                            page.locator("#campaign-reopen").click()
+                            expect(page.locator("#campaign-dialog")).to_be_hidden(timeout=60000)
+                            self.assertEqual(set(server.mixed_jobs.jobs),before_jobs)
+                            expect(page.locator("#run-current")).to_contain_text(original_id)
+                        else:
+                            page.locator("#run").click()
                         expect(page.locator("#study-workbench")).to_be_visible(timeout=180000)
                         expect(page.locator("#run")).to_be_enabled()
                         if page.locator("#study-workbench").get_attribute("open") is None:
@@ -1330,6 +1409,36 @@ class MixedBrowser(unittest.TestCase):
                                     raw=archive.read(name)
                                     self.assertEqual(len(raw),entry["bytes"])
                                     self.assertEqual(hashlib.sha256(raw).hexdigest(),entry["sha256"])
+                            # Reopen the same completed baseline from the
+                            # local archive in a separate workbench. No jobs
+                            # or native result URLs may be requested.
+                            offline_page=browser.new_page(viewport={"width":1440,"height":1000})
+                            offline_errors=[];offline_requests=[]
+                            offline_page.on("pageerror",lambda e:offline_errors.append(str(e)))
+                            offline_page.on("request",lambda r:offline_requests.append(r.url) if "/api/multiscale/jobs" in r.url or "/api/multiscale/campaign-jobs" in r.url or "/api/multiscale/studies" in r.url else None)
+                            offline_page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                            expect(offline_page.locator("#offline-evidence-open")).to_be_enabled()
+                            before_jobs=set(server.mixed_jobs.jobs)
+                            offline_page.once("dialog",lambda d:d.accept())
+                            offline_page.locator("#offline-evidence-file").set_input_files(bundle.value.path())
+                            expect(offline_page.locator("#offline-evidence-notice")).to_be_visible(timeout=60000)
+                            expect(offline_page.locator("#run-current")).to_contain_text("离线原生证据")
+                            expect(offline_page.locator("#run-current")).to_contain_text(native_report["job_id"])
+                            expect(offline_page.locator("#study-workbench")).to_be_hidden()
+                            expect(offline_page.locator("#links a")).to_have_count(0)
+                            expect(offline_page.locator("#run")).to_be_enabled()
+                            offline_page.locator("#run-archive-open").click()
+                            with offline_page.expect_download() as off_report:offline_page.locator("#run-report-export").click()
+                            local_report=json.loads(Path(off_report.value.path()).read_text(encoding="utf-8"))
+                            self.assertEqual(local_report["result_source"],"offline_verified_native_evidence")
+                            self.assertEqual(local_report["provenance"],native_report["provenance"])
+                            self.assertEqual(local_report["native_file_inventory"],inventory)
+                            self.assertEqual(local_report["native_completion"],native_report["native_completion"])
+                            self.assertEqual(local_report["independent_transient_audit"],native_report["independent_transient_audit"])
+                            self.assertEqual(set(server.mixed_jobs.jobs),before_jobs)
+                            self.assertEqual(offline_requests,[])
+                            self.assertFalse(offline_errors,offline_errors)
+                            offline_page.close()
                             verify_page.locator("#evidence-zip").set_input_files(bundle.value.path())
                             expect(verify_page.locator("#evidence-source")).to_contain_text("已识别原生 ZIP")
                             expect(verify_page.locator("#evidence-table tr")).to_have_count(len(inventory))

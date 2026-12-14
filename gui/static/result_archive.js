@@ -28,7 +28,8 @@ export function buildRunReport(info,manifest,receipt,{audit=null,periodic=null,s
     }
     return {schema_version:1,format:"eon-native-computation-report",job_id:info.id,mode,
         converged:mode==="periodic"?periodic.converged:null,
-        scope:"numerical diagnostics only; no clinical or literature validation claim",
+        scope:info.offline?"offline original file consistency checked; numerical diagnostics only; not a live job, signature, clinical or literature validation claim":"numerical diagnostics only; no clinical or literature validation claim",
+        ...(info.offline?{result_source:"offline_verified_native_evidence"}:{}),
         provenance:p,manifest:clone(manifest),native_completion:clone(receipt),
         periodic_metadata:periodic?clone(periodic):null,
         independent_transient_audit:audit?clone(audit):null,
@@ -80,7 +81,7 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
     const $=id=>document.getElementById(id),panel=$("run-archive"),groups=$("run-group"),cells=$("run-cell"),quantity=$("run-quantity");
     const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
     let current=null,data=null,cases=[],comparison=null,busy=false,attempted=false,ioBusy=false;
-    let reports=new Map(),imported=new Set(),manuallyOpened=false;
+    let reports=new Map(),imported=new Set(),offlineSources=new Set(),manuallyOpened=false;
     const alignment=$("run-alignment"),alignedFields=$("run-align-fields");
     const msg=s=>{$("run-archive-status").textContent=s;};
     const locked=()=>busy||ioBusy||isLocked();
@@ -90,9 +91,9 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
         const root=$("run-cases");root.replaceChildren();
         for(const [i,c] of cases.entries()){
             const tr=make("tr"),td=make("td"),button=make("button","移除");
-            button.type="button";button.disabled=locked();button.onclick=()=>{if(locked())return;cases.splice(i,1);reports.delete(c.job_id);imported.delete(c.job_id);clearComparison();render();};td.append(button);
+            button.type="button";button.disabled=locked();button.onclick=()=>{if(locked())return;cases.splice(i,1);reports.delete(c.job_id);imported.delete(c.job_id);offlineSources.delete(c.job_id);clearComparison();render();};td.append(button);
             for(const v of [c.name,c.job_id.slice(0,8),c.mode==="periodic"?(c.converged?"周期收敛":"周期未收敛"):"瞬态",c.location.object+" / "+c.quantity,c.rows.length])tr.append(make("td",String(v)));
-            const source=make("td",imported.has(c.job_id)?"导入档案 · 未核原始文件":"本次会话捕获");
+            const source=make("td",imported.has(c.job_id)?"导入档案 · 未核原始文件":offlineSources.has(c.job_id)?"离线原生证据 · 已核文件":"本次会话捕获");
             const reportButton=make("button","报告 JSON");reportButton.type="button";reportButton.disabled=locked()||!reports.has(c.job_id);
             reportButton.onclick=()=>{if(!locked()&&reports.has(c.job_id))download(reports.get(c.job_id),"native-computation-report-"+c.job_id.slice(0,8)+".json");};
             td.append(reportButton);tr.append(source,td);root.append(tr);
@@ -114,10 +115,10 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
         try{
             current=buildRunReport(info,manifest,receipt,details);
             data=dataset?.id===current.job_id&&dataset.mode===current.mode?dataset:null;
-            $("run-current").textContent=current.job_id+" · "+(current.mode==="periodic"?(current.converged?"周期收敛":"周期未收敛，仅诊断"):"固定时长完成")+" · manifest "+current.provenance.manifest_sha256.slice(0,12);
+            $("run-current").textContent=(info.offline?"离线原生证据 · ":"")+current.job_id+" · "+(current.mode==="periodic"?(current.converged?"周期收敛":"周期未收敛，仅诊断"):"固定时长完成")+" · manifest "+current.provenance.manifest_sha256.slice(0,12);
             if(data)for(const g of data.groups.values())groups.append(new Option(g.name+" [域 "+g.domain+"]",g.id));
             chooseGroup();
-            msg("可导出本次原生计算报告。"+(data?" 捕获一个观测通道用于后续不同工况比较。":" 探针数据不可用，无法捕获波形。"));
+            msg((info.offline?"可导出离线原生证据诊断报告；不作为在线研究基线。":"可导出本次原生计算报告。")+(data?" 捕获一个观测通道用于后续不同工况比较。":" 探针数据不可用，无法捕获波形。"));
         }catch(e){current=null;data=null;msg("原生报告不可用："+e.message);}
         render();panel.hidden=false;
     }
@@ -140,7 +141,7 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
             require(cases.length<MAX_CASES&&!cases.some(x=>x.job_id===c.job_id||x.name===c.name),"工况已捕获或名称重复");
             require(size([...cases,c])<=MAX_BYTES,"工况快照超过8 MiB");
             validateArchivePayload({entries:[...payload().entries,{snapshot:c,report:current}]});
-            reports.set(c.job_id,clone(current));cases.push(c);$("run-name").value="";clearComparison();msg("已捕获原生观测快照；可修改工程并完成下一工况。");render();
+            reports.set(c.job_id,clone(current));if(current.result_source==="offline_verified_native_evidence")offlineSources.add(c.job_id);cases.push(c);$("run-name").value="";clearComparison();msg("已捕获原生观测快照；可修改工程并完成下一工况。");render();
         }catch(e){msg(e.message);}
     };
     $("run-archive-open").onclick=()=>{if(locked())return;manuallyOpened=true;render();panel.open=true;panel.scrollIntoView({block:"start"});};
@@ -161,7 +162,7 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
             require(!busy&&!isLocked(),"工程正在运行，拒绝导入，请重新操作");
             const next=parsed.entries.map(e=>e.snapshot);require(size(next)<=MAX_BYTES,"档案观测快照超过8 MiB");
             const nextReports=new Map(parsed.entries.map(e=>[e.snapshot.job_id,e.report]));
-            cases=next;reports=nextReports;imported=new Set(cases.map(c=>c.job_id));manuallyOpened=true;clearComparison();
+            cases=next;reports=nextReports;imported=new Set(cases.map(c=>c.job_id));offlineSources.clear();manuallyOpened=true;clearComparison();
             msg("已导入档案并校验自身摘要；原始文件和计算真实性尚未独立核对。");
         }catch(e){msg("档案导入失败："+e.message);}finally{ioBusy=false;render();}
     };
@@ -175,7 +176,7 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
             const linear=alignment.value==="linear";
             comparison=linear?compareReconstructedRuns(cases,{start:$("run-align-start").valueAsNumber,end:$("run-align-end").valueAsNumber,maxGap:$("run-align-gap").valueAsNumber}):compareRuns(cases);
             plot(comparison.series,"t","value",(linear?"共同窗口线性重建":"同一原生时间网格")+" · "+comparison.quantity+" ("+comparison.unit+")");
-            comparison.archive_sources=cases.map(c=>({job_id:c.job_id,source:imported.has(c.job_id)?"imported_archive_raw_files_not_reverified":"captured_in_current_session"}));
+            comparison.archive_sources=cases.map(c=>({job_id:c.job_id,source:imported.has(c.job_id)?"imported_archive_raw_files_not_reverified":offlineSources.has(c.job_id)?"offline_verified_native_evidence":"captured_in_current_session"}));
             for(const m of comparison.metrics){
                 const tr=make("tr");for(const v of [m.name,m.bias_si,m.mae_si,m.rmse_si,m.max_abs_si])tr.append(make("td",typeof v==="number"?v.toPrecision(6):v));$("run-compare-metrics").append(tr);
             }

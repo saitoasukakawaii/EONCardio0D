@@ -51,6 +51,8 @@ jobs:
       - run: node gui/test_parameter_plan.mjs
       - run: node gui/test_case_campaign.mjs
       - run: node --check gui/static/case_campaign.js
+      - run: node --check gui/static/case_recovery.js
+      - run: node --check gui/static/case_result_reopen.js
       - run: node --check gui/static/parameter_plan.js
       - run: node --check gui/static/batch_editor.js
       - run: node --check gui/static/native_evidence_zip.js

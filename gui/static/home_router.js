@@ -9,6 +9,8 @@ export function classifyDocument(d){
     require(object(d),"不支持的文件结构");
     if(d.format==="eon-multiscale-workspace"&&d.schema_version===1&&d.graph?.version===2)
         return {kind:"mixed-workspace",target:"mixed",label:"0D–1D 含布局工作台",direct:true};
+    if(["eon-native-case-campaign","eon-native-case-recovery"].includes(d.format)&&d.schema_version===1)
+        return {kind:d.format,target:"mixed",label:d.format==="eon-native-case-recovery"?"原生工况恢复记录":"多工况定义",direct:false,guide:"进入 0D–1D 工作台的工况库，使用对应导入入口；不自动提交。"};
     if(d.format==="eon-native-result-archive"&&d.schema_version===1)
         return {kind:"result-archive",target:"mixed",label:"历史计算结果档案",direct:false,guide:"打开混合工作台后，点击顶部“结果档案”，再选择此文件。"};
     if(d.format==="eon-multiscale-revisions"&&d.schema_version===1)
