@@ -1,3 +1,4 @@
+import {createBatchEditor} from "./batch_editor.js";
 import {takeProject} from "./home_router.js";
 import {createResultArchive} from "./result_archive.js";
 import {createSynchronizedPlayback} from "./synchronized_playback.js";
@@ -533,7 +534,7 @@ $("save-workspace").onclick=()=>{if(!editingLocked())saveDocument(workspaceDocum
 $("remove").onclick=()=>{if(editingLocked()||!selected)return;const id=selected;graph.nodes=graph.nodes.filter(n=>n.id!==id);graph.edges=graph.edges.filter(e=>e.a.node!==id&&e.b.node!==id);first=null;selected=null;selectedEdge=null;invalidate("删除 "+id);render();};
 $("remove-edge").onclick=deleteEdge;
 window.addEventListener("keydown",e=>{
-    if($("case-library").open||$("version-library").open||editingLocked()||e.target?.closest?.("input,textarea,select,[contenteditable]"))return;
+    if($("case-library").open||$("version-library").open||$("batch-dialog").open||editingLocked()||e.target?.closest?.("input,textarea,select,[contenteditable]"))return;
     const k=e.key.toLowerCase();
     if((e.ctrlKey||e.metaKey)&&!e.altKey&&(k==="z"||k==="y")){
         e.preventDefault();moveHistory(k==="y"||e.shiftKey?"redo":"undo");return;
@@ -544,9 +545,9 @@ function busy(v){
     const locked=v||editingLocked();
     renderStorageInfo(interfaceGroups.find(g=>g.key===$("mixed-group").value));studyWorkbench.setBusy(locked);syncPlayback.setBusy(locked);resultArchive.setBusy(locked);
     $("run").disabled=locked||!available;$("check").disabled=locked||!compilerAvailable;$("manifest").disabled=locked||!compiled;$("cancel").disabled=!v;
-    for(const id of ["new","example","open","preset","import-network","case-library-open","save","save-workspace","version-open"])$(id).disabled=locked;
+    for(const id of ["new","example","open","preset","import-network","case-library-open","save","save-workspace","version-open","batch-open"])$(id).disabled=locked;
     for(const b of $("nodes").querySelectorAll(".proxy-expand"))b.disabled=locked;
-    updateHistoryButtons();groupControls();inspector();
+    updateHistoryButtons();groupControls();inspector();batchEditor.refresh();
 }
 function refreshMixedGroups(){
     interfaceGroups=mixedGroups(graph,catalog);
@@ -773,6 +774,13 @@ function periodicSpace(){
     const series=periodicBeats().map(([name,rows])=>({name,rows:cs.map(c=>({x:c.x_m,y:Number(rows[phase]?.[c.channel])*scale}))}));
     plotSeries(series,"x","y",cs[0].object+" · "+q+" ("+unit+") · phase "+(periodicData.last[phase]?.phase_s||"")+" s","m");
 }
+const batchEditor=createBatchEditor({getGraph:()=>graph,getLayout:()=>layout,catalog,isLocked:editingLocked,canCompile:()=>compilerAvailable,
+    compile:async candidate=>{const r=await post("/api/multiscale/compile",{graph:candidate});if(r.manifest?.version!==1)throw Error("未收到原生 manifest");},
+    applyGraph:(candidate,label,compileState)=>{
+        if(editingLocked())throw Error("工程正在运行");
+        graph=candidate;invalidate(label);render();
+        status(label+"；已清除旧原生结果。"+(compileState==="passed"?"候选已通过原生预编译，":"候选仅通过本地结构预览，")+"请检查并重新求解。");
+    }});
 createRevisionLibrary({getWorkspace:()=>workspaceDocument(graph,layout),normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},restore,download:(d,n)=>saveDocument(d,n,false),isLocked:editingLocked});
 const canvasNavigation=createCanvasNavigation({getRectangles:()=>nodeRectangles($("stage").getBoundingClientRect()),isDragging:()=>dragging,onChange:wires});
 const fieldOverlay=createFieldOverlay({download:saveDocument,redraw:paintFieldStrips,onEnable:()=>{$("flow-overlay-enable").checked=false;flowOverlay.stop();drawFlowArrows();}});
