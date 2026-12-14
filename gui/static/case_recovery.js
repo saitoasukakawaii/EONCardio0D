@@ -49,7 +49,7 @@ export function persistRecovery(storage,journal){
 // request only: a timed-out POST may already have started a native job.
 // Never retry here; the recovery state machine owns GET-only reconnection.
 export async function campaignJsonRequest(url,options={},{
-    timeoutMs=15000,fetchImpl=(...args)=>fetch(...args),
+    timeoutMs=15000,fetchImpl=(...args)=>fetch(...args),decode=response=>response.json(),
     createAbort=()=>new AbortController(),schedule=(fn,ms)=>setTimeout(fn,ms),unschedule=id=>clearTimeout(id)
 }={}){
     require(Number.isInteger(timeoutMs)&&timeoutMs>0&&timeoutMs<=60000,"无效工况 HTTP 超时");
@@ -63,9 +63,11 @@ export async function campaignJsonRequest(url,options={},{
     });
     const request=async()=>{
         const response=await fetchImpl(url,{...options,signal:controller.signal,cache:"no-store"});
-        const result=await response.json();
-        if(!response.ok)throw Error(result?.error||"工况 HTTP "+response.status);
-        return result;
+        if(!response.ok){
+            const result=await response.json();
+            throw Error(result?.error||"工况 HTTP "+response.status);
+        }
+        return decode(response);
     };
     try{return await Promise.race([request(),deadline]);}
     finally{unschedule(timer);}

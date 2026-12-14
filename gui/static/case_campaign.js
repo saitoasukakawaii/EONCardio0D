@@ -83,7 +83,7 @@ export function nativeCaseStatus(job,jobId,mode){
     return out;
 }
 const reconnectable=new Set(["recovered","disconnected","queued","running","submission_unknown","submitting"]);
-export function createCaseCampaign({getWorkspace,normalize,isLocked,available,serviceId,withLock,submit,get,cancel,seal,restore,download,storage=()=>sessionStorage}){
+export function createCaseCampaign({getWorkspace,normalize,isLocked,available,serviceId,withLock,submit,get,cancel,seal,reopenResult,restore,download,storage=()=>sessionStorage}){
     const $=id=>document.getElementById(id),dialog=$("campaign-dialog"),select=$("campaign-select");
     let pending=false,cancelling=false,activeName=null,recoveryIssue="";
     const store=createCampaignStore(normalize,journal=>{require(!recoveryIssue,"请先处理已有标签页恢复记录");persistRecovery(storage(),journal);});
@@ -116,6 +116,7 @@ export function createCaseCampaign({getWorkspace,normalize,isLocked,available,se
         select.disabled=pending;$("campaign-close").disabled=pending;
         $("campaign-remove").disabled=blocked||!has||reconnectable.has(run.state);
         $("campaign-restore").disabled=blocked||!has;
+        $("campaign-reopen").disabled=blocked||cancelling||!has||!store.receipt(select.value)||run.state!=="completed";
         $("campaign-run").disabled=blocked||!has||!available()||!id(serviceId())||run.state!=="ready"||!!store.receipt(select.value)||unresolved();
         $("campaign-reconnect").disabled=blocked||!has||!store.receipt(select.value)||!reconnectable.has(run.state);
         $("campaign-seal").disabled=blocked||cancelling||!has||!store.receipt(select.value)||!["recovered","submission_unknown","disconnected","submitting"].includes(run.state);
@@ -160,6 +161,24 @@ export function createCaseCampaign({getWorkspace,normalize,isLocked,available,se
     $("campaign-restore").onclick=()=>{
         if($("campaign-restore").disabled)return;const c=store.get(select.value);
         try{restore(c.workspace,"恢复工况 "+c.name);dialog.close();}catch(e){msg(e.message);}
+    };
+    $("campaign-reopen").onclick=async()=>{
+        if($("campaign-reopen").disabled)return;
+        const name=select.value,c=store.get(name),receipt=store.receipt(name);
+        if(!c||!receipt||!window.confirm("恢复此工况及已完成的原生结果？将替换当前画布与当前结果，保留历史档案；不重新求解。"))return;
+        pending=true;render();
+        try{
+            await withLock(async()=>{
+                const info=await get(receipt);
+                const out=readRecoverableCaseStatus(info,receipt,c.workspace.graph.settings.periodic?"periodic":"transient",nativeCaseStatus);
+                store.setExecution(name,out);
+                if(out.state!=="completed"){msg(out.message);return;}
+                msg("正在核对原生文件，尚未更改画布…");
+                await reopenResult(c.workspace,receipt,info,name);
+                dialog.close();
+            });
+        }catch(e){msg("恢复失败："+String(e.message??e));}
+        finally{pending=false;render();}
     };
     async function run(submitNow){
         if(locked()||recoveryIssue||!select.value)return;
