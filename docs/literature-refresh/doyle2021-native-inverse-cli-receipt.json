@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "qualification": "DOYLE-04G6A native fixed-phase inverse YAML/CLI",
+  "scope": "Synthetic analytic equilibrium and input contract only; not published literature inverse reproduction or clinical validation.",
+  "pr": 106,
+  "producing_head": "e91ca34d0ccf2a52f56d10c443fd0c16a71c88e5",
+  "tested_merge_sha": "3198180bff50f74f0301e902bc61b612b96b04ee",
+  "accepted_main_merge_sha": "f72a800601143089ad503d11a12d248ecd92e7fa",
+  "run_id": 49226369769,
+  "run_url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49226369769",
+  "dependency_git_blob_sha1": {
+    "experimental/phase-inverse-cli/main.cpp": "0f758199d4ef9bcb0825fef09465460d57a77e0a",
+    "experimental/phase-inverse-cli/test_cli.py": "719b5309f1b9d8558f9712ad73f389a94e889b4d",
+    "experimental/phase-inverse-cli/example.yaml": "375aaa20c4b7aa75fd80f2aaca20fca234ce4194",
+    "experimental/phase-inverse-cli/CMakeLists.txt": "1dec8523068e3bf3b2c58cb875ad4ec52654cb56",
+    "cmake/Dependencies.cmake": "3a23ac1ef51c8a8aa0aa4b2c77a604a128aee876",
+    "include/eoncardio0d/phase_network.hpp": "a1d22abb91da57f1475a3d8023b0f830b2da3505",
+    "experimental/phase-tangent/include/eoncardio0d/experimental/phase_tangent.hpp": "c8a66e7fedb13354a6a969806c7bb913bf07a08b",
+    "experimental/phase-adjoint/include/eoncardio0d/experimental/phase_adjoint.hpp": "d3f0a3ff7e22b483601e0fb48be6c228fd03d883",
+    "experimental/phase-inverse/include/eoncardio0d/experimental/phase_inverse.hpp": "81f3dd1e9ad424f7baf7cef1bfd9eec48363d8aa",
+    ".github/workflows/next-phase-inverse-cli.yml": "adff8721365c41fee0eb965891fae70678f3b4b2"
+  },
+  "dependency_check": "All ten listed Git blob hashes were retrieved at both the tested merge and the accepted main merge; they match.",
+  "platform": {
+    "ubuntu-24.04": {
+      "job_id": 151439639940,
+      "artifact_id": 16724605599,
+      "artifact_digest": "sha256:b74e00d63426da90253d0c8208437be8425c31c609fe30558180f25507a312c8",
+      "compiler": "GNU 13.3.0",
+      "conclusion": "success",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "raw_test_output": "analytic YAML/JSON recovery, BE holdout isolation, evaluation budget, 12 strict invalid jobs passed"
+    },
+    "windows-2022": {
+      "job_id": 151439640395,
+      "artifact_id": 16724620655,
+      "artifact_digest": "sha256:6f155d1bb560b1a09d0ca05335bf2f24e14b638b9c7c6362b1bf194a51b25b37",
+      "compiler": "MSVC 19.44.35230.0",
+      "conclusion": "success",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "raw_test_output": "analytic YAML/JSON recovery, BE holdout isolation, evaluation budget, 12 strict invalid jobs passed"
+    }
+  },
+  "provenance": "Original completed job logs and Actions artifact metadata. Archive bytes were not independently downloaded or hashed; no test was rerun to produce this receipt.",
+  "limitations": [
+    "Fixed scheduled-phase, fixed-inventory affine-storage resistive models only.",
+    "Synthetic equilibrium and input validation, not clinical calibration or literature inverse reproduction.",
+    "Selected source/test/build dependency blobs match; this does not constitute a new execution of the complete main tree.",
+    "EONOpt, identifiability reporting, GUI packaging and Unicode path qualification are separate."
+  ]
+}
