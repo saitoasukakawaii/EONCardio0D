@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "qualification": "DOYLE-04G6F-B shared periodic trajectory cache",
+  "scope": "Synthetic matrix-free observation actions and cache reuse, not full inverse performance or clinical validation.",
+  "pr": 120,
+  "producing_head": "ec67d3373f6c98282bbc16cd0f2e748b88acb2a0",
+  "tested_merge_sha": "18b2666aeaa2ef89d9f92b8fe795420cca355a43",
+  "accepted_main_merge_sha": "5440ac29b506a81a514a0e3a63fbec237fa05636",
+  "run_id": 49236040591,
+  "run_url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49236040591",
+  "dependency_git_blob_sha1": {
+    "include/eoncardio0d/phase_network.hpp": "a1d22abb91da57f1475a3d8023b0f830b2da3505",
+    "experimental/phase-tangent/include/eoncardio0d/experimental/phase_tangent.hpp": "c8a66e7fedb13354a6a969806c7bb913bf07a08b",
+    "experimental/phase-adjoint/include/eoncardio0d/experimental/phase_adjoint.hpp": "d3f0a3ff7e22b483601e0fb48be6c228fd03d883",
+    "experimental/phase-identifiability/include/eoncardio0d/experimental/phase_identifiability.hpp": "d0234d49d6cba9ccfb80d09cfc436894a82a49a5",
+    "experimental/phase-observation-operator/include/eoncardio0d/experimental/phase_observation_operator.hpp": "567328e87b8bd2893bec633fe107f53744fb8b1a",
+    "experimental/phase-observation-operator/include/eoncardio0d/experimental/phase_cached_adjoint.hpp": "666727b5436edd71de541dd2b680059627b80362",
+    "experimental/phase-observation-operator/CMakeLists.txt": "81732ab0450d1f60a30f4e83e191fca5dcbae007",
+    "experimental/phase-observation-operator/test_phase_observation_operator.cpp": "a3f242ecbe0f1581a090aebd95d02125db4e03a2",
+    ".github/workflows/next-phase-observation-operator.yml": "b8ae9d7d633ecf1dbc51fc44dfb6e31085381f53"
+  },
+  "dependency_check": "All nine selected Git blobs match at tested and accepted merges.",
+  "platforms": {
+    "ubuntu-24.04": {
+      "job_id": 151471000299,
+      "artifact_id": 16728364873,
+      "artifact_digest": "sha256:a3355e6bd62df9da74cfb93453e297c5eef7abfeb67d6f32a04d84d6b3151cae",
+      "compiler": "GNU 13.3.0",
+      "conclusion": "success",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "raw_test_output": "schemes=2 observations=100 parameters=4 cache_reuse=pass max_forward_error=7.1054273576010019e-15 max_transpose_error=1.3322676295501878e-14 max_directional_fd_error=1.4890203736683816e-08 max_duality_error=1.0935696792557792e-14 max_gauss_newton_error=1.9895196601282805e-13"
+    },
+    "windows-2022": {
+      "job_id": 151470999895,
+      "artifact_id": 16729472370,
+      "artifact_digest": "sha256:9fcb2bbade0c963c0f4f4dbdb8510cc8a13ea79c2fdfc1e4f180555e5f759b10",
+      "compiler": "MSVC 19.44.35230.0",
+      "conclusion": "success",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "raw_test_output": "schemes=2 observations=100 parameters=4 cache_reuse=pass max_forward_error=7.1054273576010019e-15 max_transpose_error=1.3322676295501878e-14 max_directional_fd_error=1.4890203736683816e-08 max_duality_error=1.0935696792557792e-14 max_gauss_newton_error=1.9895196601282805e-13"
+    }
+  },
+  "provenance": "Original completed Actions job logs and artifact metadata; no independent ZIP digest verification or test reruns.",
+  "limitations": [
+    "100-observation four-coordinate synthetic test.",
+    "Cache reuse is qualified numerically, not measured speedup.",
+    "Selected file blobs match, not full main-tree execution."
+  ]
+}
