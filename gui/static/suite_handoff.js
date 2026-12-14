@@ -22,6 +22,7 @@ export function classifySuiteDocument(d){
     if(!obj(d))return null;
     if(d.schema==="eonopt.inverse-plan.v1")return {kind:"inverse-plan",label:"EONOpt 反演计划",guide:"在套件交接页选择原始计划与 problem 文件；本地复核摘要，不自动运行。"};
     if(d.schema==="eonopt.inverse-plan-request.v1")return {kind:"inverse-request",label:"EONOpt 反演计划请求",guide:"使用上游 gui_inverse_plan.py preview/build/verify；请求本身不代表已经生成计划。"};
+    if(d.format==="eon-linux-gui-candidate-smoke")return {kind:"linux-smoke",label:"Linux 候选包浏览器收据",guide:"在套件交接页复核候选包和构建环境字节；不是正式发布。"};
     if(d.format==="eon-windows-mixed-smoke-receipt")return {kind:"windows-smoke",label:"Windows 混合求解冒烟收据",guide:"在套件交接页查看收据范围；不能仅凭收据宣告发布通过。"};
     if(d.version===1&&["m","cm","mm","um"].includes(d.units)&&obj(d.geometry)&&typeof d.geometry.type==="string"&&d.geometry.type.length>0&&!Object.hasOwn(d,"graph")&&!Object.hasOwn(d,"modules"))
         return {kind:"mesh-recipe",label:"EONMesh 网格配方候选",guide:"请由独立 EONMesh 读取原文件和相对几何路径，并执行原生校验；不转换为 0D–1D 工程。"};
@@ -101,15 +102,41 @@ export async function verifyPackageBytes(raw,expected,{digest}){
     require(await digest(raw)===expected,"包原始字节 SHA-256 不一致");
     return {status:"package_bytes_matched",sha256:expected,bytes:raw.byteLength,scope:"checksum match only; no package execution or signature"};
 }
+// Linux host-dependent candidate metadata. Binding the candidate and its
+// dependency receipt does not authenticate the smoke or grant a license.
+export function inspectLinuxSmoke(r){
+    const id=(v,limit)=>keys(v,["sha256","bytes"])&&hash(v.sha256)&&positiveInt(v.bytes)&&v.bytes<=limit;
+    require(obj(r)&&r.format==="eon-linux-gui-candidate-smoke"&&r.schema_version===1&&r.platform==="linux-x86_64-ubuntu-24.04","不支持的 Linux 候选收据");
+    require(id(r.package,PACKAGE_LIMIT)&&id(r.candidate_manifest,PLAN_LIMIT)&&id(r.dependency_receipt,PLAN_LIMIT),"候选或环境摘要无效");
+    require(keys(r.source_revisions,["gui_cardio0d","coupling","coupled_cardio0d","coupled_cardio1d"])&&Object.values(r.source_revisions).every(x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x)),"缺少固定原生源码提交");
+    require(r.browser_scope==="relocated home, opt-in suite defaults, mixed short native transient, original ZIP readback"&&r.redistribution==="not_reviewed_no_binary_publication","不支持的候选验收或再分发范围");
+    const n=r.native,p=n?.provenance;
+    require(typeof n?.job_id==="string"&&/^[a-f0-9]{32}$/.test(n.job_id)&&positiveInt(n.accepted_steps)&&finite(n.max_interface_residual_m3)&&n.max_interface_residual_m3>=0&&n.max_interface_residual_m3<1e-11,"Linux 短瞬态收据无效");
+    require(obj(p)&&["source_graph_sha256","manifest_sha256","completion_sha256"].every(k=>hash(p[k]))&&["compiler_sha256","runner_sha256","python_sha256"].every(k=>hash(p.runtime?.[k])),"Linux 原生来源摘要缺失");
+    return {status:"linux_short_browser_metadata_consistent",package:{...r.package},candidate_manifest:{...r.candidate_manifest},
+        dependency_receipt:{...r.dependency_receipt},source_revisions:{...r.source_revisions},scope:r.scope};
+}
+export async function verifyLinuxDependencyReceipt(raw,linux,{digest}){
+    require(linux?.status==="linux_short_browser_metadata_consistent"&&raw instanceof Uint8Array&&raw.byteLength>0&&raw.byteLength<=PLAN_LIMIT,"缺少 Linux 环境收据");
+    require(raw.byteLength===linux.dependency_receipt.bytes&&await digest(raw)===linux.dependency_receipt.sha256,"Linux 构建环境字节不匹配");
+    return {status:"dependency_receipt_bytes_matched",bytes:raw.byteLength,sha256:linux.dependency_receipt.sha256};
+}
+
 // Only a v2 receipt created by the private-snapshot workflow can declare a
 // package identity. Matching it is an unsigned receipt/content consistency
 // check, not an independent replay of that smoke test.
-export function releaseReview({smoke=null,packageCheck=null}={}){
+export function releaseReview({smoke=null,packageCheck=null,linux=null,linuxPackageCheck=null,linuxDependencyCheck=null}={}){
     const smokePresent=smoke?.status==="short_windows_smoke_metadata_consistent";
     const packagePresent=packageCheck?.status==="package_bytes_matched";
     const p=smoke?.package;
     let binding="unverified";
     if(smokePresent&&packagePresent&&p&&hash(p.sha256)&&positiveInt(p.bytes)&&p.bytes<=PACKAGE_LIMIT&&p.method==="extracted_from_hashed_private_snapshot"&&hash(packageCheck.sha256)&&positiveInt(packageCheck.bytes))
         binding=p.sha256===packageCheck.sha256&&p.bytes===packageCheck.bytes?"receipt_bound_match":"mismatch";
-    return {scope:"local unsigned evidence review only",windows_smoke_metadata:smokePresent?"present":"missing",package_identity:packagePresent?"matched":"missing",smoke_package_binding:binding,linux_target_acceptance:"unverified",full_gui_acceptance:"unverified",external_suite_acceptance:"unverified",redistribution_review:"unverified",release_ready:false};
+    let linuxBinding="unverified",dependencyBinding="unverified";
+    if(linux?.status==="linux_short_browser_metadata_consistent"){
+        if(linuxPackageCheck?.status==="package_bytes_matched")linuxBinding=linux.package.sha256===linuxPackageCheck.sha256&&linux.package.bytes===linuxPackageCheck.bytes?"receipt_bound_match":"mismatch";
+        if(linuxDependencyCheck?.status==="dependency_receipt_bytes_matched")dependencyBinding=linux.dependency_receipt.sha256===linuxDependencyCheck.sha256&&linux.dependency_receipt.bytes===linuxDependencyCheck.bytes?"matched":"mismatch";
+    }
+    return {scope:"local unsigned evidence review only",windows_smoke_metadata:smokePresent?"present":"missing",package_identity:packagePresent?"matched":"missing",smoke_package_binding:binding,
+        linux_target_acceptance:linuxBinding,linux_dependency_receipt:dependencyBinding,full_gui_acceptance:"unverified",external_suite_acceptance:"unverified",redistribution_review:"unverified",release_ready:false};
 }
