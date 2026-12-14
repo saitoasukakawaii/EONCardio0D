@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import {buildRunReport,captureRun,compareRuns,selectComparisonCases} from "./static/result_archive.js";
+import {buildRunReport,captureRun,compareRuns,selectComparisonCases,selectObservationCases,defaultObservationSelection} from "./static/result_archive.js";
+import {observationKey} from "./static/portable_result_archive.js";
 import {createProbeDataset} from "./static/probe_workbench.js";
 const h=c=>c.repeat(64);
 const manifest={version:1,domains:[{dimension:"1d"}],junctions:[]};
@@ -50,3 +51,16 @@ for(const [ids,base] of [[["A"],"A"],[["A","A"],"A"],[["A","unknown"],"A"],[["A"
 }
 assert.throws(()=>selectComparisonCases([ca,ca,cb],["A","B"],"A"));
 console.log("comparison subset, baseline reversal, archive order and invalid identity guards passed");
+
+const fa=captureRun(a,source("A",[100,200,300]),probe,"flow_m3_s","A-flow");
+const fb=captureRun(b,source("B",[110,180,330]),probe,"flow_m3_s","B-flow");
+const multi=[ca,fa,cb,fb],k=observationKey;
+assert.deepEqual(defaultObservationSelection(multi),[k(ca),k(cb)]);
+assert.deepEqual(selectObservationCases(multi,[k(fa),k(fb)],k(fb)),[fb,fa]);
+assert.equal(compareRuns(selectObservationCases(multi,[k(fa),k(fb)],k(fa))).metrics[0].rmse_si,0);
+assert.throws(()=>selectObservationCases(multi,[k(ca),k(fa)],k(ca)),/只能选一个/);
+assert.throws(()=>selectObservationCases(multi,[k(ca),k(cb)],k(fa)),/身份无效/);
+assert.throws(()=>selectObservationCases([...multi,{...ca,name:"renamed"}],[k(ca),k(cb)],k(ca)),/身份无效/);
+assert.throws(()=>compareRuns(selectObservationCases(multi,[k(fa),k(cb)],k(fa))),/物理量/);
+assert.deepEqual(multi.map(x=>x.name),["baseline","A-flow","modified","B-flow"]);
+console.log("multi-observation selection and comparison isolation passed");
