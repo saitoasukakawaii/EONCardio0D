@@ -15,6 +15,52 @@ from playwright.sync_api import sync_playwright, expect
 from server import ModelServer
 
 class MixedBrowser(unittest.TestCase):
+    def test_case_campaign_seals_unaccepted_id(self):
+        """Lost client POST, real seal endpoint and reload; no native solve."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    service=server.mixed_jobs.service_id;submitted=[]
+                    page.route("**/api/multiscale",lambda route:route.fulfill(json={"available":True,"compiler_available":True,"inverse_available":False,"global_available":False,"campaign_service_id":service}))
+                    def lost(route):
+                        submitted.append(route.request.post_data_json)
+                        route.fulfill(status=503,json={"error":"synthetic unaccepted POST"})
+                    page.route("**/api/multiscale/campaign-jobs",lost)
+                    page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                    expect(page.locator("#campaign-open")).to_be_enabled()
+                    page.locator("#campaign-open").click()
+                    page.locator("#campaign-name").fill("unaccepted")
+                    page.locator("#campaign-add").click()
+                    page.locator("#campaign-run").click()
+                    expect(page.locator("#campaign-rows")).to_contain_text("提交状态未知",timeout=20000)
+                    expect(page.locator("#campaign-seal")).to_be_enabled()
+                    page.once("dialog",lambda d:d.accept())
+                    page.locator("#campaign-seal").click()
+                    expect(page.locator("#campaign-rows")).to_contain_text("未接收 · 已封存")
+                    expect(page.locator("#campaign-run")).to_be_disabled()
+                    expect(page.locator("#campaign-reconnect")).to_be_disabled()
+                    expect(page.locator("#campaign-remove")).to_be_enabled()
+                    ident=submitted[0]["job_id"]
+                    self.assertEqual(server.mixed_jobs.campaign_status(service,ident)["status"],"sealed")
+                    self.assertEqual(server.mixed_jobs.jobs,{})
+                    self.assertEqual(len(submitted),1)
+                    page.reload()
+                    expect(page.locator("#campaign-open")).to_be_enabled()
+                    page.locator("#campaign-open").click()
+                    page.locator("#campaign-select").select_option("unaccepted")
+                    expect(page.locator("#campaign-rows")).to_contain_text("恢复待核实")
+                    page.locator("#campaign-reconnect").click()
+                    expect(page.locator("#campaign-rows")).to_contain_text("未接收 · 已封存")
+                    self.assertEqual(len(submitted),1)
+                    self.assertEqual(server.mixed_jobs.jobs,{})
+                    page.locator("#campaign-close").click()
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
     def test_case_campaign_submission_and_reconnect_ui(self):
         """Synthetic lost response, refresh and same-ID recovery; no numerical solve."""
         with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:

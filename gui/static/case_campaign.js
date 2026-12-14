@@ -120,7 +120,7 @@ export function createCaseCampaign({getWorkspace,normalize,isLocked,available,se
         $("campaign-reconnect").disabled=blocked||!has||!store.receipt(select.value)||!reconnectable.has(run.state);
         $("campaign-seal").disabled=blocked||cancelling||!has||!store.receipt(select.value)||!["recovered","submission_unknown","disconnected","submitting"].includes(run.state);
         const active=activeName?store.execution(activeName):run;
-        $("campaign-cancel").disabled=!!recoveryIssue||cancelling||!id(active.job_id)||!["queued","running","disconnected"].includes(active.state);
+        $("campaign-cancel").disabled=!!recoveryIssue||cancelling||(pending&&!activeName)||!id(active.job_id)||!["queued","running","disconnected"].includes(active.state);
         $("campaign-export").disabled=busy||!entries.length;
         $("campaign-export-recovery").disabled=busy||!entries.length;
         $("campaign-import").disabled=blocked||unresolved();

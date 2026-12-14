@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {createCampaignStore,validateCampaign,nativeCaseStatus} from "./static/case_campaign.js";
-import {caseGraphDigest,caseGraphJson,makeCaseReceipt,validateRecoveryJournal,executeRecoverableCase,persistRecovery,RECOVERY_KEY,campaignJsonRequest} from "./static/case_recovery.js";
+import {caseGraphDigest,caseGraphJson,makeCaseReceipt,validateRecoveryJournal,executeRecoverableCase,persistRecovery,RECOVERY_KEY,campaignJsonRequest,readRecoverableCaseStatus} from "./static/case_recovery.js";
 const clone=x=>JSON.parse(JSON.stringify(x));
 const normalize=w=>{if(w?.graph?.version!==2||!Array.isArray(w.graph.nodes)||!Array.isArray(w.graph.edges))throw Error("invalid workspace");return clone(w);};
 const workspace={format:"eon-multiscale-workspace",schema_version:1,graph:{version:2,settings:{hr:75},nodes:[{id:"r",type:"R",params:{R:.1},x:20,y:30}],edges:[]},layout:{routing:"orthogonal",groups:[]}};
@@ -55,6 +55,11 @@ const disconnected=await executeRecoverableCase({...common,submitNow:false,get:a
 assert.equal(disconnected.state,"disconnected");
 const expired=await executeRecoverableCase({...common,submitNow:false,get:async()=>fixture("expired")});
 assert.equal(expired.state,"expired");
+const sealed=await executeRecoverableCase({...common,submitNow:false,get:async()=>fixture("sealed")});
+assert.equal(sealed.state,"sealed");
+assert.equal(readRecoverableCaseStatus(fixture("sealed"),receipt,"transient",nativeCaseStatus).state,"sealed");
+assert.throws(()=>readRecoverableCaseStatus({...fixture("sealed"),campaign_receipt:{...receipt,graph_sha256:"0".repeat(64)}},receipt,"transient",nativeCaseStatus),/身份或工程摘要/);
+assert.equal(readRecoverableCaseStatus(fixture("completed",{summary}),receipt,"transient",nativeCaseStatus).state,"completed");
 const missing=await executeRecoverableCase({...common,submitNow:false,get:async()=>({status:"not_found",service_id:service})});
 assert.equal(missing.state,"submission_unknown");
 const changed=await executeRecoverableCase({...common,submitNow:false,get:async()=>({status:"service_changed",service_id:"d".repeat(32)})});
