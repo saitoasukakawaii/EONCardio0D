@@ -38,10 +38,11 @@ and the Cardio0D pattern and trust adapter headers:
     ctest --test-dir build-phase-inverse-cli-eonopt -C Release -V --output-on-failure
 
 The CI qualification pins EONOpt at
-315722993c8b3865cdbdc69cbdb9a19514d5d5e7. The adapter include directories
-default to the sibling Cardio0D modules; EONOPT_PATTERN_INCLUDE_DIR and
-EONOPT_TRUST_INCLUDE_DIR can explicitly select qualified external headers
-during integration. The optional build links EONOpt::core without enabling
+315722993c8b3865cdbdc69cbdb9a19514d5d5e7. Both Cardio0D adapters are
+built from the sibling modules in the same tested merge tree; missing
+in-tree headers are a configuration failure. CI records the actual Git
+blob hashes of both adapters. It never checks out an older adapter as
+a fallback. The optional build links EONOpt::core without enabling
 third-party optimization backends or unrelated EONOpt tests.
 
     eon-phase-inverse --capabilities
@@ -128,7 +129,7 @@ Windows CI must both pass before merge. The backend dispatch regression checks e
 unavailable/unknown backend rejection, backend-specific options, analytic
 recovery in both integration schemes, holdout isolation, mesh-only stops,
 and evaluation/action budgets. The CI executes both the native-only and
-EONOpt-enabled configurations. The EONOpt adapter PRs must be accepted
-before the unified integration is merged. Generalized diagnostics for all
+EONOpt-enabled configurations. The EONOpt adapter PRs #111 and #113 have been accepted and merged;
+the unified integration requires its own dual-platform qualification. Generalized diagnostics for all
 backends, full provenance hashing, CLI packaging/Unicode path handling and
 GUI integration remain separate work.

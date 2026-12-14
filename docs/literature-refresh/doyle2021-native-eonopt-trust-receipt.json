@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "qualification": "DOYLE-04G6D native EONOpt adjoint Gauss-Newton trust inverse",
+  "scope": "Synthetic fixed-clock equilibrium and explicit observation-Jacobian curvature qualification only, not literature inverse or clinical validation.",
+  "pr": 113,
+  "producing_head": "03dee810cac23d5403b8e49edaa2814ad551a868",
+  "tested_merge_sha": "8a89e0d60b77e577659342ee0fdcdd47bd2be72f",
+  "accepted_main_merge_sha": "c0066bebd5a7b020f1a5dcd9b8cf44e219e65f43",
+  "eonopt_revision": "315722993c8b3865cdbdc69cbdb9a19514d5d5e7",
+  "run_id": 49229641953,
+  "run_url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49229641953",
+  "dependency_git_blob_sha1": {
+    "include/eoncardio0d/phase_network.hpp": "a1d22abb91da57f1475a3d8023b0f830b2da3505",
+    "experimental/phase-tangent/include/eoncardio0d/experimental/phase_tangent.hpp": "c8a66e7fedb13354a6a969806c7bb913bf07a08b",
+    "experimental/phase-adjoint/include/eoncardio0d/experimental/phase_adjoint.hpp": "d3f0a3ff7e22b483601e0fb48be6c228fd03d883",
+    "experimental/phase-inverse/include/eoncardio0d/experimental/phase_inverse.hpp": "81f3dd1e9ad424f7baf7cef1bfd9eec48363d8aa",
+    "experimental/phase-identifiability/include/eoncardio0d/experimental/phase_identifiability.hpp": "d0234d49d6cba9ccfb80d09cfc436894a82a49a5",
+    "experimental/phase-eonopt-trust/include/eoncardio0d/experimental/phase_eonopt_trust.hpp": "b3ea5b381216dfc9424218604638c480f14977c2",
+    "experimental/phase-eonopt-trust/CMakeLists.txt": "80356cf124ffec5b93cfe4c565bc520ea15623ed",
+    "experimental/phase-eonopt-trust/test_phase_eonopt_trust.cpp": "eac5ed864798b3b7a39679f3ca49b7fee1922699",
+    ".github/workflows/next-phase-eonopt-trust.yml": "e97c757d699285a30e294cc220aa40e89aaede7f"
+  },
+  "dependency_check": "All nine listed Git blob hashes retrieved from both tested and accepted merges matched. Both CI logs identify the pinned EONOpt checkout.",
+  "platform": {
+    "ubuntu-24.04": {
+      "job_id": 151450277480,
+      "artifact_id": 16725388871,
+      "artifact_digest": "sha256:da8a780789e6ad224a70a0cedf7053b2b02187770a06f62ccf09e3043e143dac",
+      "compiler": "GNU 13.3.0",
+      "conclusion": "success",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "raw_test_output": "schemes=2 analytic_action_checks=2 full_rank=2 sparse_rank=1 max_coordinate_error=2.228606188481308e-11 max_projected_gradient=5.7728172242477171e-10 max_native_evaluations=5 max_curvature_actions=20 evaluation_budget_stops=2 action_budget_stops=2 active_bound_kkt=2"
+    },
+    "windows-2022": {
+      "job_id": 151450277778,
+      "artifact_id": 16726182565,
+      "artifact_digest": "sha256:d1888b158cfb60a18c48d22dae47baf3094cb1673f5a5a516063bf556458ec06",
+      "compiler": "MSVC 19.44.35230.0",
+      "conclusion": "success",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "raw_test_output": "schemes=2 analytic_action_checks=2 full_rank=2 sparse_rank=1 max_coordinate_error=2.228606188481308e-11 max_projected_gradient=5.772856082053579e-10 max_native_evaluations=5 max_curvature_actions=20 evaluation_budget_stops=2 action_budget_stops=2 active_bound_kkt=2"
+    }
+  },
+  "provenance": "Original completed Actions logs and artifact metadata; artifact bytes not independently downloaded or hashed. No test reruns.",
+  "limitations": [
+    "Explicit weighted observation Jacobian, not matrix-free observation sensitivities.",
+    "Synthetic fixed-inventory equilibrium only; no published inverse reproduction, clinical validation, global identifiability or performance claim.",
+    "First-order projected KKT only; data rank excludes priors.",
+    "Selected dependency blobs matched; not a complete main-tree execution."
+  ]
+}
