@@ -1,0 +1,33 @@
+name: NEXT feedback sensitivity with pinned EONOpt core
+on:
+  pull_request:
+    paths:
+      - 'experimental/feedback-sensitivity/**'
+      - 'experimental/hybrid-feedback/**'
+      - '.github/workflows/next-feedback-sensitivity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sensitivity:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: saitoasukakawaii/EONOpt
+          ref: 2b44ab6dabf559b2544a7ee85e9158df547ea632
+          path: eonopt-source
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - run: cmake -S experimental/feedback-sensitivity -B build-sensitivity -DCMAKE_BUILD_TYPE=Release -DEONOPT_SOURCE_DIR="${{ github.workspace }}/eonopt-source"
+      - run: cmake --build build-sensitivity --config Release --target test_feedback_sensitivity --parallel 2
+      - run: ctest --test-dir build-sensitivity -C Release -R '^feedback_sensitivity$' --output-on-failure -V
