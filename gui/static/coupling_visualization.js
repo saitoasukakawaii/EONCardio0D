@@ -77,8 +77,10 @@ export function exchangeSeries(rows,junction,portKeys){
 export function vesselKey(r){return JSON.stringify([String(r.domain),r.vessel]);}
 
 export function vesselProfile(rows,key,time){
-    const result=rows.filter(r=>vesselKey(r)===key&&Number(r.time_s)===Number(time)).map(r=>{
-        const x=Number(r.x_m),p=r.pressure_pa===""?null:Number(r.pressure_pa),q=r.flow_m3_s===""?null:Number(r.flow_m3_s);
+    const numeric=v=>typeof v==="string"&&v.trim()!==""&&Number.isFinite(Number(v))?Number(v):typeof v==="number"&&Number.isFinite(v)?v:null;
+    const t=numeric(time);if(t===null)return [];
+    const result=rows.filter(r=>vesselKey(r)===key&&numeric(r.time_s)===t).map(r=>{
+        const x=numeric(r.x_m),p=numeric(r.pressure_pa),q=numeric(r.flow_m3_s);
         return {x_m:x,pressure_mmhg:p===null||!Number.isFinite(p)?null:p/133.322387415,flow_ml_s:q===null||!Number.isFinite(q)?null:q*1e6};
     }).filter(r=>Number.isFinite(r.x_m)).sort((a,b)=>a.x_m-b.x_m);
     return result;
