@@ -3,6 +3,7 @@ import {commonTimeWindow,compareReconstructedRuns} from "./aligned_comparison.js
 import {computationHtml,comparisonHtml,researchComparisonHtml} from "./printable_report.js";
 import {comparisonMetricsCsv,comparisonSamplesCsv} from "./research_export.js";
 import {buildManifestResponseComparison} from "./manifest_response.js";
+import {reviewRunDiagnostics,reviewLimits} from "./run_diagnostics.js";
 // Explicit, bounded run snapshots and auditable discrete same-grid comparisons.
 import {compareProbes,probeQuantities} from "./probe_workbench.js";
 const require=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -204,7 +205,7 @@ export function createResultArchive({plot,download,downloadHtml,downloadCsv,isLo
     const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
     let current=null,data=null,cases=[],comparison=null,busy=false,attempted=false,ioBusy=false;
     let reports=new Map(),imported=new Set(),offlineSources=new Set(),manuallyOpened=false;
-    let selected=new Set(),baselineId="",multiReport=null,multiCursors=[],spatialReport=null,manifestReport=null;
+    let selected=new Set(),baselineId="",multiReport=null,multiCursors=[],spatialReport=null,manifestReport=null,diagnosticReport=null;
     const baseline=$("run-baseline"),multiSlider=$("run-multi-frame"),multiGrid=$("run-multi-plots");
     const sourceFor=c=>imported.has(observationKey(c))?"imported_archive_raw_files_not_reverified":offlineSources.has(observationKey(c))?"offline_verified_native_evidence":"captured_in_current_session";
     const sourceLabel=s=>({imported_archive_raw_files_not_reverified:"导入档案 · 未核原始文件",offline_verified_native_evidence:"离线原生证据 · 已核文件",captured_in_current_session:"本次会话捕获"})[s]??"未提供";
@@ -212,10 +213,15 @@ export function createResultArchive({plot,download,downloadHtml,downloadCsv,isLo
     const spatialTarget=$("run-spatial-target"),spatialMetric=$("run-spatial-metric");
     const spatialMsg=s=>{$("run-spatial-status").textContent=s;};
     const manifestResponse=$("run-manifest-response"),manifestMsg=s=>{$("run-manifest-status").textContent=s;};
+    const reviewJob=$("run-review-job"),reviewMsg=s=>{$("run-review-status").textContent=s;};
     const alignment=$("run-alignment"),alignedFields=$("run-align-fields");
     const msg=s=>{$("run-archive-status").textContent=s;};
     const locked=()=>busy||ioBusy||isLocked();
     const payload=()=>({entries:cases.map(snapshot=>({snapshot,report:reports.get(snapshot.job_id)}))});
+    function clearReview(){
+        diagnosticReport=null;$("run-review-facts").replaceChildren();$("run-review-checks").replaceChildren();$("run-review-export").disabled=true;
+        reviewMsg("请选择原生作业及明确诊断阈值；留空表示未配置，不自动判定通过。");
+    }
     function clearManifest(){
         manifestReport=null;$("run-manifest-summary").replaceChildren();$("run-manifest-changes").replaceChildren();$("run-manifest-metrics").replaceChildren();
         $("run-manifest-export").disabled=true;manifestMsg("选择工况后比较原生编译配置；不执行求解。");
@@ -232,7 +238,7 @@ export function createResultArchive({plot,download,downloadHtml,downloadCsv,isLo
         spatialMsg("选择同一血管及物理量的共同原生单元；不执行求解。");
     }
     function invalidateSelection(){
-        clearComparison();clearMulti();clearSpatial();
+        clearComparison();clearMulti();clearSpatial();clearReview();
         for(const id of ["run-align-start","run-align-end","run-align-gap"])$(id).value="";
         msg("比较选择已变化；请重新执行比较，原始工况档案不变。");
     }
@@ -301,13 +307,22 @@ export function createResultArchive({plot,download,downloadHtml,downloadCsv,isLo
         manifestResponse.disabled=locked()||selected.size<2;
         $("run-manifest-build").disabled=locked()||selected.size<2;
         $("run-manifest-export").disabled=locked()||!manifestReport;
+        const previousReview=reviewJob.value;
+        reviewJob.replaceChildren(new Option("选择原生作业",""));
+        if(current)reviewJob.append(new Option("当前原生结果 · "+current.job_id.slice(0,8),"current:"+current.job_id));
+        for(const id of reports.keys())reviewJob.append(new Option("档案 · "+(cases.find(c=>c.job_id===id)?.name??id.slice(0,8))+" · "+id.slice(0,8),"archive:"+id));
+        if([...reviewJob.options].some(o=>o.value===previousReview))reviewJob.value=previousReview;
+        else if(previousReview)clearReview();
+        reviewJob.disabled=locked()||reviewJob.options.length<2;
+        for(const k of Object.keys(reviewLimits))$("run-review-"+k).disabled=locked()||!reviewJob.value;
+        $("run-review-build").disabled=locked()||!reviewJob.value;$("run-review-export").disabled=locked()||!diagnosticReport;
         $("run-multi-export").disabled=locked()||!multiReport;multiSlider.disabled=locked()||!multiReport;
         $("run-comparison-export").disabled=locked()||!comparison;$("run-comparison-html").disabled=locked()||!comparison;
         alignment.disabled=locked()||selected.size<2;alignedFields.hidden=alignment.value!=="linear";for(const id of ["run-align-start","run-align-end","run-align-gap","run-align-overlap"])$(id).disabled=locked()||selected.size<2;
         $("run-name").disabled=locked()||!data;for(const select of [groups,cells,quantity])select.disabled=locked()||!data;
         $("run-archive-count").textContent=reports.size+"/"+MAX_CASES+" 个作业 · "+cases.length+"/"+MAX_OBSERVATIONS+" 个观测；已选 "+selected.size+" 项。基准："+(cases.find(c=>observationKey(c)===baselineId)?.name??"未选择")+"。";
     }
-    function clearCurrent(){attempted=false;current=null;data=null;for(const select of [groups,cells,quantity])select.replaceChildren();$("run-current").textContent="当前工程无可用原生报告；已捕获快照仍可比较。";render();}
+    function clearCurrent(){clearReview();attempted=false;current=null;data=null;for(const select of [groups,cells,quantity])select.replaceChildren();$("run-current").textContent="当前工程无可用原生报告；已捕获快照仍可比较。";render();}
     function configure(info,manifest,receipt,details,dataset){
         clearCurrent();attempted=true;panel.hidden=false;
         try{
@@ -502,6 +517,35 @@ export function createResultArchive({plot,download,downloadHtml,downloadCsv,isLo
         render();
     };
     $("run-manifest-export").onclick=()=>{if(!locked()&&manifestReport)download(manifestReport,"native-manifest-response-comparison.json");};
+    reviewJob.onchange=()=>{if(!locked()){clearReview();render();}};
+    for(const k of Object.keys(reviewLimits))$("run-review-"+k).oninput=()=>{if(!locked()){clearReview();render();}};
+    $("run-review-build").onclick=()=>{
+        if(locked()||!reviewJob.value)return;clearReview();
+        try{
+            const [kind,id]=reviewJob.value.split(":");
+            const r=kind==="current"&&current?.job_id===id?current:kind==="archive"?reports.get(id):null;
+            require(r,"所选原生报告不可用");
+            const archived=cases.filter(c=>c.job_id===id).map(sourceFor);
+            const source=kind==="current"?(r.result_source==="offline_verified_native_evidence"?"offline_verified_native_evidence":"captured_in_current_session"):
+                archived.includes("imported_archive_raw_files_not_reverified")?"imported_archive_raw_files_not_reverified":
+                    archived.includes("offline_verified_native_evidence")?"offline_verified_native_evidence":"captured_in_current_session";
+            const limits=Object.fromEntries(Object.keys(reviewLimits).map(k=>[k,$("run-review-"+k).value]));
+            const report=reviewRunDiagnostics(r,limits,source),fmt=v=>v===null?"—":typeof v==="number"?v.toPrecision(7):String(v);
+            for(const [k,v] of Object.entries(report.facts)){
+                const tr=make("tr");tr.append(make("td",k),make("td",fmt(v)));$("run-review-facts").append(tr);
+            }
+            const statusLabels={within_declared_limit:"在声明限值内",exceeds_declared_limit:"超过声明限值",not_configured:"未配置限值",unavailable:"证据不可用"};
+            for(const d of report.checks){
+                const tr=make("tr");
+                for(const v of [reviewLimits[d.kind].label,d.object,fmt(d.value),fmt(d.limit),d.unit,statusLabels[d.status],d.source])tr.append(make("td",v));
+                $("run-review-checks").append(tr);
+            }
+            diagnosticReport=report;
+            const n=report.status_counts;reviewMsg(sourceLabel(report.archive_source)+" · "+report.note+" 限值内 "+n.within_declared_limit+"；超限 "+n.exceeds_declared_limit+"；未配置 "+n.not_configured+"；不可用 "+n.unavailable+"。");
+        }catch(e){clearReview();reviewMsg(e.message);}
+        render();
+    };
+    $("run-review-export").onclick=()=>{if(!locked()&&diagnosticReport)download(diagnosticReport,"native-diagnostic-review.json");};
     function currentMulti(){return multiReport?{...multiReport,selected_frame:synchronizedPanelFrame(multiReport,Number(multiSlider.value))}:null;}
     function currentSpatial(){return spatialReport?{...spatialReport,displayed_metric:spatialMetric.value}:null;}
     for(const [prefix,get,name,status] of [
