@@ -39,6 +39,35 @@ target_include_directories(eon-phase-inverse PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/../phase-tangent/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../include")
 target_link_libraries(eon-phase-inverse PRIVATE ${YAML_TARGET} ${JSON_TARGET})
+
+option(EON_PHASE_CLI_EONOPT "Enable the native EONOpt pattern and trust backends" OFF)
+if(EON_PHASE_CLI_EONOPT)
+  set(EONOPT_SOURCE_DIR "" CACHE PATH "Explicit EONOpt source checkout")
+  set(EONOPT_PATTERN_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../phase-eonopt/include" CACHE PATH "Cardio0D EONOpt pattern adapter headers")
+  set(EONOPT_TRUST_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../phase-eonopt-trust/include" CACHE PATH "Cardio0D EONOpt trust adapter headers")
+  if(NOT EXISTS "${EONOPT_SOURCE_DIR}/include/eonopt/trust_newton.hpp" OR
+     NOT EXISTS "${EONOPT_PATTERN_INCLUDE_DIR}/eoncardio0d/experimental/phase_eonopt.hpp" OR
+     NOT EXISTS "${EONOPT_TRUST_INCLUDE_DIR}/eoncardio0d/experimental/phase_eonopt_trust.hpp")
+    message(FATAL_ERROR "EONOpt CLI backends require explicit EONOpt source and both Cardio0D adapter headers")
+  endif()
+  function(add_native_cli_eonopt)
+    set(BUILD_TESTING OFF)
+    set(EONOPT_BUILD_EXAMPLES OFF)
+    set(EONOPT_INSTALL_PYTHON_TOOLS OFF)
+    foreach(backend IN ITEMS NLOPT CERES OPENTURNS IPOPT PAGMO PETSC SACADO SUNDIALS)
+      set(EONOPT_WITH_${backend} OFF)
+    endforeach()
+    add_subdirectory("${EONOPT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/eonopt" EXCLUDE_FROM_ALL)
+  endfunction()
+  add_native_cli_eonopt()
+  target_link_libraries(eon-phase-inverse PRIVATE EONOpt::core)
+  target_compile_definitions(eon-phase-inverse PRIVATE EON_PHASE_CLI_EONOPT=1)
+  target_include_directories(eon-phase-inverse PRIVATE
+    "${EONOPT_PATTERN_INCLUDE_DIR}"
+    "${EONOPT_TRUST_INCLUDE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../phase-identifiability/include")
+endif()
+
 if(MSVC)
   target_compile_options(eon-phase-inverse PRIVATE /W4)
 else()
@@ -49,4 +78,7 @@ if(BUILD_TESTING)
   add_test(NAME phase_inverse_cli COMMAND "${Python3_EXECUTABLE}" -B
     "${CMAKE_CURRENT_SOURCE_DIR}/test_cli.py"
     "$<TARGET_FILE:eon-phase-inverse>" "${CMAKE_CURRENT_SOURCE_DIR}/example.yaml")
+  add_test(NAME phase_inverse_backends COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/test_backends.py"
+    "$<TARGET_FILE:eon-phase-inverse>" "${EON_PHASE_CLI_EONOPT}")
 endif()
