@@ -83,7 +83,7 @@ function nodeRectangles(box){
 function refreshGroupFrames(rects){
     const layer=$("group-frames");layer.replaceChildren();const byId=new Map(rects.map(r=>[r.id,r]));
     const active=layout.groups.find(g=>g.id===selectedLayoutGroup);
-    for(const node of $("nodes").querySelectorAll(".node"))node.classList.toggle("layout-member",!!active?.members.includes(node.dataset.nodeId));
+    for(const node of $("nodes").querySelectorAll(".node"))node.classList.toggle("layout-member",!!active&&(active.members.includes(node.dataset.nodeId)||node.dataset.nodeId==="@"+active.id));
     for(const g of layout.groups){
         if(g.collapsed)continue;
         const members=g.members.map(id=>byId.get(id)).filter(Boolean);if(members.length<2)continue;
@@ -169,7 +169,14 @@ function wires(){
         const hit=svg("path",{...geometry,class:"edge-hit","data-edge":key,fill:"none"});
         hit.addEventListener("click",()=>chooseEdge(e));layer.append(line,hit);
     });
-    for(const [key,q] of flowOverlay.values()){
+    drawFlowArrows();
+    $("routing-status").textContent=layout.routing==="straight"?"直线参考布线。":preview?"大型网络拖动时使用直线预览，松开后重算。":fallbacks?fallbacks+" 条连线未找到安全正交路径，使用虚线直连提示；物理连接不变。":"正交布线完成；未发现模块遮挡。";
+}
+function drawFlowArrows(){
+    const layer=$("flow-arrows");layer.replaceChildren();const values=flowOverlay.values();if(!values.size)return;
+    const box=$("stage").getBoundingClientRect(),nodeById=new Map(nodeRectangles(box).map(r=>[r.id,r]));
+    const portByKey=new Map([...$("nodes").querySelectorAll(".port")].map(p=>[endpointKey({node:p.dataset.node,port:p.dataset.port}),p]));
+    for(const [key,q] of values){
         const p=portByKey.get(key);if(!p||q===0)continue;
         const r=p.getBoundingClientRect(),owner=p.closest(".node")?.dataset.nodeId,node=nodeById.get(owner);
         if(!node)continue;
@@ -178,7 +185,6 @@ function wires(){
         const arrow=svg("path",{d:"M"+from+" "+(y-8)+" H"+to+" M"+(to-dir*5)+" "+(y-12)+" L"+to+" "+(y-8)+" L"+(to-dir*5)+" "+(y-4),class:"native-flow-arrow "+(q>0?"inward":"outward"),"data-flow-endpoint":key,"data-flow-sign":q>0?"in":"out"});
         layer.append(arrow);
     }
-    $("routing-status").textContent=layout.routing==="straight"?"直线参考布线。":preview?"大型网络拖动时使用直线预览，松开后重算。":fallbacks?fallbacks+" 条连线未找到安全正交路径，使用虚线直连提示；物理连接不变。":"正交布线完成；未发现模块遮挡。";
 }
 function render(){
     $("nodes").replaceChildren();const projection=collapsedProjection(layout,graph);
@@ -478,6 +484,7 @@ function busy(v){
     renderStorageInfo(interfaceGroups.find(g=>g.key===$("mixed-group").value));studyWorkbench.setBusy(locked);
     $("run").disabled=locked||!available;$("check").disabled=locked||!compilerAvailable;$("manifest").disabled=locked||!compiled;$("cancel").disabled=!v;
     for(const id of ["new","example","open","preset","import-network","case-library-open","save","save-workspace"])$(id).disabled=locked;
+    for(const b of $("nodes").querySelectorAll(".proxy-expand"))b.disabled=locked;
     updateHistoryButtons();groupControls();inspector();
 }
 function refreshMixedGroups(){
@@ -705,7 +712,7 @@ function periodicSpace(){
     const series=periodicBeats().map(([name,rows])=>({name,rows:cs.map(c=>({x:c.x_m,y:Number(rows[phase]?.[c.channel])*scale}))}));
     plotSeries(series,"x","y",cs[0].object+" · "+q+" ("+unit+") · phase "+(periodicData.last[phase]?.phase_s||"")+" s","m");
 }
-const flowOverlay=createNativeFlowOverlay({redraw:wires});
+const flowOverlay=createNativeFlowOverlay({redraw:drawFlowArrows});
 const probeWorkbench=createProbeWorkbench({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","probe-plot"),stop});
 const waveWorkbench=createWaveWorkbench({plot:(series,x,y,title,target)=>plotSeries(series,x,y,title,"s",target),stop});
 const studyWorkbench=createStudyWorkbench({submit:submitStudy,plot:plotSeries,resetPlot:()=>{if(periodicData)periodicTrace();else if(fieldRows.length)fieldPlot();},applyGraph:d=>{if(!editingLocked()){const next=restoreGraph(d,catalog);restore(workspaceDocument(next,pruneLayout(layout,next)),"应用反演参数");}},fetchJson});
@@ -736,7 +743,7 @@ async function getPeriodicResults(info,csv,manifest){
         info.files["periodic_previous.csv"]?csv("periodic_previous.csv"):Promise.resolve(null)]);
     const labelMap=new Map(parseCSV(labels).map(r=>[r.channel,r]));
     const all=parseCSV(channels).map(r=>({...r,...labelMap.get(r.channel)}));
-    periodicData={id:info.id,converged:meta.converged,cycles:meta.cycles,channels:all,last:parseCSV(last),history:parseCSV(history),previous:previous?parseCSV(previous):[]};
+    periodicData={id:info.id,converged:meta.converged,cycles:meta.cycles,period_s:meta.period_s,channels:all,last:parseCSV(last),history:parseCSV(history),previous:previous?parseCSV(previous):[]};
     labeledOptions("periodic-channel",all.map(c=>[c.channel,c.object+" · "+c.kind+(c.cell!==""?" · cell "+c.cell:"")+(c.domain!==""?" [域 "+c.domain+"]":"")]));
     const stored=new Map(),vessels=new Map();
     for(const r of all){
@@ -768,8 +775,8 @@ async function getResults(info){
     interfaceRows=parseCSV(await csv("interfaces.csv"));
     try{
         const [ledger,exchanges,receipt]=await Promise.all([csv("ledger.csv"),csv("exchanges.csv"),fetchJson(info.files["complete.json"])]);
-        const raw=parseCSV(exchanges);couplingAudit.render(auditCoupling(interfaceRows,parseCSV(ledger),raw,receipt));exchangeRows=raw;
-        flowOverlay.configure(graph,catalog,manifest,{rows:raw});
+        const raw=parseCSV(exchanges);const audit=auditCoupling(interfaceRows,parseCSV(ledger),raw,receipt);couplingAudit.render(audit);exchangeRows=raw;
+        flowOverlay.configure(graph,catalog,manifest,{rows:raw,audit});
     }catch(e){exchangeRows=[];couplingAudit.unavailable("收支重建不可用："+e.message+"；原始文件仍可下载。");flowOverlay.unavailable("独立交换量审计未通过，端口箭头不可用。");}
     fieldRows=parseCSV(await csv("fields.csv"));lumpedRows=parseCSV(await csv("lumped.csv"));configureLumped();
     labeledOptions("vessel",new Map(fieldRows.map(r=>[vesselKey(r),r.vessel+" [域 "+r.domain+"]"])));
