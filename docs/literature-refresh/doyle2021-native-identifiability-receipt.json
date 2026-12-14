@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "qualification": "DOYLE-04G5 weighted adjoint sensitivity and local identifiability",
+  "scope": "Synthetic local numerical rank and derivative qualification only. Not global uniqueness, uncertainty or clinical validation.",
+  "pr": 105,
+  "producing_head": "1c7b6085303a54ea46f1ccc28580dce241c476a3",
+  "tested_merge_sha": "aaa204439a4dda7d55ad957aedb5b2ef7afcc5ff",
+  "accepted_main_merge_sha": "f6bb2015319606f2fabbce41386a284195cd6a1e",
+  "run_id": 49225439278,
+  "run_url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49225439278",
+  "dependency_git_blob_sha1": {
+    "include/eoncardio0d/phase_network.hpp": "a1d22abb91da57f1475a3d8023b0f830b2da3505",
+    "experimental/phase-tangent/include/eoncardio0d/experimental/phase_tangent.hpp": "c8a66e7fedb13354a6a969806c7bb913bf07a08b",
+    "experimental/phase-adjoint/include/eoncardio0d/experimental/phase_adjoint.hpp": "d3f0a3ff7e22b483601e0fb48be6c228fd03d883",
+    "experimental/phase-identifiability/include/eoncardio0d/experimental/phase_identifiability.hpp": "d0234d49d6cba9ccfb80d09cfc436894a82a49a5",
+    "experimental/phase-identifiability/CMakeLists.txt": "adc87fbdd69240ae16f86d181a467366b7de2de0",
+    "experimental/phase-identifiability/test_phase_identifiability.cpp": "88dfebfc3136ae5981c13fa8a77f23f67b4d3168",
+    ".github/workflows/next-phase-identifiability.yml": "b86363b2acd8831653bba00b280e68870ccae3b6"
+  },
+  "dependency_check": "All seven Git blob hashes independently retrieved at both tested merge and accepted main merge, identical.",
+  "platform": {
+    "ubuntu-24.04": {
+      "job_id": 151436605661,
+      "artifact_id": 16722543508,
+      "artifact_digest": "sha256:5ce88c4ee9e71360b27c21ed92ef8b79bc5e4add434627eee1d012f593e45e6e",
+      "compiler": "GNU 13.3.0",
+      "conclusion": "success",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "raw_test_output": "schemes=2 weighted_gradient_checks=48 max_fd_error=1.1644974318159029e-08 full_rank=3 repeated_rank=1 closed_branch_rank=0"
+    },
+    "windows-2022": {
+      "job_id": 151436605995,
+      "artifact_id": 16723117207,
+      "artifact_digest": "sha256:e1d4b6ae9e5b41760f5cfce459c1f4491c202cb324c26360c0077c38b914618d",
+      "compiler": "MSVC 19.44.35230.0",
+      "conclusion": "success",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "raw_test_output": "schemes=2 weighted_gradient_checks=48 max_fd_error=1.1644974318159029e-08 full_rank=3 repeated_rank=1 closed_branch_rank=0"
+    }
+  },
+  "provenance": "Original completed job logs and Actions artifact metadata; archive bytes were not independently downloaded or hashed. No new executions for this receipt.",
+  "limitations": [
+    "Fixed-inventory scheduled-phase networks only.",
+    "SVD rank is local and depends on scales, weights and cutoff.",
+    "No claim of global identifiability or parameter confidence intervals.",
+    "Selected dependency blobs were matched; this is not a complete main-tree test rerun."
+  ]
+}
