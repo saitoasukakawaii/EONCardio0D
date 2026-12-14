@@ -17,7 +17,7 @@ const portEl=p=>[...document.querySelectorAll(".port")].find(b=>b.dataset.node==
 const style=t=>({"0d":"zero","1d":"one",topology:"topology"})[catalog[t].dimension];
 const svg=(tag,attrs)=>{const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e;};
 function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="播放空间传播";}
-function invalidate(){if(job)return;couplingAudit.clear();groupMapping=new Map();mappingSource="";mappingError="";exchangeRows=[];$("exchange-controls").hidden=true;$("joint-profile").hidden=true;$("plot").hidden=false;refreshMixedGroups();wires();stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
+function invalidate(){if(job)return;couplingAudit.clear();groupMapping=new Map();mappingSource="";mappingError="";exchangeRows=[];$("exchange-controls").hidden=true;setPlotView(false);refreshMixedGroups();wires();stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
 function edge(a,b){
     if(!a||!b||a.node===b.node||!lookup(a.node)||!lookup(b.node))return;
     if(!portsFor(lookup(a.node),catalog).includes(a.port)||!portsFor(lookup(b.node),catalog).includes(b.port))return;
@@ -238,8 +238,10 @@ $("manifest").onclick=()=>{
 };
 function parseCSV(raw){const lines=raw.trim().split(/\r?\n/),header=lines.shift().split(",");return lines.filter(Boolean).map(l=>Object.fromEntries(l.split(",").map((v,i)=>[header[i],v])));}
 function options(id,values){$(id).replaceChildren();for(const v of new Set(values)){const op=document.createElement("option");op.value=v;op.textContent=v;$(id).append(op);}}
+// SVGElement does not reflect HTMLElement.hidden; set the actual attribute.
+function setPlotView(joint){$("joint-profile").hidden=!joint;$("plot").toggleAttribute("hidden",joint);}
 function plotSeries(series,x,y,title,xunit="s",target="plot"){
-    if(target==="plot"){$("joint-profile").hidden=true;$("plot").hidden=false;}
+    if(target==="plot")setPlotView(false);
     const svgEl=$(target);svgEl.replaceChildren();
     const groups=series.map(({name,rows})=>({name,p:rows.filter(r=>r[x]!==""&&r[y]!==""&&r[x]!==undefined&&r[y]!==undefined).map(r=>[Number(r[x]),Number(r[y])]).filter(a=>a.every(Number.isFinite))})).filter(g=>g.p.length);
     if(!groups.length)return;
@@ -260,7 +262,7 @@ function fieldPlot(){
     const [domain,label]=JSON.parse(key),vessel=label+" [域 "+domain+"]",rows=fieldRows.filter(r=>vesselKey(r)===key),q=$("quantity").value;
     if($("mode").value==="joint"){
         const t=frames[Number($("frame").value)],p=vesselProfile(rows,key,t);
-        $("joint-profile").hidden=false;$("plot").hidden=true;
+        setPlotView(true);
         const pressure=p.length>0&&p.every(r=>r.pressure_mmhg!==null),flow=p.length>0&&p.every(r=>r.flow_ml_s!==null);
         $("joint-info").textContent=vessel+" · t="+(t??"")+" s · 相同原生采样时刻、相同空间坐标"+(!pressure?"；压力记录不完整，未绘制":"")+(!flow?"；流量记录不完整，未绘制":"");
         plotSeries([{name:vessel,rows:pressure?p:[]}],"x_m","pressure_mmhg","压力 (mmHg)","m","pressure-profile");
@@ -310,7 +312,7 @@ function plotExchange(){
         const window=series.map(s=>({...s,rows:s.rows.slice(start*2,(start+1000)*2)}));
         $("exchange-info").textContent=$("junction").value+" · 宏步 "+(start+1)+"–"+Math.min(total,start+1000)+"/"+total+"；有符号平均流量，正值流入所属子域。";
         plotSeries(window,"time_s","flow_ml_s","端口交换流量 (mL/s)");
-    }catch(e){$("exchange-info").textContent=e.message;$("joint-profile").hidden=true;$("plot").hidden=false;$("plot").replaceChildren();}
+    }catch(e){$("exchange-info").textContent=e.message;setPlotView(false);$("plot").replaceChildren();}
 }
 $("exchange-plot").onclick=plotExchange;
 $("exchange-start").oninput=plotExchange;
