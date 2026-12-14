@@ -104,6 +104,40 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#plot polyline")).to_have_count(2)
                         page.locator("#periodic-space").click()
                         expect(page.locator("#plot polyline")).to_have_count(2)
+                        # Native result-derived fixture tests the import/metric path, not literature reproduction.
+                        page.locator("#reference-workbench summary").click()
+                        fixture=page.evaluate("""async () => {
+                            const labels=await (await fetch(document.querySelector('[download="periodic_labels.csv"]').href)).text();
+                            const channel=labels.trim().split(/\\r?\\n/)[0].split(",").indexOf("channel");
+                            const csv=await (await fetch(document.querySelector('[download="periodic_last.csv"]').href)).text();
+                            const rows=csv.trim().split(/\\r?\\n/).map(r=>r.split(","));
+                            const head=rows.shift(), selected=document.querySelector("#periodic-channel");
+                            const option=[...selected.options].find(o=>o.textContent.includes("pressure_pa")&&!o.textContent.includes("interface_pressure_pa")&&head.includes(o.value));
+                            if(!option||channel<0)throw Error("Missing native pressure channel");
+                            const col=head.indexOf(option.value), phase=head.indexOf("phase_s");
+                            return {channel:option.value,csv:"phase_s,pressure_pa\\n"+rows.map(r=>r[phase]+","+r[col]).join("\\n")};
+                        }""")
+                        page.locator("#periodic-channel").select_option(fixture["channel"])
+                        page.locator("#reference-file").set_input_files({"name":"native-fixture.csv","mimeType":"text/csv","buffer":fixture["csv"].encode()})
+                        expect(page.locator("#reference-status")).to_contain_text("已加载")
+                        page.locator("#reference-source").fill("synthetic native-output import fixture")
+                        page.locator("#reference-compare").click()
+                        expect(page.locator("#reference-metrics")).to_contain_text("RMSE 0.0000")
+                        expect(page.locator("#reference-status")).to_contain_text("未收敛")
+                        expect(page.locator("#plot polyline")).to_have_count(2)
+                        with page.expect_download() as report_download:page.locator("#reference-export").click()
+                        import json
+                        report=json.loads(Path(report_download.value.path()).read_text(encoding="utf-8"))
+                        self.assertFalse(report["converged"])
+                        self.assertEqual(report["rmse"],0)
+                        self.assertEqual(report["matched_samples"],report["reference_samples"])
+                        page.locator("#reference-offset").fill("10")
+                        expect(page.locator("#reference-export")).to_be_disabled()
+                        page.locator("#reference-compare").click()
+                        expect(page.locator("#reference-status")).to_contain_text("重叠")
+                        expect(page.locator("#reference-export")).to_be_disabled()
+                        page.locator("#new").click()
+                        expect(page.locator("#periodic-controls")).to_be_hidden()
                     self.assertFalse(errors,errors);browser.close()
             finally:server.shutdown();worker.join()
 if __name__=="__main__":unittest.main()

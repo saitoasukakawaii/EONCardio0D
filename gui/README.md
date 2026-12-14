@@ -180,3 +180,9 @@ Windows 可使用对应环境变量；若当前 Python 不可作为子进程，�
 ### 自动周期收敛（GUI-21）
 
 选择“自动周期收敛”或内置四腔心周期算例，指定相位数、最大拍数、连续达标拍数、相对及各 SI 绝对容差。计算结束明确显示是否收敛；最大拍数用尽仍保留真实末拍。周期结果保存末两拍全通道、原生标签及逐拍误差历史；支持同相位波形比较、0D P–V、1D 空间剖面及收敛曲线。长周期的原生 console 持续排空，只保留有界错误尾部；64 MiB 限额针对实际文件。CLI 与 GUI 共享同一求解器，不以固定时长完成冒充收敛。较大结果可下载全部 CSV，浏览器交互预览仍有单文件 8 MiB 限制。需配套 Coupling #22 的原生周期输出格式。
+
+### MULTISCALE-GUI-22: local reference waveform comparison
+
+After a native periodic run, select a result channel and expand the reference workbench. Import a local, unquoted two-column CSV (2–100000 rows, maximum 4 MiB), with strictly increasing `phase_s` and one quantity-specific column shown by the UI. SI and explicit display-unit columns are supported; interface inward flow is distinct from vessel flow. Enter the reference DOI or experiment identifier. The optional offset adds seconds to the reference phase; the tool never fits or rescales time automatically.
+
+The original native final beat is linearly interpolated at reference timestamps inside the overlapping range only. The report includes sample coverage, overlap span, unweighted sample RMSE/MAE, signed simulation-minus-reference bias, maximum absolute error, matched pairs, units, channel metadata and native convergence state. No extrapolation or acceptance threshold is applied. The imported file stays in the browser. Model edits or reruns clear the comparison; changing the source, channel or offset invalidates export until recomputed. A native-output-derived browser fixture checks import and exact agreement; it is not literature validation. Actual published reference curves and acceptance criteria must be reviewed separately.

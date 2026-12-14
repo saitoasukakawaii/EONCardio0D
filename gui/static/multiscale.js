@@ -1,4 +1,5 @@
 import {restoreGraph,defaultSettings,defaultPeriodic,portsFor} from "./multiscale_model.js";
+import {createReferenceWorkbench} from "./waveform_workbench.js";
 const $=id=>document.getElementById(id), ns="http://www.w3.org/2000/svg";
 const fetchJson=async(url,options)=>{const r=await fetch(url,options);const j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j;};
 const post=(url,body)=>fetchJson(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -11,7 +12,7 @@ const portEl=p=>[...document.querySelectorAll(".port")].find(b=>b.dataset.node==
 const style=t=>({"0d":"zero","1d":"one",topology:"topology"})[catalog[t].dimension];
 const svg=(tag,attrs)=>{const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e;};
 function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="播放空间传播";}
-function invalidate(){if(job)return;stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
+function invalidate(){if(job)return;stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
 function edge(a,b){
     if(!a||!b||a.node===b.node||!lookup(a.node)||!lookup(b.node))return;
     if(!portsFor(lookup(a.node),catalog).includes(a.port)||!portsFor(lookup(b.node),catalog).includes(b.port))return;
@@ -302,7 +303,8 @@ function periodicSpace(){
     const series=periodicBeats().map(([name,rows])=>({name,rows:cs.map(c=>({x:c.x_m,y:Number(rows[phase]?.[c.channel])*scale}))}));
     plotSeries(series,"x","y",cs[0].object+" · "+q+" ("+unit+") · phase "+(periodicData.last[phase]?.phase_s||"")+" s","m");
 }
-$("periodic-trace").onclick=periodicTrace;$("periodic-channel").onchange=periodicTrace;
+const referenceWorkbench=createReferenceWorkbench({getRun:()=>periodicData,getChannel:()=>periodicData?.channels.find(r=>r.channel===$("periodic-channel").value),plot:plotSeries});
+$("periodic-trace").onclick=periodicTrace;$("periodic-channel").onchange=()=>{referenceWorkbench.channelChanged();periodicTrace();};
 $("periodic-pv").onclick=periodicPV;$("periodic-space").onclick=periodicSpace;
 $("periodic-frame").oninput=periodicSpace;
 $("periodic-error").onclick=()=>{
@@ -322,7 +324,7 @@ async function getPeriodicResults(info,csv){
         info.files["periodic_previous.csv"]?csv("periodic_previous.csv"):Promise.resolve(null)]);
     const labelMap=new Map(parseCSV(labels).map(r=>[r.channel,r]));
     const all=parseCSV(channels).map(r=>({...r,...labelMap.get(r.channel)}));
-    periodicData={channels:all,last:parseCSV(last),history:parseCSV(history),previous:previous?parseCSV(previous):[]};
+    periodicData={id:info.id,converged:meta.converged,cycles:meta.cycles,channels:all,last:parseCSV(last),history:parseCSV(history),previous:previous?parseCSV(previous):[]};
     labeledOptions("periodic-channel",all.map(c=>[c.channel,c.object+" · "+c.kind+(c.cell!==""?" · cell "+c.cell:"")+(c.domain!==""?" [域 "+c.domain+"]":"")]));
     const stored=new Map(),vessels=new Map();
     for(const r of all){
@@ -334,7 +336,7 @@ async function getPeriodicResults(info,csv){
     $("periodic-pv").disabled=!stored.size;$("periodic-space").disabled=!vessels.size;
     $("periodic-error").disabled=periodicData.history.length<2;
     $("periodic-frame").max=Math.max(0,periodicData.last.length-1);$("periodic-frame").value=0;
-    periodicTrace();
+    referenceWorkbench.channelChanged();periodicTrace();
 }
 async function getResults(info){
     $("links").replaceChildren();
