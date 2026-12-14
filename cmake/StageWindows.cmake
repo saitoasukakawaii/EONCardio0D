@@ -32,7 +32,7 @@ stage(yaml.whl
   79005a0d97d5ddabfeeea4cf676af11e647e41d81c9a7722a193022accdb6b7c)
 
 file(COPY "${SOURCE}/validation/replay/sharma-sinus/fig2a.csv" DESTINATION "${APP}/examples/reference")
-file(COPY "${SOURCE}/gui/server.py" "${SOURCE}/gui/transient_bridge.py" "${SOURCE}/gui/multiscale_bridge.py" "${SOURCE}/gui/static" DESTINATION "${APP}/gui")
+file(COPY "${SOURCE}/gui/server.py" "${SOURCE}/gui/transient_bridge.py" "${SOURCE}/gui/multiscale_bridge.py" "${SOURCE}/gui/parameter_study.py" "${SOURCE}/gui/static" DESTINATION "${APP}/gui")
 configure_file("${SOURCE}/experimental/transient-api/cases/cvsim21.json" "${APP}/examples/cvsim21-transient.json" COPYONLY)
 file(MAKE_DIRECTORY "${APP}/examples/transient")
 configure_file("${SOURCE}/experimental/transient-api/cases/rc.yaml" "${APP}/examples/transient/rc.yaml" COPYONLY)
