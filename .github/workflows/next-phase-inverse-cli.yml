@@ -1,0 +1,41 @@
+name: DOYLE periodic inverse YAML CLI
+on:
+  pull_request:
+    paths:
+      - 'experimental/phase-inverse-cli/**'
+      - 'experimental/phase-inverse/include/**'
+      - 'experimental/phase-adjoint/include/**'
+      - 'experimental/phase-tangent/include/**'
+      - 'include/eoncardio0d/phase_network.hpp'
+      - 'cmake/Dependencies.cmake'
+      - '.github/workflows/next-phase-inverse-cli.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phase-inverse-cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev pkg-config
+      - run: cmake -S experimental/phase-inverse-cli -B build-phase-inverse-cli -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-phase-inverse-cli --config Release --parallel 2
+      - name: Targeted inverse CLI qualification
+        run: ctest --test-dir build-phase-inverse-cli -C Release -V --output-on-failure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-inverse-cli-${{ matrix.os }}
+          path: build-phase-inverse-cli/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
