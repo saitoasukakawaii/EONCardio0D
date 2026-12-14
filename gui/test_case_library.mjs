@@ -11,7 +11,7 @@ const catalog=read("multiscale-catalog.json");
 assert.equal(new Set(caseLibrary.map(c=>c.id)).size,caseLibrary.length);
 assert.equal(filterCases("","synthetic").length,7);
 assert.equal(filterCases("","literature_pending").length,1);
-assert.equal(filterCases("四腔心 周期").length,2);
+assert.deepEqual(filterCases("四腔心 周期").map(c=>c.id),["closed_loop","two_beat_closed_loop","periodic_closed_loop"]);
 assert.equal(filterCases("Boileau").length,1);
 assert.equal(caseById("absent"),null);
 const pending=caseById("boileau2015");
