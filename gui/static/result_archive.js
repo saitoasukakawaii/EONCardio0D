@@ -73,9 +73,9 @@ export function compareRuns(cases){
 }
 
 export function createResultArchive({plot,download,isLocked}){
-    const $=id=>document.getElementById(id),panel=$("run-archive"),selection=$("run-channel");
+    const $=id=>document.getElementById(id),panel=$("run-archive"),groups=$("run-group"),cells=$("run-cell"),quantity=$("run-quantity");
     const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
-    let current=null,data=null,cases=[],comparison=null,busy=false;
+    let current=null,data=null,cases=[],comparison=null,busy=false,attempted=false;
     const msg=s=>{$("run-archive-status").textContent=s;};
     const locked=()=>busy||isLocked();
     function clearComparison(){comparison=null;$("run-compare-plot").replaceChildren();$("run-compare-metrics").replaceChildren();$("run-comparison-export").disabled=true;}
@@ -87,39 +87,43 @@ export function createResultArchive({plot,download,isLocked}){
             for(const v of [c.name,c.job_id.slice(0,8),c.mode==="periodic"?(c.converged?"周期收敛":"周期未收敛"):"瞬态",c.location.object+" / "+c.quantity,c.rows.length])tr.append(make("td",String(v)));
             tr.append(td);root.append(tr);
         }
-        panel.hidden=!current&&!cases.length;
-        $("run-capture").disabled=locked()||!current||!selection.options.length||!$("run-name").value.trim()||cases.length>=MAX_CASES||cases.some(c=>c.job_id===current.job_id);
+        panel.hidden=!attempted&&!current&&!cases.length;
+        $("run-capture").disabled=locked()||!current||!quantity.options.length||!$("run-name").value.trim()||cases.length>=MAX_CASES||cases.some(c=>c.job_id===current.job_id);
         $("run-report-export").disabled=locked()||!current;
         $("run-compare").disabled=locked()||cases.length<2;
         $("run-comparison-export").disabled=locked()||!comparison;
-        $("run-name").disabled=locked()||!current;selection.disabled=locked()||!current;
+        $("run-name").disabled=locked()||!data;for(const select of [groups,cells,quantity])select.disabled=locked()||!data;
         $("run-archive-count").textContent=cases.length+"/"+MAX_CASES+" 个显式快照；首项为对比基线。";
     }
-    function clearCurrent(){current=null;data=null;selection.replaceChildren();$("run-current").textContent="当前工程无可用原生报告；已捕获快照仍可比较。";render();}
+    function clearCurrent(){attempted=false;current=null;data=null;for(const select of [groups,cells,quantity])select.replaceChildren();$("run-current").textContent="当前工程无可用原生报告；已捕获快照仍可比较。";render();}
     function configure(info,manifest,receipt,details,dataset){
-        clearCurrent();panel.hidden=false;
+        clearCurrent();attempted=true;panel.hidden=false;
         try{
             current=buildRunReport(info,manifest,receipt,details);
-            require(dataset?.id===current.job_id&&dataset.mode===current.mode,"原生探针数据与作业不一致");
-            data=dataset;
+            data=dataset?.id===current.job_id&&dataset.mode===current.mode?dataset:null;
             $("run-current").textContent=current.job_id+" · "+(current.mode==="periodic"?(current.converged?"周期收敛":"周期未收敛，仅诊断"):"固定时长完成")+" · manifest "+current.provenance.manifest_sha256.slice(0,12);
-            // One option per original probe/quantity. Bound the DOM for large models.
-            let count=0;
-            outer:for(const g of data.groups.values())for(const loc of g.locations.values())for(const quantity of loc.channels.keys()){
-                if(count>=20000)break outer;
-                const o=make("option",g.name+" [域 "+g.domain+"]"+(loc.cell!==""?" / cell "+loc.cell:"")+" · "+quantity);
-                o.value=JSON.stringify({group:g.id,cell:loc.cell,quantity});selection.append(o);count++;
-            }
-            msg("可导出本次原生计算报告，或捕获一个观测通道用于后续不同工况比较。"+(count>=20000?" 通道列表限制20000项。":""));
+            if(data)for(const g of data.groups.values())groups.append(new Option(g.name+" [域 "+g.domain+"]",g.id));
+            chooseGroup();
+            msg("可导出本次原生计算报告。"+(data?" 捕获一个观测通道用于后续不同工况比较。":" 探针数据不可用，无法捕获波形。"));
         }catch(e){current=null;data=null;msg("原生报告不可用："+e.message);}
         render();panel.hidden=false;
     }
-    $("run-name").oninput=render;selection.onchange=render;
+    function chooseCell(){
+        quantity.replaceChildren();const loc=data?.groups.get(groups.value)?.locations.get(cells.value);
+        if(loc)for(const q of loc.channels.keys())quantity.append(new Option(probeQuantities[q][2]+" ("+probeQuantities[q][1]+")",q));
+        render();
+    }
+    function chooseGroup(){
+        cells.replaceChildren();const g=data?.groups.get(groups.value);
+        if(g)for(const loc of [...g.locations.values()].sort((a,b)=>Number(a.cell)-Number(b.cell)))cells.append(new Option(loc.cell===""?"原生节点/支路":"cell "+loc.cell+" · x="+loc.x.toPrecision(6)+" m",loc.cell));
+        chooseCell();
+    }
+    $("run-name").oninput=render;groups.onchange=chooseGroup;cells.onchange=chooseCell;quantity.onchange=render;
     $("run-report-export").onclick=()=>{if(!locked()&&current)download(current,"native-computation-report.json");};
     $("run-capture").onclick=()=>{
-        if(locked()||!current||!selection.value)return;
+        if(locked()||!current||!data||!quantity.value)return;
         try{
-            const {group,cell,quantity}=JSON.parse(selection.value),c=captureRun(current,data,{group,cell},quantity,$("run-name").value);
+            const c=captureRun(current,data,{group:groups.value,cell:cells.value},quantity.value,$("run-name").value);
             require(cases.length<MAX_CASES&&!cases.some(x=>x.job_id===c.job_id||x.name===c.name),"工况已捕获或名称重复");
             require(size([...cases,c])<=MAX_BYTES,"工况快照超过8 MiB");
             cases.push(c);$("run-name").value="";clearComparison();msg("已捕获原生观测快照；可修改工程并完成下一工况。");render();
