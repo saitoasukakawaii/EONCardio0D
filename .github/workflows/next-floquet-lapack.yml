@@ -1,0 +1,24 @@
+name: NEXT optional high-dimensional Floquet LAPACKE
+on:
+  pull_request:
+    paths:
+      - 'experimental/floquet-lapack/**'
+      - 'experimental/hybrid-be-tangent/**'
+      - 'experimental/hybrid/include/**'
+      - 'experimental/dae/include/**'
+      - '.github/workflows/next-floquet-lapack.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  spectrum:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y liblapacke-dev libyaml-cpp-dev libjsoncpp-dev
+      - run: cmake -S experimental/floquet-lapack -B build-floquet -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-floquet --target test_floquet_lapack test_native_floquet --parallel 2
+      - run: ctest --test-dir build-floquet -R '^test_(floquet_lapack|native_floquet)$' --output-on-failure -V
