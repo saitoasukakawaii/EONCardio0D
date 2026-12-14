@@ -26,13 +26,39 @@ def verify_solution(fit, backend):
     assert abs(fit["observations"][2]["predicted"]) < 1e-9
 
 
+def verify_matrix_free_counts(fit):
+    o = fit["optimizer"]
+    assert o["training_data_rank"] is None
+    assert o["primal_trajectories"] == fit["evaluations"]
+    assert o["directional_actions"] == o["curvature_actions"]
+    assert o["transpose_actions"] == fit["evaluations"] + o["curvature_actions"]
+    assert o["reporting_primal_trajectories"] == 1
+
+
+def many_observations(total):
+    case = analytic_job()
+    case["backend"] = "eonopt_matrix_free_trust"
+    for i in range(total - len(case["observations"])):
+        row = copy.deepcopy(case["observations"][0])
+        row["id"] = f"training_{i}"
+        row["step"] = i % 41
+        case["observations"].append(row)
+    # Keep aggregate data weight independent of row count.
+    n = sum(row["role"] == "training" for row in case["observations"])
+    for row in case["observations"]:
+        if row["role"] == "training":
+            row["weight"] = 1.0 / n
+    return case
+
+
 def main():
     exe, flag = sys.argv[1:]
     enabled = flag == "ON"
     caps = capabilities(exe)
     assert caps["schema_version"] == 1
     assert caps["backends"] == {"native_adjoint": True, "eonopt_pattern": enabled,
-                                "eonopt_trust": enabled}
+                                "eonopt_trust": enabled,
+                                "eonopt_matrix_free_trust": enabled}
     job = analytic_job()
     default = invoke(exe, json.dumps(job), 0)
     verify_fit(default)
@@ -47,7 +73,7 @@ def main():
     invalid["options"] = {"max_actions": 1}
     invoke(exe, json.dumps(invalid), 1)
 
-    for backend in ("eonopt_pattern", "eonopt_trust"):
+    for backend in ("eonopt_pattern", "eonopt_trust", "eonopt_matrix_free_trust"):
         case = analytic_job()
         case["backend"] = backend
         if not enabled:
@@ -72,7 +98,10 @@ def main():
             else:
                 assert fit["optimizer"]["stop"] == "stationary"
                 assert fit["optimizer"]["curvature_actions"] > 0
-                assert fit["optimizer"]["training_data_rank"]["rank"] == 1
+                if backend == "eonopt_trust":
+                    assert fit["optimizer"]["training_data_rank"]["rank"] == 1
+                else:
+                    verify_matrix_free_counts(fit)
             noisy_holdout = copy.deepcopy(case)
             noisy_holdout["observations"][1]["target"] = 1000.0
             noisy_holdout["observations"][1]["weight"] = 1e6
@@ -88,6 +117,8 @@ def main():
         assert stopped["backend"] == backend
         assert stopped["status"] == "evaluation_limit" and not stopped["converged"]
         assert stopped["coordinates"] == [0.0] and stopped["evaluations"] == 1
+        if backend == "eonopt_matrix_free_trust":
+            verify_matrix_free_counts(stopped)
         wrong = copy.deepcopy(case)
         wrong["options"]["max_backtracks"] = 1
         invoke(exe, json.dumps(wrong), 1)
@@ -116,6 +147,55 @@ def main():
             row["id"] = f"extra_{i}"
             oversized["observations"].append(row)
         invoke(exe, json.dumps(oversized), 1)
+
+        # Explicit trust cannot accept this many training rows; the new
+        # matrix-free path solves the same objective without assembling J.
+        for scheme in ("backward_euler", "trapezoidal"):
+            large = many_observations(100)
+            large["scheme"] = scheme
+            large["options"] = {"gradient_tolerance": 1e-7, "cg_relative_tolerance": 1e-10}
+            fit = invoke(exe, json.dumps(large), 0)
+            verify_solution(fit, large["backend"])
+            verify_matrix_free_counts(fit)
+            assert len(fit["observations"]) == 100
+            assert sum(o["role"] == "training" for o in fit["observations"]) == 98
+            large["observations"][1]["weight"] = 1e6
+            large["observations"][1]["target"] = -999.0
+            held = invoke(exe, json.dumps(large), 0)
+            assert held["coordinates"] == fit["coordinates"] and held["gradient"] == fit["gradient"]
+            assert held["evaluations"] == fit["evaluations"]
+            assert held["optimizer"] == fit["optimizer"]
+            large["backend"] = "eonopt_trust"
+            invoke(exe, json.dumps(large), 1)
+
+        action_limited = analytic_job()
+        action_limited["backend"] = "eonopt_matrix_free_trust"
+        action_limited["options"] = {"max_actions": 1}
+        stopped = invoke(exe, json.dumps(action_limited), 2)
+        verify_matrix_free_counts(stopped)
+        assert stopped["status"] == "action_limit" and not stopped["converged"]
+        assert stopped["optimizer"]["curvature_actions"] == 1
+        assert stopped["coordinates"] == [0.0] and stopped["evaluations"] == 1
+
+        capacity = many_observations(4096)
+        capacity["options"] = {"max_evaluations": 1}
+        payload = json.dumps(capacity)
+        assert len(payload.encode("utf-8")) <= 1024*1024
+        stopped = invoke(exe, payload, 2)
+        verify_matrix_free_counts(stopped)
+        assert stopped["status"] == "evaluation_limit" and stopped["evaluations"] == 1
+        assert stopped["coordinates"] == [0.0] and len(stopped["observations"]) == 4096
+        assert stopped["optimizer"]["directional_actions"] == 0
+        assert stopped["optimizer"]["transpose_actions"] == 1
+        capacity["backend"] = "native_adjoint"
+        invoke(exe, json.dumps(capacity), 1)
+        capacity["backend"] = "eonopt_matrix_free_trust"
+        extra = copy.deepcopy(capacity["observations"][0])
+        extra["id"] = "over_limit"
+        capacity["observations"].append(extra)
+        invoke(exe, json.dumps(capacity), 1)
+        print("matrix_free: 100-row recovery both schemes, holdout isolation, "
+              "action budget, 4096-row report capacity and strict limits passed")
     print(f"phase inverse backend dispatch: EONOpt enabled={enabled}, PASS")
 
 

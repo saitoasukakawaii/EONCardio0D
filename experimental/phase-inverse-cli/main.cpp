@@ -2,6 +2,7 @@
 #ifdef EON_PHASE_CLI_EONOPT
 #include <eoncardio0d/experimental/phase_eonopt.hpp>
 #include <eoncardio0d/experimental/phase_eonopt_trust.hpp>
+#include <eoncardio0d/experimental/phase_matrix_free_trust.hpp>
 #endif
 #include <yaml-cpp/yaml.h>
 #include <json/json.h>
@@ -97,7 +98,8 @@ Job decode(const Node& root){
     if(count(root["schema_version"],"schema_version")!=1)fail("job","unsupported schema version");
     Job job;
     if(root["backend"].IsDefined())job.backend=name(root["backend"],"backend");
-    if(job.backend!="native_adjoint"&&job.backend!="eonopt_pattern"&&job.backend!="eonopt_trust")
+    if(job.backend!="native_adjoint"&&job.backend!="eonopt_pattern"&&job.backend!="eonopt_trust"&&
+       job.backend!="eonopt_matrix_free_trust")
         fail("backend","unsupported optimizer");
 #ifndef EON_PHASE_CLI_EONOPT
     if(job.backend!="native_adjoint")fail("backend","EONOpt backend unavailable in this build");
@@ -187,7 +189,8 @@ Job decode(const Node& root){
             number(entry["penalty"],"variable.penalty")});
     }
     const auto observations=root["observations"];
-    sequence(observations,1,256,"observations");
+    const std::size_t observation_limit=job.backend=="eonopt_matrix_free_trust"?4096u:256u;
+    sequence(observations,1,observation_limit,"observations");
     std::set<std::string> ids;
     for(const auto& entry:observations){
         fields(entry,{"id","phase","step","kind","name","target","weight","role"},"observation");
@@ -231,7 +234,7 @@ Job decode(const Node& root){
             if(opt["max_evaluations"])o.search.max_evaluations=count(opt["max_evaluations"],"max_evaluations");
             if(opt["initial_step"])o.search.initial_step=number(opt["initial_step"],"initial_step");
             if(opt["step_tolerance"])o.search.step_tolerance=number(opt["step_tolerance"],"step_tolerance");
-        }else if(job.backend=="eonopt_trust"){
+        }else if(job.backend=="eonopt_trust"||job.backend=="eonopt_matrix_free_trust"){
             fields(opt,{"gradient_tolerance","max_iterations","max_evaluations","max_actions",
                         "max_cg_iterations","cg_relative_tolerance","initial_radius",
                         "min_radius","max_radius","accept_ratio"},"options");
@@ -297,6 +300,8 @@ struct UnifiedFit {
     std::size_t evaluations=0;
     Json::Value iterations,history,invalid_trials,last_invalid_trial;
     Json::Value optimizer{Json::objectValue};
+    // Optional retained training predictions for comparison with reporting.
+    Vector cached_training_predictions;
 };
 Json::Value integer_json(std::size_t n){return Json::Value(static_cast<Json::UInt64>(n));}
 #ifdef EON_PHASE_CLI_EONOPT
@@ -384,6 +389,35 @@ UnifiedFit fit_job(const Job& job){
         out.coordinates=std::move(fit.trust.x);out.evaluation=std::move(fit.evaluation.inverse);
         return out;
     }
+    if(job.backend=="eonopt_matrix_free_trust"){
+        const PhaseMatrixFreeInverseProblem problem(base,job.inventory,job.grid,job.variables,job.data);
+        auto fit=fit_phase_matrix_free_trust(problem,job.trust_options);
+        out.converged=fit.accepted();out.stationary=fit.stationary;
+        out.gradient_tolerance=job.trust_options.gradient_tolerance;
+        out.projected_gradient_inf=fit.independent_projected_gradient;
+        out.status=out.converged?"converged":fit.trust.stop==eonopt::TrustStop::stationary?
+                   "stationarity_mismatch":trust_stop(fit.trust.stop);
+        out.evaluations=fit.native_evaluations;out.iterations=integer_json(fit.trust.iterations);
+        out.optimizer["stop"]=trust_stop(fit.trust.stop);
+        out.optimizer["curvature_actions"]=integer_json(fit.trust.actions);
+        out.optimizer["accepted_steps"]=integer_json(fit.trust.accepted);
+        out.optimizer["rejected_steps"]=integer_json(fit.trust.rejected);
+        out.optimizer["negative_curvature"]=integer_json(fit.trust.negative_curvature);
+        out.optimizer["radius"]=fit.trust.radius;
+        out.optimizer["backend_projected_gradient"]=fit.trust.projected_gradient;
+        // Do not materialize J merely to provide a rank diagnostic.
+        out.optimizer["training_data_rank"]=Json::Value();
+        out.optimizer["primal_trajectories"]=integer_json(fit.primal_trajectories);
+        out.optimizer["directional_actions"]=integer_json(fit.directional_actions);
+        out.optimizer["transpose_actions"]=integer_json(fit.transpose_actions);
+        // A separate reporting orbit is not counted by the optimizer.
+        out.optimizer["reporting_primal_trajectories"]=1;
+        out.cached_training_predictions=std::move(fit.predictions);
+        if(out.cached_training_predictions.size()!=job.data.terms.size())
+            throw std::runtime_error("Matrix-free training prediction layout mismatch");
+        out.coordinates=std::move(fit.trust.x);out.evaluation=std::move(fit.evaluation);
+        return out;
+    }
 #endif
     fail("backend","EONOpt backend unavailable in this build");
 }
@@ -393,8 +427,10 @@ Json::Value capabilities(){
     backends["native_adjoint"]=true;
 #ifdef EON_PHASE_CLI_EONOPT
     backends["eonopt_pattern"]=true;backends["eonopt_trust"]=true;
+    backends["eonopt_matrix_free_trust"]=true;
 #else
     backends["eonopt_pattern"]=false;backends["eonopt_trust"]=false;
+    backends["eonopt_matrix_free_trust"]=false;
 #endif
     out["backends"]=backends;
     return out;
@@ -408,7 +444,8 @@ void print_json(const Json::Value& value){
 // A separate primal pass reports all observations, including holdouts.
 // Accumulate signed transport with the native time scheme, retaining
 // distinct samples on either side of a zero-time scheduled switch.
-Json::Value predictions(const Job& job,const InverseEvaluation& evaluation){
+Json::Value predictions(const Job& job,const InverseEvaluation& evaluation,
+                        const Vector& cached_training_predictions){
     const auto& c=evaluation.config;
     Vector values(job.observations.size()),integral(c.branches.size()),previous;
     std::vector<bool> seen(values.size(),false);
@@ -441,6 +478,7 @@ Json::Value predictions(const Job& job,const InverseEvaluation& evaluation){
             throw std::runtime_error("Prediction transport ledger mismatch");
     Json::Value rows(Json::arrayValue);
     double training_loss=0.;
+    std::size_t training_index=0;
     for(std::size_t i=0;i<values.size();++i){
         const auto& o=job.observations[i];
         const double residual=values[i]-o.term.target;
@@ -450,7 +488,15 @@ Json::Value predictions(const Job& job,const InverseEvaluation& evaluation){
         row["id"]=o.id;row["role"]=o.training?"training":"holdout";
         row["predicted"]=values[i];row["target"]=o.term.target;
         row["residual"]=residual;row["weight"]=o.term.weight;
-        if(o.training)training_loss+=.5*(o.term.weight*residual)*residual;
+        if(o.training){
+            if(!cached_training_predictions.empty()){
+                const double cached=cached_training_predictions.at(training_index);
+                if(!std::isfinite(cached)||std::abs(values[i]-cached)>2e-10*(1.+std::abs(cached)))
+                    throw std::runtime_error("Cached training prediction and reporting orbit disagree");
+            }
+            ++training_index;
+            training_loss+=.5*(o.term.weight*residual)*residual;
+        }
         rows.append(row);
     }
     if(!std::isfinite(training_loss)||
@@ -506,7 +552,7 @@ int main(int argc,char** argv){
         out["projected_gradient_inf"]=fit.projected_gradient_inf;
         out["iterations"]=fit.iterations;out["evaluations"]=integer_json(fit.evaluations);
         out["invalid_trials"]=fit.invalid_trials;out["last_invalid_trial"]=fit.last_invalid_trial;
-        out["observations"]=predictions(job,fit.evaluation);
+        out["observations"]=predictions(job,fit.evaluation,fit.cached_training_predictions);
         out["fitted_model"]=fitted_model(job,fit.evaluation.config);
         print_json(out);
         return fit.converged?0:2;
