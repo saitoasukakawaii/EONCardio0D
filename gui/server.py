@@ -393,6 +393,10 @@ class Handler(BaseHTTPRequestHandler):
         mixed=re.fullmatch(r"/api/multiscale/jobs/([a-f0-9]{32})(?:/([a-z_.]+))?",path)
         if mixed:
             ident,name=mixed.groups()
+            if name=="evidence.zip":
+                raw=self.server.mixed_jobs.evidence_zip(ident)
+                if raw is not None:return self.reply(raw,kind="application/zip",filename="native_evidence.zip")
+                return self.reply({"error":"Native evidence missing, modified or not completed"},404)
             if name:
                 raw=self.server.mixed_jobs.file(ident,name)
                 if raw is not None:return self.reply(raw,kind="application/json" if name.endswith(".json") else "text/csv; charset=utf-8",filename=name)
