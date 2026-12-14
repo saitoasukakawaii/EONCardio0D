@@ -1,4 +1,5 @@
-import {defaultLayout,validateLayout,pruneLayout,workspaceDocument,restoreWorkspace,addLayoutGroup,replaceGroupMember,translatedPositions} from "./workspace_layout.js";
+import {createNativeFlowOverlay,arrowDirection} from "./native_flow_overlay.js";
+import {defaultLayout,validateLayout,pruneLayout,workspaceDocument,restoreWorkspace,addLayoutGroup,replaceGroupMember,translatedPositions,collapsedProjection,setGroupCollapsed} from "./workspace_layout.js";
 import {routeOrthogonal,pathData} from "./orthogonal_router.js";
 import {createGraphHistory,physicalIdentity} from "./graph_history.js";
 import {createCaseLibrary,caseById} from "./case_library.js";
@@ -53,7 +54,7 @@ function moveHistory(direction){
 }
 $("undo").onclick=()=>moveHistory("undo");
 $("redo").onclick=()=>moveHistory("redo");
-function invalidate(label="编辑工程",record=true){if(job)return;if(record)recordHistory(label);else updateHistoryButtons();waveWorkbench.invalidate();probeWorkbench.invalidate();clearNativeMonitor();couplingAudit.clear();groupMapping=new Map();mappingSource="";mappingError="";exchangeRows=[];$("exchange-controls").hidden=true;setPlotView(false);refreshMixedGroups();wires();stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
+function invalidate(label="编辑工程",record=true){if(job)return;flowOverlay.clear();if(record)recordHistory(label);else updateHistoryButtons();waveWorkbench.invalidate();probeWorkbench.invalidate();clearNativeMonitor();couplingAudit.clear();groupMapping=new Map();mappingSource="";mappingError="";exchangeRows=[];$("exchange-controls").hidden=true;setPlotView(false);refreshMixedGroups();wires();stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
 function edge(a,b){
     if(editingLocked()||!a||!b||a.node===b.node||!lookup(a.node)||!lookup(b.node))return;
     if(!portsFor(lookup(a.node),catalog).includes(a.port)||!portsFor(lookup(b.node),catalog).includes(b.port))return;
@@ -84,6 +85,7 @@ function refreshGroupFrames(rects){
     const active=layout.groups.find(g=>g.id===selectedLayoutGroup);
     for(const node of $("nodes").querySelectorAll(".node"))node.classList.toggle("layout-member",!!active?.members.includes(node.dataset.nodeId));
     for(const g of layout.groups){
+        if(g.collapsed)continue;
         const members=g.members.map(id=>byId.get(id)).filter(Boolean);if(members.length<2)continue;
         const frame=document.createElement("div"),label=document.createElement("span");
         frame.className="layout-frame"+(g.id===selectedLayoutGroup?" active":"");frame.dataset.layoutGroup=g.id;
@@ -99,7 +101,7 @@ function groupControls(){
     if(!layout.groups.some(g=>g.id===selectedLayoutGroup))selectedLayoutGroup=null;
     const group=$("layout-group"),members=$("group-members"),old=[...members.selectedOptions].map(o=>o.value);
     group.replaceChildren(new Option("未选择分组",""));
-    for(const g of layout.groups)group.append(new Option(g.name+" ("+g.members.length+")",g.id));
+    for(const g of layout.groups)group.append(new Option(g.name+" ("+g.members.length+")"+(g.collapsed?" · 已折叠":""),g.id));
     group.value=selectedLayoutGroup??"";members.replaceChildren();
     for(const n of graph.nodes)if(!used.has(n.id)){
         const op=new Option(n.id+" · "+n.type,n.id);op.selected=old.includes(n.id);members.append(op);
@@ -107,6 +109,7 @@ function groupControls(){
     $("routing-mode").value=layout.routing;
     for(const id of ["routing-mode","layout-group","group-move","group-name","group-members"])$(id).disabled=locked;
     $("group-delete").disabled=locked||!selectedLayoutGroup;$("group-locate").disabled=!selectedLayoutGroup;
+    const g=layout.groups.find(g=>g.id===selectedLayoutGroup);$("group-collapse").disabled=locked||!g;$("group-collapse").textContent=g?.collapsed?"展开子系统":"折叠子系统";
     updateGroupCreate();
 }
 function updateGroupCreate(){$("group-create").disabled=editingLocked()||!$("group-name").value.trim()||$("group-members").selectedOptions.length<2;}
@@ -125,9 +128,18 @@ $("group-delete").onclick=()=>{
     layout=validateLayout({...layout,groups:layout.groups.filter(g=>g.id!==selectedLayoutGroup)},graph);selectedLayoutGroup=null;
     recordHistory("取消视觉分组");render();$("group-status").textContent="分组已移除，所有物理模块和连线保留。";
 };
+function toggleGroup(id){
+    if(editingLocked())return;
+    const g=layout.groups.find(v=>v.id===id);if(!g)return;
+    layout=setGroupCollapsed(layout,graph,id,!g.collapsed);selectedLayoutGroup=id;
+    selected=null;selectedEdge=null;first=null;
+    recordHistory(g.collapsed?"展开子系统":"折叠子系统");render();
+    $("group-status").textContent=g.collapsed?"已展开；原生物理拓扑保持不变。":"已折叠；外部端口保留真实身份，展开后编辑内部。";
+}
+$("group-collapse").onclick=()=>toggleGroup(selectedLayoutGroup);
 $("group-locate").onclick=()=>{
     const g=layout.groups.find(v=>v.id===selectedLayoutGroup);
-    if(g)[...$("nodes").querySelectorAll(".node")].find(n=>n.dataset.nodeId===g.members[0])?.scrollIntoView({block:"nearest",inline:"nearest"});
+    if(g)[...$("nodes").querySelectorAll(".node")].find(n=>n.dataset.nodeId===(g.collapsed?"@"+g.id:g.members[0]))?.scrollIntoView({block:"nearest",inline:"nearest"});
 };
 $("routing-mode").onchange=()=>{
     if(editingLocked())return;
@@ -135,16 +147,21 @@ $("routing-mode").onchange=()=>{
 };
 function wires(){
     const layer=$("wires"),box=$("stage").getBoundingClientRect();layer.replaceChildren();
+    const projection=collapsedProjection(layout,graph);
     const rects=nodeRectangles(box);refreshGroupFrames(rects);
     const nodeById=new Map(rects.map(r=>[r.id,r]));
     const portByKey=new Map([...$("nodes").querySelectorAll(".port")].map(p=>[endpointKey({node:p.dataset.node,port:p.dataset.port}),p]));
     const preview=dragging&&graph.edges.length>96;let fallbacks=0;
     const focus=interfaceGroups.find(g=>g.key===$("mixed-group").value),mixed=new Set(interfaceGroups.flatMap(g=>g.edges)),focused=new Set(focus?.edges??[]),ports=new Set((focus?.endpoints??[]).map(endpointKey));
     for(const b of document.querySelectorAll(".port"))b.classList.toggle("interface-focus",ports.has(endpointKey({node:b.dataset.node,port:b.dataset.port})));
-    for(const n of document.querySelectorAll(".node"))n.classList.toggle("native-failure",failureNodes.has(n.dataset.nodeId));
+    for(const n of document.querySelectorAll(".node")){
+        const proxy=projection.groups.get(n.dataset.nodeId.slice(1));
+        n.classList.toggle("native-failure",failureNodes.has(n.dataset.nodeId)||!!proxy?.members.some(id=>failureNodes.has(id)));
+    }
     graph.edges.forEach((e,i)=>{
+        if(projection.internalEdges.has(i))return;
         const a=portByKey.get(endpointKey(e.a)),b=portByKey.get(endpointKey(e.b));if(!a||!b)return;
-        const point=(p,ep)=>{const r=p.getBoundingClientRect(),node=nodeById.get(ep.node),x=r.left+r.width/2-box.left,y=r.top+r.height/2-box.top;return {x,y,node:ep.node,side:node&&x<(node.left+node.right)/2?-1:1};};
+        const point=(p,ep)=>{const r=p.getBoundingClientRect(),owner=projection.owners.get(ep.node)?.owner??ep.node,node=nodeById.get(owner),x=r.left+r.width/2-box.left,y=r.top+r.height/2-box.top;return {x,y,node:owner,side:node&&x<(node.left+node.right)/2?-1:1};};
         const pa=point(a,e.a),pb=point(b,e.b);
         const routed=layout.routing==="orthogonal"&&!preview?routeOrthogonal(pa,pb,rects):{points:[pa,pb],safe:true};
         if(!routed.safe)fallbacks++;
@@ -152,13 +169,23 @@ function wires(){
         const hit=svg("path",{...geometry,class:"edge-hit","data-edge":key,fill:"none"});
         hit.addEventListener("click",()=>chooseEdge(e));layer.append(line,hit);
     });
+    for(const [key,q] of flowOverlay.values()){
+        const p=portByKey.get(key);if(!p||q===0)continue;
+        const r=p.getBoundingClientRect(),owner=p.closest(".node")?.dataset.nodeId,node=nodeById.get(owner);
+        if(!node)continue;
+        const x=r.left+r.width/2-box.left,y=r.top+r.height/2-box.top,side=x<(node.left+node.right)/2?-1:1,dir=arrowDirection(q,side);
+        const x0=x+side*12,x1=x+side*30,from=dir===side?x0:x1,to=dir===side?x1:x0;
+        const arrow=svg("path",{d:"M"+from+" "+(y-8)+" H"+to+" M"+(to-dir*5)+" "+(y-12)+" L"+to+" "+(y-8)+" L"+(to-dir*5)+" "+(y-4),class:"native-flow-arrow "+(q>0?"inward":"outward"),"data-flow-endpoint":key,"data-flow-sign":q>0?"in":"out"});
+        layer.append(arrow);
+    }
     $("routing-status").textContent=layout.routing==="straight"?"直线参考布线。":preview?"大型网络拖动时使用直线预览，松开后重算。":fallbacks?fallbacks+" 条连线未找到安全正交路径，使用虚线直连提示；物理连接不变。":"正交布线完成；未发现模块遮挡。";
 }
 function render(){
-    $("nodes").replaceChildren();
-    $("stage").style.minWidth=Math.max(1050,...graph.nodes.map(n=>n.x+190))+"px";
-    $("stage").style.minHeight=Math.max(620,...graph.nodes.map(n=>n.y+Math.max(100,40+portsFor(n,catalog).length*22)))+"px";
+    $("nodes").replaceChildren();const projection=collapsedProjection(layout,graph);
+    $("stage").style.minWidth=Math.max(1050,...graph.nodes.map(n=>n.x+190),...[...projection.groups.values()].map(g=>g.x+260))+"px";
+    $("stage").style.minHeight=Math.max(620,...graph.nodes.map(n=>n.y+Math.max(100,40+portsFor(n,catalog).length*22)),...[...projection.groups.values()].map(g=>g.y+100+g.ports.length*23))+"px";
     for(const n of graph.nodes){
+        if(projection.owners.has(n.id))continue;
         const e=document.createElement("div");e.dataset.nodeId=n.id;e.className="node "+style(n.type)+(selected===n.id?" selected":"");e.style.left=n.x+"px";e.style.top=n.y+"px";
         const ports=portsFor(n,catalog);
         if(n.type==="Network1D"){e.classList.add("network");e.style.minHeight=Math.max(65,40+ports.length*22)+"px";}
@@ -195,7 +222,33 @@ function render(){
             e.append(btn);
         }
         $("nodes").append(e);
-    }refreshMixedGroups();groupControls();wires();inspector();
+    }
+    for(const g of projection.groups.values()){
+        const e=document.createElement("div");e.dataset.nodeId=g.owner;e.className="node subsystem-proxy"+(g.id===selectedLayoutGroup?" layout-member":"");
+        e.style.left=g.x+"px";e.style.top=g.y+"px";e.style.minHeight=Math.max(80,79+g.ports.length*23)+"px";
+        const b=document.createElement("b"),s=document.createElement("small"),expand=document.createElement("button");
+        b.textContent=g.name;s.textContent=g.members.length+" 个模块 · "+g.ports.length+" 个外部端点";
+        expand.type="button";expand.className="proxy-expand";expand.textContent="展开";expand.disabled=editingLocked();expand.onclick=()=>toggleGroup(g.id);e.append(b,s,expand);
+        for(const [i,p] of g.ports.entries()){
+            const btn=document.createElement("button"),label=document.createElement("span"),key=endpointKey(p);
+            btn.type="button";btn.className="port proxy-port";btn.dataset.node=p.node;btn.dataset.port=p.port;btn.style.top=(73+i*23)+"px";
+            btn.title="真实端点 "+key+"（展开后编辑）";btn.setAttribute("aria-label","折叠端点 "+key);
+            btn.onclick=()=>{status("折叠端点 "+key+"；展开子系统后修改连接。");};
+            label.className="proxy-port-label";label.style.top=(73+i*23)+"px";label.textContent=key;e.append(label,btn);
+        }
+        e.onpointerdown=ev=>{
+            if(ev.target.closest("button")||editingLocked())return;
+            selectedLayoutGroup=g.id;selected=null;selectedEdge=null;first=null;groupControls();inspector();
+            const a=ev.clientX,b=ev.clientY,pointer=ev.pointerId,positions=graph.nodes.filter(v=>g.members.includes(v.id)).map(v=>({id:v.id,x:v.x,y:v.y}));
+            let finished=false;dragging=true;updateHistoryButtons();e.setPointerCapture(pointer);
+            const apply=points=>{for(const p of points){const v=lookup(p.id);v.x=p.x;v.y=p.y;}e.style.left=Math.min(...points.map(p=>p.x))+"px";e.style.top=Math.min(...points.map(p=>p.y))+"px";};
+            e.onpointermove=m=>{if(m.pointerId!==pointer||finished)return;apply(translatedPositions(positions,m.clientX-a,m.clientY-b));wires();};
+            const finish=(m,cancel)=>{if(m.pointerId!==pointer||finished)return;finished=true;dragging=false;e.onpointermove=null;if(cancel)apply(positions);else if(positions.some(p=>lookup(p.id).x!==p.x||lookup(p.id).y!==p.y))recordHistory("移动折叠子系统 "+g.name);render();updateHistoryButtons();};
+            e.onpointerup=m=>finish(m,false);e.onpointercancel=m=>finish(m,true);e.onlostpointercapture=m=>finish(m,true);
+        };
+        $("nodes").append(e);
+    }
+    refreshMixedGroups();groupControls();wires();inspector();
 }
 function field(container,k,v,change,display=k){
     const label=document.createElement("label");label.textContent=display;let input;
@@ -238,11 +291,12 @@ function inspector(){
     else $("params").textContent="选择模块";
     $("remove").disabled=!n||editingLocked();
     $("edge-list").replaceChildren();
-    for(const e of graph.edges){
+    const projection=collapsedProjection(layout,graph);
+    for(const [i,e] of graph.edges.entries()){
         const b=document.createElement("button");b.type="button";b.className="edge-choice";
         b.textContent=e.a.node+":"+e.a.port+" ↔ "+e.b.node+":"+e.b.port;
         b.setAttribute("aria-pressed",String(selectedEdge===edgeKey(e)));
-        b.disabled=editingLocked();b.onclick=()=>chooseEdge(e);$("edge-list").append(b);
+        b.disabled=editingLocked()||projection.internalEdges.has(i);if(projection.internalEdges.has(i))b.title="折叠内部连接；展开后编辑";b.onclick=()=>chooseEdge(e);$("edge-list").append(b);
     }
     $("remove-edge").disabled=editingLocked()||!graph.edges.some(e=>edgeKey(e)===selectedEdge);
     $("settings").replaceChildren();
@@ -473,7 +527,7 @@ $("mixed-group").onchange=()=>{
 };
 $("locate-mixed").onclick=()=>{
     const g=interfaceGroups.find(g=>g.key===$("mixed-group").value);
-    if(g)portEl(g.endpoints[0])?.scrollIntoView({block:"nearest",inline:"nearest"});
+    if(g){const visible=g.endpoints.map(portEl).find(Boolean);if(visible)visible.scrollIntoView({block:"nearest",inline:"nearest"});else{const owner=collapsedProjection(layout,graph).owners.get(g.endpoints[0].node);if(owner)[...$("nodes").querySelectorAll(".node")].find(n=>n.dataset.nodeId===owner.owner)?.scrollIntoView({block:"nearest",inline:"nearest"});}}
 };
 function physicalSnapshot(){
     return physicalIdentity(graph);
@@ -651,12 +705,13 @@ function periodicSpace(){
     const series=periodicBeats().map(([name,rows])=>({name,rows:cs.map(c=>({x:c.x_m,y:Number(rows[phase]?.[c.channel])*scale}))}));
     plotSeries(series,"x","y",cs[0].object+" · "+q+" ("+unit+") · phase "+(periodicData.last[phase]?.phase_s||"")+" s","m");
 }
+const flowOverlay=createNativeFlowOverlay({redraw:wires});
 const probeWorkbench=createProbeWorkbench({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","probe-plot"),stop});
 const waveWorkbench=createWaveWorkbench({plot:(series,x,y,title,target)=>plotSeries(series,x,y,title,"s",target),stop});
 const studyWorkbench=createStudyWorkbench({submit:submitStudy,plot:plotSeries,resetPlot:()=>{if(periodicData)periodicTrace();else if(fieldRows.length)fieldPlot();},applyGraph:d=>{if(!editingLocked()){const next=restoreGraph(d,catalog);restore(workspaceDocument(next,pruneLayout(layout,next)),"应用反演参数");}},fetchJson});
 async function submitStudy(source_job,study){
     if(editingLocked())throw Error("已有原生任务或编辑操作");
-    clearNativeMonitor();job="submitting";busy(true);$("cancel").disabled=true;
+    flowOverlay.stop();clearNativeMonitor();job="submitting";busy(true);$("cancel").disabled=true;
     try{const d=await post("/api/multiscale/studies",{source_job,study});job=d.id;busy(true);poll(job);}
     catch(e){job=null;busy(false);throw e;}
 }
@@ -696,6 +751,7 @@ async function getPeriodicResults(info,csv,manifest){
     referenceWorkbench.channelChanged();periodicTrace();
     probeWorkbench.configure({periodic:periodicData,id:info.id});
     waveWorkbench.configure(probeWorkbench.dataset(),manifest);
+    flowOverlay.configure(graph,catalog,manifest,{periodic:periodicData});
     studyWorkbench.configure(info,graph,{periodic:periodicData});
 }
 async function getResults(info){
@@ -713,7 +769,8 @@ async function getResults(info){
     try{
         const [ledger,exchanges,receipt]=await Promise.all([csv("ledger.csv"),csv("exchanges.csv"),fetchJson(info.files["complete.json"])]);
         const raw=parseCSV(exchanges);couplingAudit.render(auditCoupling(interfaceRows,parseCSV(ledger),raw,receipt));exchangeRows=raw;
-    }catch(e){exchangeRows=[];couplingAudit.unavailable("收支重建不可用："+e.message+"；原始文件仍可下载。");}
+        flowOverlay.configure(graph,catalog,manifest,{rows:raw});
+    }catch(e){exchangeRows=[];couplingAudit.unavailable("收支重建不可用："+e.message+"；原始文件仍可下载。");flowOverlay.unavailable("独立交换量审计未通过，端口箭头不可用。");}
     fieldRows=parseCSV(await csv("fields.csv"));lumpedRows=parseCSV(await csv("lumped.csv"));configureLumped();
     labeledOptions("vessel",new Map(fieldRows.map(r=>[vesselKey(r),r.vessel+" [域 "+r.domain+"]"])));
     options("junction",interfaceRows.map(r=>r.junction));
