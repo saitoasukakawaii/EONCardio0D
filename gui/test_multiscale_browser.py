@@ -25,6 +25,34 @@ def paced_download(page, **kwargs):
 
 
 class MixedBrowser(unittest.TestCase):
+    def test_suite_local_handoff_and_unverified_release(self):
+        """Local-only artifact verification: no solver execution or external service requests."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page()
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    base=f"http://127.0.0.1:{server.server_port}"
+                    page.goto(base+"/home.html")
+                    page.get_by_role("link",name="进入套件交接页").click()
+                    expect(page.locator("#mesh-open")).to_have_attribute("href","http://127.0.0.1:8501/")
+                    expect(page.locator("#medimage-open")).to_have_attribute("href","http://127.0.0.1:8502/")
+                    raw=b"synthetic candidate bytes"
+                    page.locator("#package-file").set_input_files({"name":"candidate.zip","mimeType":"application/zip","buffer":raw})
+                    page.locator("#package-sha").fill(hashlib.sha256(raw).hexdigest())
+                    page.locator("#verify-package").click()
+                    expect(page.locator("#package-status")).to_contain_text("摘要匹配")
+                    expect(page.locator("#release-status")).to_contain_text("正式发布未验收")
+                    page.locator("#package-sha").fill("0"*64)
+                    expect(page.locator("#package-status")).to_contain_text("输入已改变")
+                    page.locator("#verify-package").click()
+                    expect(page.locator("#package-status")).to_contain_text("不一致")
+                    self.assertFalse(errors,errors);self.assertEqual(server.mixed_jobs.jobs,{})
+                    browser.close()
+            finally:server.shutdown();worker.join()
+
     def test_case_campaign_seals_unaccepted_id(self):
         """Lost client POST, real seal endpoint and reload; no native solve."""
         with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:

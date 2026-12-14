@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EON · 套件交接与发布证据</title><link rel="icon" href="data:,"><link rel="stylesheet" href="home.css"><script type="module" src="suite.js"></script></head>
+<body><header><strong>EON <span>套件交接与发布证据</span></strong><a style="color:#fff" href="/home.html">返回首页</a></header><main>
+<h1>独立工具与本地证据</h1><p>独立程序按各自原生协议运行。本页只读本机文件，不启动命令、不自动上传或传送工程，不检查其他端口的服务状态。</p>
+<div class="workbenches">
+<article><h2>EONOpt 反演计划</h2><p>先在可信的本地 EONOpt 安装中运行 <code>gui_inverse_plan.py preview</code> 或 <code>build</code>。计划仅声明每次尝试的回调预算；执行前仍须原生 verify、prepare 和运行时检查。</p><a href="#opt-review">复核计划及 problem</a><a href="https://github.com/saitoasukakawaii/EONOpt/blob/40445726d1ce62258210403b791c51eae7cff5a5/docs/gui_inverse_plan.md" target="_blank" rel="noopener noreferrer">固定版本的上游协议</a></article>
+<article><h2>EONMesh</h2><p>在独立环境启动 <code>eonmesh gui</code>。网格配方、相对几何路径和原生质量验证均由 EONMesh 处理。</p><p class="cap">外部运行状态未知 · 不自动传送文件</p><a id="mesh-open" target="_blank" rel="noopener noreferrer">打开已启动的本机工作台 :8501</a><a href="https://github.com/saitoasukakawaii/EONMesh/blob/60a5ec4004871d54311c6c2e9a4e6260c94e112f/README.md" target="_blank" rel="noopener noreferrer">安装及原生输出说明</a></article>
+<article><h2>EONMedImage</h2><p>在独立环境启动 <code>eonmedimage gui --port 8502</code>。医学影像、分割和网格交接保留在本机；不把 3D 几何直接转换为 0D–1D 模型。</p><p class="cap">外部运行状态未知 · 不自动传送文件</p><a id="medimage-open" target="_blank" rel="noopener noreferrer">打开已启动的本机工作台 :8502</a><a href="https://github.com/saitoasukakawaii/EONMedImage/blob/b64a532cc14405f9316a339885b3497521e83594/README.md" target="_blank" rel="noopener noreferrer">安装及数据交换说明</a></article>
+</div>
+<section class="panel" id="opt-review"><h2>EONOpt 计划复核</h2><p>使用 EOPT-156B 的原始计划 JSON 和生成的 problem JSON（各最多 4 MiB）。检查结构、回调预算、problem 原始字节和嵌入内容。计划本身的摘要仅显示，不代替上游重建验证。</p>
+<p><label>计划 JSON <input id="plan-file" type="file" accept=".json,application/json"></label></p>
+<p><label>原始 problem JSON <input id="problem-file" type="file" accept=".json,application/json"></label></p>
+<button id="verify-plan" type="button">复核本地文件</button><p id="plan-status" role="status">请选择文件。</p><pre id="plan-result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></section>
+<section class="panel"><h2>Windows 候选包证据检查</h2><p>独立检查现有 CI 生成的 <code>mixed-windows-smoke.json</code>、候选 ZIP 原始字节及 <code>mixed-package-sha256.txt</code>。ZIP 最大 256 MiB，不解压、不执行。冒烟收据未绑定 ZIP 摘要，两个检查不能替代同包验收。</p>
+<p><label>冒烟收据 JSON <input id="smoke-file" type="file" accept=".json,application/json"></label></p>
+<button id="check-smoke" type="button">检查收据结构</button><p id="smoke-status" role="status">未检查。</p>
+<p><label>候选 ZIP <input id="package-file" type="file" accept=".zip"></label></p>
+<p><label>包 SHA-256 或 Get-FileHash 文本 <textarea id="package-sha" rows="3" maxlength="8192" style="width:100%;font:inherit"></textarea></label></p>
+<button id="verify-package" type="button">核对包原始字节</button><p id="package-status" role="status">未检查。</p>
+<h2>发布门禁</h2><table><thead><tr><th>证据项</th><th>本地状态</th></tr></thead><tbody id="release-rows"></tbody></table><p id="release-status" role="status">正式发布未验收。</p></section>
+<footer>研究用途。文件摘要不是签名、数值验证或临床资格；未核验项不得当作通过。</footer></main></body></html>
