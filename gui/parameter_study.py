@@ -169,6 +169,36 @@ def optimizer(path):
     require(callable(getattr(mod,"calibrate",None)),"EONOpt calibrate unavailable")
     return mod.calibrate
 
+def local_rank(columns, relative=1e-8):
+    """Pivoted, twice reorthogonalized small-column QR; diagnostic, not SVD."""
+    vectors=[list(c["normalized"]) for c in columns]
+    require(vectors and all(len(v)==len(vectors[0]) for v in vectors),"Invalid sensitivity matrix")
+    norms=[math.hypot(*v) for v in vectors]
+    largest=max(norms)
+    if largest==0:
+        return {"rank":0,"parameters":len(vectors),"relative_threshold":relative,
+                "method":"pivoted modified Gram-Schmidt (twice reorthogonalized)",
+                "column_cosines":[[None]*len(vectors) for _ in vectors]}
+    # Scale before inner products to avoid overflow. Zero columns have undefined cosine.
+    unit=[[a/n for a in v] if n else None for v,n in zip(vectors,norms)]
+    cos=[[max(-1.,min(1.,math.fsum(a*b for a,b in zip(u,v)))) if u is not None and v is not None else None
+          for v in unit] for u in unit]
+    remaining=[[a/largest for a in v] for v in vectors]
+    basis=[]
+    while remaining:
+        pivot=max(range(len(remaining)),key=lambda j:math.hypot(*remaining[j]))
+        v=remaining.pop(pivot)
+        size=math.hypot(*v)
+        if size<=relative:break
+        q=[a/size for a in v];basis.append(q)
+        for j,w in enumerate(remaining):
+            for _ in range(2):
+                a=math.fsum(u*z for u,z in zip(q,w))
+                w=[u-a*z for u,z in zip(w,q)]
+            remaining[j]=w
+    return {"rank":len(basis),"parameters":len(vectors),"relative_threshold":relative,
+            "method":"pivoted modified Gram-Schmidt (twice reorthogonalized)","column_cosines":cos}
+
 def run_study(graph, problem, forward, calibrate=None, cancel=lambda:None):
     """Forward returns real native observations. Reuse source baseline and exact candidates."""
     p=problem["parameters"];x0=[v["initial"] for v in p]
@@ -214,4 +244,10 @@ def run_study(graph, problem, forward, calibrate=None, cancel=lambda:None):
         report["objective_initial"]=number(.5*math.fsum(((a-b)/s)**2 for a,b,s in zip(initial,problem["targets"],scale)))
         report["objective_final"]=number(.5*math.fsum(((a-b)/s)**2 for a,b,s in zip(final,problem["targets"],scale)))
     require(all(math.isfinite(c["rms_normalized"]) for c in columns),"Nonfinite sensitivity norm")
+    report["local_rank"]=local_rank(columns)
+    for c in columns:
+        i=0;c["channel_rms"]=[]
+        for s in problem["series"]:
+            k=len(s["samples"]);values=c["normalized"][i:i+k];i+=k
+            c["channel_rms"].append(math.hypot(*values)/math.sqrt(k))
     return report,changed_graph(graph,p,x)

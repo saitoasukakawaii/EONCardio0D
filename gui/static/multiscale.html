@@ -20,7 +20,7 @@
 <p id="study-status" role="status" aria-live="polite"></p>
 <section id="study-output" hidden><h3>研究结果</h3><p id="study-result-summary"></p>
 <table><thead><tr><th>参数</th><th>基线</th><th>最终</th><th>下界</th><th>上界</th></tr></thead><tbody id="study-rows"></tbody></table>
-<h3>归一化局部敏感性</h3><p>参数按边界跨度缩放，响应按通道基线峰值或测量标准差缩放；并非全局敏感性。</p><table><thead><tr><th>参数</th><th>RMS</th><th>相对幅度</th></tr></thead><tbody id="study-sensitivity"></tbody></table>
+<h3>归一化局部敏感性</h3><p id="study-rank" role="status"></p><p>参数按边界跨度缩放，响应按通道基线峰值或测量标准差缩放；并非全局敏感性。</p><table><thead><tr><th>参数</th><th>RMS</th><th>相对幅度</th></tr></thead><tbody id="study-sensitivity"></tbody></table>
 <h3>反演迭代</h3><table><thead><tr><th>迭代</th><th>目标函数</th><th>参数</th></tr></thead><tbody id="study-history"></tbody></table>
 <label>波形对照 <select id="study-result-channel"></select></label>
 <div id="study-downloads"></div><button id="study-apply" disabled>将反演参数应用到画布</button></section></details><svg id="plot" viewBox="0 0 700 180" aria-label="原生数值结果"></svg><p>结果来自已提交的原生求解状态。弹性血管空间压力由真实 1D 管壁本构计算，接口压力和耦合诊断单独显示。黏弹性总压力尚未验收。</p></footer>

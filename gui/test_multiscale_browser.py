@@ -83,10 +83,11 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#study-result-summary")).to_contain_text("局部敏感性分析完成",timeout=180000)
                         expect(page.locator("#study-sensitivity tr")).to_have_count(1)
                         study_link=page.locator('#study-downloads a[download="study_report.json"]')
-                        report=page.request.get(study_link.get_attribute("href")).json()
+                        report=page.request.get(study_link.evaluate("(a)=>a.href")).json()
                         self.assertEqual(report["native_evaluations"],2)
                         self.assertTrue(report["baseline_reused"])
                         self.assertGreater(report["sensitivity_columns"][0]["rms_normalized"],0)
+                        self.assertEqual(report["local_rank"]["rank"],1)
                         if os.environ.get("EON_OPT_CALIBRATION"):
                             # Generate a distinct native synthetic target using the same topology.
                             # Never claim a reference experiment or clinical validation.
@@ -109,7 +110,7 @@ class MixedBrowser(unittest.TestCase):
                             page.locator("#study-target-csv").fill(targets)
                             page.locator("#study-run").click()
                             expect(page.locator("#study-result-summary")).to_contain_text("反演停止原因",timeout=300000)
-                            result=page.request.get(study_link.get_attribute("href")).json()
+                            result=page.request.get(study_link.evaluate("(a)=>a.href")).json()
                             self.assertEqual(result["mode"],"inverse")
                             self.assertTrue(result["eonopt_calibration_sha256"])
                             self.assertGreater(result["objective_initial"],0)
@@ -117,7 +118,7 @@ class MixedBrowser(unittest.TestCase):
                             self.assertAlmostEqual(result["final_parameters"][0],.12,delta=.003)
                             self.assertGreaterEqual(page.locator("#plot polyline").count(),3)
                             graph_link=page.locator('#study-downloads a[download="calibrated_graph.json"]')
-                            candidate=page.request.get(graph_link.get_attribute("href")).json()
+                            candidate=page.request.get(graph_link.evaluate("(a)=>a.href")).json()
                             self.assertAlmostEqual(next(n for n in candidate["nodes"] if n["id"]=="inR")["params"]["R"],.12,delta=.003)
                             expect(page.locator("#study-apply")).to_be_enabled()
                             page.once("dialog",lambda dialog:dialog.accept())

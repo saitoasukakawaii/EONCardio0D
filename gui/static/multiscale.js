@@ -304,7 +304,7 @@ function periodicSpace(){
     const series=periodicBeats().map(([name,rows])=>({name,rows:cs.map(c=>({x:c.x_m,y:Number(rows[phase]?.[c.channel])*scale}))}));
     plotSeries(series,"x","y",cs[0].object+" · "+q+" ("+unit+") · phase "+(periodicData.last[phase]?.phase_s||"")+" s","m");
 }
-const studyWorkbench=createStudyWorkbench({submit:submitStudy,plot:plotSeries,applyGraph:d=>{if(!job&&!checking)restore(d);},fetchJson});
+const studyWorkbench=createStudyWorkbench({submit:submitStudy,plot:plotSeries,resetPlot:()=>{if(periodicData)periodicTrace();else if(fieldRows.length)fieldPlot();},applyGraph:d=>{if(!job&&!checking)restore(d);},fetchJson});
 async function submitStudy(source_job,study){
     if(job||checking)throw Error("已有原生任务");
     job="submitting";busy(true);$("cancel").disabled=true;

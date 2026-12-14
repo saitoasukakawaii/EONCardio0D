@@ -49,12 +49,12 @@ export function parseTargets(text, selected){
     if(series.some(s=>s.samples.length<2))throw Error("每通道至少两个观测");
     return series;
 }
-export function createStudyWorkbench({submit,plot,applyGraph,fetchJson}){
+export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson}){
     const $=id=>document.getElementById(id),el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
     let source=null,channels=[],parameters=[],inverseAvailable=false,running=false,report=null,candidateURL=null;
     const state=s=>{$("study-status").textContent=s;};
     function clearReport(){
-        report=null;candidateURL=null;$("study-output").hidden=true;$("study-apply").disabled=true;
+        const had=report!==null;report=null;candidateURL=null;$("study-output").hidden=true;if(had)resetPlot();$("study-apply").disabled=true;
         $("study-rows").replaceChildren();$("study-sensitivity").replaceChildren();$("study-history").replaceChildren();$("study-downloads").replaceChildren();
     }
     function selection(){
@@ -134,7 +134,8 @@ export function createStudyWorkbench({submit,plot,applyGraph,fetchJson}){
     $("study-result-channel").onchange=plotReport;
     $("study-apply").onclick=async()=>{
         if(running||!candidateURL||!report||report.mode!=="inverse")return;
-        if(!window.confirm("将本次反演的参数应用到画布？原生结果将失效。请保存原工程。"))return;
+        const warning=report.calibration?.reason!=="converged"?"反演未报告收敛；当前参数仅供诊断。\n":"";
+        if(!window.confirm(warning+"将本次反演的参数应用到画布？原生结果将失效。请保存原工程。"))return;
         try{const url=candidateURL,d=await fetchJson(url);if(url!==candidateURL||running)return;applyGraph(d);}catch(e){state(e.message);}
     };
     function row(body,cells){const tr=el("tr");for(const value of cells)tr.append(el("td",value));body.append(tr);}
@@ -143,6 +144,7 @@ export function createStudyWorkbench({submit,plot,applyGraph,fetchJson}){
         const reason=d.calibration?.reason;
         $("study-result-summary").textContent=(d.mode==="inverse"?"反演停止原因："+reason+" · 目标函数 "+fmt(d.objective_initial)+" → "+fmt(d.objective_final):"局部敏感性分析完成")+" · 新原生求解 "+d.native_evaluations+" 次 · 基线复用";
         for(const [i,p] of d.parameters.entries())row($("study-rows"),[p.node+"."+p.key,fmt(d.initial_parameters[i]),fmt(d.final_parameters[i]),fmt(p.lower),fmt(p.upper)]);
+        const rank=d.local_rank;$("study-rank").textContent="局部数值秩 "+rank.rank+"/"+rank.parameters+(rank.rank<rank.parameters?" · 参数可能不可区分，建议增添独立观测或重新选择参数。":" · 当前局部矩阵满秩，不代表全局唯一。");
         const cols=d.sensitivity_columns.slice().sort((a,b)=>b.rms_normalized-a.rms_normalized),max=Math.max(...cols.map(c=>c.rms_normalized),1e-30);
         for(const c of cols){const tr=el("tr"),v=el("td",fmt(c.rms_normalized)),bar=el("progress");bar.max=max;bar.value=c.rms_normalized;bar.setAttribute("aria-label",c.parameter+" normalized RMS sensitivity");const td=el("td");td.append(bar);tr.append(el("td",c.parameter),v,td);$("study-sensitivity").append(tr);}
         for(const t of d.calibration?.trace||[])row($("study-history"),[String(t.iteration),fmt(t.objective),t.parameters.map(fmt).join(", ")]);

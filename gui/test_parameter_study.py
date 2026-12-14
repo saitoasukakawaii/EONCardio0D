@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from parameter_study import prepare,run_study,observations,optimizer
+from parameter_study import prepare,run_study,observations,optimizer,local_rank
 import os
 
 class Study(unittest.TestCase):
@@ -27,9 +27,15 @@ class Study(unittest.TestCase):
             return [r+e,1.5*(r+e),2*(r+e)]
         report,graph=run_study(self.graph,problem,forward)
         self.assertEqual(report["native_evaluations"],4)
+        self.assertEqual(report["local_rank"]["rank"],1)
+        self.assertAlmostEqual(report["local_rank"]["column_cosines"][0][1],1)
         for col in report["sensitivity_columns"]:
             for v,e in zip(col["physical"],[1,1.5,2]):self.assertAlmostEqual(v,e)
         self.assertEqual(graph,self.graph)
+    def test_rank_diagnostic(self):
+        for columns,expected in (([[1,0],[0,1]],2),([[1,1],[2,2]],1),([[0,0],[0,0]],0),([[1,0],[0,1e-12]],1)):
+            info=local_rank([{"normalized":x} for x in columns])
+            self.assertEqual(info["rank"],expected)
     def test_validation(self):
         for mod in ("bad_channel","out_of_range","bad_parameter","duplicate"):
             study=json.loads(json.dumps(self.study))
