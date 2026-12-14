@@ -1,0 +1,114 @@
+// Mirror the supported native compiler subset; the compiler remains authoritative.
+export function requireValid(ok,message){if(!ok)throw Error(message);}
+
+export function validName(s){return typeof s==="string"&&/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(s)&&!s.startsWith("EON_");}
+
+export function object(v){return v!==null&&typeof v==="object"&&!Array.isArray(v);}
+
+export function fieldsOnly(o,keys){return object(o)&&Object.keys(o).every(k=>keys.includes(k));}
+
+export function near(a,b){return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-12*Math.max(Math.abs(a),Math.abs(b));}
+
+export function validateVesselParams(kind,params,catalog){
+    const defaults=catalog[kind]?.defaults;
+    requireValid(defaults&&["Vessel1D","TaperedVessel1D","Vein1D"].includes(kind),"不支持的血管本构");
+    requireValid(fieldsOnly(params,Object.keys(defaults))&&Object.keys(defaults).every(k=>Object.hasOwn(params,k)),"缺少或包含未知原生血管参数");
+    for(const [k,v] of Object.entries(params)){
+        requireValid(typeof v==="number"&&Number.isFinite(v)&&(k==="Pd"||v>0),"无效血管参数 "+k);
+        if(k==="M")requireValid(Number.isInteger(v)&&v>=2&&v<=4000,"M 必须为 2–4000 的整数");
+    }
+    return params;
+}
+
+export function inspectNetwork(node,settings,catalog){
+    requireValid(node?.type==="Network1D"&&validName(node.id)&&fieldsOnly(node.params,["config"]),"无效封装血管树");
+    const c=node.params.config;
+    requireValid(fieldsOnly(c,["project_name","blood","solver","network"]),"不支持的原生网络字段");
+    const blood=c.blood??{},solver=c.solver??{};
+    requireValid(fieldsOnly(blood,["rho","mu","sigma"])&&fieldsOnly(solver,["Period","Ccfl"]),"不支持的全局血液/求解字段");
+    for(const k of ["rho","mu"])requireValid(near(blood[k]??settings[k],settings[k]),"血管树 "+k+" 与全局设置不一致");
+    requireValid((blood.sigma??.5)===.5&&near(solver.Period??60/settings.hr,60/settings.hr)&&near(solver.Ccfl??settings.cfl,settings.cfl),"血管树泊松比、周期或 CFL 与当前原生合同不一致");
+    requireValid(Array.isArray(c.network)&&c.network.length>=1&&c.network.length<=256,"无效血管列表");
+    const labels=new Set(),byNode=new Map(),vessels=[];
+    const add=(j,p)=>{if(!byNode.has(j))byNode.set(j,[]);byNode.get(j).push(p);};
+    for(const v of c.network){
+        requireValid(object(v)&&validName(v.label)&&!labels.has(v.label),"无效或重复血管标签");labels.add(v.label);
+        const id=node.id+"__"+v.label;requireValid(validName(id),"展开后的原生血管 ID 过长或无效");
+        const {sn,tn}=v;requireValid([sn,tn].every(j=>Number.isInteger(j)&&j>=1&&j<=2*c.network.length)&&sn!==tn,"无效原生端点");
+        let kind="Vessel1D",extra=[];
+        if(v.vesselType==="vein"){kind="Vein1D";extra=["vesselType","Pd"];requireValid((v.Pd??0)===0,"静脉 Pd 必须为零");}
+        else if(Object.hasOwn(v,"Rp")||Object.hasOwn(v,"Rd")){kind="TaperedVessel1D";extra=["wellBalancedArtery"];requireValid(v.wellBalancedArtery===true,"渐缩动脉必须明确使用平衡重构");}
+        else requireValid(!v.wellBalancedArtery,"不支持的重构选项");
+        const keys=Object.keys(catalog[kind].defaults);
+        requireValid(fieldsOnly(v,["label","sn","tn","inlet","outletType",...extra,...keys]),"血管 "+v.label+" 包含未支持字段");
+        const params=Object.fromEntries(keys.map(k=>[k,v[k]]));validateVesselParams(kind,params,catalog);
+        vessels.push({id,label:v.label,kind,sn,tn,params});
+        add(sn,{node:id,port:"in"});add(tn,{node:id,port:"out"});
+    }
+    const ids=[...byNode.keys()].sort((a,b)=>a-b);
+    requireValid(ids.every((j,i)=>j===i+1),"原生节点编号必须连续");
+    const terminals=new Map(),internal=[];
+    for(const j of ids){
+        const ps=byNode.get(j);
+        if(ps.length===1)terminals.set("n"+j,ps[0]);
+        else{
+            const ins=ps.filter(p=>p.port==="in").length,outs=ps.length-ins;
+            requireValid((outs===1&&ins>=1&&ins<=3)||(outs===2&&ins===1),"节点 "+j+" 的原生分叉度数不支持");
+            for(const p of ps.slice(1))internal.push({a:ps[0],b:p});
+        }
+    }
+    requireValid(terminals.size>=1&&terminals.size<=64,"原生外部端口数量不支持");
+    for(const v of c.network)for(const [k,j] of [["inlet",v.sn],["outletType",v.tn]])requireValid(terminals.has("n"+j)?v[k]==="external":!Object.hasOwn(v,k),"血管 "+v.label+" 的原生边界标记不匹配");
+    return {vessels,terminals,internal,nodeIds:ids};
+}
+
+export function updateNetworkVessel(node,label,params,settings,catalog){
+    const before=inspectNetwork(node,settings,catalog),v=before.vessels.find(v=>v.label===label);
+    requireValid(v,"血管标签不存在");validateVesselParams(v.kind,params,catalog);
+    const next=JSON.parse(JSON.stringify(node));
+    Object.assign(next.params.config.network.find(n=>n.label===label),params);
+    inspectNetwork(next,settings,catalog);return next;
+}
+
+export function expandNetwork(graph,id,catalog){
+    const node=graph.nodes.find(n=>n.id===id),info=inspectNetwork(node,graph.settings,catalog);
+    const others=graph.nodes.filter(n=>n.id!==id),names=new Set(others.map(n=>n.id));
+    requireValid(others.length+info.vessels.length<=256&&graph.edges.length+info.internal.length<=1024,"展开后超过工程容量");
+    requireValid(info.vessels.every(v=>!names.has(v.id)),"展开 ID 与现有模块冲突");
+    const occupied=others.map(n=>({x:n.x,y:n.y,w:n.type==="Network1D"?200:165,h:n.type==="Network1D"?1500:90}));
+    const expanded=info.vessels.map(v=>{
+        let pos=null;
+        for(let i=0;i<2000;i++){
+            const x=30+(i%10)*210,y=35+Math.floor(i/10)*115;if(x>10000||y>10000)break;
+            if(!occupied.some(p=>x<p.x+p.w+12&&x+177>p.x&&y<p.y+p.h+12&&y+102>p.y)){pos={x,y};break;}
+        }
+        requireValid(pos,"找不到安全的展开布局");occupied.push({...pos,w:165,h:90});return {id:v.id,type:v.kind,params:{...v.params},...pos};
+    });
+    const map=p=>{if(p.node!==id)return {...p};const a=info.terminals.get(p.port);requireValid(a,"外部连线端口无法映射");return {...a};};
+    const result={...graph,nodes:graph.nodes.flatMap(n=>n.id===id?expanded:[n]),edges:[...graph.edges.map(e=>({a:map(e.a),b:map(e.b)})),...info.internal.map(e=>({a:{...e.a},b:{...e.b}}))]};
+    const keys=new Set();
+    for(const e of result.edges){const k=[e.a.node+":"+e.a.port,e.b.node+":"+e.b.port].sort().join("|");requireValid(e.a.node!==e.b.node&&!keys.has(k),"展开产生重复或自连接");keys.add(k);}
+    return result;
+}
+
+export function storageAssessment(graph,group){
+    const nodes=new Map(graph.nodes.map(n=>[n.id,n])),attached=(group?.endpoints??[]).map(p=>({p,n:nodes.get(p.node)})).filter(x=>x.n);
+    const storage=attached.filter(({p,n})=>p.port==="p"&&["C","Chamber","Pressure"].includes(n.type)),initializers=attached.filter(({n})=>n.type==="Junction");
+    const out={kind:"branch",message:"通过 0D 支路与 1D 交换压力和流量；支路可为 R、RL、RCR 或 Valve。",pressurePa:null,junctionId:null,mismatchPa:null};
+    if(storage.length>1||initializers.length>1)return {...out,kind:"invalid",message:"同一混合接口只允许一个储血/定压节点和一个显式初压 Junction。"};
+    if(!storage.length)return out;
+    const n=storage[0].n,p=n.params;
+    if(n.type==="Pressure")return {...out,kind:"invalid",message:"当前原生接口不支持 Pressure 直接连接 1D；请显式使用真实物理支路，不自动插入阻力。"};
+    let elastance;
+    if(n.type==="C"){
+        if(!(Number.isFinite(p.C)&&p.C>0))return {...out,kind:"invalid",message:"顺应性 C 必须为正。"};elastance=1/p.C;
+    }else{
+        const hr=graph.settings.hr,T=60/hr,tv=.714*(-.33*T*T+.69*T+.029),ta=.6*tv,tau=(30.2*Math.exp(-hr/81.2)+31.4)*.001;
+        if(!(hr>0&&tv>0&&tv<T&&2*ta<T&&ta+.05<T&&p.Ep>0&&p.Ea>0&&["liang_atrium","liang_ventricle"].includes(p.activation)))return {...out,kind:"invalid",message:"Liang 心腔激活时间或弹性参数不满足原生约束。"};
+        const age=ta+.05,activation=p.activation==="liang_atrium"?(age<2*ta?.5*(1-Math.cos(Math.PI*age/ta)):0):Math.exp(-(T-tv)/tau);elastance=p.Ep+p.Ea*activation;
+    }
+    const pressurePa=133.322387415*elastance*(p.Vinit-p.V0);
+    if(!(Number.isFinite(pressurePa)&&p.Vinit>0&&Number.isFinite(p.V0)))return {...out,kind:"invalid",message:"无效储血初态。"};
+    const j=initializers[0]?.n,mismatchPa=j?j.params.P_pa-pressurePa:null;
+    return {...out,kind:"storage",nodeId:n.id,pressurePa,junctionId:j?.id??null,mismatchPa,consistent:mismatchPa===null||Math.abs(mismatchPa)<1e-6,message:n.id+" · "+(n.type==="C"?"直接顺应性储血":"Liang 心腔直接储血")+"；初始压力由储量和弹性确定，不添加虚构阻力。"};
+}
