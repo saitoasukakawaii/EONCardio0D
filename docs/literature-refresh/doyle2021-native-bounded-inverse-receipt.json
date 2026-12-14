@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "qualification": "DOYLE-04G4 scaled bounded periodic adjoint inverse",
+  "scope": "Synthetic three-parameter recovery and derivative qualification only. Not published Doyle inverse reproduction, clinical validation, global uniqueness or uncertainty qualification.",
+  "pr": 103,
+  "producing_head": "bd91fda1e5060f87e11d633b1f36e8b2c7fc572a",
+  "tested_merge_sha": "c4b9b803e4855849e4f020bc178105dcd43f8d74",
+  "accepted_main_merge_sha": "29fff3323d0a7cdd1aaa67c0d14f75ebd395fab2",
+  "run_id": 49224320060,
+  "run_url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49224320060",
+  "dependency_git_blob_sha1": {
+    "include/eoncardio0d/phase_network.hpp": "a1d22abb91da57f1475a3d8023b0f830b2da3505",
+    "experimental/phase-tangent/include/eoncardio0d/experimental/phase_tangent.hpp": "c8a66e7fedb13354a6a969806c7bb913bf07a08b",
+    "experimental/phase-adjoint/include/eoncardio0d/experimental/phase_adjoint.hpp": "d3f0a3ff7e22b483601e0fb48be6c228fd03d883",
+    "experimental/phase-inverse/include/eoncardio0d/experimental/phase_inverse.hpp": "81f3dd1e9ad424f7baf7cef1bfd9eec48363d8aa",
+    "experimental/phase-inverse/CMakeLists.txt": "b1fc8fe0c53b2bcc51a67373ce9f19f67180f55a",
+    "experimental/phase-inverse/test_phase_bounded_inverse.cpp": "aee6ba22f89443675c98b2679f69f34f9622b551",
+    ".github/workflows/next-phase-bounded-inverse.yml": "0a8fb7708f0a9d24e6392a88c2707692171fc7b2"
+  },
+  "dependency_check": "All seven Git blob hashes retrieved at both tested merge and accepted main merge, identical.",
+  "platform": {
+    "ubuntu-24.04": {
+      "job_id": 151432957895,
+      "artifact_id": 16721619536,
+      "artifact_digest": "sha256:4d2fb2dbaa689f4d7cbc95f87abf089713a95d6b8dddc6b6c4c78693f990bb90",
+      "compiler": "GNU 13.3.0",
+      "conclusion": "success",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "raw_test_output": "schemes=2 recovery_parameters=3 scaled_gradient_checks=8 max_gradient_error=6.3480173617680435e-09 max_coordinate_error=9.404150014269419e-08 max_heldout_error=8.4121460908193058e-09 max_iterations=101 max_evaluations=236"
+    },
+    "windows-2022": {
+      "job_id": 151432957573,
+      "artifact_id": 16722289926,
+      "artifact_digest": "sha256:b12cba876057b8b608c58cafec11e8f57be8c5045943f9db28c839c1305a52e7",
+      "compiler": "MSVC 19.44.35230.0",
+      "conclusion": "success",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "raw_test_output": "schemes=2 recovery_parameters=3 scaled_gradient_checks=8 max_gradient_error=6.3480173617680435e-09 max_coordinate_error=6.4883181161157211e-08 max_heldout_error=5.7389266672203121e-09 max_iterations=101 max_evaluations=236"
+    }
+  },
+  "provenance": "Metrics transcribed from completed GitHub Actions job logs. Artifact digests from job upload logs and Actions artifact metadata; archive bytes not independently downloaded or hashed. No tests rerun for this receipt.",
+  "limitations": [
+    "Fixed-inventory, fixed-phase, affine-storage network only.",
+    "Numerical recovery uses synthetic observations, not a patient dataset or new literature inverse experiment.",
+    "Platform errors differ slightly; both platforms passed their targeted test.",
+    "This receipt compares selected dependency blobs, not a new execution of every test on main."
+  ]
+}
