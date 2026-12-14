@@ -14,6 +14,7 @@ namespace eon::cardio::experimental {
 class HybridNetwork {
     friend class HybridFeedbackNetwork; // conservative parameter and port remapping
     friend class HybridTimeIntegrator; // opt-in higher-order access; BE algorithm unchanged
+    friend class HybridBETangent; // read-only native fixed-step residual linearization
 public:
     explicit HybridNetwork(const Config& cfg)
         : cfg_(cfg),base_(from_config(base_config(cfg))),model_(base_.system()),
