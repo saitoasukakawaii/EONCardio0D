@@ -1,0 +1,83 @@
+name: DOYLE operator benchmark qualification
+on:
+  pull_request:
+    paths:
+      - 'experimental/phase-operator-benchmark/**'
+      - '.github/workflows/next-phase-operator-benchmark.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  operator-benchmark:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build isolated C++ benchmark
+        run: cmake -S experimental/phase-operator-benchmark -B build-operator-benchmark -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-operator-benchmark --config Release --target phase-operator-benchmark --parallel 2
+      - name: New benchmark driver, independent receipt and oracle regressions
+        run: python -B -m unittest discover -s experimental/phase-operator-benchmark -p 'test_*.py' -v
+      - name: Record tested source, compiler configuration and host
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path benchmark-evidence | Out-Null
+          git rev-parse HEAD > benchmark-evidence/tested-commit.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git ls-tree -r HEAD -- experimental/phase-operator-benchmark experimental/phase-observation-operator/include experimental/phase-identifiability/include experimental/phase-adjoint/include experimental/phase-tangent/include include/eoncardio0d/phase_network.hpp .github/workflows/next-phase-operator-benchmark.yml > benchmark-evidence/source-blobs.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item build-operator-benchmark/CMakeCache.txt benchmark-evidence/CMakeCache.txt
+          $compilers = @(Get-ChildItem build-operator-benchmark/CMakeFiles -Recurse -Filter CMakeCXXCompiler.cmake)
+          if ($compilers.Count -ne 1) { throw 'Expected exactly one CMake compiler record' }
+          Copy-Item $compilers[0].FullName benchmark-evidence/CMakeCXXCompiler.cmake
+          if ($env:RUNNER_OS -eq 'Windows') {
+            Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors | ConvertTo-Json > benchmark-evidence/cpu.json
+          } else {
+            lscpu > benchmark-evidence/cpu.txt
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Bounded compiled three-way benchmark and independent verification
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = if ($env:RUNNER_OS -eq 'Windows') {
+            'build-operator-benchmark/Release/phase-operator-benchmark.exe'
+          } else { 'build-operator-benchmark/phase-operator-benchmark' }
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Missing native benchmark executable' }
+          $driver = 'experimental/phase-operator-benchmark/run_benchmark.py'
+          $verifier = 'experimental/phase-operator-benchmark/verify_benchmark.py'
+          $oracle = 'experimental/phase-operator-benchmark/independent_oracle.py'
+          function Invoke-Campaign([string]$Name, [int]$Rows, [int[]]$ParameterCounts) {
+            $pending = "benchmark-evidence/$Name.pending.json"
+            $verified = "benchmark-evidence/$Name-verification.pending.json"
+            $independent = "benchmark-evidence/$Name-oracle.pending.json"
+            python -B $driver $exe --rows $Rows --parameters @ParameterCounts --actions 4 --replicates 1 --timeout 120 --include-action-vectors > $pending
+            if ($LASTEXITCODE -ne 0) { throw "Benchmark execution failed: $Name" }
+            python -B $verifier $pending --executable $exe --rows $Rows --parameters @ParameterCounts --actions 4 --replicates 1 > $verified
+            if ($LASTEXITCODE -ne 0) { throw "Independent benchmark verification failed: $Name" }
+            python -B $oracle $pending > $independent
+            if ($LASTEXITCODE -ne 0) { throw "Independent finite-difference reference failed: $Name" }
+            Move-Item $pending "benchmark-evidence/$Name.json"
+            Move-Item $verified "benchmark-evidence/$Name-verification.json"
+            Move-Item $independent "benchmark-evidence/$Name-oracle.json"
+            Get-Content "benchmark-evidence/$Name-verification.json"
+            Get-Content "benchmark-evidence/$Name-oracle.json"
+          }
+          Invoke-Campaign -Name dimension-smoke -Rows 100 -ParameterCounts @(4, 15, 64)
+          Invoke-Campaign -Name observation-capacity -Rows 4096 -ParameterCounts @(4)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-operator-benchmark-${{ matrix.os }}
+          path: benchmark-evidence/
+          if-no-files-found: warn
