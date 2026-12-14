@@ -1,0 +1,45 @@
+name: DOYLE matrix-free trust inverse
+on:
+  pull_request:
+    paths:
+      - 'experimental/phase-matrix-free-trust/**'
+      - 'experimental/phase-observation-operator/include/**'
+      - 'experimental/phase-inverse/include/**'
+      - 'experimental/phase-identifiability/include/**'
+      - 'experimental/phase-adjoint/include/**'
+      - 'experimental/phase-tangent/include/**'
+      - 'include/eoncardio0d/phase_network.hpp'
+      - '.github/workflows/next-phase-matrix-free-trust.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phase-matrix-free-trust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: saitoasukakawaii/EONOpt
+          ref: 315722993c8b3865cdbdc69cbdb9a19514d5d5e7
+          path: upstream-eonopt
+          persist-credentials: false
+      - name: Record dependency revision
+        run: git -C upstream-eonopt rev-parse HEAD
+      - run: cmake -S experimental/phase-matrix-free-trust -B build-phase-matrix-free-trust -DCMAKE_BUILD_TYPE=Release -DEONOPT_SOURCE_DIR="${{ github.workspace }}/upstream-eonopt"
+      - run: cmake --build build-phase-matrix-free-trust --config Release --target test_phase_matrix_free_trust --parallel 2
+      - name: Targeted matrix-free trust qualification
+        run: ctest --test-dir build-phase-matrix-free-trust -C Release -V --output-on-failure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-matrix-free-trust-${{ matrix.os }}
+          path: build-phase-matrix-free-trust/Testing/Temporary/LastTest.log
+          if-no-files-found: warn

@@ -4,6 +4,9 @@ on:
     paths:
       - '.github/workflows/windows-multiscale.yml'
       - 'tools/windows/stage_native_candidate.py'
+      - 'tools/windows/test_pe_imports.py'
+      - 'gui/multiscale_bridge.py'
+      - 'gui/test_multiscale_bridge.py'
       - 'tools/windows/smoke_multiscale.py'
       - 'cmake/StageWindowsMultiscale.cmake'
   workflow_dispatch:
@@ -68,6 +71,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
+      - name: Targeted PE import and payload manifest regressions
+        run: python -B -m unittest discover -s tools/windows -p test_pe_imports.py -v
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -91,12 +96,21 @@ jobs:
           # Explicitly provide the real FFTW Fortran include.
           pkg-config --modversion fftw3
           test -f /ucrt64/include/fftw3.f
+          # yaml-cpp 0.8.0 emitterutils.cpp relies on an implicit cstdint
+          # include that current UCRT64 GCC no longer provides. Force-include
+          # the standard header for this native C++ build, without changing
+          # pinned dependency sources, and record the flag in the receipt.
+          # GCC 16 defaults to C++20; the pinned 0D parser uses the C++17
+          # filesystem u8string contract. Set an explicit baseline, while
+          # allowing 1D and mixed targets to request cxx_std_20 themselves.
           cmake -S coupling -B build-mixed-win -G Ninja \
             -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+            -DCMAKE_CXX_STANDARD=17 -DCMAKE_CXX_STANDARD_REQUIRED=ON \
             -DEON_CARDIO1D_SOURCE_DIR="$(cygpath -m "$PWD/upstream-cardio1d")" \
             -DEON_CARDIO0D_SOURCE_DIR="$(cygpath -m "$PWD/upstream-cardio0d")" \
             -DEON_FETCH_DEPS=ON -DEON_WINDOWS_APP=OFF \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DCMAKE_CXX_FLAGS="-include cstdint" \
             -DFETCHCONTENT_SOURCE_DIR_EON_YAML="$(cygpath -m "$PWD/deps-yaml")" \
             -DFETCHCONTENT_SOURCE_DIR_EON_JSON="$(cygpath -m "$PWD/deps-jsoncpp")" \
             -DEONCARDIO1D_EIGEN_INCLUDE_DIR="$(cygpath -m "$PWD/deps-eigen")" \
@@ -104,7 +118,7 @@ jobs:
             -DHREATS_NATIVE=OFF -DHREATS_STRICT_FP=ON -DUSE_OpenMP=OFF \
             -DEONCARDIO1D_ALLOW_FETCH_DEPS=OFF
           cmake --build build-mixed-win --target eon-multiscale --parallel 2
-          { pacman -Q; printf "\nPinned source dependencies\n"; cat native-source-dependencies.txt; } > native-dependency-packages.txt
+          { pacman -Q; printf "\nPinned source dependencies\n"; cat native-source-dependencies.txt; printf "\nNative C++ compatibility flags\n-include cstdint\nCMAKE_CXX_STANDARD=17\nCMAKE_CXX_STANDARD_REQUIRED=ON\n1D targets request C++20\n"; } > native-dependency-packages.txt
           cygpath -w /ucrt64/bin > ucrt-bin.txt
           ./build-mixed-win/eon-multiscale.exe --coupling-options-version
       - name: Stage actual native PE dependencies
