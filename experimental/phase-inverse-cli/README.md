@@ -171,3 +171,20 @@ values and conditional covariance are checked; the 65-row diagnostic cap is
 also tested. These are two small synthetic orbits per executable build, not
 literature replay, optimization, physiological validation or global UQ.
 CI runs the oracle on native-only and EONOpt-enabled builds on both platforms.
+
+## Manufactured nonlinear inverse recovery (DYN-02)
+
+`test_inverse_dynamic.py EXE native|integrated` generates noiseless targets
+from the independent two-phase scalar periodic map, not the native solver.
+It uses the same 16-row training objective and three scaled coordinates for
+native projected-gradient, explicit EONOpt trust and matrix-free trust.
+The truth is (0.23, -0.15, 0.35), the start is (0.10, -0.05, 0.20), and both
+are inside the prescribed bounds. Both time schemes, mixed observation
+kinds, zero weights and a deliberately adversarial high-weight holdout are
+covered. Acceptance checks independent predictions, loss, complex-step
+Jacobian/gradient, projected stationarity, physical parameter transforms,
+backend-specific counters, monotonic native history and the one-evaluation
+nonconvergence receipt. This is local synthetic inverse qualification,
+not a claim of global uniqueness, clinical validation or general UQ.
+Pattern-search remains covered by its existing equilibrium tests; this new
+nonlinear fixture specifically qualifies the three differentiable backends.
