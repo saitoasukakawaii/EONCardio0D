@@ -40,7 +40,7 @@ Tested source blob SHA-1:
 The reference-only result is not a comparison against compiled native
 outputs or a hardware timing measurement. The native benchmark evidence
 is still required. This oracle deliberately supports only the synthetic
-benchmark fixture, not arbitrary physiological network jobs. It is kept
-on a separate development branch until the parent benchmark passes its
-existing CI, so no duplicate native campaign or historical literature
-validation is triggered by the oracle development.
+benchmark fixture, not arbitrary physiological network jobs. The oracle is integrated into the narrowly scoped benchmark CI. Each
+native campaign must pass the independent report verifier and this
+finite-difference reference before its pending report is promoted.
+No historical literature simulations are required.

@@ -92,7 +92,9 @@ four timed actions and one replicate. This is 24 fresh processes per
 platform, not the full repeated performance matrix. CI independently
 verifies all retained vectors and the executable digest and preserves
 reports, verification summaries, tested source Git blobs, compiler
-configuration and CPU information. Partial/failed reports retain the
+configuration and CPU information. The independent Python full-space
+periodic finite-difference oracle must also accept every retained native
+action vector at both benchmark dimensions; see INDEPENDENT_ORACLE.md. Partial/failed reports retain the
 pending suffix and must not be interpreted as qualification evidence.
 There is no absolute timing threshold. Full performance claims require
 a separate replicated campaign on a controlled host.

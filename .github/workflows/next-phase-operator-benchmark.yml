@@ -25,7 +25,7 @@ jobs:
       - name: Build isolated C++ benchmark
         run: cmake -S experimental/phase-operator-benchmark -B build-operator-benchmark -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build-operator-benchmark --config Release --target phase-operator-benchmark --parallel 2
-      - name: New benchmark driver and independent receipt regressions
+      - name: New benchmark driver, independent receipt and oracle regressions
         run: python -B -m unittest discover -s experimental/phase-operator-benchmark -p 'test_*.py' -v
       - name: Record tested source, compiler configuration and host
         shell: pwsh
@@ -56,16 +56,22 @@ jobs:
           if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Missing native benchmark executable' }
           $driver = 'experimental/phase-operator-benchmark/run_benchmark.py'
           $verifier = 'experimental/phase-operator-benchmark/verify_benchmark.py'
+          $oracle = 'experimental/phase-operator-benchmark/independent_oracle.py'
           function Invoke-Campaign([string]$Name, [int]$Rows, [int[]]$ParameterCounts) {
             $pending = "benchmark-evidence/$Name.pending.json"
             $verified = "benchmark-evidence/$Name-verification.pending.json"
+            $independent = "benchmark-evidence/$Name-oracle.pending.json"
             python -B $driver $exe --rows $Rows --parameters @ParameterCounts --actions 4 --replicates 1 --timeout 120 --include-action-vectors > $pending
             if ($LASTEXITCODE -ne 0) { throw "Benchmark execution failed: $Name" }
             python -B $verifier $pending --executable $exe --rows $Rows --parameters @ParameterCounts --actions 4 --replicates 1 > $verified
             if ($LASTEXITCODE -ne 0) { throw "Independent benchmark verification failed: $Name" }
+            python -B $oracle $pending > $independent
+            if ($LASTEXITCODE -ne 0) { throw "Independent finite-difference reference failed: $Name" }
             Move-Item $pending "benchmark-evidence/$Name.json"
             Move-Item $verified "benchmark-evidence/$Name-verification.json"
+            Move-Item $independent "benchmark-evidence/$Name-oracle.json"
             Get-Content "benchmark-evidence/$Name-verification.json"
+            Get-Content "benchmark-evidence/$Name-oracle.json"
           }
           Invoke-Campaign -Name dimension-smoke -Rows 100 -ParameterCounts @(4, 15, 64)
           Invoke-Campaign -Name observation-capacity -Rows 4096 -ParameterCounts @(4)
