@@ -140,6 +140,37 @@ InputLoader.add_implicit_resolver("tag:yaml.org,2002:float",
                                  re.compile(r"^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"), None)
 
 
+class NetworkInputLoader(InputLoader):
+    """Preserve explicit booleans in the supported native network fields.
+
+    InputLoader deliberately removes YAML 1.1 boolean resolution to protect
+    identifiers in 0D input. The mixed-network editor needs genuine boolean
+    flags; recognize only unquoted lowercase true/false in those fields.
+    Never promote quoted strings, 0/1, null, yes/no, or missing flags.
+    """
+    def compose_node(self, parent, index):
+        node = super().compose_node(parent, index)
+        if (isinstance(index, yaml.ScalarNode)
+                and index.value in {"couplingConservativeJunctions", "wellBalancedArtery"}
+                and isinstance(node, yaml.ScalarNode)
+                and node.style is None
+                and node.tag == self.DEFAULT_SCALAR_TAG
+                and node.value in ("true", "false")):
+            node.tag = "tag:yaml.org,2002:bool"
+        return node
+
+
+def parse_native_network(text):
+    cfg = yaml.load(text, Loader=NetworkInputLoader)
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("network"), list):
+        raise ValueError("Expected native 1D network map")
+    try:
+        json.dumps(cfg, allow_nan=False)
+    except (ValueError, TypeError) as e:
+        raise ValueError("Native network must contain finite JSON-compatible data") from e
+    return cfg
+
+
 def check_fields(obj, allowed, context):
     for key, value in obj.items():
         if key not in allowed:
@@ -477,11 +508,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(self.server.suite_inverse.start(body),202)
             if self.path == "/api/multiscale/parse-network":
                 if set(body)!={"text"} or not isinstance(body["text"],str):raise ValueError("Native network requires text")
-                cfg=yaml.load(body["text"],Loader=InputLoader)
-                if not isinstance(cfg,dict) or not isinstance(cfg.get("network"),list):raise ValueError("Expected native 1D network map")
-                try:json.dumps(cfg,allow_nan=False)
-                except (ValueError,TypeError) as e:raise ValueError("Native network must contain finite JSON-compatible data") from e
-                return self.reply({"config":cfg})
+                return self.reply({"config":parse_native_network(body["text"])})
             if self.path == "/api/multiscale/compile":
                 if set(body)!={"graph"}:raise ValueError("Compile request needs graph")
                 return self.reply({"manifest":self.server.mixed_jobs.compile_preview(body["graph"])})
