@@ -507,3 +507,23 @@ case is repeated.
 匹配/拒绝与不创建作业回归。隔离 JS 执行实际源码和测试（含 SHA-256、
 编码与断言适配）分别通过 50、21 项断言；完整 Node/Chromium CI
 及外部套件端到端验证未验收。无新增数值求解。
+
+
+### GUI-76B：候选 ZIP 与实际冒烟收据绑定
+
+Windows 混合冒烟 CI 现在对可信候选 ZIP 创建私有、限额内的字节副本，
+同时计算 SHA-256 和长度，检查 ZIP 成员路径、类型、重复/别名冲突与
+解压预算，再从该副本解包并执行原有隔离目录短瞬态测试。
+仅在原有数值、收据及文件摘要门槛全部通过后生成 schema_version=2
+收据；另用 Get-FileHash 核对构建目录内候选包仍然匹配。
+
+```powershell
+python tools/windows/smoke_multiscale.py --package candidate.zip --receipt mixed-windows-smoke.json
+```
+
+仅在 Windows 对可信构建产物显式执行。历史 `--bundle` 目录模式仍可用，
+但不绑定任何 ZIP。浏览器核对 v2 收据声明的 SHA-256 和字节数，
+旧版或缺失证据保持未绑定；错配明确显示失败。即便同包一致，也
+不证明收据签名、独立数值复验、完整 GUI/跨平台或正式发布验收。
+本地 ZIP 上限 256 MiB、展开上限 1 GiB、成员上限 20000；
+测试脚本仅用合成归档验证身份和边界，不执行其中的二进制。
