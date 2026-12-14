@@ -188,6 +188,7 @@ function renderNativeMonitor(d){
     const bits=[];
     if(Number.isInteger(where.domain))bits.push("原生报错子域 "+where.domain+(Number.isInteger(where.port)?" / 端口 "+where.port:""));
     if(where.worst_residual_junction)bits.push("最后有效 Newton 迭代最大归一化残差接口 "+where.worst_residual_junction+"（不等同根因）");
+    else if(found.junction)bits.push("原生报错端口所属接口 "+found.junction);
     if(found.nodes.length)bits.push("对应画布模块："+found.nodes.join(", "));
     $("native-failure-info").textContent=bits.join("；");
     $("native-locate").disabled=!failureGroup&&!failureNodes.size;
