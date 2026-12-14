@@ -13,8 +13,9 @@
         "plpm/classes/NumericalMethod.py": "8e925612ebdd2a4876750a387c45b3fb56f438f1",
         "plpm/classes/processing.py": "source pinned by commit"
       },
-      "status": "IMPLEMENTED_PENDING_EXECUTION",
-      "scope": "exact_max numerical branch; no clinical claim"
+      "status": "NUMERICALLY_VERIFIED_ONLY",
+      "scope": "exact_max numerical branch, first and fifteenth beats vs independent DOP853; no author PINN or clinical claim",
+      "receipt": "docs/literature-refresh/naghavi2024-receipt.json"
     },
     {
       "id": "CABG-2024",

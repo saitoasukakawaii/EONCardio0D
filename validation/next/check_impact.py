@@ -1,16 +1,33 @@
-"""Enforce an exact impact-review allowlist, not a blanket archive bypass."""
+"""Review exact dependency profiles without reclassifying historical studies."""
 import json
+from pathlib import Path
 from check_registry import REGISTRY, check, git_hash
 
-r=json.loads(REGISTRY.read_text(encoding="utf-8"))
-report=check(r)
-print(json.dumps(report,indent=2,ensure_ascii=True))
-expected={
-    "src/main.cpp":"4b2739107a507058881c9b2050fb5a8732a633e7",
-    "CMakeLists.txt":"39b7411f478612c202ccfaff6524ee3503522f37",
-    "Makefile":"14dacd463bd8c424afaf4390dce7d634a1a2a8ff",
-}
-actual={p for paths in report["changed"].values() for p in paths}
-if actual!=set(expected) or any(git_hash(p)!=v for p,v in expected.items()):
-    raise SystemExit("Unexpected dependency change; impact review required")
-print("Expected reporting/build changes only. Historical paper thresholds and core kernels unchanged.")
+PROFILES = Path(__file__).with_name("impact_profiles.json")
+
+
+def match_profile(report, profiles, hash_file=git_hash):
+    actual = {p for paths in report["changed"].values() for p in paths}
+    for profile in profiles:
+        expected = profile["hashes"]
+        if actual == set(expected) and all(hash_file(p) == h for p, h in expected.items()):
+            return profile["id"]
+    return None
+
+
+def main():
+    r = json.loads(REGISTRY.read_text(encoding="utf-8"))
+    profiles = json.loads(PROFILES.read_text(encoding="utf-8"))
+    if profiles["schema_version"] != 1:
+        raise ValueError("Unknown impact profile schema")
+    report = check(r)
+    print(json.dumps(report, indent=2, ensure_ascii=True))
+    profile = match_profile(report, profiles["profiles"])
+    if profile is None:
+        raise SystemExit("Unexpected dependency change; impact review required")
+    print("Matched reviewed dependency profile:", profile)
+    print("Historical classifications, numerical results, and thresholds unchanged.")
+
+
+if __name__ == "__main__":
+    main()

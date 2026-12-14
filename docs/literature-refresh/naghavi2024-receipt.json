@@ -1,0 +1,31 @@
+{
+  "source_commit": "249c27a294bfcbeb1f2f58e95807d95b7ed783bd",
+  "eon_head": "44854f253005bda0947c548293afab79fe24c815",
+  "run_id": 49206894235,
+  "job_id": 151377284507,
+  "artifact_id": 16715079792,
+  "artifact_zip_sha256": "dcd6e0de170f5b00624fac58c5ef665526675c4aa94a46e534f5029ffd3b9a12",
+  "scope": "Fixed first and fifteenth beats, exact-max valve, EON RK4 vs independently transcribed DOP853. Not original PINN or patient validation.",
+  "limits": {
+    "volume_max_ml": 0.03,
+    "pressure_max_mmhg": 0.03,
+    "flow_max_ml_s": 0.5,
+    "inventory_drift_ml": 1e-7
+  },
+  "scores": {
+    "coarse": {
+      "volume_max_ml": 0.000042647874124668306,
+      "pressure_max_mmhg": 0.00009909636376903563,
+      "flow_max_ml_s": 0.023212433601368154,
+      "inventory_drift_ml": 4.638422979041934e-11
+    },
+    "fine": {
+      "volume_max_ml": 0.000011849972565869393,
+      "pressure_max_mmhg": 0.000033626608995973584,
+      "flow_max_ml_s": 0.007773807945966382,
+      "inventory_drift_ml": 1.000444171950221e-10
+    }
+  },
+  "passed": true,
+  "provenance": "Transcribed from completed GitHub Actions job stdout; raw archive digest and ID as reported by upload-artifact. Not an independently downloaded archive receipt."
+}

@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    {
+      "id": "reporting-and-build",
+      "hashes": {
+        "src/main.cpp": "4b2739107a507058881c9b2050fb5a8732a633e7",
+        "CMakeLists.txt": "39b7411f478612c202ccfaff6524ee3503522f37",
+        "Makefile": "14dacd463bd8c424afaf4390dce7d634a1a2a8ff"
+      },
+      "scope": "Previously approved reporting and build changes."
+    },
+    {
+      "id": "naghavi-cosine-exp",
+      "hashes": {
+        "src/main.cpp": "4b2739107a507058881c9b2050fb5a8732a633e7",
+        "CMakeLists.txt": "39b7411f478612c202ccfaff6524ee3503522f37",
+        "Makefile": "14dacd463bd8c424afaf4390dce7d634a1a2a8ff",
+        "include/eoncardio0d/cardio.hpp": "241d6db70ab82453fe391d650f7c2c2b5715dbc6",
+        "src/config.cpp": "905e25e90ed04a88fb3c6f055032091acf66e42d",
+        "src/network.cpp": "89130ecc974623868d58b640107d33298ec9e502",
+        "src/rk4.cpp": "b7598a7d5223b43d67bfc0d9f94e5602cd97ef98"
+      },
+      "scope": "Opt-in RK4 cosine_exp activation only; archived inputs/targets/evidence unchanged. Existing BE/RK4 default smoke invariance observed on Linux. New five-compartment exact-diode comparison passed. Historical classifications unchanged; no new paper pass inferred.",
+      "reviewed_eon_head": "44854f253005bda0947c548293afab79fe24c815",
+      "receipt": "docs/literature-refresh/naghavi2024-receipt.json",
+      "historical_ci": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49206894105"
+    }
+  ]
+}
