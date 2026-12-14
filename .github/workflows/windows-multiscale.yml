@@ -42,6 +42,12 @@ on:
       - '.github/workflows/windows-multiscale.yml'
       - '.github/workflows/linux-gui-candidate.yml'
   workflow_dispatch:
+    inputs:
+      internal_delivery:
+        description: Seal the qualified ZIP for the committed internal recipient
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -133,6 +139,7 @@ jobs:
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-fftw
+            mingw-w64-ucrt-x86_64-openssl
       - name: Build pinned native 0D/1D/Coupling executable
         shell: msys2 {0}
         run: |
@@ -181,6 +188,13 @@ jobs:
             --cardio0d-revision 01d285332ca03dda19558f3aeb7b230e3ce13f57 `
             --cardio1d-revision df4f7c765270efc3cefe40e0a614ce08832d5869
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Internal delivery encryption controls (no numerical execution)
+        shell: pwsh
+        run: |
+          $prefix = (Get-Content ucrt-bin.txt -Raw).Trim()
+          $env:EON_TEST_OPENSSL = "$prefix/openssl.exe"
+          python -B tools/release/test_internal_delivery.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Build self-contained GUI candidate
         shell: pwsh
         run: |
@@ -216,6 +230,18 @@ jobs:
             throw "The tested private ZIP snapshot no longer matches the candidate package"
           }
           $digest | Format-List | Out-File mixed-package-sha256.txt
+      - name: Seal the exact qualified ZIP for internal delivery
+        id: internal_delivery
+        if: success() && ((github.event_name == 'pull_request' && startsWith(github.head_ref, 'internal-delivery/')) || (github.event_name == 'workflow_dispatch' && inputs.internal_delivery))
+        shell: pwsh
+        run: |
+          $prefix = (Get-Content ucrt-bin.txt -Raw).Trim()
+          python -B tools/release/internal_delivery.py `
+            --seal build-mixed-portable/portable/Release/EONCardio0D-windows-x64.zip `
+            --receipt mixed-windows-smoke.json --source-lock-receipt source-lock-receipt.json `
+            --certificate tools/release/internal-recipient.pem --output internal-windows-sealed `
+            --openssl "$prefix/openssl.exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Retain qualification evidence (not distributable binaries)
         if: success()
         uses: actions/upload-artifact@v4
@@ -231,5 +257,16 @@ jobs:
             windows-native-evidence/
             windows-native-evidence-standalone/
             windows-native-raw-audit.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Retain encrypted internal candidate (no plaintext binary)
+        if: success() && steps.internal_delivery.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: internal-windows-candidate-sealed
+          path: |
+            internal-windows-sealed/candidate.cms
+            internal-windows-sealed/recipient.pem
+            internal-windows-sealed/envelope.json
           if-no-files-found: error
           retention-days: 90

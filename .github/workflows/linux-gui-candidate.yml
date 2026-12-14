@@ -42,6 +42,12 @@ on:
       - '.github/workflows/windows-multiscale.yml'
       - '.github/workflows/linux-gui-candidate.yml'
   workflow_dispatch:
+    inputs:
+      internal_delivery:
+        description: Seal the qualified ZIP for the committed internal recipient
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -77,7 +83,7 @@ jobs:
       - name: Install explicit build and host runtime dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y gfortran libeigen3-dev libfftw3-dev libyaml-cpp-dev libjsoncpp-dev pkg-config
+          sudo apt-get install -y gfortran libeigen3-dev libfftw3-dev libyaml-cpp-dev libjsoncpp-dev pkg-config openssl
           python -m pip install pyyaml==6.0.3 playwright==1.56.0
           python -m playwright install --with-deps chromium
       - name: Archive identity regressions without native execution
@@ -88,6 +94,7 @@ jobs:
           python -B tools/linux/test_runtime_evidence.py
           python -B tools/release/test_native_evidence.py
           python -B tools/release/test_standalone_smoke.py
+          python -B tools/release/test_internal_delivery.py
       - name: Build current 0D and transient binaries
         run: |
           cmake -S experimental/transient-api -B build-linux-legacy -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DEON_FETCH_DEPS=OFF
@@ -164,6 +171,14 @@ jobs:
               assert browser[key]==clean[key],"different candidate used by clean runtime: "+key
           assert clean["native"]["accepted_steps"]>0
           PY
+      - name: Seal the exact qualified ZIP for internal delivery
+        id: internal_delivery
+        if: success() && ((github.event_name == 'pull_request' && startsWith(github.head_ref, 'internal-delivery/')) || (github.event_name == 'workflow_dispatch' && inputs.internal_delivery))
+        run: |
+          python -B tools/release/internal_delivery.py \
+            --seal eon-cardio-linux-candidate.zip --receipt linux-candidate-smoke.json \
+            --source-lock-receipt source-lock-receipt.json \
+            --certificate tools/release/internal-recipient.pem --output internal-linux-sealed
       - name: Retain qualification evidence (no redistributable archive)
         if: success()
         uses: actions/upload-artifact@v4
@@ -178,5 +193,16 @@ jobs:
             linux-native-raw-audit.json
             clean-runtime-image.json
             clean-runtime-output/result/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Retain encrypted internal candidate (no plaintext binary)
+        if: success() && steps.internal_delivery.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: internal-linux-candidate-sealed
+          path: |
+            internal-linux-sealed/candidate.cms
+            internal-linux-sealed/recipient.pem
+            internal-linux-sealed/envelope.json
           if-no-files-found: error
           retention-days: 90

@@ -1,6 +1,9 @@
 # PROD-01: frozen native mixed GUI candidate
 
-This is a qualification baseline, not a release. The GUI/standalone 0D
+This is a qualification baseline, not a public release. The first delivery
+target, selected by the owner on 2026-12-14, is internal research production
+use. Complete tested packages must be retained privately; public binary
+redistribution approval is a separate future decision. The GUI/standalone 0D
 checkout is recorded at execution; the three embedded native sources are
 pinned in tools/release/native-source-lock.json. The embedded 0D and 1D pins
 remain at the established GUI/VAL-10b baseline. Coupling advances from
@@ -33,8 +36,9 @@ outputs are not treated as tracked source changes.
 - PROD-03: exact-candidate native browser tests, short relocated package smokes,
   result export/reopen, periodic and cancellation/invalid-input behavior.
 - PROD-04: bounded resource, failure/recovery and supported model scope review.
-- PROD-05: dependency inventory, clean target environment, licenses,
-  package digest and artifact retention; no public binary yet.
+- PROD-05: dependency inventory, clean target environment, package digest and
+  private retention of the complete tested package and evidence. Public binary
+  licenses and redistribution approval remain separate; no public binary yet.
 - PROD-06: versioned user guide, acceptance ledger and independent sign-off.
 
 Optional MONO solvers, native inverse and external imaging/mesh handoffs are
@@ -89,7 +93,10 @@ remains distinct. Actual success is required before marking this gate passed.
 
 The precise evidence-retention and installation boundaries are documented in
 [candidate delivery verification](production-delivery.md). The new pipeline
-does not publish an executable archive or change the project's license.
+does not publish a plaintext executable archive or change the project's license.
+The [internal delivery procedure](internal-delivery.md) adds authenticated
+encryption for complete tested packages and private retrieval, without treating
+encryption or storage alone as acceptance of numerical or operating behavior.
 
 Run the lightweight checks with:
 ```sh

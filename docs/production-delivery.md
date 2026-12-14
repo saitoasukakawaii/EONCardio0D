@@ -56,12 +56,15 @@ overwritten. The original raw ZIP is copied byte-for-byte, not reconstructed
 from a report or re-serialized browser state.
 
 These evidence artifacts have a 90-day CI retention request. They are not a
-permanent release archive. The candidate executable ZIP itself remains
-temporary on the runner and is not added to these artifacts. Consequently a
-later reviewer can inspect and replay the saved raw evidence, but cannot claim
-to reinstall that exact lost binary from metadata alone. A durable retained
-binary, its corresponding sources and a completed redistribution decision are
-still required before a downloadable stable release is signed off.
+permanent release archive. The ordinary qualification artifact does not
+contain the candidate executable ZIP. Historical runs that retained only
+these receipts cannot establish a later reinstall of their lost binaries.
+Internal delivery branches can now retain the complete qualified ZIP in a
+separate authenticated encrypted artifact, with the decryption key kept
+outside GitHub Actions. After private retrieval the original complete ZIP
+and evidence must be preserved durably. See [internal delivery](internal-delivery.md).
+A successful encrypted upload alone is not proof that the private recipient
+has retrieved and retained it.
 
 ## Distribution and host boundaries
 
@@ -70,7 +73,9 @@ not establish distribution rights for every native dependency. Existing
 JsonCpp, yaml-cpp, Drawflow, Python and PyYAML notices and the project's own
 license decision must be considered together with the actual FFTW/GNU runtime
 dependencies. No new license or copyright permission is asserted by these
-checks. The repository has a separate historical standalone Windows packaging
+checks. The owner's initial target is internal research use, with no public
+plaintext binary publication. Public redistribution approval remains a
+separate future gate. The repository has a separate historical standalone Windows packaging
 workflow; its artifact availability is not approval of the mixed candidate.
 
 Windows qualification relocates the exact ZIP into a path containing spaces
