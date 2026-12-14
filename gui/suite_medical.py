@@ -121,8 +121,8 @@ class MedicalMeshController:
         before=sha(manifest)
         doc=read_json(manifest)
         require(doc.get("source_sha256")==source["source_sha256"],"mesh source geometry identity mismatch")
-        # Also bind the original medical recipe. Native mesh build records the
-        # exact resolved recipe; compare the source recipe after native checking.
+        # Native medical-build verifies the original recipe and input bytes.
+        # The handoff receipt also binds the exact published mesh manifest.
         report=self.invoke(["check",root])
         require(isinstance(report,dict) and sha(manifest)==before,"mesh changed during native verification")
         return {"manifest_sha256":before,"quality":report,"source_sha256":doc["source_sha256"]}
