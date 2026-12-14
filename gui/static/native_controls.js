@@ -32,7 +32,8 @@ export function diagnosticLines(d){
 }
 export function failureCandidates(topology,location,graph){
     if(!topology||!location)return {junction:null,nodes:[]};
-    const junction=location.worst_residual_junction??null;
+    const matches=Number.isInteger(location.domain)&&Number.isInteger(location.port)?(topology.junctions??[]).filter(j=>j.ports.some(p=>p.model===location.domain&&p.port===location.port)):[];
+    const junction=location.worst_residual_junction??(matches.length===1?matches[0].name:null);
     const domain=topology.domains?.[location.domain],labels=new Set();
     if(domain?.dimension==="0d")for(const m of domain.config.modules??[])labels.add(m.name);
     if(domain?.dimension==="storage")labels.add(domain.config.name);
