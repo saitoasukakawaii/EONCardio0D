@@ -1,0 +1,35 @@
+name: DOYLE matrix-free observation operator
+on:
+  pull_request:
+    paths:
+      - 'experimental/phase-observation-operator/**'
+      - 'experimental/phase-identifiability/include/**'
+      - 'experimental/phase-adjoint/include/**'
+      - 'experimental/phase-tangent/include/**'
+      - 'include/eoncardio0d/phase_network.hpp'
+      - '.github/workflows/next-phase-observation-operator.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phase-observation-operator:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: cmake -S experimental/phase-observation-operator -B build-phase-observation-operator -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-phase-observation-operator --config Release --parallel 2
+      - name: New directional and transpose tests only
+        run: ctest --test-dir build-phase-observation-operator -C Release -V --output-on-failure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-observation-operator-${{ matrix.os }}
+          path: build-phase-observation-operator/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
