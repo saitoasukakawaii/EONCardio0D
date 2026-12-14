@@ -16,10 +16,11 @@ class BridgeTests(unittest.TestCase):
             root=Path(d);(root/"multiscale").mkdir();(root/"runtime").mkdir()
             self.assertIsNone(portable_runtime(root))
             for n in ("multiscale/multiscale_graph.py","multiscale/eon-multiscale.exe",
-                      "runtime/python.exe","runtime/python313._pth","multiscale/NOTICE.txt"):
+                      "runtime/python.exe","runtime/python313._pth","multiscale/NOTICE.txt",
+                      "multiscale/libstdc++-6.dll"):
                 (root/n).write_text("fixture")
             payload=root/"multiscale"
-            names=("multiscale_graph.py","eon-multiscale.exe","NOTICE.txt")
+            names=("multiscale_graph.py","eon-multiscale.exe","NOTICE.txt","libstdc++-6.dll")
             (payload/"SHA256SUMS").write_text("".join(hashlib.sha256((payload/n).read_bytes()).hexdigest()+"  "+n+"\n" for n in names))
             (payload/"unlisted.dll").write_text("fixture")
             self.assertIsNone(portable_runtime(root))
@@ -29,6 +30,9 @@ class BridgeTests(unittest.TestCase):
             (payload/"eon-multiscale.exe").write_text("fixture")
             self.assertEqual(portable_runtime(root),tuple((root/n).resolve() for n in
                 ("multiscale/multiscale_graph.py","multiscale/eon-multiscale.exe","runtime/python.exe")))
+            (payload/"libstdc++-6.dll").write_text("tampered")
+            self.assertIsNone(portable_runtime(root))
+            (payload/"libstdc++-6.dll").write_text("fixture")
             (root/"runtime/python.exe").unlink()
             self.assertIsNone(portable_runtime(root))
 

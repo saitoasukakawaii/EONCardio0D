@@ -114,7 +114,7 @@ def portable_runtime(root):
         if checksum.stat().st_size>65536:return None
         entries={}
         for line in checksum.read_text(encoding="ascii").splitlines():
-            m=re.fullmatch(r"([0-9a-fA-F]{64})[ \t]+([A-Za-z0-9][A-Za-z0-9_.-]*)",line)
+            m=re.fullmatch(r"([0-9a-fA-F]{64})[ \t]+([A-Za-z0-9][A-Za-z0-9_.+-]*)",line)
             if not m:return None
             digest,name=m.groups()
             if name.lower() in entries or not (name in ("eon-multiscale.exe","multiscale_graph.py") or name.lower().endswith((".dll",".txt",".md"))):
