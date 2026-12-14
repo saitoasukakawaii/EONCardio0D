@@ -1,5 +1,6 @@
 """Bounded asynchronous bridge; only operator-configured native executables."""
 import json
+import importlib.util
 import os
 from pathlib import Path
 import re
@@ -11,11 +12,17 @@ import tempfile
 import threading
 import time
 
+_study_spec=importlib.util.spec_from_file_location("_eon_parameter_study",Path(__file__).resolve().with_name("parameter_study.py"))
+study_api=importlib.util.module_from_spec(_study_spec)
+_study_spec.loader.exec_module(study_api)
+
 FILES={"interfaces.csv","fields.csv","lumped.csv","ledger.csv","exchanges.csv","complete.json"}
 PERIODIC_FILES={"periodic_last.csv","periodic_channels.csv","periodic_labels.csv","periodic_history.csv","periodic.json","complete.json"}
 PERIODIC_OPTIONAL={"periodic_previous.csv"}
 MAX_OUTPUT=64*1024*1024
 TIMEOUT=600
+STUDY_TIMEOUT=1800
+STUDY_FILES={"study_report.json","calibrated_graph.json"}
 
 def configured(name):
     p=os.environ.get(name)
@@ -24,6 +31,7 @@ def configured(name):
 class Jobs:
     def __init__(self,slot):
         self.slot=slot
+        self.calibration=configured("EON_OPT_CALIBRATION")
         self.compiler=configured("EON_MULTISCALE_COMPILER")
         self.runner=configured("EON_MULTISCALE_EXE")
         self.python=configured("EON_MULTISCALE_PYTHON")
@@ -75,17 +83,34 @@ class Jobs:
                 return manifest
         finally:self.slot.release()
 
-    def submit(self,graph):
+    @property
+    def inverse_available(self):
+        return bool(self.available and self.calibration and self.calibration.is_file())
+
+    def runtime_identity(self):
+        return {"compiler_sha256":study_api.sha(self.compiler),"runner_sha256":study_api.sha(self.runner),
+                "python_sha256":study_api.sha(self.python)}
+
+    def submit(self,graph=None,study=None,source_job=None):
         if not self.available:raise RuntimeError("Configure EON_MULTISCALE_COMPILER and EON_MULTISCALE_EXE")
-        content=self.encode_graph(graph)
         with self.lock:
             if self.closed:raise RuntimeError("Job manager closed")
+            prepared=None
+            if study is not None:
+                if not isinstance(source_job,str):raise ValueError("Study requires a source job")
+                source=self.jobs.get(source_job)
+                if not source or source["status"]!="completed" or "study" in source:raise ValueError("Source native result missing or expired")
+                if source.get("identity")!=self.runtime_identity():raise ValueError("Native runtime changed; rerun source graph")
+                graph=json.loads((source["root"]/"graph.json").read_text(encoding="utf-8"))
+                prepared=study_api.prepare(graph,study,source["root"]/"result",source["periodic"])
+                if prepared["mode"]=="inverse" and not self.inverse_available:raise ValueError("Configure EON_OPT_CALIBRATION")
+            content=self.encode_graph(graph)
             if not self.slot.acquire(blocking=False):raise ValueError("Another simulation is running")
             root=None
             ident=secrets.token_hex(16)
             try:
                 while len(self.jobs)>=3:
-                    old=next(iter(self.jobs.values()))
+                    old=next(v for v in self.jobs.values() if v["id"]!=source_job)
                     if old["status"] not in ("completed","failed","cancelled"):raise RuntimeError("Job capacity")
                     shutil.rmtree(old["root"],ignore_errors=True);del self.jobs[old["id"]]
                 root=Path(tempfile.mkdtemp(prefix="eon-mixed-"))
@@ -93,6 +118,7 @@ class Jobs:
                 j={"id":ident,"status":"queued","progress":"queued","error":"",
                    "periodic":isinstance(graph.get("settings"),dict) and "periodic" in graph["settings"],
                    "root":root,"cancel":threading.Event()}
+                if prepared is not None:j.update(study=prepared,source_job=source_job,source_identity=source["identity"])
                 j["thread"]=threading.Thread(target=self.work,args=(j,),daemon=True)
                 self.jobs[ident]=j;j["thread"].start()
             except BaseException:
@@ -122,7 +148,7 @@ class Jobs:
             return self.snapshot(j)
 
     def file(self,ident,name):
-        if name not in FILES|PERIODIC_FILES|PERIODIC_OPTIONAL:return None
+        if name not in FILES|PERIODIC_FILES|PERIODIC_OPTIONAL|STUDY_FILES:return None
         with self.lock:
             j=self.jobs.get(ident)
             if not j or j["status"]!="completed" or name not in j["files"]:return None
@@ -206,11 +232,15 @@ class Jobs:
         root=j["root"];state="failed";error=""
         try:
             self.change(j,status="running",progress="compiling")
+            if "study" in j:
+                self.work_study(j);state="completed";return
+            j["identity"]=self.runtime_identity()
             deadline=time.monotonic()+TIMEOUT
             self.process(j,[self.python,"-I",self.compiler,root/"graph.json","--out",root/"manifest.json"],deadline)
             self.change(j,progress="native solver")
             self.process(j,[self.runner,root/"manifest.json",root/"result"],deadline)
             files,summary=self.completed_files(root/"result",j["periodic"])
+            if j["identity"]!=self.runtime_identity():raise RuntimeError("Native runtime changed during solve")
             self.change(j,files=files,summary=summary)
             state="completed"
         except InterruptedError:state="cancelled"
@@ -220,6 +250,43 @@ class Jobs:
                 if j["cancel"].is_set():state="cancelled"
                 self.slot.release()
                 j.update(status=state,progress=state,error=error)
+
+    def work_study(self,j):
+        root=j["root"];graph=json.loads((root/"graph.json").read_text(encoding="utf-8"))
+        identity=self.runtime_identity()
+        if identity!=j["source_identity"]:raise RuntimeError("Native runtime changed since baseline")
+        problem=j["study"];deadline=time.monotonic()+STUDY_TIMEOUT
+        calibration_hash=study_api.sha(self.calibration) if problem["mode"]=="inverse" else None
+        calibrate=study_api.optimizer(self.calibration) if calibration_hash else None
+        def cancel():
+            if j["cancel"].is_set():raise InterruptedError("cancelled")
+            if time.monotonic()>deadline:raise RuntimeError("Parameter study timed out")
+        calls=0;receipts=[]
+        def forward(candidate):
+            nonlocal calls
+            cancel();calls+=1
+            self.change(j,progress="native evaluation "+str(calls))
+            with tempfile.TemporaryDirectory(prefix="candidate-",dir=root) as folder:
+                d=Path(folder);task={**j,"root":d}
+                (d/"graph.json").write_text(self.encode_graph(candidate),encoding="utf-8")
+                self.process(task,[self.python,"-I",self.compiler,d/"graph.json","--out",d/"manifest.json"],deadline)
+                self.process(task,[self.runner,d/"manifest.json",d/"result"],deadline)
+                _,summary=self.completed_files(d/"result",j["periodic"])
+                y=study_api.observations(d/"result",problem["series"],j["periodic"])
+                receipts.append({"graph_sha256":study_api.sha(d/"graph.json"),"manifest_sha256":study_api.sha(d/"manifest.json"),
+                                 "completion_sha256":study_api.sha(d/"result"/"complete.json"),"summary":summary})
+                return y
+        report,candidate=study_api.run_study(graph,problem,forward,calibrate,cancel)
+        cancel()
+        if identity!=self.runtime_identity() or (calibration_hash and calibration_hash!=study_api.sha(self.calibration)):
+            raise RuntimeError("Study runtime changed")
+        report.update(source_job=j["source_job"],runtime=identity,eonopt_calibration_sha256=calibration_hash,
+                      source_graph_sha256=study_api.sha(root/"graph.json"),native_receipts=receipts,
+                      retention="bounded study retains extracted observations and receipt hashes; candidate raw files removed")
+        out=root/"result";out.mkdir()
+        (out/"study_report.json").write_text(json.dumps(report,allow_nan=False,indent=2),encoding="utf-8")
+        (out/"calibrated_graph.json").write_text(json.dumps(candidate,allow_nan=False,indent=2),encoding="utf-8")
+        self.change(j,files=STUDY_FILES,summary={"mode":"study","study_mode":problem["mode"],"evaluations":calls})
 
     def close(self):
         with self.lock:
