@@ -135,16 +135,80 @@ export function synchronizedPanelFrame(report,index){
     })))};
 }
 
+// Spatial comparisons use discrete, explicitly archived probes, never
+// interpolate between cells or infer that a partially observed vessel is complete.
+const spatialKey=c=>JSON.stringify([c.location.domain,c.location.object,c.quantity]);
+const spatialQuantity=q=>["pressure_pa","flow_m3_s","area_m2"].includes(q);
+const spatialValid=c=>c?.location?.source==="1d"&&spatialQuantity(c.quantity)&&typeof c.location.domain==="string"&&typeof c.location.object==="string"&&/^(0|[1-9][0-9]{0,8})$/.test(c.location.cell)&&finite(c.location.x_m)&&c.location.x_m>=0;
+function spatialGroups(cases,jobIds,baselineJobId){
+    require(Array.isArray(cases)&&cases.length<=MAX_OBSERVATIONS&&Array.isArray(jobIds)&&jobIds.length>=2&&jobIds.length<=MAX_CASES,"请选择 2–4 个不同原生作业");
+    const ids=new Set(jobIds);
+    require(ids.size===jobIds.length&&ids.has(baselineJobId),"空间比较作业或基准身份无效");
+    const ordered=[baselineJobId,...jobIds.filter(id=>id!==baselineJobId)];
+    const groups=ordered.map(id=>cases.filter(c=>c.job_id===id));
+    require(groups.every(g=>g.length>=1&&g.length<=ARCHIVE_MAX_OBSERVATIONS_PER_JOB),"原生作业观测缺失或超限");
+    const mode=groups[0][0].mode;
+    require(["transient","periodic"].includes(mode)&&groups.every(g=>g.every(c=>c.mode===mode&&c.converged===g[0].converged&&equal(c.provenance,g[0].provenance))),"原生时间语义或同一作业来源不一致");
+    return {ordered,groups,mode};
+}
+function spatialMatches(groups,key){
+    const rows=groups.map(g=>g.filter(c=>spatialValid(c)&&spatialKey(c)===key));
+    const maps=rows.map(g=>new Map(g.map(c=>[c.location.cell,c])));
+    require(maps.every((m,i)=>m.size===rows[i].length),"同一血管物理量存在重复原生单元");
+    // A reused label on a changed grid is not enough to claim a matched location.
+    const cells=rows[0].filter(c=>maps.every(m=>m.get(c.location.cell)?.location.x_m===c.location.x_m))
+        .sort((a,b)=>Number(a.location.cell)-Number(b.location.cell));
+    require(cells.every((c,i)=>i===0||c.location.x_m>cells[i-1].location.x_m),"原生单元轴向坐标不严格递增");
+    return {rows,cells,maps};
+}
+export function spatialComparisonTargets(cases,jobIds,baselineJobId){
+    const {groups}=spatialGroups(cases,jobIds,baselineJobId);
+    const keys=[...new Set(groups[0].filter(spatialValid).map(spatialKey))];
+    return keys.map(key=>{
+        const {cells}=spatialMatches(groups,key),[domain,object,quantity]=JSON.parse(key);
+        return {key,domain,object,quantity,matched_cells:cells.length};
+    }).filter(t=>t.matched_cells>=2);
+}
+export function buildSpatialComparison(cases,jobIds,baselineJobId,targetKey){
+    const {ordered,groups,mode}=spatialGroups(cases,jobIds,baselineJobId);
+    const target=spatialComparisonTargets(cases,jobIds,baselineJobId).find(t=>t.key===targetKey);
+    require(target,"同一血管、物理量至少需要两个各作业共同的原生单元及坐标");
+    const {rows,cells,maps}=spatialMatches(groups,targetKey);
+    const matched=cells.flatMap(c=>maps.map(m=>m.get(c.location.cell)));
+    const report=buildSynchronizedPanels(matched,ordered,baselineJobId);
+    const probes=report.panels.sort((a,b)=>Number(a.location.cell)-Number(b.location.cell));
+    const common=new Set(cells.map(c=>c.location.cell));
+    return {format:"eon-native-spatial-probe-comparison",schema_version:1,mode,baseline_job_id:baselineJobId,job_ids:ordered,
+        target:{domain:target.domain,object:target.object,quantity:target.quantity},unit:probes[0].unit,
+        time_semantics:report.time_semantics,alignment:report.alignment,times_s:report.times_s,diagnostic_only:true,
+        spatial_scope:"discrete archived native cells only; no spatial interpolation or whole-vessel error",
+        unconverged_periodic:report.unconverged_periodic,
+        coverage:ordered.map((id,i)=>({job_id:id,captured_cells:rows[i].length,matched_cells:cells.length,
+            unmatched_cells:rows[i].filter(c=>!common.has(c.location.cell)).map(c=>({cell:c.location.cell,x_m:c.location.x_m}))})),
+        probes};
+}
+export function spatialMetricSeries(report,metric){
+    require(report?.format==="eon-native-spatial-probe-comparison"&&["bias_si","mae_si","rmse_si","max_abs_si"].includes(metric),"无效空间误差指标");
+    const scale=probeQuantities[report.target.quantity][0];
+    return report.job_ids.slice(1).map((id,i)=>({job_id:id,name:"#"+(i+2),rows:report.probes.map(p=>{
+        const m=p.metrics.find(m=>m.job_id===id),value=m?.[metric]*scale;
+        require(finite(value),"空间指标显示单位换算溢出");
+        return {cell:p.location.cell,x_m:p.location.x_m,value,value_si:m[metric]};
+    })}));
+}
+
 export function createResultArchive({plot,download,downloadHtml,isLocked}){
     const $=id=>document.getElementById(id),panel=$("run-archive"),groups=$("run-group"),cells=$("run-cell"),quantity=$("run-quantity");
     const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
     let current=null,data=null,cases=[],comparison=null,busy=false,attempted=false,ioBusy=false;
     let reports=new Map(),imported=new Set(),offlineSources=new Set(),manuallyOpened=false;
-    let selected=new Set(),baselineId="",multiReport=null,multiCursors=[];
+    let selected=new Set(),baselineId="",multiReport=null,multiCursors=[],spatialReport=null;
     const baseline=$("run-baseline"),multiSlider=$("run-multi-frame"),multiGrid=$("run-multi-plots");
     const sourceFor=c=>imported.has(observationKey(c))?"imported_archive_raw_files_not_reverified":offlineSources.has(observationKey(c))?"offline_verified_native_evidence":"captured_in_current_session";
     const sourceLabel=s=>({imported_archive_raw_files_not_reverified:"导入档案 · 未核原始文件",offline_verified_native_evidence:"离线原生证据 · 已核文件",captured_in_current_session:"本次会话捕获"})[s]??"未提供";
     const multiMsg=s=>{$("run-multi-status").textContent=s;};
+    const spatialTarget=$("run-spatial-target"),spatialMetric=$("run-spatial-metric");
+    const spatialMsg=s=>{$("run-spatial-status").textContent=s;};
     const alignment=$("run-alignment"),alignedFields=$("run-align-fields");
     const msg=s=>{$("run-archive-status").textContent=s;};
     const locked=()=>busy||ioBusy||isLocked();
@@ -156,8 +220,12 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
         multiSlider.value="0";multiSlider.max="0";multiSlider.disabled=true;$("run-multi-export").disabled=true;
         multiMsg("请选择工况后生成同步分屏；不执行求解。");
     }
+    function clearSpatial(){
+        spatialReport=null;$("run-spatial-plot").replaceChildren();$("run-spatial-rows").replaceChildren();$("run-spatial-export").disabled=true;
+        spatialMsg("选择同一血管及物理量的共同原生单元；不执行求解。");
+    }
     function invalidateSelection(){
-        clearComparison();clearMulti();
+        clearComparison();clearMulti();clearSpatial();
         for(const id of ["run-align-start","run-align-end","run-align-gap"])$(id).value="";
         msg("比较选择已变化；请重新执行比较，原始工况档案不变。");
     }
@@ -202,6 +270,19 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
         $("run-report-export").disabled=locked()||!current;$("run-report-html").disabled=locked()||!current;
         $("run-compare").disabled=locked()||selected.size<2;
         $("run-multi-build").disabled=locked()||selected.size<2;
+        const priorTarget=spatialTarget.value;spatialTarget.replaceChildren();
+        if(selected.size>=2){
+            try{
+                const chosen=selectedCases();
+                for(const t of spatialComparisonTargets(cases,chosen.map(c=>c.job_id),chosen[0].job_id))
+                    spatialTarget.append(new Option(t.object+" [域 "+t.domain+"] · "+probeQuantities[t.quantity][2]+" · "+t.matched_cells+" 单元",t.key));
+            }catch(e){spatialMsg(e.message);}
+        }
+        if([...spatialTarget.options].some(o=>o.value===priorTarget))spatialTarget.value=priorTarget;
+        spatialTarget.disabled=locked()||!spatialTarget.options.length;
+        $("run-spatial-build").disabled=locked()||!spatialTarget.options.length;
+        spatialMetric.disabled=locked()||!spatialReport;
+        $("run-spatial-export").disabled=locked()||!spatialReport;
         $("run-multi-export").disabled=locked()||!multiReport;multiSlider.disabled=locked()||!multiReport;
         $("run-comparison-export").disabled=locked()||!comparison;$("run-comparison-html").disabled=locked()||!comparison;
         alignment.disabled=locked()||selected.size<2;alignedFields.hidden=alignment.value!=="linear";for(const id of ["run-align-start","run-align-end","run-align-gap","run-align-overlap"])$(id).disabled=locked()||selected.size<2;
@@ -336,6 +417,36 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
     };
     multiSlider.oninput=()=>{if(!locked())frameMulti();};
     $("run-multi-export").onclick=()=>{if(!locked()&&multiReport)download({...multiReport,selected_frame:synchronizedPanelFrame(multiReport,Number(multiSlider.value))},"native-synchronized-panel-comparison.json");};
+    function plotSpatial(report){
+        const labels={bias_si:"Bias",mae_si:"MAE",rmse_si:"RMSE",max_abs_si:"最大绝对差"};
+        plot(spatialMetricSeries(report,spatialMetric.value),"x_m","value",labels[spatialMetric.value]+" ("+report.unit+") · 离散原生单元","run-spatial-plot","m",true);
+    }
+    spatialTarget.onchange=()=>{if(locked())return;clearSpatial();render();};
+    spatialMetric.onchange=()=>{
+        if(locked()||!spatialReport)return;
+        try{plotSpatial(spatialReport);}catch(e){clearSpatial();spatialMsg(e.message);}
+        render();
+    };
+    $("run-spatial-build").onclick=()=>{
+        if(locked())return;clearSpatial();
+        try{
+            const chosen=selectedCases(),report=buildSpatialComparison(cases,chosen.map(c=>c.job_id),chosen[0].job_id,spatialTarget.value);
+            for(const p of report.probes){
+                p.archive_sources=p.cases.map(c=>({job_id:c.job_id,source:sourceFor(c)}));
+                for(const m of p.metrics){
+                    const tr=make("tr"),index=report.job_ids.indexOf(m.job_id);
+                    for(const v of [p.location.cell,p.location.x_m.toPrecision(7),"#"+(index+1)+" "+m.name,...[m.bias_si,m.mae_si,m.rmse_si,m.max_abs_si].map(v=>v.toPrecision(6)),sourceLabel(p.archive_sources[index].source)])tr.append(make("td",v));
+                    $("run-spatial-rows").append(tr);
+                }
+            }
+            spatialReport=report;plotSpatial(report);
+            spatialMsg(report.probes.length+" 个匹配原生单元 · "+report.times_s.length+" 个完全一致原生时刻。"+
+                report.coverage.map((c,i)=>"#"+(i+1)+" 匹配 "+c.matched_cells+"/"+c.captured_cells+"；未匹配 "+c.unmatched_cells.map(v=>"cell "+v.cell+" @ "+v.x_m+" m").join("、")).join(" | ")+
+                "。仅离散观测，不代表全血管误差。"+(report.unconverged_periodic?" 包含未收敛末拍，仅诊断。":""));
+        }catch(e){clearSpatial();spatialMsg(e.message);}
+        render();
+    };
+    $("run-spatial-export").onclick=()=>{if(!locked()&&spatialReport)download({...spatialReport,displayed_metric:spatialMetric.value},"native-spatial-probe-comparison.json");};
     $("run-comparison-export").onclick=()=>{if(!locked()&&comparison)download(comparison,"native-run-comparison.json");};
     $("run-comparison-html").onclick=()=>{if(!locked()&&comparison)try{downloadHtml(comparisonHtml(comparison),"native-run-comparison.html");}catch(e){msg(e.message);}};
     return {configure,clearCurrent,setBusy(v){busy=v;render();}};
