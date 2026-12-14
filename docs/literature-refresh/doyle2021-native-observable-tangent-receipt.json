@@ -1,0 +1,394 @@
+{
+  "schema_version": 1,
+  "doi": "10.1093/imammb/dqab012",
+  "pr": 96,
+  "producing_head": "abc71b1dacb1d8b036779f97ec06fbf6a079929a",
+  "run_id": 49221522600,
+  "dependency_git_blob_sha1": {
+    "include/eoncardio0d/phase_network.hpp": "a1d22abb91da57f1475a3d8023b0f830b2da3505",
+    "experimental/phase-tangent/include/eoncardio0d/experimental/phase_tangent.hpp": "c8a66e7fedb13354a6a969806c7bb913bf07a08b",
+    "experimental/phase-tangent/CMakeLists.txt": "b811fbfc9fe93a3000ad13d1adb34cc221f6cda9",
+    "experimental/phase-tangent/test_observable_tangent.cpp": "d1b80ea3b7d3054e5e78f6081a84e7137aeb2f6e",
+    "experimental/phase-tangent/doyle_observable_tangent.cpp": "87a59da45ed8c0f518a5bf59b30c4c6094072cc8",
+    "experimental/phase-tangent/verify.py": "b671379360007d23739a7d4e5899338c71532953",
+    "validation/literature-refresh/doyle2021/doyle2021.py": "f1e009abdf85ca2330be43bd0f792294d857f622",
+    ".github/workflows/next-phase-observable-tangent.yml": "54428ff7367e166126fb928c2badce6b5ce00086"
+  },
+  "platform": {
+    "ubuntu-24.04": {
+      "job_id": 151424011516,
+      "artifact_id": 16720599859,
+      "artifact_digest": "sha256:206483e99cadefc61efd18d3f90b78443c07b3dcba93555cec9a4c9897404254",
+      "receipt": {
+        "numerical_passed": true,
+        "scope": "new discrete V/P/Q and signed cumulative branch transport derivatives vs independent continuous FD; fixed clock",
+        "limits": {
+          "volume_ml": 0.02,
+          "pressure_mmhg": 0.02,
+          "flow_ml_s": 0.05,
+          "transport_ml": 0.02,
+          "conservation_ml": 0.000001,
+          "reference_fd": 0.002
+        },
+        "scores": {
+          "biv": {
+            "Cv": {
+              "1000": {
+                "volume_ml": 0.0000034310909882151464,
+                "pressure_mmhg": 0.0000019049774220292193,
+                "flow_ml_s": 0.000036764638736030975,
+                "transport_ml": 0.000002667855611093728,
+                "conservation_ml": 4.072830961376894e-11,
+                "reference_fd": 7.060663165248116e-7
+              },
+              "2000": {
+                "volume_ml": 9.157015554706049e-7,
+                "pressure_mmhg": 5.075388482822518e-7,
+                "flow_ml_s": 0.000009649793646815397,
+                "transport_ml": 7.012223504077042e-7,
+                "conservation_ml": 1.0204814770986559e-10,
+                "reference_fd": 7.060663165248116e-7
+              }
+            },
+            "Cls": {
+              "1000": {
+                "volume_ml": 0.00004069322231714523,
+                "pressure_mmhg": 0.000022605214098803117,
+                "flow_ml_s": 0.0005725573116706073,
+                "transport_ml": 0.000035893970036227074,
+                "conservation_ml": 3.8411940295191016e-11,
+                "reference_fd": 0.000006751292971785006
+              },
+              "2000": {
+                "volume_ml": 0.000010210482045636127,
+                "pressure_mmhg": 0.000005670358397935615,
+                "flow_ml_s": 0.00014358758755861345,
+                "transport_ml": 0.000008949870988317343,
+                "conservation_ml": 5.290701210469706e-11,
+                "reference_fd": 0.000006751292971785006
+              }
+            },
+            "Rc": {
+              "1000": {
+                "volume_ml": 0.000017803947045536006,
+                "pressure_mmhg": 0.000008514773671919329,
+                "flow_ml_s": 0.00020126601637571184,
+                "transport_ml": 0.00001580371063880648,
+                "conservation_ml": 4.915534645988373e-11,
+                "reference_fd": 7.111112267921271e-7
+              },
+              "2000": {
+                "volume_ml": 0.000004525648463982179,
+                "pressure_mmhg": 0.000002131429219787151,
+                "flow_ml_s": 0.00005060392385303203,
+                "transport_ml": 0.000003966429741097954,
+                "conservation_ml": 8.076028734649299e-11,
+                "reference_fd": 7.111112267921271e-7
+              }
+            }
+          },
+          "healthy": {
+            "Cv": {
+              "1000": {
+                "volume_ml": 0.000004084358572242763,
+                "pressure_mmhg": 0.000002267395345256773,
+                "flow_ml_s": 0.00004755072335171917,
+                "transport_ml": 0.0000032630845572256817,
+                "conservation_ml": 3.82840426027542e-11,
+                "reference_fd": 6.843947630841285e-7
+              },
+              "2000": {
+                "volume_ml": 0.0000010733746158564372,
+                "pressure_mmhg": 5.934770577198378e-7,
+                "flow_ml_s": 0.000012356903461352431,
+                "transport_ml": 8.358259240281996e-7,
+                "conservation_ml": 1.4028955774847418e-10,
+                "reference_fd": 6.843947630841285e-7
+              }
+            },
+            "Cls": {
+              "1000": {
+                "volume_ml": 0.000037209420568729,
+                "pressure_mmhg": 0.000020666817313497177,
+                "flow_ml_s": 0.0005472261129284561,
+                "transport_ml": 0.000033681529522766596,
+                "conservation_ml": 1.6086687537608668e-11,
+                "reference_fd": 0.000007312337515941181
+              },
+              "2000": {
+                "volume_ml": 0.000009341246553162819,
+                "pressure_mmhg": 0.000005178844325826049,
+                "flow_ml_s": 0.00013710882149098325,
+                "transport_ml": 0.000008408822459671228,
+                "conservation_ml": 7.703704341111006e-11,
+                "reference_fd": 0.000007312337515941181
+              }
+            },
+            "Rc": {
+              "1000": {
+                "volume_ml": 0.000017205476922299567,
+                "pressure_mmhg": 0.000007799637483429933,
+                "flow_ml_s": 0.0001873438899053781,
+                "transport_ml": 0.000013995232549746106,
+                "conservation_ml": 1.673505778398976e-11,
+                "reference_fd": 9.79980598003749e-7
+              },
+              "2000": {
+                "volume_ml": 0.000004360314648010899,
+                "pressure_mmhg": 0.00000194487355287265,
+                "flow_ml_s": 0.00004694728349363686,
+                "transport_ml": 0.0000035214783054016152,
+                "conservation_ml": 1.1399947652535047e-10,
+                "reference_fd": 9.79980598003749e-7
+              }
+            }
+          },
+          "failing": {
+            "Cv": {
+              "1000": {
+                "volume_ml": 0.0000018860123134345486,
+                "pressure_mmhg": 0.0000010450213991930468,
+                "flow_ml_s": 0.000020281494350626872,
+                "transport_ml": 0.0000011133974844312888,
+                "conservation_ml": 1.0663825378287584e-10,
+                "reference_fd": 6.852474125906838e-7
+              },
+              "2000": {
+                "volume_ml": 5.19550731326035e-7,
+                "pressure_mmhg": 2.862838606176865e-7,
+                "flow_ml_s": 0.000005549436821183917,
+                "transport_ml": 2.77559518480075e-7,
+                "conservation_ml": 1.6920154166655266e-10,
+                "reference_fd": 6.852474125906838e-7
+              }
+            },
+            "Cls": {
+              "1000": {
+                "volume_ml": 0.000010103424742169409,
+                "pressure_mmhg": 0.0000056090352771320795,
+                "flow_ml_s": 0.00013563047170350728,
+                "transport_ml": 0.0000073777664617580285,
+                "conservation_ml": 5.0951243224517384e-11,
+                "reference_fd": 0.0000027904434887204843
+              },
+              "2000": {
+                "volume_ml": 0.0000025785300579173054,
+                "pressure_mmhg": 0.000001425253373099622,
+                "flow_ml_s": 0.0000341578383711294,
+                "transport_ml": 0.0000018072544705205473,
+                "conservation_ml": 1.2374812285997905e-10,
+                "reference_fd": 0.0000027904434887204843
+              }
+            },
+            "Rc": {
+              "1000": {
+                "volume_ml": 0.000007223753570428926,
+                "pressure_mmhg": 0.00000244742309618573,
+                "flow_ml_s": 0.00005797161986720312,
+                "transport_ml": 0.0000037635458767226737,
+                "conservation_ml": 3.722178121279285e-11,
+                "reference_fd": 9.941914242972416e-7
+              },
+              "2000": {
+                "volume_ml": 0.0000019430260493891183,
+                "pressure_mmhg": 6.143981536865795e-7,
+                "flow_ml_s": 0.00001486300203623614,
+                "transport_ml": 9.579186031061226e-7,
+                "conservation_ml": 9.071410289607229e-11,
+                "reference_fd": 9.941914242972416e-7
+              }
+            }
+          }
+        }
+      }
+    },
+    "windows-2022": {
+      "job_id": 151424011805,
+      "artifact_id": 16721565333,
+      "artifact_digest": "sha256:75c08d9bd8950fec47360abc0bfdb839ecedd1cf10380fc8f92b877e3fedb3e1",
+      "receipt": {
+        "numerical_passed": true,
+        "scope": "new discrete V/P/Q and signed cumulative branch transport derivatives vs independent continuous FD; fixed clock",
+        "limits": {
+          "volume_ml": 0.02,
+          "pressure_mmhg": 0.02,
+          "flow_ml_s": 0.05,
+          "transport_ml": 0.02,
+          "conservation_ml": 0.000001,
+          "reference_fd": 0.002
+        },
+        "scores": {
+          "biv": {
+            "Cv": {
+              "1000": {
+                "volume_ml": 0.0000033640087373498773,
+                "pressure_mmhg": 0.0000018630818381382142,
+                "flow_ml_s": 0.00003610295662070939,
+                "transport_ml": 0.000002650239895984896,
+                "conservation_ml": 4.072830961376894e-11,
+                "reference_fd": 5.931610793652453e-7
+              },
+              "2000": {
+                "volume_ml": 8.522040033653866e-7,
+                "pressure_mmhg": 4.6515700269367244e-7,
+                "flow_ml_s": 0.000008985389470694827,
+                "transport_ml": 6.857439873719784e-7,
+                "conservation_ml": 1.0204814770986559e-10,
+                "reference_fd": 5.931610793652453e-7
+              }
+            },
+            "Cls": {
+              "1000": {
+                "volume_ml": 0.000040670484949600905,
+                "pressure_mmhg": 0.000022592424329559435,
+                "flow_ml_s": 0.0005725686803543795,
+                "transport_ml": 0.00003591386523282836,
+                "conservation_ml": 3.8411940295191016e-11,
+                "reference_fd": 0.0000067643669581229915
+              },
+              "2000": {
+                "volume_ml": 0.000010190313730618072,
+                "pressure_mmhg": 0.0000056600222180236415,
+                "flow_ml_s": 0.00014353196627325815,
+                "transport_ml": 0.000008969766184918626,
+                "conservation_ml": 5.290701210469706e-11,
+                "reference_fd": 0.0000067643669581229915
+              }
+            },
+            "Rc": {
+              "1000": {
+                "volume_ml": 0.00001771443061215905,
+                "pressure_mmhg": 0.000008507912649946547,
+                "flow_ml_s": 0.00020084475139015012,
+                "transport_ml": 0.000015767840213953832,
+                "conservation_ml": 4.915534645988373e-11,
+                "reference_fd": 0.0000012198598255963589
+              },
+              "2000": {
+                "volume_ml": 0.000004442609252919283,
+                "pressure_mmhg": 0.000002125582042822316,
+                "flow_ml_s": 0.00005023648591873098,
+                "transport_ml": 0.0000039366811144248,
+                "conservation_ml": 8.076028734649299e-11,
+                "reference_fd": 0.0000012198598255963589
+              }
+            }
+          },
+          "healthy": {
+            "Cv": {
+              "1000": {
+                "volume_ml": 0.000004015257339062828,
+                "pressure_mmhg": 0.0000022308031155660046,
+                "flow_ml_s": 0.00004684018061595907,
+                "transport_ml": 0.0000032534922302929203,
+                "conservation_ml": 3.82840426027542e-11,
+                "reference_fd": 5.90887342610813e-7
+              },
+              "2000": {
+                "volume_ml": 0.000001005475041893078,
+                "pressure_mmhg": 5.560217672950785e-7,
+                "flow_ml_s": 0.00001164636072559233,
+                "transport_ml": 8.262335970954382e-7,
+                "conservation_ml": 1.4028955774847418e-10,
+                "reference_fd": 5.90887342610813e-7
+              }
+            },
+            "Cls": {
+              "1000": {
+                "volume_ml": 0.000037163945833640355,
+                "pressure_mmhg": 0.000020641948317745573,
+                "flow_ml_s": 0.0005465240967055252,
+                "transport_ml": 0.00003369964836252848,
+                "conservation_ml": 1.6086687537608668e-11,
+                "reference_fd": 0.000008070060289355752
+              },
+              "2000": {
+                "volume_ml": 0.000009295771818074172,
+                "pressure_mmhg": 0.000005153975330074445,
+                "flow_ml_s": 0.00013640680526805227,
+                "transport_ml": 0.00000842694129943311,
+                "conservation_ml": 7.703704341111006e-11,
+                "reference_fd": 0.000008070060289355752
+              }
+            },
+            "Rc": {
+              "1000": {
+                "volume_ml": 0.00001724105806033549,
+                "pressure_mmhg": 0.000007769256409773106,
+                "flow_ml_s": 0.0001869556687381646,
+                "transport_ml": 0.00001399031281579255,
+                "conservation_ml": 1.673505778398976e-11,
+                "reference_fd": 0.0000014932766703168454
+              },
+              "2000": {
+                "volume_ml": 0.0000043974367969212835,
+                "pressure_mmhg": 0.000001916934071033438,
+                "flow_ml_s": 0.00004659494464931413,
+                "transport_ml": 0.00000351845461210587,
+                "conservation_ml": 1.1399947652535047e-10,
+                "reference_fd": 0.0000014932766703168454
+              }
+            }
+          },
+          "failing": {
+            "Cv": {
+              "1000": {
+                "volume_ml": 0.000001880277189059143,
+                "pressure_mmhg": 0.000001040659924456122,
+                "flow_ml_s": 0.00002030405129715973,
+                "transport_ml": 0.000001167817992975273,
+                "conservation_ml": 1.0663825378287584e-10,
+                "reference_fd": 5.485389884540837e-7
+              },
+              "2000": {
+                "volume_ml": 5.02539201363561e-7,
+                "pressure_mmhg": 2.775855207914901e-7,
+                "flow_ml_s": 0.000005482849907423315,
+                "transport_ml": 3.20369718309621e-7,
+                "conservation_ml": 1.6920154166655266e-10,
+                "reference_fd": 5.485389884540837e-7
+              }
+            },
+            "Cls": {
+              "1000": {
+                "volume_ml": 0.000010064752814287203,
+                "pressure_mmhg": 0.000005590103079100572,
+                "flow_ml_s": 0.00013525639701583714,
+                "transport_ml": 0.000007388952504072677,
+                "conservation_ml": 5.0951243224517384e-11,
+                "reference_fd": 0.0000029552894034168276
+              },
+              "2000": {
+                "volume_ml": 0.000002533055322828659,
+                "pressure_mmhg": 0.0000014026239085751513,
+                "flow_ml_s": 0.00003378873034876051,
+                "transport_ml": 0.0000018234193177590896,
+                "conservation_ml": 1.2374812285997905e-10,
+                "reference_fd": 0.0000029552894034168276
+              }
+            },
+            "Rc": {
+              "1000": {
+                "volume_ml": 0.000007245739482186764,
+                "pressure_mmhg": 0.0000024304660790619437,
+                "flow_ml_s": 0.00005775201717028722,
+                "transport_ml": 0.0000037629720797127675,
+                "conservation_ml": 3.722178121279285e-11,
+                "reference_fd": 9.660539319611416e-7
+              },
+              "2000": {
+                "volume_ml": 0.0000019630445819984743,
+                "pressure_mmhg": 5.931704230022206e-7,
+                "flow_ml_s": 0.000014552577880522222,
+                "transport_ml": 9.54683102349918e-7,
+                "conservation_ml": 9.071410289607229e-11,
+                "reference_fd": 9.660539319611416e-7
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "provenance": "Parsed completed job stdout. Artifact digests reported by GitHub, not independently downloaded. New observable and signed cumulative transport derivative engineering qualification, no change to prior paper acceptance or source discrepancies. Reuse only with matching dependency hashes and protocol."
+}
