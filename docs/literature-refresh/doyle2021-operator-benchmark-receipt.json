@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "qualification": "DOYLE-04G6F-D compiled three-way operator benchmark and independent numerical oracle",
+  "scope": "Bounded synthetic operator microbenchmark, not full inversion or clinical validation.",
+  "pr": 126,
+  "producing_head": "7f0cda4a100af58644d02db027da6f4e3dc3d725",
+  "tested_merge_sha": "5b52fc0f3b185e180584fe261dbfb394793ae0ea",
+  "accepted_main_merge_sha": "fbbb321fb111a8cd24c12533a79bc4c7958128c1",
+  "run_id": 49245084205,
+  "run_url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49245084205",
+  "selected_matching_git_blob_sha1": {
+    "experimental/phase-operator-benchmark/benchmark.cpp": "86e9c774c7df448ebbb0cdf9041e57ec3ff56546",
+    "experimental/phase-operator-benchmark/run_benchmark.py": "29f9bf19c6e96f3973bf925d9ee168c356452c79",
+    "experimental/phase-operator-benchmark/verify_benchmark.py": "dcf23d115ff39473311e5b53a606d3447fc329e0",
+    "experimental/phase-operator-benchmark/independent_oracle.py": "3e3920e1c66a5d0f0fab1e7066e2f12f46c7b848",
+    "experimental/phase-operator-benchmark/test_independent_oracle.py": "9ea89417717830ab216be0e765e250e4c02bcfb8",
+    "experimental/phase-operator-benchmark/CMakeLists.txt": "c8b1c752865587a0cf7c3c6c427ad94bed60927a",
+    ".github/workflows/next-phase-operator-benchmark.yml": "e7e54f3e31a31bf909ed15205f85de5689a1d80b"
+  },
+  "platform": {
+    "ubuntu-24.04": {
+      "job_id": 151500868538,
+      "python_tests": 15,
+      "independent_verification": [
+        {
+          "schema_version": 1,
+          "scenarios": 6,
+          "raw_vector_values": 2490,
+          "max_action_difference": 9.603429163007604e-15,
+          "binary_digest_checked": true
+        },
+        {
+          "schema_version": 1,
+          "scenarios": 2,
+          "raw_vector_values": 120,
+          "max_action_difference": 3.4416913763379853e-15,
+          "binary_digest_checked": true
+        }
+      ],
+      "reference_only_max_fd_refinement": 9.886515234952542e-9,
+      "max_native_fd_difference": 8.475991568335228e-9,
+      "artifact_id": 16731024927,
+      "artifact_digest": "sha256:182c37ba71d1533815fed82a9c8aac17be6b6d6318d339f03bd3818b8497561d"
+    },
+    "windows-2022": {
+      "job_id": 151500869014,
+      "python_tests": 15,
+      "independent_verification": [
+        {
+          "schema_version": 1,
+          "scenarios": 6,
+          "raw_vector_values": 2490,
+          "max_action_difference": 9.603429163007604e-15,
+          "binary_digest_checked": true
+        },
+        {
+          "schema_version": 1,
+          "scenarios": 2,
+          "raw_vector_values": 120,
+          "max_action_difference": 3.4416913763379853e-15,
+          "binary_digest_checked": true
+        }
+      ],
+      "reference_only_max_fd_refinement": 9.886515234952542e-9,
+      "max_native_fd_difference": 8.475991568335228e-9,
+      "artifact_id": 16732829236,
+      "artifact_digest": "sha256:72878e57b8b44a4fc2e6353287e99560b6bee21604730934cdd7eb3888c4857c"
+    }
+  },
+  "provenance": "Selected source/workflow blobs retrieved at both tested and accepted merges. Original numerical verifier summaries extracted from completed logs; raw timing reports in Actions artifacts. ZIP digests from artifact metadata, not independently recomputed. No new computation.",
+  "limitations": [
+    "Eight scenarios per platform, one replicate and four timed actions per mode.",
+    "64 coordinates tested at 100 rows; 4096 rows tested at four coordinates.",
+    "No speedup or peak RSS values transcribed without independently inspecting raw reports.",
+    "Not a whole-main-tree re-execution."
+  ]
+}
