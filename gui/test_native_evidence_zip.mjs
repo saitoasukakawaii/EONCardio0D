@@ -3,7 +3,7 @@ import {createHash} from "node:crypto";
 import {readNativeEvidenceZip,crc32} from "./static/native_evidence_zip.js";
 import {verifyEvidence} from "./static/native_evidence_verifier.js";
 import {caseGraphJson} from "./static/case_recovery.js";
-import {prepareRetainedCase,prepareOfflineCase} from "./static/case_result_reopen.js";
+import {prepareRetainedCase,prepareOfflineCase,readBoundedCaseZipResponse} from "./static/case_result_reopen.js";
 const encoder=new TextEncoder(),enc=s=>encoder.encode(s),digest=async raw=>createHash("sha256").update(new Uint8Array(raw)).digest("hex"),h="a".repeat(64);
 assert.equal(crc32(enc("123456789")),0xcbf43926);
 // A deterministic ZIP_STORED fixture written with the documented ZIP32 headers.
@@ -101,3 +101,43 @@ for(const periodic of [false,true]){
     await assert.rejects(()=>prepareOfflineCase({...options,raw:zip(wrong.members)}),/求解模式/);
 }
 console.log("offline verified native evidence: transient/periodic restoration, no live links, no silent defaults and corruption guards passed");
+
+
+/* A retained-result transfer must reject oversized or truncated responses
+ * before ZIP parsing, preserve exact bytes, and release/cancel the stream.
+ * Fixtures do not issue HTTP requests or run the native solver. */
+function streamResponse(header,chunks,encoding=null){
+    let index=0,cancelled=0,released=0,reads=0;
+    const reader={
+        async read(){reads++;if(index>=chunks.length)return {done:true};const value=chunks[index++];if(value instanceof Error)throw value;return {done:false,value};},
+        async cancel(){cancelled++;},
+        releaseLock(){released++;}
+    };
+    const response={
+        headers:{get:key=>key==="Content-Length"?header:encoding},
+        body:{getReader:()=>reader,async cancel(){cancelled++;}},
+        async arrayBuffer(){throw Error("unbounded arrayBuffer must not be used");}
+    };
+    return {response,stats:()=>({cancelled,released,reads})};
+}
+const validTransfer=streamResponse("22",[new Uint8Array(10).fill(1),new Uint8Array(12).fill(2)]);
+assert.deepEqual(new Uint8Array(await readBoundedCaseZipResponse(validTransfer.response)),new Uint8Array([...Array(10).fill(1),...Array(12).fill(2)]));
+assert.deepEqual(validTransfer.stats(),{cancelled:0,released:1,reads:3});
+const realResponse=new Response(new Uint8Array(22).fill(3),{headers:{"Content-Length":"22","Content-Encoding":"identity"}});
+assert.deepEqual(new Uint8Array(await readBoundedCaseZipResponse(realResponse)),new Uint8Array(22).fill(3));
+for(const [header,chunks,encoding,pattern,expectedReads] of [
+    ["22",[new Uint8Array(21)],null,/下载不完整/,2],
+    ["22",[new Uint8Array(22),new Uint8Array(1),new Uint8Array(1)],null,/超出声明长度/,2],
+    [String(80*1024*1024+65537),[],null,/超过预算/,0],
+    [null,[],null,/超过预算/,0],
+    ["2.2e1",[],null,/超过预算/,0],
+    ["21",[],null,/超过预算/,0],
+    ["22",[],"gzip",/内容压缩/,0],
+    ["22",[new Uint8Array(0)],null,/响应块无效/,1],
+    ["22",[new Uint8Array(10),Error("connection lost")],null,/connection lost/,2]
+]){
+    const fixture=streamResponse(header,chunks,encoding);
+    await assert.rejects(()=>readBoundedCaseZipResponse(fixture.response),pattern);
+    assert.deepEqual(fixture.stats(),{cancelled:1,released:expectedReads?1:0,reads:expectedReads});
+}
+console.log("bounded retained evidence transport: exact bytes, real Response, overrun, truncation, bad headers, interrupted stream and cleanup passed");
