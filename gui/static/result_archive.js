@@ -2,6 +2,7 @@ import {validateFileInventory,validateArchivePayload,makeResultArchive,readResul
 import {commonTimeWindow,compareReconstructedRuns} from "./aligned_comparison.js";
 import {computationHtml,comparisonHtml,researchComparisonHtml} from "./printable_report.js";
 import {comparisonMetricsCsv,comparisonSamplesCsv} from "./research_export.js";
+import {buildManifestResponseComparison} from "./manifest_response.js";
 // Explicit, bounded run snapshots and auditable discrete same-grid comparisons.
 import {compareProbes,probeQuantities} from "./probe_workbench.js";
 const require=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -203,26 +204,31 @@ export function createResultArchive({plot,download,downloadHtml,downloadCsv,isLo
     const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
     let current=null,data=null,cases=[],comparison=null,busy=false,attempted=false,ioBusy=false;
     let reports=new Map(),imported=new Set(),offlineSources=new Set(),manuallyOpened=false;
-    let selected=new Set(),baselineId="",multiReport=null,multiCursors=[],spatialReport=null;
+    let selected=new Set(),baselineId="",multiReport=null,multiCursors=[],spatialReport=null,manifestReport=null;
     const baseline=$("run-baseline"),multiSlider=$("run-multi-frame"),multiGrid=$("run-multi-plots");
     const sourceFor=c=>imported.has(observationKey(c))?"imported_archive_raw_files_not_reverified":offlineSources.has(observationKey(c))?"offline_verified_native_evidence":"captured_in_current_session";
     const sourceLabel=s=>({imported_archive_raw_files_not_reverified:"导入档案 · 未核原始文件",offline_verified_native_evidence:"离线原生证据 · 已核文件",captured_in_current_session:"本次会话捕获"})[s]??"未提供";
     const multiMsg=s=>{$("run-multi-status").textContent=s;};
     const spatialTarget=$("run-spatial-target"),spatialMetric=$("run-spatial-metric");
     const spatialMsg=s=>{$("run-spatial-status").textContent=s;};
+    const manifestResponse=$("run-manifest-response"),manifestMsg=s=>{$("run-manifest-status").textContent=s;};
     const alignment=$("run-alignment"),alignedFields=$("run-align-fields");
     const msg=s=>{$("run-archive-status").textContent=s;};
     const locked=()=>busy||ioBusy||isLocked();
     const payload=()=>({entries:cases.map(snapshot=>({snapshot,report:reports.get(snapshot.job_id)}))});
-    function clearComparison(){comparison=null;$("run-compare-plot").replaceChildren();$("run-compare-metrics").replaceChildren();$("run-comparison-export").disabled=true;$("run-comparison-html").disabled=true;}
+    function clearManifest(){
+        manifestReport=null;$("run-manifest-summary").replaceChildren();$("run-manifest-changes").replaceChildren();$("run-manifest-metrics").replaceChildren();
+        $("run-manifest-export").disabled=true;manifestMsg("选择工况后比较原生编译配置；不执行求解。");
+    }
+    function clearComparison(){clearManifest();comparison=null;$("run-compare-plot").replaceChildren();$("run-compare-metrics").replaceChildren();$("run-comparison-export").disabled=true;$("run-comparison-html").disabled=true;}
     function clearMulti(){
-        multiReport=null;multiCursors=[];multiGrid.replaceChildren();
+        clearManifest();multiReport=null;multiCursors=[];multiGrid.replaceChildren();
         $("run-multi-values").replaceChildren();$("run-multi-metrics").replaceChildren();$("run-multi-time").textContent="";
         multiSlider.value="0";multiSlider.max="0";multiSlider.disabled=true;$("run-multi-export").disabled=true;
         multiMsg("请选择工况后生成同步分屏；不执行求解。");
     }
     function clearSpatial(){
-        spatialReport=null;$("run-spatial-plot").replaceChildren();$("run-spatial-rows").replaceChildren();$("run-spatial-export").disabled=true;
+        clearManifest();spatialReport=null;$("run-spatial-plot").replaceChildren();$("run-spatial-rows").replaceChildren();$("run-spatial-export").disabled=true;
         spatialMsg("选择同一血管及物理量的共同原生单元；不执行求解。");
     }
     function invalidateSelection(){
@@ -287,6 +293,14 @@ export function createResultArchive({plot,download,downloadHtml,downloadCsv,isLo
         for(const [prefix,report] of [["run-comparison",comparison],["run-multi",multiReport],["run-spatial",spatialReport]])
             for(const suffix of ["metrics-csv","samples-csv"])$(prefix+"-"+suffix).disabled=locked()||!report;
         $("run-multi-html").disabled=locked()||!multiReport;$("run-spatial-html").disabled=locked()||!spatialReport;
+        const priorResponse=manifestResponse.value;
+        manifestResponse.replaceChildren(new Option("仅原生配置差异","none"));
+        for(const [key,label,r] of [["single","单通道比较",comparison],["multi","多通道同步比较",multiReport],["spatial","空间探针比较",spatialReport]])
+            if(r)manifestResponse.append(new Option(label,key));
+        if([...manifestResponse.options].some(o=>o.value===priorResponse))manifestResponse.value=priorResponse;
+        manifestResponse.disabled=locked()||selected.size<2;
+        $("run-manifest-build").disabled=locked()||selected.size<2;
+        $("run-manifest-export").disabled=locked()||!manifestReport;
         $("run-multi-export").disabled=locked()||!multiReport;multiSlider.disabled=locked()||!multiReport;
         $("run-comparison-export").disabled=locked()||!comparison;$("run-comparison-html").disabled=locked()||!comparison;
         alignment.disabled=locked()||selected.size<2;alignedFields.hidden=alignment.value!=="linear";for(const id of ["run-align-start","run-align-end","run-align-gap","run-align-overlap"])$(id).disabled=locked()||selected.size<2;
@@ -453,6 +467,41 @@ export function createResultArchive({plot,download,downloadHtml,downloadCsv,isLo
     $("run-spatial-export").onclick=()=>{if(!locked()&&spatialReport)download({...spatialReport,displayed_metric:spatialMetric.value},"native-spatial-probe-comparison.json");};
     $("run-comparison-export").onclick=()=>{if(!locked()&&comparison)download(comparison,"native-run-comparison.json");};
     $("run-comparison-html").onclick=()=>{if(!locked()&&comparison)try{downloadHtml(comparisonHtml(comparison),"native-run-comparison.html");}catch(e){msg(e.message);}};
+    manifestResponse.onchange=()=>{if(!locked()){clearManifest();render();}};
+    $("run-manifest-build").onclick=()=>{
+        if(locked())return;clearManifest();
+        try{
+            const chosen=selectedCases(),response={none:null,single:comparison,multi:multiReport,spatial:spatialReport}[manifestResponse.value];
+            require(manifestResponse.value==="none"||response,"所选响应报告不可用");
+            const report=buildManifestResponseComparison({reports,jobIds:chosen.map(c=>c.job_id),baselineJobId:chosen[0].job_id,
+                sourceStates:Object.fromEntries(chosen.map(c=>[c.job_id,sourceFor(c)])),response});
+            const fmt=v=>v===null?"—":typeof v==="number"?v.toPrecision(7):String(v);
+            const raw=(v,present)=>{
+                if(!present)return "未提供";
+                const s=JSON.stringify(v);
+                return s.length<=250?s:s.slice(0,250)+"…（完整值见 JSON）";
+            };
+            for(const [i,c] of report.candidates.entries()){
+                const name="#"+(i+2)+" "+chosen.find(x=>x.job_id===c.candidate.job_id).name;
+                const summary=make("tr");
+                for(const v of [name,c.native_structure_matched?"原生身份匹配":"原生结构不同",c.changes.length,c.graph_digest_changed?"不同":"相同",c.manifest_digest_changed?"不同":"相同",c.runtime_equal?"相同":"不同",sourceLabel(c.candidate.archive_source)])summary.append(make("td",String(v)));
+                $("run-manifest-summary").append(summary);
+                for(const d of c.changes){
+                    const tr=make("tr");
+                    for(const v of [name,d.path,d.category,d.kind,raw(d.before,d.before_present),raw(d.after,d.after_present),fmt(d.delta_native),fmt(d.relative_percent)])tr.append(make("td",v));
+                    $("run-manifest-changes").append(tr);
+                }
+                for(const m of c.response_metrics){
+                    const tr=make("tr");
+                    for(const v of [name,m.quantity+" / "+m.location.object+" [域 "+m.location.domain+"]"+(m.location.source==="1d"?" / cell "+m.location.cell:""),m.alignment,...[m.bias_si,m.mae_si,m.rmse_si,m.max_abs_si].map(fmt),sourceLabel(m.baseline_source)+" / "+sourceLabel(m.candidate_source)])tr.append(make("td",v));
+                    $("run-manifest-metrics").append(tr);
+                }
+            }
+            manifestReport=report;manifestMsg(report.candidates.length+" 个候选 · 基准 "+chosen[0].name+" · 配置差异 "+report.candidates.reduce((n,c)=>n+c.changes.length,0)+" 项；"+(response?"已关联现有响应指标。":"未关联响应指标。")+" 仅描述性关联，不是参数敏感性或因果分析。");
+        }catch(e){clearManifest();manifestMsg(e.message);}
+        render();
+    };
+    $("run-manifest-export").onclick=()=>{if(!locked()&&manifestReport)download(manifestReport,"native-manifest-response-comparison.json");};
     function currentMulti(){return multiReport?{...multiReport,selected_frame:synchronizedPanelFrame(multiReport,Number(multiSlider.value))}:null;}
     function currentSpatial(){return spatialReport?{...spatialReport,displayed_metric:spatialMetric.value}:null;}
     for(const [prefix,get,name,status] of [
