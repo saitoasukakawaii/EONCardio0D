@@ -90,10 +90,10 @@ export function drawNativeStrip(canvas,values,range,quantity){
 }
 export function createFieldOverlay({redraw,onEnable}){
     const $=id=>document.getElementById(id);
-    let data=null,timer=null;
+    let data=null,timer=null,synchronized=false;
     const panel=$("field-overlay"),quantity=$("field-overlay-quantity"),select=$("field-overlay-vessel"),frame=$("field-overlay-frame"),enabled=$("field-overlay-enable");
     function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("field-overlay-play").textContent="播放原生场";}
-    function clear(){stop();data=null;enabled.checked=false;panel.hidden=true;select.replaceChildren();$("field-overlay-status").textContent="";$("field-overlay-strip").width=1;redraw();}
+    function clear(){releaseSync();stop();data=null;enabled.checked=false;panel.hidden=true;select.replaceChildren();$("field-overlay-status").textContent="";$("field-overlay-strip").width=1;redraw();}
     function current(){
         if(!data||!enabled.checked)return null;
         const t=data.times[Number(frame.value)],q=quantity.value,range=data.ranges[q];
@@ -126,5 +126,14 @@ export function createFieldOverlay({redraw,onEnable}){
     }
     enabled.onchange=()=>{if(!enabled.checked)stop();else onEnable?.();redraw();};quantity.onchange=paint;select.onchange=paint;frame.oninput=paint;
     $("field-overlay-play").onclick=()=>{if(timer!==null){stop();return;}if(!data||data.times.length<2)return;enabled.checked=true;onEnable?.();paint();$("field-overlay-play").textContent="暂停";timer=setInterval(()=>{frame.value=(Number(frame.value)+1)%data.times.length;paint();},200);};
-    return {configure,clear,stop,current};
+    function showSync(index){
+        if(!data||!Number.isInteger(index)||index<0||index>=data.times.length)throw Error("无效同步单元帧");
+        stop();synchronized=true;enabled.checked=true;enabled.disabled=true;frame.disabled=true;$("field-overlay-play").disabled=true;frame.value=index;paint();
+    }
+    function releaseSync(){
+        if(!synchronized)return;stop();synchronized=false;enabled.checked=false;
+        enabled.disabled=!data;frame.disabled=!data;$("field-overlay-play").disabled=!data||data.times.length<2;redraw();
+    }
+    function timeline(){return data?{id:data.id,mode:data.mode,converged:data.converged,times:data.times}:null;}
+    return {configure,clear,stop,current,timeline,showSync,releaseSync};
 }
