@@ -6,8 +6,8 @@ function require(ok,message){if(!ok)throw Error(message);}
 
 function bytes(s){let n=0;for(const ch of s){const c=ch.codePointAt(0);require(c<0xd800||c>0xdfff,"无效 Unicode 字符");n+=c<128?1:c<2048?2:c<65536?3:4;}return n;}
 
-function parseStrictJSON(text){
-    require(typeof text==="string"&&bytes(text)<=LIMIT,"JSON 文件超过 1 MiB");
+function parseStrictJSON(text,maxBytes=LIMIT){
+    require(typeof text==="string"&&bytes(text)<=maxBytes,"JSON 文件超过大小限制");
     let i=0;const ws=()=>{while(i<text.length&&" \r\n\t".includes(text[i]))i++;};
     const string=()=>{const re=/"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/y;re.lastIndex=i;const m=re.exec(text);require(m,"无效 JSON 字符串");i=re.lastIndex;const s=JSON.parse(m[0]);bytes(s);return s;};
     function value(depth){
