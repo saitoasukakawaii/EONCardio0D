@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "records": [
+    {
+      "id": "ZENKER-2007-ARTERIAL-SIGN",
+      "status": "BLOCKED_SOURCE_DISCREPANCY",
+      "source": "https://doi.org/10.1371/journal.pcbi.0030204",
+      "scope": "literal printed equations 20 and 24 versus signed flows in equations 18 and 19",
+      "printed": "dVa/dt=Ic-Ico",
+      "alternate_source": "https://doi.org/10.1155/2020/7936895",
+      "alternate": "Eq.46: dVa/dt=Ico-Ic",
+      "erratum": "https://doi.org/10.1371/journal.pcbi.1007155",
+      "erratum_scope": "k3 only",
+      "reopen": "Retrieve author supplement and inspect actual flux sign and simulation protocol. No repetitive runs with unchanged evidence.",
+      "evidence": "local-receipt.json",
+      "disposition": "Original paper reproduction is not accepted. Existing independently verified filling subcase retained."
+    },
+    {
+      "id": "ZENCUR-2020-REFILL-SIGNED",
+      "status": "NUMERICALLY_VERIFIED_ONLY",
+      "scope": "Equation 49 with synthetic coefficient and initial values; no animal-data acceptance",
+      "source": "https://doi.org/10.1155/2020/7936895",
+      "evidence": "local-receipt.json",
+      "blocker": "Subject-specific inputs and raw observations not audited."
+    }
+  ]
+}
