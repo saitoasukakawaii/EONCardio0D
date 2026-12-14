@@ -1,4 +1,4 @@
-import {validateFileInventory,validateArchivePayload,makeResultArchive,readResultArchive,ARCHIVE_MAX_BYTES} from "./portable_result_archive.js";
+import {validateFileInventory,validateArchivePayload,makeResultArchive,readResultArchive,ARCHIVE_MAX_BYTES,ARCHIVE_MAX_JOBS,ARCHIVE_MAX_OBSERVATIONS_PER_JOB,observationKey} from "./portable_result_archive.js";
 import {commonTimeWindow,compareReconstructedRuns} from "./aligned_comparison.js";
 import {computationHtml,comparisonHtml} from "./printable_report.js";
 // Explicit, bounded run snapshots and auditable discrete same-grid comparisons.
@@ -8,7 +8,7 @@ const clone=x=>JSON.parse(JSON.stringify(x));
 const finite=x=>typeof x==="number"&&Number.isFinite(x);
 const hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const MAX_POINTS=20000,MAX_CASES=4,MAX_BYTES=8*1024*1024;
+const MAX_POINTS=20000,MAX_CASES=ARCHIVE_MAX_JOBS,MAX_OBSERVATIONS=ARCHIVE_MAX_JOBS*ARCHIVE_MAX_OBSERVATIONS_PER_JOB,MAX_BYTES=8*1024*1024;
 const size=x=>new TextEncoder().encode(JSON.stringify(x)).byteLength;
 function provenance(summary){
     const p=summary?.provenance;
@@ -85,6 +85,21 @@ export function selectComparisonCases(cases,selectedIds,baselineId){
     return [known.get(baselineId),...cases.filter(c=>c.job_id!==baselineId&&ids.has(c.job_id))];
 }
 
+// Select at most one channel from each independent native job. The
+// existing comparison kernels still reject unlike locations/quantities.
+export function selectObservationCases(cases,selectedKeys,baselineKey){
+    require(Array.isArray(cases)&&cases.length<=MAX_OBSERVATIONS&&Array.isArray(selectedKeys)&&selectedKeys.length>=2&&selectedKeys.length<=MAX_CASES,"请选择 2–4 个不同作业的观测");
+    const known=new Map(cases.map(c=>[observationKey(c),c])),keys=new Set(selectedKeys);
+    require(known.size===cases.length&&keys.size===selectedKeys.length&&selectedKeys.every(k=>known.has(k))&&keys.has(baselineKey),"比较观测或基准身份无效");
+    const chosen=[known.get(baselineKey),...cases.filter(c=>observationKey(c)!==baselineKey&&keys.has(observationKey(c)))];
+    require(new Set(chosen.map(c=>c.job_id)).size===chosen.length,"每个原生作业只能选一个观测进行同一比较");
+    return chosen;
+}
+export function defaultObservationSelection(cases){
+    const jobs=new Set(),keys=[];
+    for(const c of cases)if(!jobs.has(c.job_id)){jobs.add(c.job_id);keys.push(observationKey(c));}
+    return keys;
+}
 export function createResultArchive({plot,download,downloadHtml,isLocked}){
     const $=id=>document.getElementById(id),panel=$("run-archive"),groups=$("run-group"),cells=$("run-cell"),quantity=$("run-quantity");
     const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
@@ -102,21 +117,36 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
         for(const id of ["run-align-start","run-align-end","run-align-gap"])$(id).value="";
         msg("比较选择已变化；请重新执行比较，原始工况档案不变。");
     }
-    function selectedCases(){return selectComparisonCases(cases,[...selected],baselineId);}
+    function selectedCases(){return selectObservationCases(cases,[...selected],baselineId);}
+    function captureBlock(){
+        if(!current||!data||!quantity.value)return "当前无可捕获的原生观测";
+        const g=data.groups.get(groups.value),l=g?.locations.get(cells.value);
+        if(!l?.channels.has(quantity.value))return "无效原生观测";
+        const sameJob=cases.filter(c=>c.job_id===current.job_id);
+        if(!sameJob.length&&reports.size>=MAX_CASES)return "最多保留四个原生作业";
+        if(sameJob.length>=ARCHIVE_MAX_OBSERVATIONS_PER_JOB)return "每个原生作业最多四个观测";
+        const k=observationKey({job_id:current.job_id,quantity:quantity.value,location:{source:g.source,domain:g.domain,object:g.name,cell:l.cell}});
+        if(sameJob.some(c=>observationKey(c)===k))return "该原生通道已捕获";
+        if(reports.has(current.job_id)&&!equal(reports.get(current.job_id),current))return "同一作业报告与已归档报告不一致";
+        return "";
+    }
     function render(){
-        if(!selected.has(baselineId))baselineId=cases.find(c=>selected.has(c.job_id))?.job_id??"";
+        if(!selected.has(baselineId)){const first=cases.find(c=>selected.has(observationKey(c)));baselineId=first?observationKey(first):"";}
         baseline.replaceChildren();
-        for(const c of cases)if(selected.has(c.job_id))baseline.append(new Option(c.name+" · "+c.job_id.slice(0,8),c.job_id));
+        for(const c of cases)if(selected.has(observationKey(c)))baseline.append(new Option(c.name+" · "+c.job_id.slice(0,8),observationKey(c)));
         baseline.value=baselineId;baseline.disabled=locked()||selected.size<2;
         const root=$("run-cases");root.replaceChildren();
         for(const [i,c] of cases.entries()){
-            const tr=make("tr"),td=make("td"),button=make("button","移除");
-            button.type="button";button.disabled=locked();button.onclick=()=>{if(locked())return;cases.splice(i,1);reports.delete(c.job_id);imported.delete(c.job_id);offlineSources.delete(c.job_id);selected.delete(c.job_id);invalidateSelection();render();};td.append(button);
-            const pick=make("input");pick.type="checkbox";pick.id="run-select-"+c.job_id;pick.checked=selected.has(c.job_id);pick.disabled=locked();pick.setAttribute("aria-label","纳入比较 "+c.name);
-            pick.onchange=()=>{if(locked())return;if(pick.checked)selected.add(c.job_id);else selected.delete(c.job_id);invalidateSelection();render();$(pick.id)?.focus();};
+            const k=observationKey(c),tr=make("tr"),td=make("td"),button=make("button","移除");
+            button.type="button";button.disabled=locked();button.onclick=()=>{if(locked())return;cases.splice(i,1);if(!cases.some(x=>x.job_id===c.job_id))reports.delete(c.job_id);imported.delete(k);offlineSources.delete(k);selected.delete(k);invalidateSelection();render();};td.append(button);
+            const pick=make("input");pick.type="checkbox";pick.id="run-select-"+i;pick.checked=selected.has(k);pick.disabled=locked();pick.setAttribute("aria-label","纳入比较 "+c.name);
+            pick.onchange=()=>{if(locked())return;if(pick.checked){
+                for(const other of cases)if(other.job_id===c.job_id)selected.delete(observationKey(other));
+                selected.add(k);
+            }else selected.delete(k);invalidateSelection();render();$(pick.id)?.focus();};
             const selection=make("td");selection.append(pick);tr.append(selection);
-            for(const v of [c.name,c.job_id.slice(0,8),c.mode==="periodic"?(c.converged?"周期收敛":"周期未收敛"):"瞬态",c.location.object+" / "+c.quantity,c.rows.length])tr.append(make("td",String(v)));
-            const source=make("td",imported.has(c.job_id)?"导入档案 · 未核原始文件":offlineSources.has(c.job_id)?"离线原生证据 · 已核文件":"本次会话捕获");
+            for(const v of [c.name,c.job_id.slice(0,8),c.mode==="periodic"?(c.converged?"周期收敛":"周期未收敛"):"瞬态",c.location.object+" [域 "+c.location.domain+"]"+(c.location.source==="1d"?" / cell "+c.location.cell:"")+" / "+c.quantity,c.rows.length])tr.append(make("td",String(v)));
+            const source=make("td",imported.has(k)?"导入档案 · 未核原始文件":offlineSources.has(k)?"离线原生证据 · 已核文件":"本次会话捕获");
             const reportButton=make("button","报告 JSON");reportButton.type="button";reportButton.disabled=locked()||!reports.has(c.job_id);
             reportButton.onclick=()=>{if(!locked()&&reports.has(c.job_id))download(reports.get(c.job_id),"native-computation-report-"+c.job_id.slice(0,8)+".json");};
             td.append(reportButton);tr.append(source,td);root.append(tr);
@@ -124,13 +154,13 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
         panel.hidden=!manuallyOpened&&!attempted&&!current&&!cases.length;
         $("run-archive-import").disabled=locked();$("run-archive-export").disabled=locked()||!cases.length;
         $("run-archive-open").disabled=locked();
-        $("run-capture").disabled=locked()||!current||!quantity.options.length||!$("run-name").value.trim()||cases.length>=MAX_CASES||cases.some(c=>c.job_id===current.job_id);
+        const blocked=captureBlock();$("run-capture").disabled=locked()||!!blocked||!$("run-name").value.trim();$("run-capture").title=blocked;
         $("run-report-export").disabled=locked()||!current;$("run-report-html").disabled=locked()||!current;
         $("run-compare").disabled=locked()||selected.size<2;
         $("run-comparison-export").disabled=locked()||!comparison;$("run-comparison-html").disabled=locked()||!comparison;
         alignment.disabled=locked()||selected.size<2;alignedFields.hidden=alignment.value!=="linear";for(const id of ["run-align-start","run-align-end","run-align-gap","run-align-overlap"])$(id).disabled=locked()||selected.size<2;
         $("run-name").disabled=locked()||!data;for(const select of [groups,cells,quantity])select.disabled=locked()||!data;
-        $("run-archive-count").textContent=cases.length+"/"+MAX_CASES+" 个显式快照；已选 "+selected.size+" 项。基准："+(cases.find(c=>c.job_id===baselineId)?.name??"未选择")+"。";
+        $("run-archive-count").textContent=reports.size+"/"+MAX_CASES+" 个作业 · "+cases.length+"/"+MAX_OBSERVATIONS+" 个观测；已选 "+selected.size+" 项。基准："+(cases.find(c=>observationKey(c)===baselineId)?.name??"未选择")+"。";
     }
     function clearCurrent(){attempted=false;current=null;data=null;for(const select of [groups,cells,quantity])select.replaceChildren();$("run-current").textContent="当前工程无可用原生报告；已捕获快照仍可比较。";render();}
     function configure(info,manifest,receipt,details,dataset){
@@ -141,7 +171,7 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
             $("run-current").textContent=(info.offline?"离线原生证据 · ":"")+current.job_id+" · "+(current.mode==="periodic"?(current.converged?"周期收敛":"周期未收敛，仅诊断"):"固定时长完成")+" · manifest "+current.provenance.manifest_sha256.slice(0,12);
             if(data)for(const g of data.groups.values())groups.append(new Option(g.name+" [域 "+g.domain+"]",g.id));
             chooseGroup();
-            msg((info.offline?"可导出离线原生证据诊断报告；不作为在线研究基线。":"可导出本次原生计算报告。")+(data?" 捕获一个观测通道用于后续不同工况比较。":" 探针数据不可用，无法捕获波形。"));
+            msg((info.offline?"可导出离线原生证据诊断报告；不作为在线研究基线。":"可导出本次原生计算报告。")+(data?" 每个作业可捕获最多四个不同原生通道，供后续工况比较。":" 探针数据不可用，无法捕获波形。"));
         }catch(e){current=null;data=null;msg("原生报告不可用："+e.message);}
         render();panel.hidden=false;
     }
@@ -161,10 +191,15 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
         if(locked()||!current||!data||!quantity.value)return;
         try{
             const c=captureRun(current,data,{group:groups.value,cell:cells.value},quantity.value,$("run-name").value);
-            require(cases.length<MAX_CASES&&!cases.some(x=>x.job_id===c.job_id||x.name===c.name),"工况已捕获或名称重复");
+            const block=captureBlock();require(!block,block);
+            require(cases.length<MAX_OBSERVATIONS&&!cases.some(x=>x.name===c.name),"观测数超限或名称重复");
             require(size([...cases,c])<=MAX_BYTES,"工况快照超过8 MiB");
-            validateArchivePayload({entries:[...payload().entries,{snapshot:c,report:current}]});
-            reports.set(c.job_id,clone(current));if(current.result_source==="offline_verified_native_evidence")offlineSources.add(c.job_id);cases.push(c);selected.add(c.job_id);$("run-name").value="";invalidateSelection();msg("已捕获原生观测快照；可修改工程并完成下一工况。");render();
+            validateArchivePayload({entries:[...payload().entries,{snapshot:c,report:current}]},{schemaVersion:2});
+            const k=observationKey(c),alreadySelected=cases.some(x=>x.job_id===c.job_id&&selected.has(observationKey(x)));
+            if(!reports.has(c.job_id))reports.set(c.job_id,clone(current));
+            if(current.result_source==="offline_verified_native_evidence")offlineSources.add(k);
+            cases.push(c);if(!alreadySelected)selected.add(k);
+            $("run-name").value="";invalidateSelection();msg("已捕获原生观测快照；可继续捕获其他通道，无需再次求解。");render();
         }catch(e){msg(e.message);}
     };
     $("run-archive-open").onclick=()=>{if(locked())return;manuallyOpened=true;render();panel.open=true;panel.scrollIntoView({block:"start"});};
@@ -185,7 +220,7 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
             require(!busy&&!isLocked(),"工程正在运行，拒绝导入，请重新操作");
             const next=parsed.entries.map(e=>e.snapshot);require(size(next)<=MAX_BYTES,"档案观测快照超过8 MiB");
             const nextReports=new Map(parsed.entries.map(e=>[e.snapshot.job_id,e.report]));
-            cases=next;reports=nextReports;imported=new Set(cases.map(c=>c.job_id));offlineSources.clear();selected=new Set(cases.map(c=>c.job_id));baselineId="";manuallyOpened=true;invalidateSelection();
+            cases=next;reports=nextReports;imported=new Set(cases.map(observationKey));offlineSources.clear();selected=new Set(defaultObservationSelection(cases));baselineId="";manuallyOpened=true;invalidateSelection();
             msg("已导入档案并校验自身摘要；原始文件和计算真实性尚未独立核对。");
         }catch(e){msg("档案导入失败："+e.message);}finally{ioBusy=false;render();}
     };
@@ -201,7 +236,7 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
             const chosen=selectedCases();
             comparison=linear?compareReconstructedRuns(chosen,{start:$("run-align-start").valueAsNumber,end:$("run-align-end").valueAsNumber,maxGap:$("run-align-gap").valueAsNumber}):compareRuns(chosen);
             plot(comparison.series,"t","value",(linear?"共同窗口线性重建":"同一原生时间网格")+" · "+comparison.quantity+" ("+comparison.unit+")");
-            comparison.archive_sources=chosen.map(c=>({job_id:c.job_id,source:imported.has(c.job_id)?"imported_archive_raw_files_not_reverified":offlineSources.has(c.job_id)?"offline_verified_native_evidence":"captured_in_current_session"}));
+            comparison.archive_sources=chosen.map(c=>({job_id:c.job_id,source:imported.has(observationKey(c))?"imported_archive_raw_files_not_reverified":offlineSources.has(observationKey(c))?"offline_verified_native_evidence":"captured_in_current_session"}));
             for(const m of comparison.metrics){
                 const tr=make("tr");for(const v of [m.name,m.bias_si,m.mae_si,m.rmse_si,m.max_abs_si])tr.append(make("td",typeof v==="number"?v.toPrecision(6):v));$("run-compare-metrics").append(tr);
             }
