@@ -1,0 +1,71 @@
+name: Frost 2026 source-derived full closed-loop
+on:
+  pull_request:
+    paths:
+      - 'validation/literature-refresh/frost-loop/**'
+      - '.github/workflows/frost-loop.yml'
+      - 'include/eoncardio0d/cardio.hpp'
+      - 'src/network.cpp'
+      - 'src/rk4.cpp'
+      - 'src/config.cpp'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  full-loop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - run: python -m pip install numpy==2.2.6 scipy==1.15.3
+      - run: cmake -S . -B build-frost -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-frost --config Release --target eon-frost-loop --parallel 2
+      - if: runner.os == 'Linux'
+        run: python validation/literature-refresh/frost-loop/verify.py --exe build-frost/eon-frost-loop --out results/frost-loop
+      - if: runner.os == 'Windows'
+        run: python validation/literature-refresh/frost-loop/verify.py --exe build-frost/Release/eon-frost-loop.exe --out results/frost-loop
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frost-loop-${{ runner.os }}
+          path: results/frost-loop
+          if-no-files-found: warn
+  legacy-activation-compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 27e6399fe29f3cf36cbfac3e1bd311aebe4ab609
+          path: reference-source
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - run: cmake -S reference-source -B build-legacy-before -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-legacy-before --target eon-cardio0d --parallel 2
+      - run: cmake -S . -B build-legacy-after -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-legacy-after --target eon-cardio0d --parallel 2
+      - name: Compare new synthetic old-law fixtures against pinned prior source
+        run: python validation/literature-refresh/frost-loop/verify_legacy_activation.py --before build-legacy-before/eon-cardio0d --after build-legacy-after/eon-cardio0d --out results/frost-legacy
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frost-legacy-activation-compatibility
+          path: results/frost-legacy
+          if-no-files-found: warn

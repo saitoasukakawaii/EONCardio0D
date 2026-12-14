@@ -132,3 +132,7 @@ target_link_libraries(van_osta_steady PRIVATE EON::Cardio0D)
 if(MINGW AND EON_FETCH_DEPS)
   target_link_options(van_osta_steady PRIVATE -static)
 endif()
+
+# Opt-in source-derived closed-loop 0D numerical benchmark.
+add_executable(eon-frost-loop EXCLUDE_FROM_ALL validation/literature-refresh/frost-loop/native.cpp)
+target_link_libraries(eon-frost-loop PRIVATE EON::Cardio0D)
