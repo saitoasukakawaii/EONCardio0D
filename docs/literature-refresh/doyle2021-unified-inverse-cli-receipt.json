@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "qualification": "DOYLE-04G6E unified native and EONOpt inverse CLI",
+  "scope": "Synthetic fixed-clock inverse and backend dispatch contract. Not clinical or published parameter reproduction.",
+  "pr": 115,
+  "producing_head": "3838beab30d963307e3f9127f00b50fdff968718",
+  "tested_merge_sha": "bab2bc76f392409c9ed232f136d1dec3beb2308c",
+  "accepted_main_merge_sha": "1e63ebd59515d78e96bb0dfe0c28de2db393a569",
+  "eonopt_revision": "315722993c8b3865cdbdc69cbdb9a19514d5d5e7",
+  "run_id": 49235280754,
+  "run_url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49235280754",
+  "dependency_git_blob_sha1": {
+    "include/eoncardio0d/phase_network.hpp": "a1d22abb91da57f1475a3d8023b0f830b2da3505",
+    "experimental/phase-tangent/include/eoncardio0d/experimental/phase_tangent.hpp": "c8a66e7fedb13354a6a969806c7bb913bf07a08b",
+    "experimental/phase-adjoint/include/eoncardio0d/experimental/phase_adjoint.hpp": "d3f0a3ff7e22b483601e0fb48be6c228fd03d883",
+    "experimental/phase-identifiability/include/eoncardio0d/experimental/phase_identifiability.hpp": "d0234d49d6cba9ccfb80d09cfc436894a82a49a5",
+    "experimental/phase-inverse/include/eoncardio0d/experimental/phase_inverse.hpp": "81f3dd1e9ad424f7baf7cef1bfd9eec48363d8aa",
+    "experimental/phase-eonopt/include/eoncardio0d/experimental/phase_eonopt.hpp": "54950f66f832a71646df9b1a6015fb729d2c6071",
+    "experimental/phase-eonopt-trust/include/eoncardio0d/experimental/phase_eonopt_trust.hpp": "b3ea5b381216dfc9424218604638c480f14977c2",
+    "experimental/phase-inverse-cli/main.cpp": "f3b1ff0055709fc5f58d0ba39010a8e1d4b9d7c1",
+    "experimental/phase-inverse-cli/test_cli.py": "719b5309f1b9d8558f9712ad73f389a94e889b4d",
+    "experimental/phase-inverse-cli/test_backends.py": "883a50c8f3421a16b8230288783ddcbf15ca4ed6",
+    "experimental/phase-inverse-cli/CMakeLists.txt": "f76713e19f5308b4711b91bf4a7cfa6098b2a224",
+    "experimental/phase-inverse-cli/example.yaml": "375aaa20c4b7aa75fd80f2aaca20fca234ce4194",
+    "cmake/Dependencies.cmake": "3a23ac1ef51c8a8aa0aa4b2c77a604a128aee876",
+    ".github/workflows/next-phase-inverse-cli.yml": "633f22885f731080cbb03d5a96716541793d0c61"
+  },
+  "dependency_check": "All fourteen selected source/build/test/workflow Git blob hashes matched between tested and accepted merges. Both enabled-build logs identify the pinned EONOpt revision and in-tree adapter hashes.",
+  "platforms": {
+    "ubuntu-24.04": {
+      "job_id": 151468555185,
+      "compiler": "GNU 13.3.0",
+      "conclusion": "success",
+      "native_only": {
+        "artifact_id": 16728669379,
+        "artifact_digest": "sha256:b9b42cc8a53b8c2b8b4a75c8353bba1347548de45de7ebfbd89c7b618e12aa36",
+        "ctest_passed": 2,
+        "ctest_failed": 0,
+        "raw_test_output": [
+          "analytic YAML/JSON recovery, BE holdout isolation, evaluation budget, 12 strict invalid jobs passed",
+          "phase inverse backend dispatch: EONOpt enabled=False, PASS"
+        ]
+      },
+      "eonopt_enabled": {
+        "artifact_id": 16729452650,
+        "artifact_digest": "sha256:15d041c0493be1b915215e18c9d03898bc2c1b1cf715d0ef4408bd22ffd7b668",
+        "ctest_passed": 2,
+        "ctest_failed": 0,
+        "raw_test_output": [
+          "analytic YAML/JSON recovery, BE holdout isolation, evaluation budget, 12 strict invalid jobs passed",
+          "phase inverse backend dispatch: EONOpt enabled=True, PASS"
+        ]
+      }
+    },
+    "windows-2022": {
+      "job_id": 151468554731,
+      "compiler": "MSVC 19.44.35230.0",
+      "conclusion": "success",
+      "native_only": {
+        "artifact_id": 16729452685,
+        "artifact_digest": "sha256:d57b3d2375a62bd19b51864e04dacefecf52b7ad13882a4f32270097ac0c84f1",
+        "ctest_passed": 2,
+        "ctest_failed": 0,
+        "raw_test_output": [
+          "analytic YAML/JSON recovery, BE holdout isolation, evaluation budget, 12 strict invalid jobs passed",
+          "phase inverse backend dispatch: EONOpt enabled=False, PASS"
+        ]
+      },
+      "eonopt_enabled": {
+        "artifact_id": 16729278124,
+        "artifact_digest": "sha256:c4bddb8752572e51d87168253bed7e02dccefc14f9bb4bad0419275f5ba8021c",
+        "ctest_passed": 2,
+        "ctest_failed": 0,
+        "raw_test_output": [
+          "analytic YAML/JSON recovery, BE holdout isolation, evaluation budget, 12 strict invalid jobs passed",
+          "phase inverse backend dispatch: EONOpt enabled=True, PASS"
+        ]
+      }
+    }
+  },
+  "provenance": "Original completed Actions logs and artifact metadata; ZIP digests not independently recomputed. No test reruns.",
+  "limitations": [
+    "Native-only and EONOpt-enabled builds are both qualified; the matrix-free trust backend is not part of this CLI version.",
+    "Synthetic equilibrium and strict input/stop contract only.",
+    "Selected file blobs matched; not a complete main-tree execution."
+  ]
+}

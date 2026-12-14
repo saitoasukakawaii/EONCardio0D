@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "qualification": "DOYLE-04G6B native EONOpt bounded inverse adapter",
+  "scope": "Synthetic fixed-phase equilibrium calibration and optimizer stop semantics, not clinical or published inverse validation.",
+  "pr": 111,
+  "producing_head": "b97a16007458e3cdb8ff068821f2c2f293385610",
+  "tested_merge_sha": "fce68ca4c22a48718b5fc2f10106092510dfabe1",
+  "accepted_main_merge_sha": "f455e19753f138d9f6b6f5d98b996cd71a1a24ef",
+  "eonopt_revision": "315722993c8b3865cdbdc69cbdb9a19514d5d5e7",
+  "run_id": 49228919030,
+  "run_url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49228919030",
+  "dependency_git_blob_sha1": {
+    "include/eoncardio0d/phase_network.hpp": "a1d22abb91da57f1475a3d8023b0f830b2da3505",
+    "experimental/phase-tangent/include/eoncardio0d/experimental/phase_tangent.hpp": "c8a66e7fedb13354a6a969806c7bb913bf07a08b",
+    "experimental/phase-adjoint/include/eoncardio0d/experimental/phase_adjoint.hpp": "d3f0a3ff7e22b483601e0fb48be6c228fd03d883",
+    "experimental/phase-inverse/include/eoncardio0d/experimental/phase_inverse.hpp": "81f3dd1e9ad424f7baf7cef1bfd9eec48363d8aa",
+    "experimental/phase-eonopt/include/eoncardio0d/experimental/phase_eonopt.hpp": "54950f66f832a71646df9b1a6015fb729d2c6071",
+    "experimental/phase-eonopt/CMakeLists.txt": "bda1e4c163d836dbad493478364f27576d75fcc0",
+    "experimental/phase-eonopt/test_phase_eonopt.cpp": "904a73bb572db6c2b9b03c0c707abb229fb5e062",
+    ".github/workflows/next-phase-eonopt.yml": "c133998c7e1dd73b8d6b3e25eb2927e8c40364a2"
+  },
+  "dependency_check": "All eight listed Git blob hashes independently retrieved at tested and accepted merges match; both CI checkout logs identify the pinned EONOpt revision.",
+  "platform": {
+    "ubuntu-24.04": {
+      "job_id": 151447958072,
+      "artifact_id": 16725652824,
+      "artifact_digest": "sha256:83428d54ebbe3040a856738e3072d3f99ccdca5a96a9981ec8fdad1bd1080b25",
+      "compiler": "GNU 13.3.0",
+      "conclusion": "success",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "raw_test_output": "schemes=2 max_coordinate_error=1.1656269283122356e-09 max_search_evaluations=93 coarse_mesh_rejected=2 budget_stops=2 active_bound_kkt=2"
+    },
+    "windows-2022": {
+      "job_id": 151447957696,
+      "artifact_id": 16725162261,
+      "artifact_digest": "sha256:25868f4fb2cc7488d65804a475aaf9467198d85e1a07350dfc7ce089c037563a",
+      "compiler": "MSVC 19.44.35230.0",
+      "conclusion": "success",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "raw_test_output": "schemes=2 max_coordinate_error=1.1656269283122356e-09 max_search_evaluations=93 coarse_mesh_rejected=2 budget_stops=2 active_bound_kkt=2"
+    }
+  },
+  "provenance": "Metrics from completed GitHub Actions logs. Artifact ZIP digests from logs and metadata; bytes not independently downloaded or hashed. No test reruns.",
+  "limitations": [
+    "EONOpt coordinate pattern search is not a gradient-driven method; acceptance also checks the independent adjoint KKT residual.",
+    "Synthetic equilibrium only; no general identifiability, clinical or production-scale performance claim.",
+    "Selected dependency blobs matched; not a full main-tree re-execution."
+  ]
+}
