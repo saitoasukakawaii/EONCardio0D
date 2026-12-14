@@ -188,3 +188,40 @@ nonconvergence receipt. This is local synthetic inverse qualification,
 not a claim of global uniqueness, clinical validation or general UQ.
 Pattern-search remains covered by its existing equilibrium tests; this new
 nonlinear fixture specifically qualifies the three differentiable backends.
+
+## Bounded local profile likelihood (DYN-03)
+
+    eon-phase-inverse --profile JOB.yaml INDEX SIGMA Z0 Z1 [Z...]
+
+INDEX is the original zero-based coordinate index; SIGMA is an explicitly
+declared positive common noise scale. Positive observation weights must be
+inverse relative variances, so Var(y_i)=SIGMA^2/weight_i; zero-weight rows
+and holdouts do not enter the likelihood. All parameter penalties must be
+zero. A full baseline fit is attempted once, then at each of 2-9 strictly
+increasing in-bounds coordinates the exact fixed transform is absorbed into
+the base model and only the remaining nuisance variables are optimized.
+Each point starts from the original nuisance initial coordinates; no
+automatic restarts, continuation, narrow-bound approximations or fallback.
+Native projected-gradient, explicit trust and matrix-free trust are supported.
+
+The distinct version-1 eon-phase-profile-likelihood report includes full
+baseline fit, original grid and coordinate layout, per-point nuisance fit
+and full coordinates, raw data-loss difference and conditional -2 log LR
+(2*delta_loss/SIGMA^2). A nonconverged baseline stops before any conditional
+fit; nonconverged/error points remain diagnostic with null likelihood ratio.
+If any stationary point lies below baseline beyond 1e-10 times the larger of
+1 and the two loss magnitudes, all ratios are withheld; tiny negative
+roundoff is recorded and only the ratio is clamped to zero. Exit 0 means
+complete local grid, 2 means incomplete/inconsistent, 1 means invalid
+request or baseline failure. There is no chi-square threshold, interpolation,
+confidence interval or global-optimum claim.
+
+Initial limits: 2-16 variables, 1-16 training rows, at most 64 total rows,
+2000 phase samples (including one-sided starts), aggregate declared optimizer
+evaluation/action budgets <=8192/20000 including the baseline. Reporting
+orbits are outside optimizer counters. Specify suitable per-fit options.
+The new analytic quadratic fixture has an exact active nuisance-bound
+solution and validates all three differentiable backends. Two dynamic
+conditional fixtures validate resistance/compliance elimination against
+the independent scalar-map reference on the two trust backends. CI performs
+both builds on Linux and Windows. No prior large literature case is rerun.

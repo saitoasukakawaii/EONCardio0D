@@ -50,6 +50,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B experimental/phase-inverse-cli/test_inverse_dynamic.py $exe native
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B experimental/phase-inverse-cli/test_profile_likelihood.py $exe native
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Native-only CLI qualification
         run: ctest --test-dir build-phase-inverse-cli -C Release -V --output-on-failure
       - uses: actions/upload-artifact@v4
@@ -96,6 +98,8 @@ jobs:
           python -B experimental/phase-inverse-cli/test_sensitivity_dynamic.py $exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B experimental/phase-inverse-cli/test_inverse_dynamic.py $exe integrated
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B experimental/phase-inverse-cli/test_profile_likelihood.py $exe integrated
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Four-backend CLI qualification
         id: eonopt-tests

@@ -12,6 +12,8 @@
 #include <charconv>
 #include <fstream>
 #include <iostream>
+#include <locale>
+#include <sstream>
 #include <set>
 #include <string>
 
@@ -592,34 +594,200 @@ Json::Value sensitivity_report(const Job& job){
     return out;
 }
 
+Json::Value fit_report(const Job& job,const UnifiedFit& fit){
+    Json::Value out(Json::objectValue);
+    out["schema_version"]=1;
+    out["backend"]=job.backend;out["status"]=fit.status;
+    out["converged"]=fit.converged;out["stationary"]=fit.stationary;
+    out["gradient_tolerance"]=fit.gradient_tolerance;out["optimizer"]=fit.optimizer;
+    out["coordinates"]=vector_json(fit.coordinates);
+    out["gradient"]=vector_json(fit.evaluation.gradient);
+    out["objective_history"]=fit.history;
+    out["data_loss"]=fit.evaluation.data_loss;
+    out["regularization_loss"]=fit.evaluation.regularization_loss;
+    out["projected_gradient_inf"]=fit.projected_gradient_inf;
+    out["iterations"]=fit.iterations;out["evaluations"]=integer_json(fit.evaluations);
+    out["invalid_trials"]=fit.invalid_trials;out["last_invalid_trial"]=fit.last_invalid_trial;
+    out["observations"]=predictions(job,fit.evaluation,fit.cached_training_predictions);
+    out["fitted_model"]=fitted_model(job,fit.evaluation.config);
+    return out;
+}
+
+
+std::size_t profile_index(const char* token){
+    const std::string s(token);
+    std::size_t index=0;
+    const auto parsed=std::from_chars(s.data(),s.data()+s.size(),index);
+    if(s.empty()||parsed.ec!=std::errc{}||parsed.ptr!=s.data()+s.size())
+        fail("profile","expected unsigned zero-based coordinate index");
+    return index;
+}
+double profile_number(const char* token){
+    const std::string s(token);
+    if(s.empty()||s.size()>128)fail("profile","invalid numeric token");
+    std::istringstream input(s);
+    input.imbue(std::locale::classic());
+    double value=0.;
+    input>>std::noskipws>>value;
+    if(!input||!input.eof()||!std::isfinite(value))
+        fail("profile","expected finite decimal number");
+    return value;
+}
+
+// Exact conditional optimization: absorb only the fixed coordinate into
+// the base model, remove it from the nuisance vector, and preserve all
+// observation identities, weights, and other coordinate transforms.
+Json::Value profile_report(const Job& job,std::size_t index,double sigma,const Vector& points){
+    const double variance=sigma*sigma;
+    if(!(sigma>0.)||!std::isfinite(variance)||!(variance>0.))
+        fail("profile","positive representable noise variance required");
+    if(job.variables.size()<2||job.variables.size()>16||index>=job.variables.size()||
+       job.data.terms.empty()||job.data.terms.size()>16||job.observations.size()>64||
+       points.size()<2||points.size()>9)
+        fail("profile","requires 2-16 coordinates, 1-16 training/at most 64 total observations and 2-9 grid points");
+    if(job.backend=="eonopt_pattern")
+        fail("profile","requires a supported differentiable backend");
+    for(const auto& v:job.variables)
+        if(v.penalty!=0.)fail("profile","data likelihood requires zero parameter penalties");
+    const auto& fixed=job.variables[index];
+    for(std::size_t j=0;j<points.size();++j)
+        if(!std::isfinite(points[j])||points[j]<fixed.lower||points[j]>fixed.upper||
+           (j&&!(points[j]>points[j-1])))
+            fail("profile","grid must be strictly increasing and within original bounds");
+    std::uint64_t samples=0;
+    for(const auto steps:job.grid.steps)samples+=static_cast<std::uint64_t>(steps)+1;
+    if(samples>2000)fail("profile","sample budget exceeded");
+    std::uint64_t evaluations=job.options.max_evaluations,actions=0;
+#ifdef EON_PHASE_CLI_EONOPT
+    if(job.backend!="native_adjoint"){
+        evaluations=job.trust_options.max_evaluations;
+        actions=job.trust_options.max_actions;
+        if(actions==0)fail("profile","positive trust action budget required");
+    }
+#endif
+    const auto fits=static_cast<std::uint64_t>(points.size())+1;
+    if(evaluations==0||evaluations>4096||fits*evaluations>8192||fits*actions>20000)
+        fail("profile","aggregate declared optimizer budget exceeded");
+
+    // Validate original metadata, including overlap and all parameter
+    // endpoints, before dropping the fixed coordinate.
+    (void)PhaseInverseProblem(Network(job.model),job.inventory,job.grid,job.variables,job.data);
+    const PhaseInverseProblem transform(Network(job.model),job.inventory,job.grid,
+                                        {fixed},job.data);
+    std::vector<Job> conditional;
+    conditional.reserve(points.size());
+    for(const auto z:points){
+        Job reduced=job;
+        reduced.model=transform.config_at(Vector{z});
+        reduced.variables.erase(reduced.variables.begin()+static_cast<std::ptrdiff_t>(index));
+        (void)PhaseInverseProblem(Network(reduced.model),reduced.inventory,reduced.grid,
+                                  reduced.variables,reduced.data);
+        conditional.push_back(std::move(reduced));
+    }
+
+    Json::Value out(Json::objectValue),indices(Json::arrayValue);
+    for(std::size_t j=0;j<job.variables.size();++j)if(j!=index)indices.append(integer_json(j));
+    out["schema_version"]=1;
+    out["format"]="eon-phase-profile-likelihood";
+    out["scope"]="local_stationary_grid_not_global_or_confidence_interval";
+    out["noise_model"]="independent_gaussian_variance_sigma_squared_over_positive_weight";
+    out["sigma_scale"]=sigma;
+    out["fixed_coordinate_index"]=integer_json(index);
+    out["nuisance_indices"]=indices;
+    out["requested_grid"]=vector_json(points);
+    out["optimizer_evaluation_budget_upper_bound"]=integer_json(static_cast<std::size_t>(fits*evaluations));
+    out["optimizer_action_budget_upper_bound"]=integer_json(static_cast<std::size_t>(fits*actions));
+    out["complete"]=false;
+    out["points"]=Json::Value(Json::arrayValue);
+    const auto baseline=fit_job(job);
+    out["baseline_fit"]=fit_report(job,baseline);
+    if(!(baseline.converged&&baseline.stationary)){
+        out["status"]="baseline_nonconverged";
+        return out;
+    }
+    const double baseline_loss=baseline.evaluation.data_loss;
+    bool complete=true,inconsistent=false;
+    for(std::size_t j=0;j<points.size();++j){
+        Json::Value point(Json::objectValue);
+        point["fixed_coordinate"]=points[j];
+        point["delta_data_loss"]=Json::Value();
+        point["minus_two_log_likelihood_ratio"]=Json::Value();
+        point["roundoff_clamped"]=false;
+        try{
+            const auto fit=fit_job(conditional[j]);
+            Vector full=fit.coordinates;
+            full.insert(full.begin()+static_cast<std::ptrdiff_t>(index),points[j]);
+            point["nuisance_fit"]=fit_report(conditional[j],fit);
+            point["full_coordinates"]=vector_json(full);
+            if(!(fit.converged&&fit.stationary)){
+                point["status"]="nuisance_nonconverged";
+                complete=false;
+            }else{
+                const double delta=fit.evaluation.data_loss-baseline_loss;
+                const double tol=1e-10*std::max({1.,std::abs(baseline_loss),std::abs(fit.evaluation.data_loss)});
+                if(!std::isfinite(delta))throw std::runtime_error("Nonfinite profile loss difference");
+                point["delta_data_loss"]=delta;
+                if(delta < -tol){
+                    point["status"]="below_baseline";
+                    inconsistent=true;
+                }else{
+                    const double ratio=2.*(std::max(0.,delta)/variance);
+                    if(!std::isfinite(ratio)){
+                        point["status"]="likelihood_ratio_unrepresentable";
+                        complete=false;
+                    }else{
+                        point["roundoff_clamped"]=delta<0.;
+                        point["minus_two_log_likelihood_ratio"]=ratio;
+                        point["status"]="stationary_local_point";
+                    }
+                }
+            }
+        }catch(const std::exception& e){
+            point["status"]="point_error";
+            point["error"]=e.what();
+            point["delta_data_loss"]=Json::Value();
+            point["minus_two_log_likelihood_ratio"]=Json::Value();
+            complete=false;
+        }
+        out["points"].append(std::move(point));
+    }
+    if(inconsistent){
+        // A better conditional minimum disproves the baseline as the
+        // reference for every likelihood ratio, including earlier points.
+        for(auto& point:out["points"]){
+            point["minus_two_log_likelihood_ratio"]=Json::Value();
+            point["roundoff_clamped"]=false;
+        }
+        out["status"]="baseline_inconsistent";
+    }else{
+        out["complete"]=complete;
+        out["status"]=complete?"complete_local_grid":"incomplete_local_grid";
+    }
+    return out;
+}
+
 } // namespace
 
 int main(int argc,char** argv){
     try{
         const bool sensitivity=argc==3&&std::string(argv[1])=="--sensitivity";
-        if(argc!=2&&!sensitivity)throw std::invalid_argument("Usage: eon-phase-inverse JOB.yaml | --capabilities | --sensitivity JOB.yaml");
+        const bool profile=argc>=2&&std::string(argv[1])=="--profile";
+        if((profile&&(argc<7||argc>14))||(!profile&&argc!=2&&!sensitivity))
+            throw std::invalid_argument("Usage: eon-phase-inverse JOB.yaml | --capabilities | --sensitivity JOB.yaml | --profile JOB.yaml INDEX SIGMA Z0 Z1 [Z...]");
         if(argc==2&&std::string(argv[1])=="--capabilities"){print_json(capabilities());return 0;}
-        const auto docs=YAML::LoadAll(read_job(argv[sensitivity?2:1]));
+        const auto docs=YAML::LoadAll(read_job(argv[(sensitivity||profile)?2:1]));
         if(docs.size()!=1)throw std::invalid_argument("Expected exactly one YAML document");
         const auto job=decode(docs.front());
         if(sensitivity){print_json(sensitivity_report(job));return 0;}
+        if(profile){
+            Vector points;
+            for(int i=5;i<argc;++i)points.push_back(profile_number(argv[i]));
+            const auto report=profile_report(job,profile_index(argv[3]),profile_number(argv[4]),points);
+            print_json(report);
+            return report["complete"].asBool()?0:2;
+        }
         const auto fit=fit_job(job);
-        Json::Value out(Json::objectValue);
-        out["schema_version"]=1;
-        out["backend"]=job.backend;out["status"]=fit.status;
-        out["converged"]=fit.converged;out["stationary"]=fit.stationary;
-        out["gradient_tolerance"]=fit.gradient_tolerance;out["optimizer"]=fit.optimizer;
-        out["coordinates"]=vector_json(fit.coordinates);
-        out["gradient"]=vector_json(fit.evaluation.gradient);
-        out["objective_history"]=fit.history;
-        out["data_loss"]=fit.evaluation.data_loss;
-        out["regularization_loss"]=fit.evaluation.regularization_loss;
-        out["projected_gradient_inf"]=fit.projected_gradient_inf;
-        out["iterations"]=fit.iterations;out["evaluations"]=integer_json(fit.evaluations);
-        out["invalid_trials"]=fit.invalid_trials;out["last_invalid_trial"]=fit.last_invalid_trial;
-        out["observations"]=predictions(job,fit.evaluation,fit.cached_training_predictions);
-        out["fitted_model"]=fitted_model(job,fit.evaluation.config);
-        print_json(out);
+        print_json(fit_report(job,fit));
         return fit.converged?0:2;
     }catch(const std::exception& e){
         std::cerr<<"phase inverse: "<<e.what()<<'\n';return 1;
