@@ -175,6 +175,7 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
             const linear=alignment.value==="linear";
             comparison=linear?compareReconstructedRuns(cases,{start:$("run-align-start").valueAsNumber,end:$("run-align-end").valueAsNumber,maxGap:$("run-align-gap").valueAsNumber}):compareRuns(cases);
             plot(comparison.series,"t","value",(linear?"共同窗口线性重建":"同一原生时间网格")+" · "+comparison.quantity+" ("+comparison.unit+")");
+            comparison.archive_sources=cases.map(c=>({job_id:c.job_id,source:imported.has(c.job_id)?"imported_archive_raw_files_not_reverified":"captured_in_current_session"}));
             for(const m of comparison.metrics){
                 const tr=make("tr");for(const v of [m.name,m.bias_si,m.mae_si,m.rmse_si,m.max_abs_si])tr.append(make("td",typeof v==="number"?v.toPrecision(6):v));$("run-compare-metrics").append(tr);
             }
