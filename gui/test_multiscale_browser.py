@@ -15,6 +15,55 @@ from playwright.sync_api import sync_playwright, expect
 from server import ModelServer
 
 class MixedBrowser(unittest.TestCase):
+    def test_case_campaign_submission_and_reconnect_ui(self):
+        """Synthetic HTTP receipt fixture; tests wiring, not native numerical execution."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    ident="a"*32;submitted=[];polls=[]
+                    page.route("**/api/multiscale",lambda route:route.fulfill(json={"available":True,"compiler_available":True,"inverse_available":False,"global_available":False}))
+                    def submit(route):
+                        submitted.append(route.request.post_data_json["graph"])
+                        route.fulfill(json={"id":ident,"status":"queued","progress":"queued","error":""})
+                    def receipt(route):
+                        polls.append(ident)
+                        if len(polls)<=3:
+                            route.fulfill(status=503,json={"error":"synthetic lost status"})
+                        else:
+                            route.fulfill(json={"id":ident,"status":"completed","progress":"completed","error":"",
+                                "summary":{"mode":"transient","native_file_inventory":{"manifest.json":{"bytes":1,"sha256":"b"*64}},
+                                           "provenance":{"manifest_sha256":"b"*64}}})
+                    page.route("**/api/multiscale/jobs",submit)
+                    page.route("**/api/multiscale/jobs/"+ident,receipt)
+                    page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                    expect(page.locator("#campaign-open")).to_be_enabled()
+                    def project():
+                        with page.expect_download() as f:page.locator("#save").click()
+                        return json.loads(Path(f.value.path()).read_text(encoding="utf-8"))
+                    original=project()
+                    page.locator("#campaign-open").click()
+                    page.locator("#campaign-name").fill("baseline")
+                    page.locator("#campaign-add").click()
+                    page.locator("#campaign-run").click()
+                    expect(page.locator("#campaign-rows")).to_contain_text("连接中断",timeout=20000)
+                    expect(page.locator("#campaign-run")).to_be_disabled()
+                    expect(page.locator("#campaign-reconnect")).to_be_enabled()
+                    self.assertEqual(submitted,[original])
+                    page.locator("#campaign-reconnect").click()
+                    expect(page.locator("#campaign-rows")).to_contain_text("完成",timeout=20000)
+                    expect(page.locator("#campaign-run")).to_be_disabled()
+                    expect(page.locator("#campaign-reconnect")).to_be_disabled()
+                    expect(page.locator("#campaign-rows a")).to_have_attribute("href","/api/multiscale/jobs/"+ident+"/evidence.zip")
+                    self.assertEqual(submitted,[original])
+                    page.locator("#campaign-close").click()
+                    self.assertEqual(project(),original)
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
     def test_case_campaign_definition_and_candidate_capture(self):
         """Capture distinct physical cases and restore/archive without running a solver."""
         with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
