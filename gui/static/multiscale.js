@@ -1,3 +1,4 @@
+import {takeProject} from "./home_router.js";
 import {createResultArchive} from "./result_archive.js";
 import {createSynchronizedPlayback} from "./synchronized_playback.js";
 import {createFieldOverlay,drawNativeStrip} from "./native_field_overlay.js";
@@ -877,13 +878,18 @@ $("run").onclick=async()=>{if(editingLocked())return;invalidate();job="submittin
 $("cancel").onclick=async()=>{if(!job||job==="submitting")return;try{await post("/api/multiscale/jobs/"+job+"/cancel",{});}catch(e){status(e.message);}};
 window.addEventListener("resize",wires);
 try{const d=await fetchJson("/api/multiscale");available=d.available;compilerAvailable=d.compiler_available;studyWorkbench.setInverse(d.inverse_available===true);studyWorkbench.setGlobal(d.global_available===true);status(available?"原生混合求解器已配置":"可编辑工程；原生求解器尚未配置（见 GUI README）");}catch(e){status(e.message);}
-let handoff=null;
+let handoff=null,homeError=null;
 try{
-    handoff=sessionStorage.getItem("eon-multiscale-handoff-v1");
+    const doc=takeProject(sessionStorage,"mixed");
+    if(doc)handoff=JSON.stringify(doc);
+}catch(e){homeError=e.message;}
+try{
+    const legacy=sessionStorage.getItem("eon-multiscale-handoff-v1");
+    if(!handoff&&!homeError)handoff=legacy;
     sessionStorage.removeItem("eon-multiscale-handoff-v1");
 }catch(e){status("无法读取原画布："+e.message);}
 if(handoff){
     try{restore(JSON.parse(handoff));}
     catch(e){restore({version:2,nodes:[],edges:[]});status("原画布未迁移："+e.message+"。原 0D 工程保持不变。");}
-}else restore(await fetchJson("multiscale-example.json"));
+}else{restore(await fetchJson("multiscale-example.json"));if(homeError)status("首页工程未载入："+homeError);}
 busy(false);
