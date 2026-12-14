@@ -7,7 +7,7 @@
 <script type="module" src="phase-inverse-editor.js"></script>
 </head>
 <body>
-<header><nav><a href="/home.html">软件首页</a><a href="/inverse-report.html">EONOpt 报告</a></nav><h1>0D 周期参数反演任务</h1>
+<header><nav><a href="/home.html">软件首页</a><a href="/inverse-report.html">EONOpt 报告</a> · <a href="phase-inverse-result.html">原生 0D 结果诊断</a></nav><h1>0D 周期参数反演任务</h1>
 <p>编辑固定总容积、预定相位的仿射储容阻性网络反演任务。仅在浏览器内编辑和导出；本页不执行求解器。</p></header>
 <main>
 <section class="panel">
@@ -34,5 +34,5 @@
 <section class="panel"><h2>优化选项</h2><p>留空即不写入字段，由所选原生后端采用自身默认值；不自动推断先验或改变权重。</p><div id="options" class="options"></div></section>
 <section class="panel"><h2>原生运行</h2><p>使用已构建且支持所选后端的 <code>eon-phase-inverse</code>。先检查实际可用后端，再运行导出的 JSON：</p><pre>eon-phase-inverse --capabilities
 eon-phase-inverse phase-inverse-job.json &gt; phase-inverse-result.json</pre>
-<p>本页结构检查通过不代表周期轨迹存在、反演收敛或临床可用。原生程序的退出码、KKT 残差和验证凭证仍需独立检查。</p></section>
+<p>也可在仓库根目录使用带能力检查与收据的本地运行器（替换为真实可执行文件路径）：</p><pre>python experimental/phase-inverse-cli/run_job.py --exe /path/to/eon-phase-inverse --job phase-inverse-job.json --out inverse-run</pre><p>输出目录须不存在。退出 2 保留未收敛诊断，退出 1 不发布结果；在<a href="phase-inverse-result.html">原生结果诊断</a>中导入该目录的 job.json 与 result.json。此流程仍需要显式启动本地程序，不是浏览器内求解。</p><p>本页结构检查通过不代表周期轨迹存在、反演收敛或临床可用。原生程序的退出码、KKT 残差和验证凭证仍需独立检查。</p></section>
 </main></body></html>

@@ -1,0 +1,49 @@
+name: Pfaller 2021 RCR equation qualification
+on:
+  pull_request:
+    paths:
+      - 'validation/literature-refresh/pfaller2021-rcr/**'
+      - '.github/workflows/pfaller2021-rcr.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rcr:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install Linux dependencies from signed Ubuntu sources
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          sudo install -d -m 0755 /etc/apt/eon-ubuntu-only
+          sudo install -m 0644 /etc/apt/sources.list.d/ubuntu.sources /etc/apt/eon-ubuntu-only/ubuntu.sources
+          printf '%s\n' 'Dir::Etc::sourcelist "/dev/null";' 'Dir::Etc::sourceparts "/etc/apt/eon-ubuntu-only";' | sudo tee /etc/apt/apt.conf.d/99-eon-ubuntu-only >/dev/null
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y libyaml-cpp-dev libjsoncpp-dev pkg-config
+      - run: cmake -S . -B build-pfaller -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+      - run: cmake --build build-pfaller --config Release --target eon-cardio0d --parallel 2
+      - name: Independent pure 0D RCR audit
+        shell: pwsh
+        run: |
+          $exe = if ($env:RUNNER_OS -eq 'Windows') { 'build-pfaller/Release/eon-cardio0d.exe' } else { 'build-pfaller/eon-cardio0d' }
+          python -B validation/literature-refresh/pfaller2021-rcr/verify.py $exe --out pfaller-evidence
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pfaller-rcr-${{ matrix.os }}
+          path: pfaller-evidence/
+          if-no-files-found: warn
