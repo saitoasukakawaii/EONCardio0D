@@ -21,7 +21,7 @@ State Network::rk_step(double time, double h, const State& old) const {
             const auto& u = cfg_.nodes[i];
             const double v=y.v[i]-u.v0;
             y.p[i] = u.pext + E[i]*v;
-            if (u.activation == Activation::cosine_exp) {
+            if (u.activation == Activation::cosine_exp || u.activation == Activation::mixed_cosine) {
                 // Mixed pressure law, not a linear time-varying elastance.
                 const double a = std::clamp((E[i]-u.ep)/u.ea,0.0,1.0);
                 const double z = u.passive_exponent*v;
