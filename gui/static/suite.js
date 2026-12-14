@@ -1,4 +1,4 @@
-import {localToolUrl,PLAN_LIMIT,PACKAGE_LIMIT,inspectInversePlan,verifyInverseProblem,inspectWindowsSmoke,readPackageSha,verifyPackageBytes,releaseReview} from "./suite_handoff.js";
+import {localToolUrl,PLAN_LIMIT,PACKAGE_LIMIT,verifyInverseProblem,inspectWindowsSmoke,readPackageSha,verifyPackageBytes,releaseReview} from "./suite_handoff.js";
 const $=id=>document.getElementById(id);
 const decode=raw=>JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(raw));
 async function digest(raw){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",raw)),b=>b.toString(16).padStart(2,"0")).join("");}
@@ -14,7 +14,7 @@ function renderRelease(){
 }
 for(const id of ["plan-file","problem-file"])$(id).onchange=()=>{planEpoch++;$("plan-status").textContent="输入已改变，请重新检查。";$("plan-result").textContent="";};
 $("verify-plan").onclick=async()=>{const epoch=++planEpoch;$("verify-plan").disabled=true;$("plan-result").textContent="";$("plan-status").textContent="本地读取…";try{
-    const plan=decode(await read("plan-file",PLAN_LIMIT));const summary=inspectInversePlan(plan);
+    const plan=decode(await read("plan-file",PLAN_LIMIT));
     const result=await verifyInverseProblem(plan,await read("problem-file",PLAN_LIMIT),{digest,decode});if(epoch!==planEpoch)return;
     $("plan-result").textContent=JSON.stringify(result,null,2);
     $("plan-status").textContent="problem 字节、嵌入内容及声明预算一致；仍需上游配置、请求、spec 和运行时验证。";
