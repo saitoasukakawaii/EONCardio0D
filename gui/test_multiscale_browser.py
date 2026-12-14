@@ -1,5 +1,9 @@
 """Real loopback UI and browser gestures; optional native runner qualification."""
+import csv
+import io
+import json
 import os
+import time
 from pathlib import Path
 import tempfile
 import threading
@@ -67,6 +71,59 @@ class MixedBrowser(unittest.TestCase):
                         self.assertGreater(page.locator("#plot polyline").count(),0)
                         page.locator("#show-lumped").click()
                         expect(page.locator("#plot polyline").first).to_be_visible()
+                        # Real native finite differences through the graphical study controls.
+                        expect(page.locator("#study-workbench")).to_be_visible()
+                        page.locator("#study-workbench summary").click()
+                        page.get_by_role("checkbox",name="inR.R",exact=True).check()
+                        option=page.locator("#study-channels option").filter(has_text="artery · pressure_pa · cell 0 [域").first
+                        channel_value=option.get_attribute("value")
+                        self.assertIsNotNone(channel_value)
+                        page.locator("#study-channels").select_option(value=channel_value)
+                        page.locator("#study-run").click()
+                        expect(page.locator("#study-result-summary")).to_contain_text("局部敏感性分析完成",timeout=180000)
+                        expect(page.locator("#study-sensitivity tr")).to_have_count(1)
+                        study_link=page.locator('#study-downloads a[download="study_report.json"]')
+                        report=page.request.get(study_link.evaluate("(a)=>a.href")).json()
+                        self.assertEqual(report["native_evaluations"],2)
+                        self.assertTrue(report["baseline_reused"])
+                        self.assertGreater(report["sensitivity_columns"][0]["rms_normalized"],0)
+                        self.assertEqual(report["local_rank"]["rank"],1)
+                        if os.environ.get("EON_OPT_CALIBRATION"):
+                            # Generate a distinct native synthetic target using the same topology.
+                            # Never claim a reference experiment or clinical validation.
+                            target_graph=json.loads(Path(dl.value.path()).read_text(encoding="utf-8"))
+                            next(n for n in target_graph["nodes"] if n["id"]=="inR")["params"]["R"]=.12
+                            target_id=server.mixed_jobs.submit(target_graph)["id"]
+                            deadline=time.monotonic()+180
+                            while time.monotonic()<deadline:
+                                target_state=server.mixed_jobs.get(target_id)
+                                if target_state["status"] in ("completed","failed","cancelled"):break
+                                time.sleep(.1)
+                            self.assertEqual(target_state["status"],"completed",target_state)
+                            raw=server.mixed_jobs.file(target_id,"fields.csv").decode("utf-8")
+                            chan=report["series"][0]["channel"]
+                            rows=[r for r in csv.DictReader(io.StringIO(raw)) if
+                                  (r["domain"],r["vessel"],r["cell"])==(chan["domain"],chan["object"],chan["cell"])]
+                            self.assertGreaterEqual(len(rows),2)
+                            targets="channel,time_s,observed_si,sigma_si\n"+"\n".join("1,"+r["time_s"]+","+r["pressure_pa"]+",10" for r in rows)
+                            page.locator("#study-mode").select_option("inverse")
+                            page.locator("#study-target-csv").fill(targets)
+                            page.locator("#study-run").click()
+                            expect(page.locator("#study-result-summary")).to_contain_text("反演停止原因",timeout=300000)
+                            result=page.request.get(study_link.evaluate("(a)=>a.href")).json()
+                            self.assertEqual(result["mode"],"inverse")
+                            self.assertTrue(result["eonopt_calibration_sha256"])
+                            self.assertGreater(result["objective_initial"],0)
+                            self.assertLess(result["objective_final"],.05*result["objective_initial"])
+                            self.assertAlmostEqual(result["final_parameters"][0],.12,delta=.003)
+                            self.assertGreaterEqual(page.locator("#plot polyline").count(),3)
+                            graph_link=page.locator('#study-downloads a[download="calibrated_graph.json"]')
+                            candidate=page.request.get(graph_link.evaluate("(a)=>a.href")).json()
+                            self.assertAlmostEqual(next(n for n in candidate["nodes"] if n["id"]=="inR")["params"]["R"],.12,delta=.003)
+                            expect(page.locator("#study-apply")).to_be_enabled()
+                            page.once("dialog",lambda dialog:dialog.accept())
+                            page.locator("#study-apply").click()
+                            expect(page.locator("#study-workbench")).to_be_hidden()
                     else:self.assertTrue(page.locator("#run").is_disabled())
                     # Real YAML import exposes actual terminal node IDs and retains graph.
                     page.locator("#new").click()
@@ -104,6 +161,184 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#plot polyline")).to_have_count(2)
                         page.locator("#periodic-space").click()
                         expect(page.locator("#plot polyline")).to_have_count(2)
+                        # Native result-derived fixture tests the import/metric path, not literature reproduction.
+                        page.locator("#reference-workbench summary").click()
+                        fixture=page.evaluate("""async () => {
+                            const labels=await (await fetch(document.querySelector('[download="periodic_labels.csv"]').href)).text();
+                            const channel=labels.trim().split(/\\r?\\n/)[0].split(",").indexOf("channel");
+                            const csv=await (await fetch(document.querySelector('[download="periodic_last.csv"]').href)).text();
+                            const rows=csv.trim().split(/\\r?\\n/).map(r=>r.split(","));
+                            const head=rows.shift(), selected=document.querySelector("#periodic-channel");
+                            const option=[...selected.options].find(o=>o.textContent.includes("pressure_pa")&&!o.textContent.includes("interface_pressure_pa")&&head.includes(o.value));
+                            if(!option||channel<0)throw Error("Missing native pressure channel");
+                            const col=head.indexOf(option.value), phase=head.indexOf("phase_s");
+                            return {channel:option.value,csv:"phase_s,pressure_pa\\n"+rows.map(r=>r[phase]+","+r[col]).join("\\n")};
+                        }""")
+                        page.locator("#periodic-channel").select_option(fixture["channel"])
+                        page.locator("#reference-file").set_input_files({"name":"native-fixture.csv","mimeType":"text/csv","buffer":fixture["csv"].encode()})
+                        expect(page.locator("#reference-status")).to_contain_text("已加载")
+                        page.locator("#reference-source").fill("synthetic native-output import fixture")
+                        page.locator("#reference-compare").click()
+                        expect(page.locator("#reference-metrics")).to_contain_text("RMSE 0.0000")
+                        expect(page.locator("#reference-status")).to_contain_text("未收敛")
+                        expect(page.locator("#plot polyline")).to_have_count(2)
+                        with page.expect_download() as report_download:page.locator("#reference-export").click()
+                        report=json.loads(Path(report_download.value.path()).read_text(encoding="utf-8"))
+                        self.assertFalse(report["converged"])
+                        self.assertEqual(report["rmse"],0)
+                        self.assertEqual(report["matched_samples"],report["reference_samples"])
+                        page.locator("#reference-offset").fill("10")
+                        expect(page.locator("#reference-export")).to_be_disabled()
+                        expect(page.locator("#reference-metrics")).to_be_empty()
+                        expect(page.locator("#plot text").filter(has_text="参考数据")).to_have_count(0)
+                        page.locator("#reference-compare").click()
+                        expect(page.locator("#reference-status")).to_contain_text("重叠")
+                        expect(page.locator("#reference-export")).to_be_disabled()
+                        page.locator("#new").click()
+                        expect(page.locator("#periodic-controls")).to_be_hidden()
                     self.assertFalse(errors,errors);browser.close()
             finally:server.shutdown();worker.join()
+    @unittest.skipUnless(os.environ.get("EON_MULTISCALE_EXE") and os.environ.get("EON_OPT_DESIGN_CLI"),
+                         "Native graph runner and EONOpt design CLI required")
+    def test_imported_tree_global_study(self):
+        """Real imported tree; small exploratory designs, not converged Sobol qualification."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    page.goto(f"http://127.0.0.1:{server.server_port}/")
+                    page.get_by_role("link",name="0D–1D 工作台").click()
+                    page.wait_for_selector(".node")
+                    page.locator("#preset").select_option("imported_tree")
+                    page.locator("#example").click()
+                    expect(page.locator(".node.network")).to_have_count(1)
+                    page.locator("#run").click()
+                    expect(page.locator("#study-workbench")).to_be_visible(timeout=180000)
+                    page.locator("#study-workbench summary").click()
+                    page.locator("#study-param-filter").fill("tree/root")
+                    expect(page.get_by_role("checkbox",name="tree/root.E",exact=True)).to_be_visible()
+                    page.get_by_role("checkbox",name="tree/root.E",exact=True).check()
+                    page.locator("#study-param-filter").fill("inR")
+                    page.get_by_role("checkbox",name="inR.R",exact=True).check()
+                    page.locator("#study-param-filter").fill("")
+                    option=page.locator("#study-channels option").filter(has_text="tree__root · flow_m3_s · cell 0 [域").first
+                    self.assertIsNotNone(option.get_attribute("value"))
+                    page.locator("#study-channels").select_option(value=option.get_attribute("value"))
+                    for mode,samples,expected in (("morris",2,6),("sobol",4,16)):
+                        page.locator("#study-mode").select_option(mode)
+                        page.locator("#study-samples").fill(str(samples))
+                        expect(page.locator("#study-design-cost")).to_contain_text(str(expected)+" 个设计点")
+                        page.locator("#study-budget").fill("3")
+                        page.locator("#study-run").click()
+                        expect(page.locator("#study-status")).to_contain_text("超出")
+                        page.locator("#study-budget").fill(str(expected))
+                        page.locator("#study-run").click()
+                        expect(page.locator("#study-result-summary")).to_contain_text(
+                            "Morris 全局筛选" if mode=="morris" else "Sobol/Jansen 全局敏感性",timeout=240000)
+                        expect(page.locator("#study-global-table tr")).to_have_count(2)
+                        link=page.locator('#study-downloads a[download="study_report.json"]')
+                        response=page.request.get(link.evaluate("(a)=>a.href"))
+                        self.assertTrue(response.ok)
+                        report=response.json()
+                        self.assertEqual(report["mode"],mode)
+                        self.assertEqual(report["design_rows"],expected)
+                        self.assertEqual(len(report["design_points"]),expected)
+                        self.assertEqual(report["native_evaluations"]+report["cached_rows"],expected)
+                        self.assertEqual(len(report["native_receipts"]),report["native_evaluations"])
+                        self.assertEqual(set(report["parameter_names"]),{"tree/root.E","inR.R"})
+                        self.assertTrue(report["eonopt_design_cli_sha256"])
+                        self.assertEqual(report["statistics"][0]["status"],"computed")
+                        expect(page.locator("#study-apply")).to_be_disabled()
+                        expect(page.locator('#study-downloads a[download="calibrated_graph.json"]')).to_have_count(0)
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
+    @unittest.skipUnless(os.environ.get("EON_MULTISCALE_EXE") and os.environ.get("EON_OPT_CALIBRATION"),
+                         "Native runner and EONOpt calibration required")
+    def test_inverse_campaign_native_holdout(self):
+        """Two distinct native boundary conditions, synthetic observations only."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    page.goto(f"http://127.0.0.1:{server.server_port}/")
+                    page.get_by_role("link",name="0D–1D 工作台").click()
+                    page.wait_for_selector(".node")
+                    preset=Path(__file__).resolve().parent/"static/multiscale-example.json"
+                    def graph(pressure,resistance):
+                        g=json.loads(preset.read_text(encoding="utf-8"))
+                        next(n for n in g["nodes"] if n["id"]=="source")["params"]["P"]=pressure
+                        next(n for n in g["nodes"] if n["id"]=="inR")["params"]["R"]=resistance
+                        return g
+                    def target(pressure):
+                        ident=server.mixed_jobs.submit(graph(pressure,.12))["id"]
+                        deadline=time.monotonic()+180
+                        while time.monotonic()<deadline:
+                            s=server.mixed_jobs.get(ident)
+                            if s["status"] in ("completed","failed","cancelled"):break
+                            time.sleep(.1)
+                        self.assertEqual(s["status"],"completed",s)
+                        rows=[r for r in csv.DictReader(io.StringIO(server.mixed_jobs.file(ident,"fields.csv").decode("utf-8")))
+                              if r["vessel"]=="artery" and r["cell"]=="0"]
+                        self.assertGreaterEqual(len(rows),2)
+                        return "channel,time_s,observed_si,sigma_si\n"+"\n".join("1,"+r["time_s"]+","+r["pressure_pa"]+",10" for r in rows)
+                    def baseline(pressure):
+                        page.locator("#file").set_input_files({"name":"case.eon","mimeType":"application/json",
+                            "buffer":json.dumps(graph(pressure,.1)).encode("utf-8")})
+                        expect(page.locator("#file")).to_have_value("")
+                        expect(page.locator("#study-workbench")).to_be_hidden()
+                        expect(page.locator("#run")).to_be_enabled()
+                        page.locator("#run").click()
+                        expect(page.locator("#study-workbench")).to_be_visible(timeout=180000)
+                        expect(page.locator("#run")).to_be_enabled()
+                        if page.locator("#study-workbench").get_attribute("open") is None:
+                            page.locator("#study-workbench summary").click()
+                        page.locator("#study-mode").select_option("inverse")
+                        option=page.locator("#study-channels option").filter(has_text="artery · pressure_pa · cell 0 [域").first
+                        page.locator("#study-channels").select_option(value=option.get_attribute("value"))
+                    baseline(80)
+                    held=target(80)
+                    page.locator("#study-target-csv").fill(held)
+                    page.locator("#study-current-data-id").fill("synthetic-held")
+                    page.locator("#study-case-name").fill("held-80")
+                    page.locator("#study-case-role").select_option("holdout")
+                    page.locator("#study-capture").click()
+                    expect(page.locator("#study-cases tr")).to_have_count(1)
+                    baseline(85)
+                    training=target(85)
+                    page.locator("#study-target-csv").fill(training)
+                    page.locator("#study-current-data-id").fill("synthetic-train")
+                    page.get_by_role("checkbox",name="inR.R",exact=True).check()
+                    page.locator("#study-run").click()
+                    expect(page.locator("#study-case-results tr")).to_have_count(2,timeout=300000)
+                    link=page.locator('#study-downloads a[download="study_report.json"]')
+                    report=page.request.get(link.evaluate("(a)=>a.href")).json()
+                    self.assertEqual([c["role"] for c in report["case_reports"]],["train","holdout"])
+                    self.assertAlmostEqual(report["final_parameters"][0],.12,delta=.003)
+                    for c in report["case_reports"]:
+                        self.assertLess(c["objective_final"],.05*c["objective_initial"])
+                    self.assertEqual(report["inverse_diagnostics"]["data_rank"],1)
+                    self.assertEqual(sum(r["case"]=="held-80" for r in report["native_receipts"]),1)
+                    self.assertEqual(report["native_evaluations"],len(report["native_receipts"]))
+                    expect(page.locator("#study-fisher tr")).to_have_count(2)
+                    expect(page.locator("#study-intervals tr")).to_have_count(1)
+                    expect(page.locator("#study-covariance tr")).to_have_count(2)
+                    bundle_link=page.locator('#study-downloads a[download="calibrated_cases.json"]')
+                    bundle=page.request.get(bundle_link.evaluate("(a)=>a.href")).json()
+                    self.assertEqual(len(bundle["cases"]),2)
+                    self.assertEqual(len({c["observation_sha256"] for c in report["case_reports"]}),2)
+                    for c in bundle["cases"]:
+                        self.assertAlmostEqual(next(n for n in c["graph"]["nodes"] if n["id"]=="inR")["params"]["R"],.12,delta=.003)
+                    self.assertEqual([next(n for n in c["graph"]["nodes"] if n["id"]=="source")["params"]["P"] for c in bundle["cases"]],[85,80])
+                    page.locator("#study-result-channel").select_option("1:0")
+                    expect(page.locator("#plot polyline")).to_have_count(3)
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
 if __name__=="__main__":unittest.main()

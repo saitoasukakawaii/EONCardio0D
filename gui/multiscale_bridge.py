@@ -1,5 +1,6 @@
 """Bounded asynchronous bridge; only operator-configured native executables."""
 import json
+import importlib.util
 import os
 from pathlib import Path
 import re
@@ -11,11 +12,18 @@ import tempfile
 import threading
 import time
 
+_study_spec=importlib.util.spec_from_file_location("_eon_parameter_study",Path(__file__).resolve().with_name("parameter_study.py"))
+study_api=importlib.util.module_from_spec(_study_spec)
+_study_spec.loader.exec_module(study_api)
+
 FILES={"interfaces.csv","fields.csv","lumped.csv","ledger.csv","exchanges.csv","complete.json"}
 PERIODIC_FILES={"periodic_last.csv","periodic_channels.csv","periodic_labels.csv","periodic_history.csv","periodic.json","complete.json"}
 PERIODIC_OPTIONAL={"periodic_previous.csv"}
 MAX_OUTPUT=64*1024*1024
 TIMEOUT=600
+STUDY_TIMEOUT=1800
+MAX_RETAINED_JOBS=6
+STUDY_FILES={"study_report.json","calibrated_graph.json","calibrated_cases.json"}
 
 def configured(name):
     p=os.environ.get(name)
@@ -24,6 +32,8 @@ def configured(name):
 class Jobs:
     def __init__(self,slot):
         self.slot=slot
+        self.calibration=configured("EON_OPT_CALIBRATION")
+        self.design_cli=configured("EON_OPT_DESIGN_CLI")
         self.compiler=configured("EON_MULTISCALE_COMPILER")
         self.runner=configured("EON_MULTISCALE_EXE")
         self.python=configured("EON_MULTISCALE_PYTHON")
@@ -75,17 +85,50 @@ class Jobs:
                 return manifest
         finally:self.slot.release()
 
-    def submit(self,graph):
+    @property
+    def inverse_available(self):
+        return bool(self.available and self.calibration and self.calibration.is_file())
+
+    @property
+    def global_available(self):
+        return bool(self.available and self.design_cli and self.design_cli.is_file() and os.access(self.design_cli,os.X_OK))
+
+    def runtime_identity(self):
+        return {"compiler_sha256":study_api.sha(self.compiler),"runner_sha256":study_api.sha(self.runner),
+                "python_sha256":study_api.sha(self.python)}
+
+    def submit(self,graph=None,study=None,source_job=None):
         if not self.available:raise RuntimeError("Configure EON_MULTISCALE_COMPILER and EON_MULTISCALE_EXE")
-        content=self.encode_graph(graph)
         with self.lock:
             if self.closed:raise RuntimeError("Job manager closed")
+            prepared=None
+            if study is not None:
+                if not isinstance(source_job,str):raise ValueError("Study requires a source job")
+                source=self.jobs.get(source_job)
+                if not source or source["status"]!="completed" or "study" in source:raise ValueError("Source native result missing or expired")
+                if source.get("identity")!=self.runtime_identity():raise ValueError("Native runtime changed; rerun source graph")
+                graph=json.loads((source["root"]/"graph.json").read_text(encoding="utf-8"))
+                if "cases" in study or "data_id" in study:
+                    def load_source(sid):
+                        if not isinstance(sid,str):raise ValueError("Invalid case source")
+                        s=self.jobs.get(sid)
+                        if not s or s["status"]!="completed" or "study" in s:raise ValueError("Campaign source expired; rerun and capture case")
+                        if s.get("identity")!=source["identity"]:raise ValueError("Campaign source runtime mismatch")
+                        return (json.loads((s["root"]/"graph.json").read_text(encoding="utf-8")),s["root"]/"result",
+                                s["periodic"],study_api.sha(s["root"]/"manifest.json"))
+                    prepared=study_api.prepare_campaign(study,source_job,load_source)
+                else:prepared=study_api.prepare(graph,study,source["root"]/"result",source["periodic"])
+                if prepared["mode"]=="inverse" and not self.inverse_available:raise ValueError("Configure EON_OPT_CALIBRATION")
+                if prepared["mode"] in study_api.GLOBAL_MODES and not self.global_available:raise ValueError("Configure EON_OPT_DESIGN_CLI")
+            content=self.encode_graph(graph)
             if not self.slot.acquire(blocking=False):raise ValueError("Another simulation is running")
             root=None
             ident=secrets.token_hex(16)
             try:
-                while len(self.jobs)>=3:
-                    old=next(iter(self.jobs.values()))
+                protected={source_job}
+                if prepared and "campaign" in prepared:protected.update(e["source_job"] for e in prepared["campaign"]["cases"])
+                while len(self.jobs)>=MAX_RETAINED_JOBS:
+                    old=next(v for v in self.jobs.values() if v["id"] not in protected)
                     if old["status"] not in ("completed","failed","cancelled"):raise RuntimeError("Job capacity")
                     shutil.rmtree(old["root"],ignore_errors=True);del self.jobs[old["id"]]
                 root=Path(tempfile.mkdtemp(prefix="eon-mixed-"))
@@ -93,6 +136,7 @@ class Jobs:
                 j={"id":ident,"status":"queued","progress":"queued","error":"",
                    "periodic":isinstance(graph.get("settings"),dict) and "periodic" in graph["settings"],
                    "root":root,"cancel":threading.Event()}
+                if prepared is not None:j.update(study=prepared,source_job=source_job,source_identity=source["identity"])
                 j["thread"]=threading.Thread(target=self.work,args=(j,),daemon=True)
                 self.jobs[ident]=j;j["thread"].start()
             except BaseException:
@@ -122,7 +166,7 @@ class Jobs:
             return self.snapshot(j)
 
     def file(self,ident,name):
-        if name not in FILES|PERIODIC_FILES|PERIODIC_OPTIONAL:return None
+        if name not in FILES|PERIODIC_FILES|PERIODIC_OPTIONAL|STUDY_FILES:return None
         with self.lock:
             j=self.jobs.get(ident)
             if not j or j["status"]!="completed" or name not in j["files"]:return None
@@ -133,7 +177,7 @@ class Jobs:
     def change(self,j,**kw):
         with self.lock:j.update(kw)
 
-    def process(self,j,argv,deadline):
+    def process(self,j,argv,deadline,full_output=False):
         root=j["root"]
         def budget():
             if sum(x.stat().st_size for x in root.rglob("*") if x.is_file())>MAX_OUTPUT:
@@ -145,7 +189,7 @@ class Jobs:
         # Native kernels can emit very large diagnostic streams. Drain
         # continuously, retain only a bounded error tail, and recognize
         # complete progress lines. The output budget covers actual files.
-        capture={"tail":b"","error":None}
+        capture={"tail":b"","error":None,"full":bytearray()}
         def drain():
             pending=b""
             try:
@@ -153,6 +197,9 @@ class Jobs:
                     chunk=p.stdout.read1(8192)
                     if not chunk:break
                     capture["tail"]=(capture["tail"]+chunk)[-8192:]
+                    if full_output:
+                        if len(capture["full"])+len(chunk)>256*1024:raise RuntimeError("CLI output exceeds 256 KiB")
+                        capture["full"].extend(chunk)
                     data=pending+chunk
                     lines=data.split(b"\n");pending=lines.pop()[-256:]
                     last=None
@@ -174,6 +221,7 @@ class Jobs:
             if p.returncode:
                 raise RuntimeError(capture["tail"].decode("utf-8",errors="replace")[-2000:] or "Native process exited "+str(p.returncode))
             budget()
+            if full_output:return bytes(capture["full"])
         finally:
             if p.poll() is None:p.kill()
             p.wait();reader.join(timeout=5)
@@ -206,11 +254,15 @@ class Jobs:
         root=j["root"];state="failed";error=""
         try:
             self.change(j,status="running",progress="compiling")
+            if "study" in j:
+                self.work_study(j);state="completed";return
+            j["identity"]=self.runtime_identity()
             deadline=time.monotonic()+TIMEOUT
             self.process(j,[self.python,"-I",self.compiler,root/"graph.json","--out",root/"manifest.json"],deadline)
             self.change(j,progress="native solver")
             self.process(j,[self.runner,root/"manifest.json",root/"result"],deadline)
             files,summary=self.completed_files(root/"result",j["periodic"])
+            if j["identity"]!=self.runtime_identity():raise RuntimeError("Native runtime changed during solve")
             self.change(j,files=files,summary=summary)
             state="completed"
         except InterruptedError:state="cancelled"
@@ -220,6 +272,74 @@ class Jobs:
                 if j["cancel"].is_set():state="cancelled"
                 self.slot.release()
                 j.update(status=state,progress=state,error=error)
+
+    def work_study(self,j):
+        root=j["root"];graph=json.loads((root/"graph.json").read_text(encoding="utf-8"))
+        identity=self.runtime_identity()
+        if identity!=j["source_identity"]:raise RuntimeError("Native runtime changed since baseline")
+        problem=j["study"];deadline=time.monotonic()+STUDY_TIMEOUT
+        calibration_hash=study_api.sha(self.calibration) if problem["mode"]=="inverse" else None
+        mod=study_api.calibration_module(self.calibration) if calibration_hash else None
+        calibrate=getattr(mod,"calibrate" if problem["algorithm"]=="gauss_newton" else "calibrate_pattern",None) if mod else None
+        diagnostics=getattr(mod,"inverse_diagnostics",None) if mod else None
+        if mod and not callable(calibrate):raise ValueError("Selected EONOpt algorithm unavailable")
+        design_hash=study_api.sha(self.design_cli) if problem["mode"] in study_api.GLOBAL_MODES else None
+        def cancel():
+            if j["cancel"].is_set():raise InterruptedError("cancelled")
+            if time.monotonic()>deadline:raise RuntimeError("Parameter study timed out")
+        calls=0;receipts=[]
+        def forward(candidate,series=None,periodic=None,case="current"):
+            if series is None:series=problem["series"]
+            if periodic is None:periodic=j["periodic"]
+            nonlocal calls
+            cancel();calls+=1
+            self.change(j,progress="native evaluation "+str(calls))
+            with tempfile.TemporaryDirectory(prefix="candidate-",dir=root) as folder:
+                d=Path(folder);task={**j,"root":d}
+                (d/"graph.json").write_text(self.encode_graph(candidate),encoding="utf-8")
+                self.process(task,[self.python,"-I",self.compiler,d/"graph.json","--out",d/"manifest.json"],deadline)
+                self.process(task,[self.runner,d/"manifest.json",d/"result"],deadline)
+                _,summary=self.completed_files(d/"result",periodic)
+                y=study_api.observations(d/"result",series,periodic)
+                receipts.append({"case":case,"graph_sha256":study_api.sha(d/"graph.json"),"manifest_sha256":study_api.sha(d/"manifest.json"),
+                                 "completion_sha256":study_api.sha(d/"result"/"complete.json"),"summary":summary})
+                return y
+        def design_cli(mode,space,args,values=None):
+            cancel()
+            if study_api.sha(self.design_cli)!=design_hash:raise RuntimeError("EONOpt CLI changed")
+            with tempfile.TemporaryDirectory(prefix="design-",dir=root) as folder:
+                d=Path(folder);task={**j,"root":d}
+                space_file=d/"space.txt";space_file.write_text(space,encoding="ascii")
+                argv=[self.design_cli,mode,space_file,*args]
+                if values is not None:
+                    f=d/"values.txt";f.write_text("\n".join(repr(v) for v in values)+"\n",encoding="ascii");argv.append(f)
+                raw=self.process(task,argv,min(deadline,time.monotonic()+30),full_output=True)
+                return json.loads(raw.decode("utf-8"))
+        if design_hash:
+            report,candidate=study_api.run_global(graph,problem,forward,design_cli,cancel)
+        elif "campaign" in problem:
+            report,candidate=study_api.run_campaign(graph,problem,forward,calibrate,cancel,diagnostics)
+        else:
+            report,candidate=study_api.run_study(graph,problem,forward,calibrate,cancel,diagnostics)
+        cancel()
+        if identity!=self.runtime_identity() or (calibration_hash and calibration_hash!=study_api.sha(self.calibration)) or (design_hash and design_hash!=study_api.sha(self.design_cli)):
+            raise RuntimeError("Study runtime changed")
+        report.update(source_job=j["source_job"],runtime=identity,eonopt_calibration_sha256=calibration_hash,eonopt_design_cli_sha256=design_hash,
+                      source_graph_sha256=study_api.sha(root/"graph.json"),native_receipts=receipts,
+                      retention="bounded study retains extracted observations and receipt hashes; candidate raw files removed")
+        out=root/"result";out.mkdir()
+        (out/"study_report.json").write_text(json.dumps(report,allow_nan=False,indent=2),encoding="utf-8")
+        files={"study_report.json"}
+        if candidate is not None:
+            (out/"calibrated_graph.json").write_text(json.dumps(candidate,allow_nan=False,indent=2),encoding="utf-8");files.add("calibrated_graph.json")
+        if "campaign" in problem:
+            bundle={"schema":1,"shared_parameters":report["final_parameters"],"cases":[
+                {"name":e["name"],"role":e["role"],"data_id":e["data_id"],
+                 "graph":study_api.changed_graph(e["graph"],problem["parameters"],report["final_parameters"])}
+                for e in problem["campaign"]["cases"]]}
+            (out/"calibrated_cases.json").write_text(json.dumps(bundle,allow_nan=False,indent=2),encoding="utf-8")
+            files.add("calibrated_cases.json")
+        self.change(j,files=files,summary={"mode":"study","study_mode":problem["mode"],"evaluations":calls})
 
     def close(self):
         with self.lock:

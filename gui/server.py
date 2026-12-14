@@ -385,7 +385,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"error": "仅允许本机同源访问"}, 403)
         path = urlsplit(self.path).path
         if path == "/api/multiscale":
-            return self.reply({"available":self.server.mixed_jobs.available,"compiler_available":self.server.mixed_jobs.compiler_available})
+            return self.reply({"available":self.server.mixed_jobs.available,"compiler_available":self.server.mixed_jobs.compiler_available,"inverse_available":self.server.mixed_jobs.inverse_available,"global_available":self.server.mixed_jobs.global_available})
         mixed=re.fullmatch(r"/api/multiscale/jobs/([a-f0-9]{32})(?:/([a-z_.]+))?",path)
         if mixed:
             ident,name=mixed.groups()
@@ -451,6 +451,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/multiscale/compile":
                 if set(body)!={"graph"}:raise ValueError("Compile request needs graph")
                 return self.reply({"manifest":self.server.mixed_jobs.compile_preview(body["graph"])})
+            if self.path == "/api/multiscale/studies":
+                if set(body)!={"source_job","study"} or not isinstance(body["study"],dict):raise ValueError("Study requires source job and study")
+                return self.reply(self.server.mixed_jobs.submit(study=body["study"],source_job=body["source_job"]),202)
             if self.path == "/api/multiscale/jobs":
                 if set(body)!={"graph"}:raise ValueError("Mixed request needs graph")
                 return self.reply(self.server.mixed_jobs.submit(body["graph"]),202)

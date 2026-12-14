@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'gui/**'
+      - 'cmake/StageWindows.cmake'
       - '.github/workflows/multiscale-gui.yml'
   workflow_dispatch:
 jobs:
@@ -13,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: saitoasukakawaii/EONCardioCoupling
-          ref: a4d003020241241a3b415b40017966332f3f9239
+          ref: 7a1d06f838898a80976fb8f28255703e7c72ff90
           path: coupling
       - uses: actions/setup-node@v4
         with:
@@ -22,6 +23,10 @@ jobs:
       - run: python3 -m playwright install --with-deps chromium
       - run: python3 gui/test_multiscale_bridge.py
       - run: node gui/test_multiscale_model.mjs
+      - run: node gui/test_parameter_study.mjs
+      - run: python3 gui/test_parameter_study.py
+      - run: node gui/test_waveform_compare.mjs
+      - run: node --check gui/static/waveform_workbench.js
       - run: node --check gui/static/multiscale.js
       - run: python3 coupling/tools/multiscale_graph.py --catalog > /tmp/catalog.json
       - run: python3 -c 'import json; assert json.load(open("/tmp/catalog.json"))==json.load(open("gui/static/multiscale-catalog.json"))'
@@ -29,6 +34,20 @@ jobs:
       - run: |
           export EON_MULTISCALE_COMPILER="$PWD/coupling/tools/multiscale_graph.py"
           python3 gui/test_multiscale_browser.py
+  eonopt-study:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONOpt
+          ref: 6f93d709577b367ccea00ad0ffde19bd457ccaf7
+          path: eonopt
+      - run: cmake -S eonopt -B build-eonopt -DCMAKE_BUILD_TYPE=Release -DEONOPT_BUILD_EXAMPLES=OFF
+      - run: cmake --build build-eonopt --target eonopt_cli --parallel 2
+      - run: python3 eonopt/tests/test_cli.py "$PWD/build-eonopt/eonopt_cli"
+      - run: python3 eonopt/tests/test_calibration.py
+      - run: EON_OPT_CALIBRATION="$PWD/eonopt/tools/calibration.py" EON_OPT_DESIGN_CLI="$PWD/build-eonopt/eonopt_cli" python3 gui/test_parameter_study.py
   native-browser:
     runs-on: ubuntu-24.04
     steps:
@@ -36,7 +55,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: saitoasukakawaii/EONCardioCoupling
-          ref: a4d003020241241a3b415b40017966332f3f9239
+          ref: 7a1d06f838898a80976fb8f28255703e7c72ff90
           path: coupling
       - uses: actions/checkout@v4
         with:
@@ -48,12 +67,21 @@ jobs:
           repository: saitoasukakawaii/EONCardio1D
           ref: df4f7c765270efc3cefe40e0a614ce08832d5869
           path: upstream-cardio1d
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONOpt
+          ref: 6f93d709577b367ccea00ad0ffde19bd457ccaf7
+          path: eonopt
       - run: sudo apt-get update && sudo apt-get install -y gfortran libeigen3-dev libfftw3-dev libyaml-cpp-dev libjsoncpp-dev pkg-config
       - run: cmake -S coupling -B build-mixed -DCMAKE_BUILD_TYPE=Release -DEON_CARDIO1D_SOURCE_DIR="$PWD/upstream-cardio1d" -DEON_CARDIO0D_SOURCE_DIR="$PWD/upstream-cardio0d" -DHREATS_NATIVE=OFF -DHREATS_STRICT_FP=ON -DUSE_OpenMP=OFF -DEONCARDIO1D_ALLOW_FETCH_DEPS=OFF
       - run: cmake --build build-mixed --target eon-multiscale --parallel 2
+      - run: cmake -S eonopt -B build-eonopt -DCMAKE_BUILD_TYPE=Release -DEONOPT_BUILD_EXAMPLES=OFF
+      - run: cmake --build build-eonopt --target eonopt_cli --parallel 2
       - run: python3 -m pip install pyyaml playwright
       - run: python3 -m playwright install --with-deps chromium
       - run: |
           export EON_MULTISCALE_COMPILER="$PWD/coupling/tools/multiscale_graph.py"
           export EON_MULTISCALE_EXE="$PWD/build-mixed/eon-multiscale"
+          export EON_OPT_CALIBRATION="$PWD/eonopt/tools/calibration.py"
+          export EON_OPT_DESIGN_CLI="$PWD/build-eonopt/eonopt_cli"
           python3 gui/test_multiscale_browser.py
