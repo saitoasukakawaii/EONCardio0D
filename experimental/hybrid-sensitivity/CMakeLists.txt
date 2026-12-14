@@ -20,3 +20,5 @@ function(sensitivity_test target source)
   add_test(NAME ${target} COMMAND ${target})
 endfunction()
 sensitivity_test(test_event_sensitivity test_event_sensitivity.cpp)
+
+sensitivity_test(test_saltation test_saltation.cpp)
