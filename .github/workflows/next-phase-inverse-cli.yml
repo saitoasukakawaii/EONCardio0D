@@ -46,6 +46,8 @@ jobs:
           $exe = if ($env:RUNNER_OS -eq 'Windows') { 'build-phase-inverse-cli/Release/eon-phase-inverse.exe' } else { 'build-phase-inverse-cli/eon-phase-inverse' }
           python -B experimental/phase-inverse-cli/test_sensitivity_native.py $exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B experimental/phase-inverse-cli/test_sensitivity_dynamic.py $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Native-only CLI qualification
         run: ctest --test-dir build-phase-inverse-cli -C Release -V --output-on-failure
       - uses: actions/upload-artifact@v4
@@ -88,6 +90,8 @@ jobs:
         run: |
           $exe = if ($env:RUNNER_OS -eq 'Windows') { 'build-phase-inverse-cli/Release/eon-phase-inverse.exe' } else { 'build-phase-inverse-cli/eon-phase-inverse' }
           python -B experimental/phase-inverse-cli/test_sensitivity_native.py $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B experimental/phase-inverse-cli/test_sensitivity_dynamic.py $exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Four-backend CLI qualification
         id: eonopt-tests
