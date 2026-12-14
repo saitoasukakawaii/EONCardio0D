@@ -838,6 +838,13 @@ async function getResults(info){
     for(const [name,url] of Object.entries(info.files)){
         const link=document.createElement("a");link.href=url;link.download=name;link.textContent=name;$("links").append(link);
     }
+    if(info.summary?.native_file_inventory){
+        const link=document.createElement("a");
+        link.href="/api/multiscale/jobs/"+info.id+"/evidence.zip";
+        link.download="native_evidence.zip";link.textContent="下载完整原始证据 ZIP";
+        link.title="原始文件与最小原生计算报告；独立守恒/同步诊断请另行导出界面报告";
+        $("links").prepend(link);
+    }
     // Bound the interactive parse; full raw files remain downloadable.
     const csv=async name=>{const r=await fetch(info.files[name]);if(!r.ok)throw Error("结果已过期");const raw=await r.text();if(raw.length>8*1024*1024)throw Error("结果过大，请下载 CSV 后处理");return raw;};
     let manifest=null;
