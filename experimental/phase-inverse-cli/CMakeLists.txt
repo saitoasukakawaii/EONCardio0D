@@ -36,6 +36,8 @@ target_compile_features(eon-phase-inverse PRIVATE cxx_std_17)
 target_include_directories(eon-phase-inverse PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/../phase-inverse/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/../phase-adjoint/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../phase-identifiability/include"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../phase-inverse-diagnostics/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/../phase-tangent/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../include")
 target_link_libraries(eon-phase-inverse PRIVATE ${YAML_TARGET} ${JSON_TARGET})
@@ -71,8 +73,7 @@ if(EON_PHASE_CLI_EONOPT)
     "${EONOPT_PATTERN_INCLUDE_DIR}"
     "${EONOPT_TRUST_INCLUDE_DIR}"
     "${EONOPT_MATRIX_FREE_INCLUDE_DIR}"
-    "${PHASE_OBSERVATION_INCLUDE_DIR}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../phase-identifiability/include")
+    "${PHASE_OBSERVATION_INCLUDE_DIR}")
 endif()
 
 if(MSVC)
