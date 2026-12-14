@@ -1,3 +1,4 @@
+import {validateCoupling} from "./native_controls.js";
 export const defaultSettings={hr:75,duration_s:.02,macro_dt_s:.0004,max_0d_dt_s:.0002,rho:1060,mu:.004,cfl:.5,initial_pressure_pa:10000,integrator:"backward_euler",field_stride:10};
 export const defaultPeriodic={phases:40,max_cycles:60,consecutive:2,relative:1e-3,pressure_abs_pa:1,flow_abs_m3_s:1e-9,volume_abs_m3:5e-9,area_abs_m2:1e-9};
 const object=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
@@ -111,9 +112,9 @@ export function restoreGraph(doc,catalog){
         return {a:{node:e.a.node,port:e.a.port},b:{node:e.b.node,port:e.b.port}};
     });
     require(doc.settings===undefined||object(doc.settings),"无效设置");
-    require(Object.keys(doc.settings||{}).every(k=>k==="periodic"||Object.hasOwn(defaultSettings,k)),"未知设置");
+    require(Object.keys(doc.settings||{}).every(k=>k==="periodic"||k==="coupling"||Object.hasOwn(defaultSettings,k)),"未知设置");
     const settings={...defaultSettings,...doc.settings};
-    require(Object.entries(settings).every(([k,v])=>k==="periodic"|| (k==="integrator"?["backward_euler","rk4"].includes(v):Number.isFinite(v))),"无效设置");
+    require(Object.entries(settings).every(([k,v])=>k==="periodic"||k==="coupling"|| (k==="integrator"?["backward_euler","rk4"].includes(v):Number.isFinite(v))),"无效设置");
     if(Object.hasOwn(settings,"periodic")){
         const raw=settings.periodic;
         require(object(raw)&&Object.keys(raw).every(k=>Object.hasOwn(defaultPeriodic,k)),"无效周期设置");
@@ -123,5 +124,6 @@ export function restoreGraph(doc,catalog){
         require(p.relative>=0&&p.relative<=.1&&["pressure_abs_pa","flow_abs_m3_s","volume_abs_m3","area_abs_m2"].every(k=>p[k]>0),"无效周期误差容差");
         settings.periodic=p;
     }
+    if(Object.hasOwn(settings,"coupling"))settings.coupling=validateCoupling(settings.coupling);
     return {version:2,nodes,edges,settings};
 }
