@@ -109,7 +109,7 @@ export function inspectLinuxSmoke(r){
     require(obj(r)&&r.format==="eon-linux-gui-candidate-smoke"&&r.schema_version===1&&r.platform==="linux-x86_64-ubuntu-24.04","不支持的 Linux 候选收据");
     require(id(r.package,PACKAGE_LIMIT)&&id(r.candidate_manifest,PLAN_LIMIT)&&id(r.dependency_receipt,PLAN_LIMIT),"候选或环境摘要无效");
     require(keys(r.source_revisions,["gui_cardio0d","coupling","coupled_cardio0d","coupled_cardio1d"])&&Object.values(r.source_revisions).every(x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x)),"缺少固定原生源码提交");
-    require(r.browser_scope==="relocated home, opt-in suite defaults, mixed short native transient, original ZIP readback"&&r.redistribution==="not_reviewed_no_binary_publication","不支持的候选验收或再分发范围");
+    require(r.browser_scope==="relocated home, opt-in suite defaults, mixed short native transient, original ZIP readback"&&r.redistribution==="not_reviewed_no_binary_publication"&&r.scope==="host-dependent Linux short browser qualification; not full GUI, all-platform, external-suite or release acceptance","不支持的候选验收或再分发范围");
     const n=r.native,p=n?.provenance;
     require(typeof n?.job_id==="string"&&/^[a-f0-9]{32}$/.test(n.job_id)&&positiveInt(n.accepted_steps)&&finite(n.max_interface_residual_m3)&&n.max_interface_residual_m3>=0&&n.max_interface_residual_m3<1e-11,"Linux 短瞬态收据无效");
     require(obj(p)&&["source_graph_sha256","manifest_sha256","completion_sha256"].every(k=>hash(p[k]))&&["compiler_sha256","runner_sha256","python_sha256"].every(k=>hash(p.runtime?.[k])),"Linux 原生来源摘要缺失");
