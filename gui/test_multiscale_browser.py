@@ -1,0 +1,109 @@
+"""Real loopback UI and browser gestures; optional native runner qualification."""
+import os
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+from playwright.sync_api import sync_playwright, expect
+from server import ModelServer
+
+class MixedBrowser(unittest.TestCase):
+    def test_workbench(self):
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    page.goto(f"http://127.0.0.1:{server.server_port}/")
+                    page.get_by_role("link",name="0D–1D 工作台").click()
+                    page.wait_for_selector(".node")
+                    self.assertEqual(page.locator(".node").count(),5)
+                    self.assertEqual(page.locator(".edge").count(),4)
+                    # Drag a new module from the palette, select/edit and delete.
+                    page.get_by_role("button",name="1D · TaperedVessel1D",exact=True).drag_to(page.locator("#stage"),target_position={"x":280,"y":240})
+                    expect(page.locator(".node")).to_have_count(6)
+                    page.locator("#params label").filter(has_text="Rp").locator("input").fill("0.0029")
+                    page.locator("#params label").filter(has_text="Rp").locator("input").press("Tab")
+                    page.locator("#remove").click()
+                    self.assertEqual(page.locator(".node").count(),5)
+                    # Rewire with explicit two-port gestures.
+                    rect=page.locator(".edge").first.evaluate("(el)=>{const r=el.getBoundingClientRect();return {x:(r.left+r.right)/2,y:(r.top+r.bottom)/2};}")
+                    page.mouse.click(rect["x"],rect["y"])
+                    self.assertEqual(page.locator(".edge.chosen").count(),1)
+                    page.locator("#remove-edge").click()
+                    self.assertEqual(page.locator(".edge").count(),3)
+                    page.locator('[data-node="source"][data-port="p"]').click()
+                    page.locator('[data-node="inR"][data-port="in"]').click()
+                    self.assertEqual(page.locator(".edge").count(),4)
+                    # Connection-list deletion works even when the wire is hidden by a node.
+                    page.get_by_role("button",name="source:p ↔ inR:in",exact=True).click()
+                    page.locator("#remove-edge").click()
+                    self.assertEqual(page.locator(".edge").count(),3)
+                    page.locator('[data-node="source"][data-port="p"]').click()
+                    page.locator('[data-node="inR"][data-port="in"]').click()
+                    self.assertEqual(page.locator(".edge").count(),4)
+                    with page.expect_download() as dl:page.locator("#save").click()
+                    self.assertEqual(dl.value.suggested_filename,"multiscale.eon")
+                    page.locator("#new").click();self.assertEqual(page.locator(".node").count(),0)
+                    page.locator("#file").set_input_files(dl.value.path())
+                    expect(page.locator(".node")).to_have_count(5)
+                    if os.environ.get("EON_MULTISCALE_COMPILER"):
+                        expect(page.locator("#check")).to_be_enabled()
+                        page.locator("#check").click()
+                        expect(page.locator("#compile-summary")).to_contain_text("原生求解域 3")
+                        expect(page.locator("#manifest")).to_be_enabled()
+                        with page.expect_download() as manifest:page.locator("#manifest").click()
+                        self.assertEqual(manifest.value.suggested_filename,"multiscale-manifest.json")
+                    if os.environ.get("EON_MULTISCALE_EXE"):
+                        self.assertTrue(page.locator("#run").is_enabled())
+                        page.locator("#run").click()
+                        page.wait_for_selector('#links a[href$="fields.csv"]',timeout=180000)
+                        expect(page.locator("#plot polyline").first).to_be_visible(timeout=15000)
+                        self.assertIn("completed",page.locator("#status").inner_text())
+                        page.locator("#mode").select_option("profile")
+                        page.locator("#frame").press("ArrowRight")
+                        self.assertGreater(page.locator("#plot polyline").count(),0)
+                        page.locator("#show-lumped").click()
+                        expect(page.locator("#plot polyline").first).to_be_visible()
+                    else:self.assertTrue(page.locator("#run").is_disabled())
+                    # Real YAML import exposes actual terminal node IDs and retains graph.
+                    page.locator("#new").click()
+                    page.locator("#network-file").set_input_files({
+                        "name":"tree.yaml","mimeType":"application/yaml",
+                        "buffer":b"blood: {rho: 1060, mu: 0.004, sigma: 0.5}\nsolver: {Period: 0.8, Ccfl: 0.5}\nnetwork:\n  - {label: root, sn: 1, tn: 2, L: 0.1, M: 20, R0: 0.003, E: 700000, h0: 0.0003, Pd: 10000, inlet: external}\n  - {label: distal, sn: 2, tn: 3, L: 0.1, M: 20, R0: 0.003, E: 700000, h0: 0.0003, Pd: 10000, outletType: external}\n"})
+                    expect(page.locator(".node.network")).to_have_count(1)
+                    expect(page.locator('[data-port="n1"]')).to_have_count(1)
+                    expect(page.locator('[data-port="n3"]')).to_have_count(1)
+                    if os.environ.get("EON_MULTISCALE_COMPILER"):
+                        page.locator("#check").click()
+                        expect(page.locator("#status")).to_contain_text("拓扑检查失败")
+                        expect(page.locator("#manifest")).to_be_disabled()
+                    # Load the real closed-loop preset, cap at two beats,
+                    # and check that completed-but-not-converged is explicit.
+                    page.locator("#preset").select_option("periodic_closed_loop")
+                    page.locator("#example").click()
+                    expect(page.locator("#periodic-toggle")).to_have_value("periodic")
+                    page.locator('[data-setting="max_cycles"]').fill("2")
+                    page.locator('[data-setting="max_cycles"]').press("Tab")
+                    if os.environ.get("EON_MULTISCALE_COMPILER"):
+                        page.locator("#check").click()
+                        expect(page.locator("#status")).to_contain_text("拓扑编译通过")
+                    if os.environ.get("EON_MULTISCALE_EXE"):
+                        page.locator("#run").click()
+                        expect(page.locator("#periodic-summary")).to_contain_text("未收敛",timeout=180000)
+                        expect(page.locator('#links a[download="periodic_previous.csv"]')).to_be_visible()
+                        expect(page.locator("#plot polyline")).to_have_count(2,timeout=15000)
+                        page.locator("#periodic-error").click()
+                        expect(page.locator("#plot polyline")).to_have_count(2)
+                        # Native labels, rather than guessed graph module indexes.
+                        lv=page.locator("#periodic-pv-node option").filter(has_text="LV [域").first
+                        page.locator("#periodic-pv-node").select_option(value=lv.get_attribute("value"))
+                        page.locator("#periodic-pv").click()
+                        expect(page.locator("#plot polyline")).to_have_count(2)
+                        page.locator("#periodic-space").click()
+                        expect(page.locator("#plot polyline")).to_have_count(2)
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+if __name__=="__main__":unittest.main()

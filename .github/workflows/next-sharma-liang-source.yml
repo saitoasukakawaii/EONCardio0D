@@ -1,0 +1,32 @@
+name: NEXT Sharma and Liang independent source diagnostics
+on:
+  pull_request:
+    paths:
+      - 'validation/literature/sharma-liang-source/**'
+      - 'validation/replay/liang-followup/observations.csv'
+      - 'validation/replay/liang-followup/curves.csv'
+      - 'validation/replay/sharma-sinus/fig2a.csv'
+      - 'validation/replay/sharma-sinus/extrema.csv'
+      - '.github/workflows/next-sharma-liang-source.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy
+      - run: python validation/literature/sharma-liang-source/audit.py --out results/sharma-liang-source
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sharma-liang-source-diagnostics
+          path: results/sharma-liang-source
+          if-no-files-found: warn

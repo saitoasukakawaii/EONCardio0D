@@ -1,0 +1,59 @@
+name: Mixed workbench
+on:
+  pull_request:
+    paths:
+      - 'gui/**'
+      - '.github/workflows/multiscale-gui.yml'
+  workflow_dispatch:
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardioCoupling
+          ref: a4d003020241241a3b415b40017966332f3f9239
+          path: coupling
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 -m pip install pyyaml playwright
+      - run: python3 -m playwright install --with-deps chromium
+      - run: python3 gui/test_multiscale_bridge.py
+      - run: node gui/test_multiscale_model.mjs
+      - run: node --check gui/static/multiscale.js
+      - run: python3 coupling/tools/multiscale_graph.py --catalog > /tmp/catalog.json
+      - run: python3 -c 'import json; assert json.load(open("/tmp/catalog.json"))==json.load(open("gui/static/multiscale-catalog.json"))'
+      - run: python3 coupling/tools/multiscale_graph.py gui/static/multiscale-example.json --out /tmp/manifest.json
+      - run: |
+          export EON_MULTISCALE_COMPILER="$PWD/coupling/tools/multiscale_graph.py"
+          python3 gui/test_multiscale_browser.py
+  native-browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardioCoupling
+          ref: a4d003020241241a3b415b40017966332f3f9239
+          path: coupling
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardio0D
+          ref: 01d285332ca03dda19558f3aeb7b230e3ce13f57
+          path: upstream-cardio0d
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardio1D
+          ref: df4f7c765270efc3cefe40e0a614ce08832d5869
+          path: upstream-cardio1d
+      - run: sudo apt-get update && sudo apt-get install -y gfortran libeigen3-dev libfftw3-dev libyaml-cpp-dev libjsoncpp-dev pkg-config
+      - run: cmake -S coupling -B build-mixed -DCMAKE_BUILD_TYPE=Release -DEON_CARDIO1D_SOURCE_DIR="$PWD/upstream-cardio1d" -DEON_CARDIO0D_SOURCE_DIR="$PWD/upstream-cardio0d" -DHREATS_NATIVE=OFF -DHREATS_STRICT_FP=ON -DUSE_OpenMP=OFF -DEONCARDIO1D_ALLOW_FETCH_DEPS=OFF
+      - run: cmake --build build-mixed --target eon-multiscale --parallel 2
+      - run: python3 -m pip install pyyaml playwright
+      - run: python3 -m playwright install --with-deps chromium
+      - run: |
+          export EON_MULTISCALE_COMPILER="$PWD/coupling/tools/multiscale_graph.py"
+          export EON_MULTISCALE_EXE="$PWD/build-mixed/eon-multiscale"
+          python3 gui/test_multiscale_browser.py

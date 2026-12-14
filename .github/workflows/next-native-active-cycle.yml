@@ -1,0 +1,45 @@
+name: NEXT active native 0D/1D complete cardiac cycle
+on:
+  pull_request:
+    paths:
+      - 'validation/native/hybrid-cycle-1d/**'
+      - '.github/workflows/next-native-active-cycle.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardioCoupling
+          ref: 0a01e1a7c8cad56e9360a4c028d95939e3bd432e
+          path: coupling-source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardio1D
+          ref: 2515d1f1d9487499c12ac8f14ae8bebbd9868ba6
+          path: native-cardio1d
+          persist-credentials: false
+      - run: |
+          git -C native-cardio1d apply --check "$PWD/coupling-source/patches/cardio1d-state-2515d1f1.patch"
+          git -C native-cardio1d apply "$PWD/coupling-source/patches/cardio1d-state-2515d1f1.patch"
+      - run: sudo apt-get update && sudo apt-get install -y gfortran libeigen3-dev libfftw3-dev libyaml-cpp-dev libjsoncpp-dev pkg-config
+      - run: cmake -S validation/native/hybrid-cycle-1d -B build-native-cycle -DCMAKE_BUILD_TYPE=Release -DEON_COUPLING_SOURCE_DIR="$PWD/coupling-source" -DEON_CARDIO1D_SOURCE_DIR="$PWD/native-cardio1d" -DHREATS_NATIVE=OFF -DHREATS_STRICT_FP=ON -DUSE_OpenMP=OFF -DEONCARDIO1D_ALLOW_FETCH_DEPS=OFF
+      - run: cmake --build build-native-cycle --target test_native_cycle --parallel 2
+      - run: ctest --test-dir build-native-cycle -R '^native_active_cycle$' --output-on-failure -V
+      - run: python validation/native/hybrid-cycle-1d/audit.py build-native-cycle/native_cycle
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-active-cycle
+          path: |
+            build-native-cycle/native_cycle.*
+            build-native-cycle/Testing/Temporary/LastTest.log
+          if-no-files-found: warn

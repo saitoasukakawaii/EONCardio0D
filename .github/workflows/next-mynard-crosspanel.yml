@@ -1,0 +1,28 @@
+name: NEXT Mynard independent cross-panel source audit
+on:
+  pull_request:
+    paths:
+      - 'validation/literature/mynard-crosspanel/**'
+      - 'validation/replay/mynard2012/fig4.csv'
+      - 'validation/replay/mynard2012/fig5.csv'
+      - '.github/workflows/next-mynard-crosspanel.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python validation/literature/mynard-crosspanel/audit.py --out results/mynard-crosspanel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mynard-crosspanel-source-audit
+          path: results/mynard-crosspanel
+          if-no-files-found: error

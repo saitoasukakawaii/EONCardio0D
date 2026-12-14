@@ -311,6 +311,13 @@ function ready() {
   return false;
 }
 $('project').onclick = () => download(serialize(graph),'eon');
+$('multiscale-transfer').onclick = () => {
+  try {
+    if (feedbackNodes(graph).length) throw new Error('当前画布含生理反馈模块，混合工作台尚不支持该反馈协议');
+    sessionStorage.setItem('eon-multiscale-handoff-v1',serialize(graph));
+    location.assign('/multiscale.html');
+  } catch(error) {toast(error.message);}
+};
 $('transient').onclick = () => {
   try {
     // Store a snapshot, not an editable pointer to the live graph.

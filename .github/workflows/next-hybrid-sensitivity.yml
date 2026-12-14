@@ -1,0 +1,27 @@
+name: NEXT hybrid event sensitivity
+on:
+  pull_request:
+    paths:
+      - 'experimental/hybrid-sensitivity/**'
+      - 'experimental/hybrid/include/**'
+      - '.github/workflows/next-hybrid-sensitivity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sensitivity:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - run: cmake -S experimental/hybrid-sensitivity -B build-hybrid-sensitivity -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-hybrid-sensitivity --config Release --target test_event_sensitivity test_saltation --parallel 2
+      - run: ctest --test-dir build-hybrid-sensitivity -C Release -R '^test_(event_sensitivity|saltation)$' --output-on-failure -V

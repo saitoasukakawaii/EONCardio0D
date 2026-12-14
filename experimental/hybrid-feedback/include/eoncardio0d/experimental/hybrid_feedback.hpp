@@ -494,6 +494,70 @@ public:
         for(const auto& b:feedback_)result.push_back({b.b.name,b.filtered,b.observed,b.applied,b.b.kind,b.command});
         return result;
     }
+    // Periodic comparison needs the causal controller state, not only
+    // its currently applied output. Relative queue times remove the
+    // absolute-time origin without altering the stored delayed commands.
+    struct PeriodicHistory {
+        std::vector<std::size_t> queue_sizes;
+        Vector times,values;
+    };
+    bool variable_rate()const{return has_rate_;}
+    double variable_period_upper_bound_s()const{
+        for(const auto& b:feedback_)if(b.b.kind==HybridEffector::heart_rate)return 60./b.b.lower;
+        throw std::logic_error("No variable-HR binding");
+    }
+    // Stop at the requested increasing within-beat phase, OR at the next
+    // controller tick, whichever happens first. Recompute the phase root
+    // after each real HR update; never forecast the future controller.
+    // phase==1 denotes the actual reset (sampled at phase zero afterwards).
+    // Entire step remains transactional and uses the existing event driver.
+    bool advance_phase_or_tick(double phase){
+        if(!has_rate_||!std::isfinite(phase)||phase<=cardiac_phase()||phase>1.)
+            throw std::invalid_argument("Invalid next cardiac phase");
+        const double root=clock_time_+(phase-phase_anchor_)*60./hr_;
+        const double control=static_cast<double>(tick_)*c_.control_dt;
+        const bool coincident=std::abs(root-control)<=eps;
+        const bool reached=root<=control||coincident;
+        // At a roundoff-coincident interior phase, take the real control
+        // boundary. At phase one retain the normal beat/tick tie policy.
+        const double target=coincident&&phase<1.?control:std::min(root,control);
+        if(!std::isfinite(target)||target<=time_s()||target>120)
+            throw SolveFailure("Unrepresentable phase sampling boundary");
+        auto candidate=clone();candidate->integrate(target);
+        const auto old_beats=beat_count(),new_beats=candidate->beat_count();
+        const auto old_ticks=stats_.ticks,new_ticks=candidate->stats_.ticks;
+        if(new_ticks<old_ticks||new_ticks-old_ticks>1)
+            throw SolveFailure("Phase sampler skipped a controller tick");
+        if(reached){
+            if(phase==1.){
+                if(new_beats!=old_beats+1||std::abs(candidate->cardiac_phase())>1e-10)
+                    throw SolveFailure("Phase sampler missed beat reset");
+            }else if(new_beats!=old_beats||std::abs(candidate->cardiac_phase()-phase)>1e-10)
+                throw SolveFailure("Phase sampling error");
+        }else if(new_beats!=old_beats||new_ticks!=old_ticks+1)
+            throw SolveFailure("Phase sampler missed controller tick");
+        *this=std::move(*candidate);return reached;
+    }
+    double control_interval_s()const{return c_.control_dt;}
+    double feedback_history_warmup_s()const{
+        double t=0.;
+        for(const auto& b:feedback_)if(b.b.delay>0)t=std::max(t,b.b.delay+c_.control_dt);
+        return t;
+    }
+    PeriodicHistory periodic_history()const{
+        PeriodicHistory result;
+        result.times.push_back(static_cast<double>(tick_)*c_.control_dt-time_s());
+        for(const auto& b:feedback_){
+            const auto f=b.filter.snapshot();
+            result.queue_sizes.push_back(f.pending.size());
+            result.times.push_back(f.time-time_s());
+            result.values.insert(result.values.end(),{b.filtered,b.observed,b.command,b.applied,f.value,f.target});
+            for(const auto& p:f.pending){
+                result.times.push_back(p.first-time_s());result.values.push_back(p.second);
+            }
+        }
+        return result;
+    }
     const Config& config()const{return cfg_;}
     void advance(double end){
         if(!std::isfinite(end)||end<=time_s()||end>120)throw std::invalid_argument("Invalid hybrid feedback end");
