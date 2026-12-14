@@ -48,6 +48,8 @@ jobs:
       - run: node gui/test_native_evidence_verifier.mjs
       - run: node gui/test_native_evidence_zip.mjs
       - run: node gui/test_batch_editor.mjs
+      - run: node gui/test_parameter_plan.mjs
+      - run: node --check gui/static/parameter_plan.js
       - run: node --check gui/static/batch_editor.js
       - run: node --check gui/static/native_evidence_zip.js
       - run: node --check gui/static/home.js

@@ -15,6 +15,69 @@ from playwright.sync_api import sync_playwright, expect
 from server import ModelServer
 
 class MixedBrowser(unittest.TestCase):
+    def test_parameter_plan_csv_roundtrip_and_atomic_apply(self):
+        """Real browser CSV handoff; native compile only, no new solve."""
+        import csv
+        import io
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                    expect(page.locator("#plan-open")).to_be_enabled()
+                    page.locator("#preset").select_option("imported_tree")
+                    page.locator("#example").click()
+                    expect(page.locator('.node[data-node-id="tree"]')).to_have_count(1)
+                    def project():
+                        with page.expect_download() as f:page.locator("#save").click()
+                        return json.loads(Path(f.value.path()).read_text(encoding="utf-8"))
+                    original=project()
+                    page.locator("#plan-open").click()
+                    with page.expect_download() as template:page.locator("#plan-template").click()
+                    rows=list(csv.DictReader(io.StringIO(Path(template.value.path()).read_text(encoding="utf-8-sig"))))
+                    self.assertGreater(len(rows),2)
+                    self.assertEqual(len({r["baseline_sha256"] for r in rows}),1)
+                    wanted=[]
+                    for row in rows:
+                        if row["node"]=="inR" and row["key"]=="R":
+                            row["value"]="0.15";wanted.append(row)
+                        if row["node"]=="tree" and row["vessel"]=="distal" and row["key"]=="E":
+                            row["value"]="820000";wanted.append(row)
+                    self.assertEqual(len(wanted),2)
+                    def upload(entries):
+                        out=io.StringIO()
+                        writer=csv.DictWriter(out,fieldnames=list(rows[0]))
+                        writer.writeheader();writer.writerows(entries)
+                        page.locator("#plan-file").set_input_files({"name":"plan.csv","mimeType":"text/csv","buffer":out.getvalue().encode("utf-8")})
+                    bad=[dict(r) for r in wanted];bad[0]["expected"]="0.11"
+                    upload(bad)
+                    expect(page.locator("#plan-status")).to_contain_text("原始值")
+                    expect(page.locator("#plan-apply")).to_be_disabled()
+                    upload(wanted)
+                    expect(page.locator("#plan-summary")).to_contain_text("2/2")
+                    expect(page.locator("#plan-preview-rows tr")).to_have_count(2)
+                    if server.mixed_jobs.compiler_available:
+                        page.locator("#plan-native-check").click()
+                        expect(page.locator("#plan-status")).to_contain_text("候选原生编译通过")
+                    page.locator("#plan-apply").click()
+                    expect(page.locator("#parameter-plan-dialog")).to_be_hidden()
+                    updated=project()
+                    self.assertEqual(next(n for n in updated["nodes"] if n["id"]=="inR")["params"]["R"],.15)
+                    self.assertEqual(next(n for n in updated["nodes"] if n["id"]=="tree")["params"]["config"]["network"][1]["E"],820000)
+                    self.assertEqual(updated["edges"],original["edges"])
+                    page.locator("#plan-open").click()
+                    upload(wanted)
+                    expect(page.locator("#plan-status")).to_contain_text("基线 SHA-256")
+                    expect(page.locator("#plan-apply")).to_be_disabled()
+                    page.locator("#plan-close").click()
+                    page.locator("#undo").click();self.assertEqual(project(),original)
+                    page.locator("#redo").click();self.assertEqual(project(),updated)
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
     def test_batch_parameter_preview_and_atomic_history(self):
         """Use an existing native tree template; compile-only, no additional solve."""
         with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
