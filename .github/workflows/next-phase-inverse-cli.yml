@@ -6,6 +6,9 @@ on:
       - 'experimental/phase-inverse/include/**'
       - 'experimental/phase-adjoint/include/**'
       - 'experimental/phase-tangent/include/**'
+      - 'experimental/phase-identifiability/include/**'
+      - 'experimental/phase-eonopt/include/**'
+      - 'experimental/phase-eonopt-trust/include/**'
       - 'include/eoncardio0d/phase_network.hpp'
       - 'cmake/Dependencies.cmake'
       - '.github/workflows/next-phase-inverse-cli.yml'
@@ -19,7 +22,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-2022]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
@@ -29,13 +32,65 @@ jobs:
           python-version: '3.12'
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev pkg-config
-      - run: cmake -S experimental/phase-inverse-cli -B build-phase-inverse-cli -DCMAKE_BUILD_TYPE=Release
-      - run: cmake --build build-phase-inverse-cli --config Release --parallel 2
-      - name: Targeted inverse CLI qualification
+      - run: cmake -S experimental/phase-inverse-cli -B build-phase-inverse-cli -DCMAKE_BUILD_TYPE=Release -DEON_PHASE_CLI_EONOPT=OFF
+      - run: cmake --build build-phase-inverse-cli --config Release --target eon-phase-inverse --parallel 2
+      - name: Native-only CLI qualification
         run: ctest --test-dir build-phase-inverse-cli -C Release -V --output-on-failure
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: phase-inverse-cli-${{ matrix.os }}
+          name: phase-inverse-cli-native-${{ matrix.os }}
+          path: build-phase-inverse-cli/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
+      - uses: actions/checkout@v6
+        with:
+          repository: saitoasukakawaii/EONOpt
+          ref: 315722993c8b3865cdbdc69cbdb9a19514d5d5e7
+          path: upstream-eonopt
+          persist-credentials: false
+      # Before #111/#113 merge, exercise their exact pinned adapter heads.
+      # Once present in the test merge tree, prefer the in-tree adapters.
+      - uses: actions/checkout@v6
+        if: hashFiles('experimental/phase-eonopt/include/eoncardio0d/experimental/phase_eonopt.hpp') == ''
+        with:
+          ref: b97a16007458e3cdb8ff068821f2c2f293385610
+          path: upstream-phase-pattern
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        if: hashFiles('experimental/phase-eonopt-trust/include/eoncardio0d/experimental/phase_eonopt_trust.hpp') == ''
+        with:
+          ref: 03dee810cac23d5403b8e49edaa2814ad551a868
+          path: upstream-phase-trust
+          persist-credentials: false
+      - name: Configure explicit native EONOpt backends
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = $env:GITHUB_WORKSPACE
+          $pattern = "$root/experimental/phase-eonopt/include"
+          $trust = "$root/experimental/phase-eonopt-trust/include"
+          if (-not (Test-Path "$pattern/eoncardio0d/experimental/phase_eonopt.hpp")) {
+            $pattern = "$root/upstream-phase-pattern/experimental/phase-eonopt/include"
+            $rev = git -C "$root/upstream-phase-pattern" rev-parse HEAD
+            if ($LASTEXITCODE -ne 0 -or $rev -ne 'b97a16007458e3cdb8ff068821f2c2f293385610') { throw 'Pattern adapter revision mismatch' }
+          }
+          if (-not (Test-Path "$trust/eoncardio0d/experimental/phase_eonopt_trust.hpp")) {
+            $trust = "$root/upstream-phase-trust/experimental/phase-eonopt-trust/include"
+            $rev = git -C "$root/upstream-phase-trust" rev-parse HEAD
+            if ($LASTEXITCODE -ne 0 -or $rev -ne '03dee810cac23d5403b8e49edaa2814ad551a868') { throw 'Trust adapter revision mismatch' }
+          }
+          $rev = git -C "$root/upstream-eonopt" rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $rev -ne '315722993c8b3865cdbdc69cbdb9a19514d5d5e7') { throw 'EONOpt revision mismatch' }
+          Write-Host "EONOpt=$rev; pattern=$pattern; trust=$trust"
+          Remove-Item build-phase-inverse-cli/Testing/Temporary/LastTest.log -ErrorAction SilentlyContinue
+          cmake -S experimental/phase-inverse-cli -B build-phase-inverse-cli -DCMAKE_BUILD_TYPE=Release -DEON_PHASE_CLI_EONOPT=ON "-DEONOPT_SOURCE_DIR=$root/upstream-eonopt" "-DEONOPT_PATTERN_INCLUDE_DIR=$pattern" "-DEONOPT_TRUST_INCLUDE_DIR=$trust"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - run: cmake --build build-phase-inverse-cli --config Release --target eon-phase-inverse --parallel 2
+      - name: Three-backend CLI qualification
+        run: ctest --test-dir build-phase-inverse-cli -C Release -V --output-on-failure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-inverse-cli-eonopt-${{ matrix.os }}
           path: build-phase-inverse-cli/Testing/Temporary/LastTest.log
           if-no-files-found: warn
