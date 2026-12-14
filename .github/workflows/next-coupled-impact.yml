@@ -25,5 +25,6 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
       - run: cmake -S experimental/hybrid-be-tangent -B build-coupled-impact -DCMAKE_BUILD_TYPE=Release
-      - run: cmake --build build-coupled-impact --config Release --target test_coupled_impact --parallel 2
-      - run: ctest --test-dir build-coupled-impact -C Release -R '^test_coupled_impact$' --output-on-failure -V
+      - run: cmake --build build-coupled-impact --config Release --target test_coupled_impact test_nonzero_lower_impact --parallel 2
+      - run: ctest --test-dir build-coupled-impact -C Release -R '^test_(coupled_impact|nonzero_lower_impact) --output-on-failure -V
+ --output-on-failure -V
