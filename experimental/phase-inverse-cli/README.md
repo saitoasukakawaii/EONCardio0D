@@ -150,3 +150,24 @@ capacity qualification, not a full-scale optimization speed claim. The
 unified integration requires its own dual-platform qualification. Generalized diagnostics for all
 backends, full provenance hashing, CLI packaging/Unicode path handling and
 GUI integration remain separate work.
+
+## Explicit local sensitivity qualification
+
+Use `eon-phase-inverse --sensitivity JOB.yaml` to compute a bounded weighted
+training Jacobian at the job's declared initial coordinates, without fitting.
+The report is local design information, not fitted parameter uncertainty.
+The separate `analyze_sensitivity.py` verifier requires NumPy and only emits
+conditional Gaussian covariance under an explicit noise scale, full rank,
+and interior unregularized coordinates.
+
+The dynamic oracle (`test_sensitivity_dynamic.py EXE`) independently solves a
+scalar fixed-inventory two-storage, two-phase discrete periodic map and uses
+complex-step differentiation of that analytic map. Both backward Euler and
+trapezoidal schemes are exercised with three nonzero, differently scaled
+resistance/compliance/reference-volume coordinates, one-sided phase samples,
+24 training rows in two adjoint batches, zero weights, an interleaved holdout,
+and signed cumulative transport. Prediction, weighted Jacobian, singular
+values and conditional covariance are checked; the 65-row diagnostic cap is
+also tested. These are two small synthetic orbits per executable build, not
+literature replay, optimization, physiological validation or global UQ.
+CI runs the oracle on native-only and EONOpt-enabled builds on both platforms.
