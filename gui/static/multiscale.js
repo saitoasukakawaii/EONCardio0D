@@ -3,7 +3,9 @@ import {createStudyWorkbench} from "./parameter_study.js";
 import {createReferenceWorkbench} from "./waveform_workbench.js";
 import {auditCoupling,createCouplingAudit} from "./coupling_audit.js";
 import {mixedGroups,nativeGroupMapping,exchangeSeries,vesselKey,vesselProfile,endpointKey} from "./coupling_visualization.js";
+import {renderNetworkEditor,expandNetwork,updateNetworkVessel,validateVesselParams,geometrySummary,parameterLabels,storageAssessment} from "./network_editor.js";
 const couplingAudit=createCouplingAudit();
+const treeSelection=new Map();
 const $=id=>document.getElementById(id), ns="http://www.w3.org/2000/svg";
 const fetchJson=async(url,options)=>{const r=await fetch(url,options);const j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j;};
 const post=(url,body)=>fetchJson(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -82,19 +84,33 @@ function render(){
         $("nodes").append(e);
     }refreshMixedGroups();wires();inspector();
 }
-function field(container,k,v,change){
-    const label=document.createElement("label");label.textContent=k;let input;
+function field(container,k,v,change,display=k){
+    const label=document.createElement("label");label.textContent=display;let input;
     if(k==="integrator"||k==="activation"){
         input=document.createElement("select");for(const a of k==="integrator"?["backward_euler","rk4"]:["liang_ventricle","liang_atrium"]){const op=document.createElement("option");op.value=a;op.textContent=a;input.append(op);}
     }else{input=document.createElement("input");input.type="number";input.step=["M","field_stride","phases","max_cycles","consecutive"].includes(k)?"1":"any";}
     input.dataset.setting=k;input.value=v;input.disabled=!!job;
-    input.addEventListener("change",()=>{const val=input.type==="number"?input.valueAsNumber:input.value;if(input.type==="number"&&!Number.isFinite(val)){input.value=v;return;}change(val);invalidate();});
+    input.addEventListener("change",()=>{const val=input.type==="number"?input.valueAsNumber:input.value;if(input.type==="number"&&!Number.isFinite(val)){input.value=v;return;}try{change(val);invalidate();}catch(e){input.value=v;status(e.message);}});
     label.append(input);container.append(label);
 }
 function inspector(){
     const n=lookup(selected);$("params").replaceChildren();
-    if(n?.type==="Network1D"){$("params").textContent=n.params.config.network.length+" 段血管；外部端口："+portsFor(n,catalog).join(", ")+"。原始配置完整保存在工程中；修改内部参数请重新导入。";}
-    else if(n)for(const [k,v] of Object.entries(n.params))field($("params"),k,v,x=>n.params[k]=x);
+    if(n?.type==="Network1D"){
+        renderNetworkEditor($("params"),n,graph.settings,catalog,{selectedLabel:treeSelection.get(n.id),disabled:!!job||checking,
+            onSelect:label=>{treeSelection.set(n.id,label);inspector();},
+            onApply:(label,params)=>{
+                if(job||checking||lookup(n.id)!==n)throw Error("工程状态已变化，请重新选择血管");
+                const updated=updateNetworkVessel(n,label,params,graph.settings,catalog);
+                graph.nodes=graph.nodes.map(v=>v.id===n.id?updated:v);treeSelection.set(n.id,label);
+                invalidate();inspector();status("内部血管 "+label+" 参数已更新；原生拓扑与边界标记保持不变。请重新检查拓扑。");
+            },
+            onExpand:()=>expandSelectedNetwork(n)});
+    }else if(n&&catalog[n.type].dimension==="1d"){
+        const summary=document.createElement("p");summary.id="vessel-geometry";summary.textContent=geometrySummary(n.type,n.params);$("params").append(summary);
+        for(const [k,v] of Object.entries(n.params))field($("params"),k,v,x=>{
+            const next={...n.params,[k]:x};validateVesselParams(n.type,next,catalog);n.params=next;summary.textContent=geometrySummary(n.type,next);
+        },parameterLabels[k]??k);
+    }else if(n)for(const [k,v] of Object.entries(n.params))field($("params"),k,v,x=>n.params[k]=x);
     else $("params").textContent="选择模块";
     $("remove").disabled=!n||!!job;
     $("edge-list").replaceChildren();
@@ -126,6 +142,26 @@ function inspector(){
         for(const [k,v] of Object.entries(graph.settings.periodic))field($("settings"),k,v,x=>graph.settings.periodic[k]=x);
     }
 }
+async function expandSelectedNetwork(n){
+    if(job||checking||lookup(n.id)!==n)return;
+    try{
+        const next=restoreGraph(expandNetwork(graph,n.id,catalog),catalog);
+        const before=compiled&&compiledSnapshot===physicalSnapshot()?compiled:null;
+        const snapshot=physicalSnapshot();
+        // If an authoritative precheck exists, demand exact manifest equality
+        // before committing an expansion. Drafts can be expanded offline.
+        if(before&&compilerAvailable){
+            checking=true;busy(false);
+            const result=await post("/api/multiscale/compile",{graph:next});
+            if(snapshot!==physicalSnapshot())throw Error("工程已修改，展开取消");
+            const canonical=o=>JSON.stringify(o,(_,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+            if(canonical(before)!==canonical(result.manifest))throw Error("展开前后原生 manifest 不一致，原工程未修改");
+        }
+        graph=next;selected=next.nodes.find(v=>v.id.startsWith(n.id+"__"))?.id??null;selectedEdge=null;first=null;treeSelection.delete(n.id);
+        invalidate();render();status(before?"血管树已展开；原生 manifest 完全一致，未改变方程。":"血管树已展开为可编辑 1D 元件；请执行原生拓扑检查。");
+    }catch(e){status("展开失败："+e.message);}
+    finally{if(checking){checking=false;busy(false);}}
+}
 function add(t,x=40,y=40){
     if(job||!Object.hasOwn(catalog,t)||catalog[t].importOnly||graph.nodes.length>=256)return;
     let k=1;while(lookup(t+k))k++;
@@ -141,7 +177,7 @@ $("stage").addEventListener("dragover",e=>e.preventDefault());
 $("stage").addEventListener("drop",e=>{e.preventDefault();const t=e.dataTransfer.getData("application/x-eon-module"),b=$("stage").getBoundingClientRect();if(t)add(t,e.clientX-b.left,e.clientY-b.top);});
 function restore(d){
     const migrated=d.version===1;
-    graph=restoreGraph(d,catalog);selected=null;selectedEdge=null;first=null;invalidate();render();
+    graph=restoreGraph(d,catalog);treeSelection.clear();selected=null;selectedEdge=null;first=null;invalidate();render();
     if(migrated)status("已将支持的 v1 拓扑迁移为 v2 草稿。旧周期收敛设置不适用于混合时间域；请检查新时间设置后加入 1D 血管。");
 }
 $("new").onclick=()=>{if(!job)restore({version:2,nodes:[],edges:[]});};
@@ -173,7 +209,7 @@ $("save").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(gr
 $("remove").onclick=()=>{if(job||!selected)return;graph.nodes=graph.nodes.filter(n=>n.id!==selected);graph.edges=graph.edges.filter(e=>e.a.node!==selected&&e.b.node!==selected);first=null;selected=null;selectedEdge=null;invalidate();render();};
 $("remove-edge").onclick=deleteEdge;
 window.addEventListener("keydown",e=>{if(e.key==="Delete"&&selectedEdge&&!e.target.closest("input,textarea,select,button,[contenteditable]")){e.preventDefault();deleteEdge();}});
-function busy(v){studyWorkbench.setBusy(v);$("run").disabled=v||!available||checking;$("check").disabled=v||!compilerAvailable||checking;$("manifest").disabled=v||!compiled;$("cancel").disabled=!v;for(const id of ["new","example","open","preset","import-network"])$(id).disabled=v;inspector();}
+function busy(v){renderStorageInfo(interfaceGroups.find(g=>g.key===$("mixed-group").value));studyWorkbench.setBusy(v);$("run").disabled=v||!available||checking;$("check").disabled=v||!compilerAvailable||checking;$("manifest").disabled=v||!compiled;$("cancel").disabled=!v;for(const id of ["new","example","open","preset","import-network"])$(id).disabled=v;inspector();}
 function refreshMixedGroups(){
     interfaceGroups=mixedGroups(graph,catalog);
     const select=$("mixed-group"),previous=select.value;
@@ -190,7 +226,25 @@ function updateMixedInfo(){
     $("locate-mixed").disabled=!g;
     const prefix=mappingSource?mappingSource+" · "+groupMapping.size+" 个已映射原生接口":interfaceGroups.length+" 个画布候选接口组（待原生编译确认）";
     $("mixed-info").textContent=prefix+(g?" · "+g.endpoints.map(endpointKey).join(" ↔ "):"")+(mappingError?"；映射不可用："+mappingError:"");
+    renderStorageInfo(g);
 }
+function renderStorageInfo(group){
+    const panel=$("storage-diagnostics"),sync=$("storage-sync");panel.hidden=!group;sync.disabled=true;
+    $("storage-message").textContent="";$("storage-pressure").textContent="";
+    if(!group)return;
+    const a=storageAssessment(graph,group);
+    $("storage-message").textContent=a.message;
+    if(a.kind==="storage"){
+        $("storage-pressure").textContent="储血初始压力："+a.pressurePa.toPrecision(10)+" Pa / "+(a.pressurePa/133.322387415).toPrecision(8)+" mmHg"+(a.junctionId?(a.consistent?"；显式 Junction 初压一致。":"；显式 Junction 初压不一致（差 "+a.mismatchPa.toPrecision(6)+" Pa），原生编译将拒绝。"):"；未指定 Junction 初压，由原生储血模型确定。");
+        sync.disabled=!!job||checking||!a.junctionId||a.consistent;
+    }
+}
+$("storage-sync").onclick=()=>{
+    if(job||checking)return;
+    const g=interfaceGroups.find(g=>g.key===$("mixed-group").value),a=storageAssessment(graph,g);
+    if(a.kind!=="storage"||!a.junctionId||a.consistent)return;
+    lookup(a.junctionId).params.P_pa=a.pressurePa;invalidate();inspector();status("已显式同步 Junction 初压；请重新检查拓扑。");
+};
 function mapManifest(manifest,source){
     groupMapping=new Map();mappingSource="";mappingError="";
     try{groupMapping=nativeGroupMapping(graph,catalog,manifest);mappingSource=source;}catch(e){mappingError=e.message;}
