@@ -24,7 +24,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
       - run: cmake -S experimental/checkpoint-io -B build-checkpoint-io -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build-checkpoint-io --config Release --target test_atomic_checkpoint --parallel 2
-      - run: ctest --test-dir build-checkpoint-io -C Release --output-on-failure -V
+      - run: ctest --test-dir build-checkpoint-io -C Release -R '^atomic_checkpoint$' --output-on-failure -V
       - uses: actions/upload-artifact@v4
         if: always()
         with:

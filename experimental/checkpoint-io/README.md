@@ -31,4 +31,4 @@ Build separately from the base solver:
 
     cmake -S experimental/checkpoint-io -B build-checkpoint-io
     cmake --build build-checkpoint-io --config Release --target test_atomic_checkpoint
-    ctest --test-dir build-checkpoint-io -C Release --output-on-failure -V
+    ctest --test-dir build-checkpoint-io -C Release -R '^atomic_checkpoint$' --output-on-failure -V
