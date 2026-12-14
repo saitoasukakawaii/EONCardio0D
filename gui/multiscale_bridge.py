@@ -12,6 +12,8 @@ import threading
 import time
 
 FILES={"interfaces.csv","fields.csv","lumped.csv","ledger.csv","exchanges.csv","complete.json"}
+PERIODIC_FILES={"periodic_last.csv","periodic_channels.csv","periodic_labels.csv","periodic_history.csv","periodic.json","complete.json"}
+PERIODIC_OPTIONAL={"periodic_previous.csv"}
 MAX_OUTPUT=64*1024*1024
 TIMEOUT=600
 
@@ -89,6 +91,7 @@ class Jobs:
                 root=Path(tempfile.mkdtemp(prefix="eon-mixed-"))
                 (root/"graph.json").write_text(content,encoding="utf-8")
                 j={"id":ident,"status":"queued","progress":"queued","error":"",
+                   "periodic":isinstance(graph.get("settings"),dict) and "periodic" in graph["settings"],
                    "root":root,"cancel":threading.Event()}
                 j["thread"]=threading.Thread(target=self.work,args=(j,),daemon=True)
                 self.jobs[ident]=j;j["thread"].start()
@@ -101,7 +104,8 @@ class Jobs:
     def snapshot(self,j):
         d={k:j[k] for k in ("id","status","progress","error")}
         if j["status"]=="completed":
-            d["files"]={f:"/api/multiscale/jobs/"+j["id"]+"/"+f for f in sorted(FILES)}
+            d["files"]={f:"/api/multiscale/jobs/"+j["id"]+"/"+f for f in sorted(j["files"])}
+            if "summary" in j:d["summary"]=j["summary"]
         return d
 
     def get(self,ident):
@@ -118,10 +122,10 @@ class Jobs:
             return self.snapshot(j)
 
     def file(self,ident,name):
-        if name not in FILES:return None
+        if name not in FILES|PERIODIC_FILES|PERIODIC_OPTIONAL:return None
         with self.lock:
             j=self.jobs.get(ident)
-            if not j or j["status"]!="completed":return None
+            if not j or j["status"]!="completed" or name not in j["files"]:return None
             f=j["root"]/"result"/name
             if not f.is_file() or f.stat().st_size>MAX_OUTPUT:return None
             return f.read_bytes()
@@ -130,33 +134,73 @@ class Jobs:
         with self.lock:j.update(kw)
 
     def process(self,j,argv,deadline):
-        root=j["root"];log=root/"process.log"
-        def tail():
-            with log.open("rb") as f:
-                f.seek(max(0,log.stat().st_size-2048))
-                return f.read().decode("utf-8",errors="replace")
+        root=j["root"]
         def budget():
             if sum(x.stat().st_size for x in root.rglob("*") if x.is_file())>MAX_OUTPUT:
                 raise RuntimeError("Output exceeds 64 MiB")
         if j["cancel"].is_set():raise InterruptedError("cancelled")
-        with log.open("wb") as out:
-            p=subprocess.Popen([str(a) for a in argv],cwd=root,stdin=subprocess.DEVNULL,
-                               stdout=out,stderr=subprocess.STDOUT,
-                               creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+        p=subprocess.Popen([str(a) for a in argv],cwd=root,stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+                           creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+        # Native kernels can emit very large diagnostic streams. Drain
+        # continuously, retain only a bounded error tail, and recognize
+        # complete progress lines. The output budget covers actual files.
+        capture={"tail":b"","error":None}
+        def drain():
+            pending=b""
             try:
-                while p.poll() is None:
-                    if j["cancel"].is_set():raise InterruptedError("cancelled")
-                    if time.monotonic()>deadline:raise RuntimeError("Simulation timed out")
-                    budget()
-                    last=re.findall(r"progress [0-9]+/[0-9]+",tail())
-                    if last:self.change(j,progress=last[-1])
-                    time.sleep(.1)
+                while True:
+                    chunk=p.stdout.read1(8192)
+                    if not chunk:break
+                    capture["tail"]=(capture["tail"]+chunk)[-8192:]
+                    data=pending+chunk
+                    lines=data.split(b"\n");pending=lines.pop()[-256:]
+                    last=None
+                    for line in lines:
+                        match=re.fullmatch(rb"progress [0-9]+/[0-9]+\r?",line)
+                        if match:last=match.group().decode("ascii").strip()
+                    if last:self.change(j,progress=last)
+            except Exception as e:capture["error"]=str(e)
+        reader=threading.Thread(target=drain,daemon=True);reader.start()
+        try:
+            while p.poll() is None:
                 if j["cancel"].is_set():raise InterruptedError("cancelled")
-                if p.returncode:raise RuntimeError(tail() or "Native process exited "+str(p.returncode))
-                budget()
-            finally:
-                if p.poll() is None:p.kill()
-                p.wait()
+                if time.monotonic()>deadline:raise RuntimeError("Simulation timed out")
+                if capture["error"]:raise RuntimeError("Native output reader failed")
+                budget();time.sleep(.1)
+            reader.join(timeout=5)
+            if reader.is_alive() or capture["error"]:raise RuntimeError("Native output reader failed to finish")
+            if j["cancel"].is_set():raise InterruptedError("cancelled")
+            if p.returncode:
+                raise RuntimeError(capture["tail"].decode("utf-8",errors="replace")[-2000:] or "Native process exited "+str(p.returncode))
+            budget()
+        finally:
+            if p.poll() is None:p.kill()
+            p.wait();reader.join(timeout=5)
+            if not reader.is_alive():p.stdout.close()
+
+    @staticmethod
+    def completed_files(root,periodic):
+        receipt=json.loads((root/"complete.json").read_text(encoding="utf-8"))
+        if receipt.get("status")!="completed":raise RuntimeError("Missing native completion receipt")
+        if periodic:
+            meta=json.loads((root/"periodic.json").read_text(encoding="utf-8"))
+            if receipt.get("mode")!="periodic" or type(meta.get("converged")) is not bool or receipt.get("converged") is not meta["converged"]:
+                raise RuntimeError("Inconsistent periodic completion receipt")
+            cycles,limit,stable,required=(meta.get(k) for k in ("cycles","max_cycles","stable_cycles","required_stable_cycles"))
+            if not all(type(x) is int for x in (cycles,limit,stable,required)) or not (1<=cycles<=limit and 0<=stable<cycles and required>0):
+                raise RuntimeError("Invalid periodic cycle accounting")
+            if meta["converged"]!=(stable>=required) or (not meta["converged"] and cycles!=limit):
+                raise RuntimeError("Inconsistent periodic convergence")
+            if meta.get("previous_available") is not (cycles>=2):raise RuntimeError("Invalid previous-beat receipt")
+            files=PERIODIC_FILES|(PERIODIC_OPTIONAL if cycles>=2 else set())
+            summary={k:meta[k] for k in ("converged","cycles","stable_cycles","required_stable_cycles","worst_scaled_error")}
+            summary["mode"]="periodic"
+        else:
+            if receipt.get("mode")=="periodic":raise RuntimeError("Unexpected periodic receipt")
+            files=FILES;summary={"mode":"transient"}
+        if not all((root/f).is_file() for f in files):raise RuntimeError("Missing native result file")
+        return files,summary
 
     def work(self,j):
         root=j["root"];state="failed";error=""
@@ -166,9 +210,8 @@ class Jobs:
             self.process(j,[self.python,"-I",self.compiler,root/"graph.json","--out",root/"manifest.json"],deadline)
             self.change(j,progress="native solver")
             self.process(j,[self.runner,root/"manifest.json",root/"result"],deadline)
-            receipt=json.loads((root/"result"/"complete.json").read_text())
-            if receipt.get("status")!="completed" or not all((root/"result"/f).is_file() for f in FILES):
-                raise RuntimeError("Missing native completion receipt")
+            files,summary=self.completed_files(root/"result",j["periodic"])
+            self.change(j,files=files,summary=summary)
             state="completed"
         except InterruptedError:state="cancelled"
         except Exception as e:error=str(e)[:2000]

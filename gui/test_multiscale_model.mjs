@@ -39,3 +39,13 @@ assert.ok(converted.edges.some(e=>e.a.node==="aorta"&&e.b.node==="SV"));
 const bad=structuredClone(legacy);bad.graph.nodes[2].data.K=0.2;assert.throws(()=>restoreGraph(bad,catalog),/未支持参数/);
 const feedback=structuredClone(legacy);feedback.graph.feedback=[{}];assert.throws(()=>restoreGraph(feedback,catalog),/反馈/);
 console.log("legacy RC/RCL expansion and fail-closed feedback migration passed");
+
+const periodic=JSON.parse(readFileSync(new URL("./static/multiscale-periodic_closed_loop.json",import.meta.url)));
+const pg=restoreGraph(periodic,catalog);
+assert.equal(pg.settings.periodic.phases,40);
+assert.deepEqual(restoreGraph(JSON.parse(JSON.stringify(pg)),catalog),pg);
+for(const bad of [{unknown:1},{phases:1},{max_cycles:201},{relative:.2},{volume_abs_m3:0},null]){
+    const x=structuredClone(periodic);x.settings.periodic=bad;
+    assert.throws(()=>restoreGraph(x,catalog));
+}
+console.log("periodic settings roundtrip and fail-closed controls passed");
