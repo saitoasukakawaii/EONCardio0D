@@ -1,3 +1,4 @@
+import {createWaveWorkbench} from "./wave_analysis.js";
 import {moduleGlyph} from "./flat_symbols.js";
 import {createProbeWorkbench} from "./probe_workbench.js";
 import {defaultCoupling,validateCoupling,controlBounds,diagnosticLines,failureCandidates} from "./native_controls.js";
@@ -22,7 +23,7 @@ const portEl=p=>[...document.querySelectorAll(".port")].find(b=>b.dataset.node==
 const style=t=>({"0d":"zero","1d":"one",topology:"topology"})[catalog[t].dimension];
 const svg=(tag,attrs)=>{const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e;};
 function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="播放空间传播";}
-function invalidate(){if(job)return;probeWorkbench.invalidate();clearNativeMonitor();couplingAudit.clear();groupMapping=new Map();mappingSource="";mappingError="";exchangeRows=[];$("exchange-controls").hidden=true;setPlotView(false);refreshMixedGroups();wires();stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
+function invalidate(){if(job)return;waveWorkbench.invalidate();probeWorkbench.invalidate();clearNativeMonitor();couplingAudit.clear();groupMapping=new Map();mappingSource="";mappingError="";exchangeRows=[];$("exchange-controls").hidden=true;setPlotView(false);refreshMixedGroups();wires();stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
 function edge(a,b){
     if(!a||!b||a.node===b.node||!lookup(a.node)||!lookup(b.node))return;
     if(!portsFor(lookup(a.node),catalog).includes(a.port)||!portsFor(lookup(b.node),catalog).includes(b.port))return;
@@ -498,6 +499,7 @@ function periodicSpace(){
     plotSeries(series,"x","y",cs[0].object+" · "+q+" ("+unit+") · phase "+(periodicData.last[phase]?.phase_s||"")+" s","m");
 }
 const probeWorkbench=createProbeWorkbench({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","probe-plot"),stop});
+const waveWorkbench=createWaveWorkbench({plot:(series,x,y,title,target)=>plotSeries(series,x,y,title,"s",target),stop});
 const studyWorkbench=createStudyWorkbench({submit:submitStudy,plot:plotSeries,resetPlot:()=>{if(periodicData)periodicTrace();else if(fieldRows.length)fieldPlot();},applyGraph:d=>{if(!job&&!checking)restore(d);},fetchJson});
 async function submitStudy(source_job,study){
     if(job||checking)throw Error("已有原生任务");
@@ -516,7 +518,7 @@ $("periodic-error").onclick=()=>{
     plotSeries([{name:"误差",rows:rows.map(r=>({cycle:r.cycle,error:r.worst_scaled_error}))},
         {name:"达标阈值",rows:[{cycle:rows[0].cycle,error:1},{cycle:rows.at(-1).cycle,error:1}]}],"cycle","error","最大归一化周期误差（≤1 达标）","拍");
 };
-async function getPeriodicResults(info,csv){
+async function getPeriodicResults(info,csv,manifest){
     const meta=await fetchJson(info.files["periodic.json"]);
     $("periodic-summary").textContent=(meta.converged?"已达到周期收敛":"计算完成 · 未收敛")+" · "+meta.cycles+"/"+meta.max_cycles+" 拍 · 连续达标 "+meta.stable_cycles+"/"+meta.required_stable_cycles+" · 最大归一化误差 "+(meta.worst_scaled_error===null?"首拍无比较":Number(meta.worst_scaled_error).toPrecision(5))+" · 净体积残差 "+Number(meta.global_budget_m3).toExponential(3)+" m³";
     status("completed · "+(meta.converged?"已达到周期收敛":"达到拍数上限，未收敛"));
@@ -540,6 +542,7 @@ async function getPeriodicResults(info,csv){
     $("periodic-frame").max=Math.max(0,periodicData.last.length-1);$("periodic-frame").value=0;
     referenceWorkbench.channelChanged();periodicTrace();
     probeWorkbench.configure({periodic:periodicData,id:info.id});
+    waveWorkbench.configure(probeWorkbench.dataset(),manifest);
     studyWorkbench.configure(info,graph,{periodic:periodicData});
 }
 async function getResults(info){
@@ -550,8 +553,9 @@ async function getResults(info){
     }
     // Bound the interactive parse; full raw files remain downloadable.
     const csv=async name=>{const r=await fetch(info.files[name]);if(!r.ok)throw Error("结果已过期");const raw=await r.text();if(raw.length>8*1024*1024)throw Error("结果过大，请下载 CSV 后处理");return raw;};
-    if(info.files["manifest.json"])try{mapManifest(await fetchJson(info.files["manifest.json"]),"本次原生求解 manifest");}catch(e){mappingError=e.message;refreshMixedGroups();}
-    if(info.summary?.mode==="periodic"){await getPeriodicResults(info,csv);return;}
+    let manifest=null;
+    if(info.files["manifest.json"])try{manifest=await fetchJson(info.files["manifest.json"]);mapManifest(manifest,"本次原生求解 manifest");}catch(e){mappingError=e.message;refreshMixedGroups();}
+    if(info.summary?.mode==="periodic"){await getPeriodicResults(info,csv,manifest);return;}
     interfaceRows=parseCSV(await csv("interfaces.csv"));
     try{
         const [ledger,exchanges,receipt]=await Promise.all([csv("ledger.csv"),csv("exchanges.csv"),fetchJson(info.files["complete.json"])]);
@@ -563,6 +567,7 @@ async function getResults(info){
     const active=groupMapping.get($("mixed-group").value);if(active&&[...$("junction").options].some(o=>o.value===active))$("junction").value=active;
     $("plot-controls").hidden=false;configureExchange();configureFrames();fieldPlot();
     probeWorkbench.configure({fields:fieldRows,lumped:lumpedRows,id:info.id});
+    waveWorkbench.configure(probeWorkbench.dataset(),manifest);
     studyWorkbench.configure(info,graph,{fields:fieldRows,lumped:lumpedRows,interfaces:interfaceRows});
 }
 async function poll(id){
