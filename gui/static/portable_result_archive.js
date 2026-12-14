@@ -50,6 +50,7 @@ function validateReport(r,c){
 export function validateArchivePayload(payload){
     require(keys(payload,["entries"])&&Array.isArray(payload.entries)&&payload.entries.length<=4,"无效结果档案结构");
     require(bytes(payload).byteLength<=ARCHIVE_MAX_BYTES,"结果档案超过16 MiB");
+    require(bytes(payload.entries.map(e=>e?.snapshot)).byteLength<=8*1024*1024,"档案观测快照超过8 MiB");
     const names=new Set(),jobs=new Set();
     for(const entry of payload.entries){
         require(keys(entry,["snapshot","report"]),"结果档案必须含快照和原生报告");
