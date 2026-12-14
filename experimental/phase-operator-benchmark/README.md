@@ -59,6 +59,15 @@ Schema 2 reports exact binary SHA-256, host OS/architecture, dimensions,
 per-replicate times and medians. Preserve source revisions and compiler
 flags alongside the output; use an otherwise idle host.
 
+## Driver-only regression
+
+    python -B -m unittest discover -s experimental/phase-operator-benchmark -p test_driver.py -v
+
+The six standard-library regressions cover all supported dimensions,
+malformed and inconsistent receipts, third-path numerical disagreement,
+rotation order, missing memory metrics and cost-crossing calculation.
+They use synthetic receipts, not a C++ solver or actual measurements.
+
 ## Interpretation
 
 Timing separates cache construction, explicit row/column assembly and
