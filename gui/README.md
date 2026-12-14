@@ -251,3 +251,12 @@ Qualification includes analytic training/holdout separation (vary held-out targe
 选择混合接口组显示直接顺应性 C / Liang 心腔的初始压力检查。显式 Junction 初压若与储血模型不一致，可由用户主动同步；不自动调整储量，不添加虚构阻力。Pressure 直接接 1D 在当前原生合同中不支持，Valve 是显式 0D 支路而非储血单元。图形预检查不替代原生编译及数值收敛检验。
 
 新增 Node 参数、端点映射、展开 manifest 等价性及初压测试，配套 Chromium 交互回归。无需重复已验收的长算例；本阶段不修改原生数值核。
+
+
+### MULTISCALE-GUI-44–46：原生耦合控制与运行诊断
+
+“自定义原生耦合控制”默认关闭，保留原有瞬态/周期求解默认值。开启后可选择 Dense Newton 或 Sparse GMRES Newton，并设置接口绝对流量容差（m³/s）、相对流量容差、Newton/线搜索上限、GMRES restart/迭代上限和相对容差。设置保存在 v2 工程的可选 settings.coupling 对象中。图形校验、原生编译器和原生运行器均拒绝不支持的配置；原生运行器必须通过 EON_MULTISCALE_CONTROLS_1 协议检查，防止旧二进制静默忽略配置。此功能要求配套 [EONCardioCoupling PR #40](https://github.com/saitoasukakawaii/EONCardioCoupling/pull/40) 或兼容版本。压力保持型接口和串行子域试算暂时固定；未开放 PETSc、线性压力波形或未经验证的算法。
+
+原生运行监控显示已提交时刻、接受宏步、拒绝尝试；固定时长模式另显示最近接受步长、累计接受态 1D 原生子步、最大 Newton 迭代数、累计线性迭代数及最近宏步的最大接口体积残差。周期模式只报告已提交整拍统计，不虚构整拍内子步、试算子步或实测 CFL。失败时依据原生报告的子域/端口或最大归一化 Newton 残差接口，映射并定位画布模块。最大残差不代表根因，缺少原生证据时不推测位置；失败/取消作业不公开未完成结果。参数研究仍使用其实际原生 manifest 和协议校验，候选作业日志不冒充当前画布运行诊断。
+
+本轮新增 Node 配置测试、Python 协议和旧版拒绝测试、Chromium 保存/编译/真实求解监控回归，并固定配套原生源码提交；需等待 CI 证据后验收。
