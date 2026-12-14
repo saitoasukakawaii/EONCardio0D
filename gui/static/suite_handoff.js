@@ -62,6 +62,14 @@ export async function verifyInverseProblem(plan,raw,{digest,decode}){
 }
 export function inspectWindowsSmoke(receipt){
     require(obj(receipt)&&receipt.format==="eon-windows-mixed-smoke-receipt","不是 Windows 混合冒烟收据");
+    const version=Object.hasOwn(receipt,"schema_version")?receipt.schema_version:1;
+    require(version===1||version===2,"不支持的 Windows 冒烟收据版本");
+    let packageIdentity=null;
+    if(version===2){
+        const p=receipt.package;
+        require(keys(p,["sha256","bytes","method"])&&hash(p.sha256)&&positiveInt(p.bytes)&&p.bytes<=PACKAGE_LIMIT&&p.method==="extracted_from_hashed_private_snapshot","无效候选包绑定");
+        packageIdentity={sha256:p.sha256,bytes:p.bytes,method:p.method};
+    }else require(!Object.hasOwn(receipt,"package"),"旧版冒烟收据不得声明候选包绑定");
     require(receipt.scope==="relocated Windows short native transient qualification, not a release or literature claim","未知冒烟验收范围");
     require(typeof receipt.job_id==="string"&&/^[0-9a-f]{32}$/.test(receipt.job_id)&&positiveInt(receipt.accepted_steps)&&positiveInt(receipt.raw_fields_rows),"冒烟计数或作业编号无效");
     require(finite(receipt.max_interface_residual_m3)&&receipt.max_interface_residual_m3>=0&&receipt.max_interface_residual_m3<1e-11,"接口残差不满足原冒烟门槛");
@@ -77,7 +85,7 @@ export function inspectWindowsSmoke(receipt){
     require(obj(p)&&obj(p.runtime)&&["compiler_sha256","runner_sha256","python_sha256"].every(k=>hash(p.runtime[k])),"缺少运行时来源摘要");
     for(const [key,file] of [["source_graph_sha256","graph.json"],["manifest_sha256","manifest.json"],["completion_sha256","complete.json"]])
         require(hash(p[key])&&p[key]===inv[file].sha256,"原生来源与清单摘要不一致："+file);
-    return {status:"short_windows_smoke_metadata_consistent",job_id:receipt.job_id,accepted_steps:receipt.accepted_steps,raw_fields_rows:receipt.raw_fields_rows,max_interface_residual_m3:receipt.max_interface_residual_m3,inventory_files:Object.keys(inv).length,scope:"receipt metadata only; not independently reverified native files or package binding"};
+    return {status:"short_windows_smoke_metadata_consistent",job_id:receipt.job_id,accepted_steps:receipt.accepted_steps,raw_fields_rows:receipt.raw_fields_rows,max_interface_residual_m3:receipt.max_interface_residual_m3,inventory_files:Object.keys(inv).length,package:packageIdentity,scope:"receipt metadata only; raw native files and smoke execution are not independently reverified"};
 }
 export function readPackageSha(text){
     require(typeof text==="string"&&text.length<=8192,"摘要文本超限");
@@ -91,10 +99,17 @@ export async function verifyPackageBytes(raw,expected,{digest}){
     require(raw instanceof Uint8Array&&raw.byteLength>0&&raw.byteLength<=PACKAGE_LIMIT,"包超过 256 MiB 或为空；大包请使用本机 SHA-256 工具");
     require(hash(expected),"预期包摘要无效");
     require(await digest(raw)===expected,"包原始字节 SHA-256 不一致");
-    return {status:"package_bytes_matched",sha256:expected,bytes:raw.byteLength,scope:"checksum match only; no package execution, signature, or link to smoke receipt"};
+    return {status:"package_bytes_matched",sha256:expected,bytes:raw.byteLength,scope:"checksum match only; no package execution or signature"};
 }
-// The existing Windows smoke schema does not bind a ZIP digest. Never infer
-// that a separately matched package was the package exercised by the smoke.
+// Only a v2 receipt created by the private-snapshot workflow can declare a
+// package identity. Matching it is an unsigned receipt/content consistency
+// check, not an independent replay of that smoke test.
 export function releaseReview({smoke=null,packageCheck=null}={}){
-    return {scope:"local evidence review only",windows_smoke_metadata:smoke?.status==="short_windows_smoke_metadata_consistent"?"present":"missing",package_identity:packageCheck?.status==="package_bytes_matched"?"matched":"missing",smoke_package_binding:"unverified",linux_target_acceptance:"unverified",full_gui_acceptance:"unverified",external_suite_acceptance:"unverified",redistribution_review:"unverified",release_ready:false};
+    const smokePresent=smoke?.status==="short_windows_smoke_metadata_consistent";
+    const packagePresent=packageCheck?.status==="package_bytes_matched";
+    const p=smoke?.package;
+    let binding="unverified";
+    if(smokePresent&&packagePresent&&p&&hash(p.sha256)&&positiveInt(p.bytes)&&p.bytes<=PACKAGE_LIMIT&&p.method==="extracted_from_hashed_private_snapshot"&&hash(packageCheck.sha256)&&positiveInt(packageCheck.bytes))
+        binding=p.sha256===packageCheck.sha256&&p.bytes===packageCheck.bytes?"receipt_bound_match":"mismatch";
+    return {scope:"local unsigned evidence review only",windows_smoke_metadata:smokePresent?"present":"missing",package_identity:packagePresent?"matched":"missing",smoke_package_binding:binding,linux_target_acceptance:"unverified",full_gui_acceptance:"unverified",external_suite_acceptance:"unverified",redistribution_review:"unverified",release_ready:false};
 }
