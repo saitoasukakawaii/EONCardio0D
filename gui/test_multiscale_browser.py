@@ -243,6 +243,65 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#periodic-controls")).to_be_hidden()
                     self.assertFalse(errors,errors);browser.close()
             finally:server.shutdown();worker.join()
+    def test_tree_editor_and_direct_storage_configuration(self):
+        """Edit the native tree without changing its ports, then expand with the compiler."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                    page.wait_for_selector(".node")
+                    page.locator("#preset").select_option("imported_tree")
+                    page.locator("#example").click()
+                    expect(page.locator(".node.network")).to_have_count(1)
+                    page.locator(".node.network b").click()
+                    expect(page.locator(".tree-preview svg")).to_be_visible()
+                    page.locator("#tree-vessel").select_option("root")
+                    expect(page.locator("#tree-geometry")).to_contain_text("6.0000")
+                    page.locator('[data-tree-param="E"]').fill("500000")
+                    page.locator("#tree-apply").click()
+                    expect(page.locator("#status")).to_contain_text("内部血管 root 参数已更新")
+                    expect(page.locator('[data-tree-param="E"]')).to_have_value("500000")
+                    expect(page.locator('[data-port="n1"]')).to_have_count(1)
+                    expect(page.locator('[data-port="n3"]')).to_have_count(1)
+                    if os.environ.get("EON_MULTISCALE_COMPILER"):
+                        page.locator("#check").click()
+                        expect(page.locator("#status")).to_contain_text("拓扑编译通过")
+                        with page.expect_download() as before_download:page.locator("#manifest").click()
+                        before=json.loads(Path(before_download.value.path()).read_text(encoding="utf-8"))
+                    page.locator("#tree-expand").click()
+                    expect(page.locator(".node.network")).to_have_count(0,timeout=20000)
+                    expect(page.locator(".node")).to_have_count(6)
+                    expect(page.locator(".edge")).to_have_count(5)
+                    if os.environ.get("EON_MULTISCALE_COMPILER"):
+                        expect(page.locator("#status")).to_contain_text("原生 manifest 完全一致")
+                        page.locator("#check").click()
+                        expect(page.locator("#status")).to_contain_text("拓扑编译通过")
+                        with page.expect_download() as after_download:page.locator("#manifest").click()
+                        after=json.loads(Path(after_download.value.path()).read_text(encoding="utf-8"))
+                        self.assertEqual(before,after)
+                    path=Path(__file__).resolve().parent/"static/multiscale-direct_storage.json"
+                    doc=json.loads(path.read_text(encoding="utf-8"))
+                    doc["nodes"].append({"id":"init","type":"Junction","params":{"P_pa":10000},"x":80,"y":20})
+                    doc["edges"].append({"a":{"node":"supply","port":"p"},"b":{"node":"init","port":"p"}})
+                    page.locator("#file").set_input_files({"name":"storage.eon","mimeType":"application/json","buffer":json.dumps(doc).encode()})
+                    expect(page.locator(".node")).to_have_count(5)
+                    option=page.locator("#mixed-group option").filter(has_text="supply:p")
+                    expect(option).to_have_count(1)
+                    page.locator("#mixed-group").select_option(value=option.get_attribute("value"))
+                    expect(page.locator("#storage-pressure")).to_contain_text("不一致")
+                    page.locator("#storage-sync").click()
+                    expect(page.locator("#storage-pressure")).to_contain_text("初压一致")
+                    expect(page.locator("#storage-sync")).to_be_disabled()
+                    if os.environ.get("EON_MULTISCALE_COMPILER"):
+                        page.locator("#check").click()
+                        expect(page.locator("#status")).to_contain_text("拓扑编译通过")
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
     @unittest.skipUnless(os.environ.get("EON_MULTISCALE_EXE") and os.environ.get("EON_OPT_DESIGN_CLI"),
                          "Native graph runner and EONOpt design CLI required")
     def test_imported_tree_global_study(self):
