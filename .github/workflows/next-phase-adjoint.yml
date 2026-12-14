@@ -1,0 +1,33 @@
+name: DOYLE fixed-clock periodic adjoint
+on:
+  pull_request:
+    paths:
+      - 'experimental/phase-adjoint/**'
+      - 'experimental/phase-tangent/include/**'
+      - 'include/eoncardio0d/phase_network.hpp'
+      - '.github/workflows/next-phase-adjoint.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phase-adjoint:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: cmake -S experimental/phase-adjoint -B build-phase-adjoint -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-phase-adjoint --config Release --parallel 2
+      - name: New adjoint and inverse tests only
+        run: ctest --test-dir build-phase-adjoint -C Release -V --output-on-failure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-adjoint-${{ matrix.os }}
+          path: build-phase-adjoint/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
