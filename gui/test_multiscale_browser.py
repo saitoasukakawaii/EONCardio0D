@@ -15,6 +15,74 @@ from playwright.sync_api import sync_playwright, expect
 from server import ModelServer
 
 class MixedBrowser(unittest.TestCase):
+    def test_batch_parameter_preview_and_atomic_history(self):
+        """Use an existing native tree template; compile-only, no additional solve."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                    expect(page.locator("#batch-open")).to_be_enabled()
+                    page.locator("#preset").select_option("imported_tree")
+                    page.locator("#example").click()
+                    expect(page.locator('.node[data-node-id="tree"]')).to_have_count(1)
+                    def project():
+                        with page.expect_download() as f:page.locator("#save").click()
+                        return json.loads(Path(f.value.path()).read_text(encoding="utf-8"))
+                    original=project()
+                    page.locator("#batch-open").click()
+                    page.locator("#batch-kind").select_option("R")
+                    page.locator("#batch-field").select_option("R")
+                    expect(page.locator("#batch-targets tr")).to_have_count(2)
+                    page.locator("#batch-select-all").click()
+                    page.locator("#batch-value").fill("2")
+                    page.locator("#batch-preview").click()
+                    expect(page.locator("#batch-preview-rows tr")).to_have_count(2)
+                    expect(page.locator("#batch-preview-summary")).to_contain_text("2/2")
+                    page.locator("#batch-close").click()
+                    self.assertEqual(project(),original)
+                    page.locator("#batch-open").click()
+                    page.locator("#batch-kind").select_option("R")
+                    page.locator("#batch-field").select_option("R")
+                    page.locator("#batch-select-all").click()
+                    page.locator("#batch-value").fill("2")
+                    page.locator("#batch-preview").click()
+                    if server.mixed_jobs.compiler_available:
+                        page.locator("#batch-native-check").click()
+                        expect(page.locator("#batch-status")).to_contain_text("候选原生拓扑编译通过")
+                    page.locator("#batch-apply").click()
+                    expect(page.locator("#batch-dialog")).to_be_hidden()
+                    updated=project()
+                    self.assertEqual([n["params"]["R"] for n in updated["nodes"] if n["type"]=="R"],[.2,.4])
+                    self.assertEqual(updated["edges"],original["edges"])
+                    page.locator("#undo").click();self.assertEqual(project(),original)
+                    page.locator("#redo").click();self.assertEqual(project(),updated)
+                    page.locator("#batch-open").click()
+                    page.locator("#batch-kind").select_option("Vessel1D")
+                    page.locator("#batch-field").select_option("M")
+                    page.locator("#batch-select-all").click()
+                    page.locator("#batch-value").fill("1.025")
+                    page.locator("#batch-preview").click()
+                    expect(page.locator("#batch-status")).to_contain_text("不自动取整")
+                    expect(page.locator("#batch-apply")).to_be_disabled()
+                    page.locator("#batch-field").select_option("E")
+                    page.locator("#batch-search").fill("distal")
+                    expect(page.locator("#batch-targets tr")).to_have_count(1)
+                    page.locator("#batch-select-all").click()
+                    page.locator("#batch-operation").select_option("set")
+                    page.locator("#batch-value").fill("800000")
+                    page.locator("#batch-preview").click()
+                    expect(page.locator("#batch-preview-summary")).to_contain_text("1/1")
+                    page.locator("#batch-apply").click()
+                    tree=next(n for n in project()["nodes"] if n["id"]=="tree")["params"]["config"]["network"]
+                    self.assertEqual([v["E"] for v in tree],[700000,800000])
+                    page.locator("#undo").click();self.assertEqual(project(),updated)
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
     def test_unified_home_and_project_handoff(self):
         """Check real capability endpoint values and both native editor entry paths."""
         with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
