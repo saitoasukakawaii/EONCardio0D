@@ -50,3 +50,12 @@
 .flat-workbench #probe-plot{display:block;width:min(100%,1000px);height:auto;border:1px solid var(--line);background:#fff}.flat-workbench #probe-group,.flat-workbench #probe-cell{min-width:0}.flat-workbench .probe-row button{flex-shrink:0}
 
 .flat-workbench .wave-plots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:1500px}.flat-workbench .wave-plots svg{display:block;width:100%;height:auto;border:1px solid var(--line);background:#fff}.flat-workbench #wave-speed-source{width:180px;max-width:100%}.flat-workbench #wave-summary{white-space:pre-wrap;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.flat-workbench #wave-group,.flat-workbench #wave-cell{min-width:0}@media(max-width:900px){.flat-workbench .wave-plots{grid-template-columns:minmax(0,1fr)}}
+
+
+.flat-workbench #history-status{font-size:11px;color:var(--muted);white-space:nowrap}
+.flat-workbench #case-library{width:min(840px,calc(100vw - 24px));max-width:none;max-height:calc(100vh - 32px);margin:auto;padding:16px;border:1px solid #aebdcb;border-radius:3px;background:#fff;color:var(--ink);box-shadow:none;overflow:auto}
+.flat-workbench #case-library::backdrop{background:rgba(35,50,71,.32)}
+.case-library-header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);margin-bottom:8px}.case-library-header h2{border:0;margin:0;padding:5px 0;font-size:16px}
+.case-filters{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}.case-filters label{display:flex;gap:5px;align-items:center;font-size:12px}.case-filters input{max-width:220px}
+#case-count,#case-status{font-size:12px;color:var(--muted)}.case-entry{border-bottom:1px solid var(--line);padding:12px 0}.case-entry:last-child{border:0}.case-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}.case-head strong{font-size:14px}.case-head span,.case-meta{font-size:12px;color:var(--muted)}.case-entry p{margin:5px 0;font-size:12px}.case-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.case-actions a{font-size:12px;color:var(--accent)}.case-actions button{margin-left:auto}
+@media(max-width:600px){.case-filters label{flex-wrap:wrap}.case-actions button{margin-left:0}.case-library-header h2{font-size:14px}}

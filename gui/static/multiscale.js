@@ -1,3 +1,5 @@
+import {createGraphHistory,physicalIdentity} from "./graph_history.js";
+import {createCaseLibrary,caseById} from "./case_library.js";
 import {createWaveWorkbench} from "./wave_analysis.js";
 import {moduleGlyph} from "./flat_symbols.js";
 import {createProbeWorkbench} from "./probe_workbench.js";
@@ -16,6 +18,9 @@ const post=(url,body)=>fetchJson(url,{method:"POST",headers:{"Content-Type":"app
 const catalog=await fetchJson("multiscale-catalog.json");
 let graph={version:2,nodes:[],edges:[],settings:{...defaultSettings}},selected=null,selectedEdge=null,first=null,job=null,available=false,compilerAvailable=false,checking=false,compiled=null,compiledSnapshot=null,fieldRows=[],interfaceRows=[],lumpedRows=[],frames=[],timer=null,periodicData=null;
 let interfaceGroups=[],groupMapping=new Map(),mappingSource="",mappingError="",exchangeRows=[],failureNodes=new Set(),failureGroup=null;
+const graphHistory=createGraphHistory();
+let projectLoading=false,dragging=false;
+const editingLocked=()=>!!job||checking||projectLoading||dragging;
 const status=s=>{$("status").textContent=s;};
 const lookup=id=>graph.nodes.find(n=>n.id===id);
 const same=(a,b)=>a.node===b.node&&a.port===b.port;
@@ -23,25 +28,47 @@ const portEl=p=>[...document.querySelectorAll(".port")].find(b=>b.dataset.node==
 const style=t=>({"0d":"zero","1d":"one",topology:"topology"})[catalog[t].dimension];
 const svg=(tag,attrs)=>{const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e;};
 function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="播放空间传播";}
-function invalidate(){if(job)return;waveWorkbench.invalidate();probeWorkbench.invalidate();clearNativeMonitor();couplingAudit.clear();groupMapping=new Map();mappingSource="";mappingError="";exchangeRows=[];$("exchange-controls").hidden=true;setPlotView(false);refreshMixedGroups();wires();stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
+function updateHistoryButtons(){
+    const h=graphHistory.info(),locked=editingLocked();
+    $("undo").disabled=locked||!h.canUndo;$("redo").disabled=locked||!h.canRedo;
+    $("undo").title=h.canUndo?"撤销："+h.undoLabel:"无可撤销操作";
+    $("redo").title=h.canRedo?"重做："+h.redoLabel:"无可重做操作";
+    $("history-status").textContent=h.length?"历史 "+(h.cursor+1)+"/"+h.length:"";
+}
+function recordHistory(label){graphHistory.record(graph,label);updateHistoryButtons();}
+function moveHistory(direction){
+    if(editingLocked())return;
+    try{
+        const before=physicalIdentity(graph),step=graphHistory[direction](g=>restoreGraph(g,catalog));
+        if(!step)return;
+        graph=step.graph;selected=null;selectedEdge=null;first=null;treeSelection.clear();
+        const physicalChanged=before!==physicalIdentity(graph);
+        if(physicalChanged)invalidate("",false);
+        render();updateHistoryButtons();
+        status((direction==="undo"?"已撤销：":"已重做：")+step.label+(physicalChanged?"；旧原生结果已清除。":"；仅布局变化，保留原生结果。"));
+    }catch(e){status("历史恢复失败："+e.message);}
+}
+$("undo").onclick=()=>moveHistory("undo");
+$("redo").onclick=()=>moveHistory("redo");
+function invalidate(label="编辑工程",record=true){if(job)return;if(record)recordHistory(label);else updateHistoryButtons();waveWorkbench.invalidate();probeWorkbench.invalidate();clearNativeMonitor();couplingAudit.clear();groupMapping=new Map();mappingSource="";mappingError="";exchangeRows=[];$("exchange-controls").hidden=true;setPlotView(false);refreshMixedGroups();wires();stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
 function edge(a,b){
-    if(!a||!b||a.node===b.node||!lookup(a.node)||!lookup(b.node))return;
+    if(editingLocked()||!a||!b||a.node===b.node||!lookup(a.node)||!lookup(b.node))return;
     if(!portsFor(lookup(a.node),catalog).includes(a.port)||!portsFor(lookup(b.node),catalog).includes(b.port))return;
     if(graph.edges.some(e=>same(a,e.a)&&same(b,e.b)||same(a,e.b)&&same(b,e.a)))return;
     if(graph.edges.length>=1024){status("连线达到上限");return;}
-    graph.edges.push({a,b});selectedEdge=null;first=null;invalidate();render();
+    graph.edges.push({a,b});selectedEdge=null;first=null;invalidate("添加连线");render();
 }
 const edgeKey=e=>[e.a.node+":"+e.a.port,e.b.node+":"+e.b.port].sort().join("|");
 function chooseEdge(e){
-    if(job)return;
+    if(editingLocked())return;
     selected=null;selectedEdge=edgeKey(e);first=null;
     document.querySelectorAll(".node").forEach(el=>el.classList.remove("selected"));
     wires();inspector();
 }
 function deleteEdge(){
-    if(job||!selectedEdge)return;
+    if(editingLocked()||!selectedEdge)return;
     graph.edges=graph.edges.filter(e=>edgeKey(e)!==selectedEdge);
-    selectedEdge=null;invalidate();render();
+    selectedEdge=null;invalidate("删除连线");render();
 }
 function wires(){
     const layer=$("wires"),box=$("stage").getBoundingClientRect();layer.replaceChildren();
@@ -66,12 +93,18 @@ function render(){
         if(n.type==="Network1D"){e.classList.add("network");e.style.minHeight=Math.max(65,40+ports.length*22)+"px";}
         const b=document.createElement("b"),s=document.createElement("small");b.textContent=n.id;s.textContent=n.type;e.append(moduleGlyph(n.type),b,s);
         e.addEventListener("pointerdown",ev=>{
-            if(ev.target.closest("button")||job)return;
+            if(ev.target.closest("button")||editingLocked())return;
             selected=n.id;selectedEdge=null;wires();document.querySelectorAll(".node").forEach(el=>el.classList.toggle("selected",el===e));inspector();
-            const a=ev.clientX,b=ev.clientY,x=n.x,y=n.y;
-            e.setPointerCapture(ev.pointerId);
-            e.onpointermove=m=>{n.x=Math.max(8,Math.min(10000,x+m.clientX-a));n.y=Math.max(8,Math.min(10000,y+m.clientY-b));e.style.left=n.x+"px";e.style.top=n.y+"px";wires();};
-            e.onpointerup=e.onpointercancel=()=>{e.onpointermove=null;render();};
+            const a=ev.clientX,b=ev.clientY,x=n.x,y=n.y,pointer=ev.pointerId;
+            let finished=false;dragging=true;updateHistoryButtons();
+            e.setPointerCapture(pointer);
+            e.onpointermove=m=>{if(m.pointerId!==pointer||finished)return;n.x=Math.max(8,Math.min(10000,x+m.clientX-a));n.y=Math.max(8,Math.min(10000,y+m.clientY-b));e.style.left=n.x+"px";e.style.top=n.y+"px";wires();};
+            const finish=(m,cancel)=>{
+                if(m.pointerId!==pointer||finished)return;finished=true;dragging=false;e.onpointermove=null;
+                if(cancel){n.x=x;n.y=y;}else if(n.x!==x||n.y!==y)recordHistory("移动 "+n.id);
+                render();updateHistoryButtons();
+            };
+            e.onpointerup=m=>finish(m,false);e.onpointercancel=m=>finish(m,true);e.onlostpointercapture=m=>finish(m,true);
         });
         for(const [idx,p] of ports.entries()){
             const btn=document.createElement("button"),ep={node:n.id,port:p};
@@ -80,10 +113,10 @@ function render(){
                 btn.classList.add("network-port");btn.style.top=(34+idx*22)+"px";
                 const t=document.createElement("span");t.className="network-port-label";t.style.top=(34+idx*22)+"px";t.textContent=p;e.append(t);
             }
-            btn.addEventListener("dragstart",ev=>{if(job){ev.preventDefault();return;}ev.dataTransfer.setData("application/x-eon-port",JSON.stringify(ep));});
-            btn.addEventListener("dragover",ev=>{if(!job)ev.preventDefault();});
-            btn.addEventListener("drop",ev=>{ev.stopPropagation();ev.preventDefault();if(job)return;try{edge(JSON.parse(ev.dataTransfer.getData("application/x-eon-port")),ep);}catch{}});
-            btn.addEventListener("click",()=>{if(job)return;if(first&&!same(first,ep)){edge(first,ep);first=null;}else first=first?null:ep;render();});
+            btn.addEventListener("dragstart",ev=>{if(editingLocked()){ev.preventDefault();return;}ev.dataTransfer.setData("application/x-eon-port",JSON.stringify(ep));});
+            btn.addEventListener("dragover",ev=>{if(!editingLocked())ev.preventDefault();});
+            btn.addEventListener("drop",ev=>{ev.stopPropagation();ev.preventDefault();if(editingLocked())return;try{edge(JSON.parse(ev.dataTransfer.getData("application/x-eon-port")),ep);}catch{}});
+            btn.addEventListener("click",()=>{if(editingLocked())return;if(first&&!same(first,ep)){edge(first,ep);first=null;}else first=first?null:ep;render();});
             e.append(btn);
         }
         $("nodes").append(e);
@@ -94,20 +127,31 @@ function field(container,k,v,change,display=k){
     if(k==="integrator"||k==="activation"){
         input=document.createElement("select");for(const a of k==="integrator"?["backward_euler","rk4"]:["liang_ventricle","liang_atrium"]){const op=document.createElement("option");op.value=a;op.textContent=a;input.append(op);}
     }else{input=document.createElement("input");input.type="number";input.step=["M","field_stride","phases","max_cycles","consecutive"].includes(k)?"1":"any";}
-    input.dataset.setting=k;input.value=v;input.disabled=!!job;let current=v;
-    input.addEventListener("change",()=>{const val=input.type==="number"?input.valueAsNumber:input.value;if(input.type==="number"&&!Number.isFinite(val)){input.value=current;return;}try{change(val);current=val;invalidate();}catch(e){input.value=current;status(e.message);}});
+    input.dataset.setting=k;input.value=v;input.disabled=editingLocked();let current=v;
+    input.addEventListener("change",()=>{
+        const val=input.type==="number"?input.valueAsNumber:input.value;
+        if(editingLocked()||input.type==="number"&&!Number.isFinite(val)){input.value=current;return;}
+        if(val===current)return;
+        const before=JSON.stringify(graph);
+        try{change(val);restoreGraph(graph,catalog);current=val;invalidate("修改 "+display);}
+        catch(e){
+            if(JSON.stringify(graph)!==before){graph=JSON.parse(before);render();}
+            else input.value=current;
+            status(e.message);
+        }
+    });
     label.append(input);container.append(label);
 }
 function inspector(){
     const n=lookup(selected);$("params").replaceChildren();
     if(n?.type==="Network1D"){
-        renderNetworkEditor($("params"),n,graph.settings,catalog,{selectedLabel:treeSelection.get(n.id),disabled:!!job||checking,
+        renderNetworkEditor($("params"),n,graph.settings,catalog,{selectedLabel:treeSelection.get(n.id),disabled:editingLocked(),
             onSelect:label=>{treeSelection.set(n.id,label);inspector();},
             onApply:(label,params)=>{
-                if(job||checking||lookup(n.id)!==n)throw Error("工程状态已变化，请重新选择血管");
+                if(editingLocked()||lookup(n.id)!==n)throw Error("工程状态已变化，请重新选择血管");
                 const updated=updateNetworkVessel(n,label,params,graph.settings,catalog);
                 graph.nodes=graph.nodes.map(v=>v.id===n.id?updated:v);treeSelection.set(n.id,label);
-                invalidate();inspector();status("内部血管 "+label+" 参数已更新；原生拓扑与边界标记保持不变。请重新检查拓扑。");
+                invalidate("修改内部血管 "+label);inspector();status("内部血管 "+label+" 参数已更新；原生拓扑与边界标记保持不变。请重新检查拓扑。");
             },
             onExpand:()=>expandSelectedNetwork(n)});
     }else if(n&&catalog[n.type].dimension==="1d"){
@@ -117,25 +161,26 @@ function inspector(){
         },parameterLabels[k]??k);
     }else if(n)for(const [k,v] of Object.entries(n.params))field($("params"),k,v,x=>n.params[k]=x);
     else $("params").textContent="选择模块";
-    $("remove").disabled=!n||!!job;
+    $("remove").disabled=!n||editingLocked();
     $("edge-list").replaceChildren();
     for(const e of graph.edges){
         const b=document.createElement("button");b.type="button";b.className="edge-choice";
         b.textContent=e.a.node+":"+e.a.port+" ↔ "+e.b.node+":"+e.b.port;
         b.setAttribute("aria-pressed",String(selectedEdge===edgeKey(e)));
-        b.disabled=!!job;b.onclick=()=>chooseEdge(e);$("edge-list").append(b);
+        b.disabled=editingLocked();b.onclick=()=>chooseEdge(e);$("edge-list").append(b);
     }
-    $("remove-edge").disabled=!!job||!graph.edges.some(e=>edgeKey(e)===selectedEdge);
+    $("remove-edge").disabled=editingLocked()||!graph.edges.some(e=>edgeKey(e)===selectedEdge);
     $("settings").replaceChildren();
-    const mode=document.createElement("select");mode.id="periodic-toggle";mode.disabled=!!job;
+    const mode=document.createElement("select");mode.id="periodic-toggle";mode.disabled=editingLocked();
     for(const [v,t] of [["transient","固定时长瞬态"],["periodic","自动周期收敛"]]){
         const op=document.createElement("option");op.value=v;op.textContent=t;mode.append(op);
     }
     mode.value=graph.settings.periodic?"periodic":"transient";
     mode.addEventListener("change",()=>{
+        if(editingLocked())return;
         if(mode.value==="periodic")graph.settings.periodic={...defaultPeriodic};
         else delete graph.settings.periodic;
-        invalidate();inspector();
+        invalidate("切换求解模式");inspector();
     });
     const modeLabel=document.createElement("label");modeLabel.textContent="求解模式";modeLabel.append(mode);$("settings").append(modeLabel);
     for(const [k,v] of Object.entries(graph.settings)){
@@ -151,21 +196,21 @@ function inspector(){
 function renderCouplingControls(){
     const panel=$("coupling-controls");panel.replaceChildren();
     const label=document.createElement("label"),toggle=document.createElement("input");
-    toggle.type="checkbox";toggle.id="coupling-enable";toggle.checked=Object.hasOwn(graph.settings,"coupling");toggle.disabled=!!job||checking;
+    toggle.type="checkbox";toggle.id="coupling-enable";toggle.checked=Object.hasOwn(graph.settings,"coupling");toggle.disabled=editingLocked();
     label.append(toggle,document.createTextNode(" 自定义原生耦合控制"));panel.append(label);
-    toggle.onchange=()=>{if(job||checking)return;if(toggle.checked)graph.settings.coupling=defaultCoupling(!!graph.settings.periodic);else delete graph.settings.coupling;invalidate();inspector();};
+    toggle.onchange=()=>{if(editingLocked())return;if(toggle.checked)graph.settings.coupling=defaultCoupling(!!graph.settings.periodic);else delete graph.settings.coupling;invalidate("切换自定义耦合控制");inspector();};
     const note=document.createElement("p");note.textContent=toggle.checked?"需要支持 EON_MULTISCALE_CONTROLS_1 的原生运行器；旧运行器将明确拒绝，而非忽略。":"沿用原生瞬态/周期默认容差；不写入额外配置。";panel.append(note);
     if(!toggle.checked)return;
     const controls={...defaultCoupling(!!graph.settings.periodic),...graph.settings.coupling};
     const change=(k,v)=>{graph.settings.coupling=validateCoupling({...graph.settings.coupling,[k]:v});};
-    const l=document.createElement("label"),s=document.createElement("select");l.textContent="接口线性求解器";s.id="coupling-solver";s.disabled=!!job||checking;
+    const l=document.createElement("label"),s=document.createElement("select");l.textContent="接口线性求解器";s.id="coupling-solver";s.disabled=editingLocked();
     for(const [value,text] of [["dense","Dense Newton"],["sparse_gmres","Sparse GMRES Newton"]]){const o=document.createElement("option");o.value=value;o.textContent=text;s.append(o);}
-    s.value=controls.linear_solver;s.onchange=()=>{if(job||checking)return;change("linear_solver",s.value);invalidate();inspector();};l.append(s);panel.append(l);
+    s.value=controls.linear_solver;s.onchange=()=>{if(editingLocked())return;change("linear_solver",s.value);invalidate("修改接口线性求解器");inspector();};l.append(s);panel.append(l);
     const names={abs_flow_tol_m3_s:"绝对流量容差 (m³/s)",rel_flow_tol:"相对流量容差",max_iterations:"Newton 迭代上限",max_backtracks:"线搜索上限",gmres_restart:"GMRES restart",gmres_max_iterations:"GMRES 迭代上限",gmres_relative_tol:"GMRES 相对容差"};
     for(const [k,[lo,hi,integer]] of Object.entries(controlBounds)){
         if(k.startsWith("gmres_")&&controls.linear_solver!=="sparse_gmres")continue;
         field(panel,k,controls[k],v=>change(k,v),names[k]);
-        const input=panel.querySelector('[data-setting="'+k+'"]');input.min=lo;input.max=hi;input.step=integer?"1":"any";input.disabled=!!job||checking;
+        const input=panel.querySelector('[data-setting="'+k+'"]');input.min=lo;input.max=hi;input.step=integer?"1":"any";input.disabled=editingLocked();
     }
     const fixed=document.createElement("p");fixed.textContent="压力保持型接口 · 串行子域试算 · CFL 设置为 1D 配置值，不是实测 CFL。";panel.append(fixed);
 }
@@ -206,7 +251,7 @@ $("native-locate").onclick=()=>{
     }
 };
 async function expandSelectedNetwork(n){
-    if(job||checking||lookup(n.id)!==n)return;
+    if(editingLocked()||lookup(n.id)!==n)return;
     try{
         const next=restoreGraph(expandNetwork(graph,n.id,catalog),catalog);
         const before=compiled&&compiledSnapshot===physicalSnapshot()?compiled:null;
@@ -221,37 +266,53 @@ async function expandSelectedNetwork(n){
             if(canonical(before)!==canonical(result.manifest))throw Error("展开前后原生 manifest 不一致，原工程未修改");
         }
         graph=next;selected=next.nodes.find(v=>v.id.startsWith(n.id+"__"))?.id??null;selectedEdge=null;first=null;treeSelection.delete(n.id);
-        invalidate();render();status(before?"血管树已展开；原生 manifest 完全一致，未改变方程。":"血管树已展开为可编辑 1D 元件；请执行原生拓扑检查。");
+        invalidate("展开血管树 "+n.id);render();status(before?"血管树已展开；原生 manifest 完全一致，未改变方程。":"血管树已展开为可编辑 1D 元件；请执行原生拓扑检查。");
     }catch(e){status("展开失败："+e.message);}
     finally{if(checking){checking=false;busy(false);}}
 }
 function add(t,x=40,y=40){
-    if(job||!Object.hasOwn(catalog,t)||catalog[t].importOnly||graph.nodes.length>=256)return;
+    if(editingLocked()||!Object.hasOwn(catalog,t)||catalog[t].importOnly||graph.nodes.length>=256)return;
     let k=1;while(lookup(t+k))k++;
-    const id=t+k;graph.nodes.push({id,type:t,params:{...catalog[t].defaults},x:Math.max(8,x),y:Math.max(8,y)});selected=id;selectedEdge=null;invalidate();render();
+    const id=t+k;graph.nodes.push({id,type:t,params:{...catalog[t].defaults},x:Math.max(8,Math.min(10000,x)),y:Math.max(8,Math.min(10000,y))});selected=id;selectedEdge=null;invalidate("添加 "+id);render();
 }
 for(const [t,d] of Object.entries(catalog)){
     if(d.importOnly)continue;
     const e=document.createElement("button");e.className="palette-item "+style(t);e.textContent=(d.dimension==="1d"?"1D · ":"")+t;e.prepend(moduleGlyph(t));e.draggable=true;
-    e.addEventListener("dragstart",ev=>ev.dataTransfer.setData("application/x-eon-module",t));
+    e.addEventListener("dragstart",ev=>{if(editingLocked()){ev.preventDefault();return;}ev.dataTransfer.setData("application/x-eon-module",t);});
     e.addEventListener("click",()=>add(t,35+graph.nodes.length%5*170,35+Math.floor(graph.nodes.length/5)*100));$("palette").append(e);
 }
 $("stage").addEventListener("dragover",e=>e.preventDefault());
 $("stage").addEventListener("drop",e=>{e.preventDefault();const t=e.dataTransfer.getData("application/x-eon-module"),b=$("stage").getBoundingClientRect();if(t)add(t,e.clientX-b.left,e.clientY-b.top);});
-function restore(d){
+function restore(d,label="载入工程"){
     const migrated=d.version===1;
-    graph=restoreGraph(d,catalog);treeSelection.clear();selected=null;selectedEdge=null;first=null;invalidate();render();
+    graph=restoreGraph(d,catalog);treeSelection.clear();selected=null;selectedEdge=null;first=null;invalidate(label);render();
     if(migrated)status("已将支持的 v1 拓扑迁移为 v2 草稿。旧周期收敛设置不适用于混合时间域；请检查新时间设置后加入 1D 血管。");
 }
-$("new").onclick=()=>{if(!job)restore({version:2,nodes:[],edges:[]});};
-$("example").onclick=async()=>{if(!job)try{restore(await fetchJson("multiscale-"+$("preset").value+".json"));}catch(e){status(e.message);}};
-$("open").onclick=()=>{if(!job)$("file").click();};
-$("file").onchange=async()=>{try{const f=$("file").files[0];if(job||!f)return;if(f.size>1048576)throw Error("工程文件超过 1 MiB");restore(JSON.parse(await f.text()));}catch(e){status(e.message);}finally{$("file").value="";}};
-$("import-network").onclick=()=>{if(!job)$("network-file").click();};
+async function withProjectLoad(action){
+    if(editingLocked())throw Error("原生任务或编辑操作进行中");
+    projectLoading=true;busy(false);
+    try{return await action();}finally{projectLoading=false;busy(false);}
+}
+async function loadCase(entry){
+    if(!entry?.file)throw Error("该文献候选尚无可加载的混合模型");
+    await withProjectLoad(async()=>{
+        const doc=await fetchJson(entry.file);
+        if(doc.nodes?.length!==entry.nodes||doc.edges?.length!==entry.edges)throw Error("算例元数据与本地模板不一致");
+        restore(doc,"载入算例 "+entry.title);$("preset").value=entry.id;
+        status("已载入数值回归模板："+entry.title+"；不是文献复现，修改后需重新验证。");
+    });
+}
+createCaseLibrary({load:loadCase,isLocked:editingLocked});
+$("new").onclick=()=>{if(!editingLocked())restore({version:2,nodes:[],edges:[]},"新建工程");};
+$("example").onclick=async()=>{try{await loadCase(caseById($("preset").value));}catch(e){status(e.message);}};
+$("open").onclick=()=>{if(!editingLocked())$("file").click();};
+$("file").onchange=async()=>{try{const f=$("file").files[0];if(!f)return;if(f.size>1048576)throw Error("工程文件超过 1 MiB");await withProjectLoad(async()=>restore(JSON.parse(await f.text()),"打开工程"));}catch(e){status(e.message);}finally{$("file").value="";}};
+$("import-network").onclick=()=>{if(!editingLocked())$("network-file").click();};
 $("network-file").onchange=async()=>{
     try{
-        const f=$("network-file").files[0];if(job||!f)return;
+        const f=$("network-file").files[0];if(!f)return;
         if(f.size>800000)throw Error("原生网络文件过大");
+        await withProjectLoad(async()=>{
         const text=await f.text();
         const d=await post("/api/multiscale/parse-network",{text});
         let k=1;while(lookup("Network1D"+k))k++;
@@ -264,15 +325,29 @@ $("network-file").onchange=async()=>{
             if(Number.isFinite(v.Period)&&v.Period>0)next.settings.hr=60/v.Period;
             if(Number.isFinite(v.Ccfl))next.settings.cfl=v.Ccfl;
         }
-        graph=restoreGraph(next,catalog);selected=n.id;selectedEdge=null;invalidate();render();
+        graph=restoreGraph(next,catalog);selected=n.id;selectedEdge=null;first=null;invalidate("导入血管树 "+n.id);render();
         status("血管树已封装。请连接其外部端口，并确保全局血液参数、心率和 CFL 一致。求解前编译器将检查所有原生字段。");
+        });
     }catch(e){status(e.message);}finally{$("network-file").value="";}
 };
 $("save").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(graph,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="multiscale.eon";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-$("remove").onclick=()=>{if(job||!selected)return;graph.nodes=graph.nodes.filter(n=>n.id!==selected);graph.edges=graph.edges.filter(e=>e.a.node!==selected&&e.b.node!==selected);first=null;selected=null;selectedEdge=null;invalidate();render();};
+$("remove").onclick=()=>{if(editingLocked()||!selected)return;const id=selected;graph.nodes=graph.nodes.filter(n=>n.id!==id);graph.edges=graph.edges.filter(e=>e.a.node!==id&&e.b.node!==id);first=null;selected=null;selectedEdge=null;invalidate("删除 "+id);render();};
 $("remove-edge").onclick=deleteEdge;
-window.addEventListener("keydown",e=>{if(e.key==="Delete"&&selectedEdge&&!e.target.closest("input,textarea,select,button,[contenteditable]")){e.preventDefault();deleteEdge();}});
-function busy(v){renderStorageInfo(interfaceGroups.find(g=>g.key===$("mixed-group").value));studyWorkbench.setBusy(v);$("run").disabled=v||!available||checking;$("check").disabled=v||!compilerAvailable||checking;$("manifest").disabled=v||!compiled;$("cancel").disabled=!v;for(const id of ["new","example","open","preset","import-network"])$(id).disabled=v;inspector();}
+window.addEventListener("keydown",e=>{
+    if($("case-library").open||editingLocked()||e.target?.closest?.("input,textarea,select,[contenteditable]"))return;
+    const k=e.key.toLowerCase();
+    if((e.ctrlKey||e.metaKey)&&!e.altKey&&(k==="z"||k==="y")){
+        e.preventDefault();moveHistory(k==="y"||e.shiftKey?"redo":"undo");return;
+    }
+    if(e.key==="Delete"&&selectedEdge&&!e.target?.closest?.("button")){e.preventDefault();deleteEdge();}
+});
+function busy(v){
+    const locked=v||editingLocked();
+    renderStorageInfo(interfaceGroups.find(g=>g.key===$("mixed-group").value));studyWorkbench.setBusy(locked);
+    $("run").disabled=locked||!available;$("check").disabled=locked||!compilerAvailable;$("manifest").disabled=locked||!compiled;$("cancel").disabled=!v;
+    for(const id of ["new","example","open","preset","import-network","case-library-open"])$(id).disabled=locked;
+    updateHistoryButtons();inspector();
+}
 function refreshMixedGroups(){
     interfaceGroups=mixedGroups(graph,catalog);
     const select=$("mixed-group"),previous=select.value;
@@ -299,14 +374,14 @@ function renderStorageInfo(group){
     $("storage-message").textContent=a.message;
     if(a.kind==="storage"){
         $("storage-pressure").textContent="储血初始压力："+a.pressurePa.toPrecision(10)+" Pa / "+(a.pressurePa/133.322387415).toPrecision(8)+" mmHg"+(a.junctionId?(a.consistent?"；显式 Junction 初压一致。":"；显式 Junction 初压不一致（差 "+a.mismatchPa.toPrecision(6)+" Pa），原生编译将拒绝。"):"；未指定 Junction 初压，由原生储血模型确定。");
-        sync.disabled=!!job||checking||!a.junctionId||a.consistent;
+        sync.disabled=editingLocked()||!a.junctionId||a.consistent;
     }
 }
 $("storage-sync").onclick=()=>{
-    if(job||checking)return;
+    if(editingLocked())return;
     const g=interfaceGroups.find(g=>g.key===$("mixed-group").value),a=storageAssessment(graph,g);
     if(a.kind!=="storage"||!a.junctionId||a.consistent)return;
-    lookup(a.junctionId).params.P_pa=a.pressurePa;invalidate();inspector();status("已显式同步 Junction 初压；请重新检查拓扑。");
+    lookup(a.junctionId).params.P_pa=a.pressurePa;invalidate("同步 Junction 初压");inspector();status("已显式同步 Junction 初压；请重新检查拓扑。");
 };
 function mapManifest(manifest,source){
     groupMapping=new Map();mappingSource="";mappingError="";
@@ -323,7 +398,7 @@ $("locate-mixed").onclick=()=>{
     if(g)portEl(g.endpoints[0])?.scrollIntoView({block:"nearest",inline:"nearest"});
 };
 function physicalSnapshot(){
-    return JSON.stringify({version:graph.version,settings:graph.settings,nodes:graph.nodes.map(({id,type,params})=>({id,type,params})),edges:graph.edges});
+    return physicalIdentity(graph);
 }
 function compileSummary(m){
     const lines=["原生求解域 "+m.domains.length+" · 耦合接口 "+m.junctions.length];
@@ -336,7 +411,7 @@ function compileSummary(m){
     return lines.join("\n");
 }
 $("check").onclick=async()=>{
-    if(job||checking)return;
+    if(editingLocked())return;
     const snapshot=physicalSnapshot();checking=true;busy(false);compiled=null;compiledSnapshot=null;groupMapping=new Map();mappingSource="";mappingError="";refreshMixedGroups();wires();$("manifest").disabled=true;$("compile-details").hidden=true;
     try{
         const r=await post("/api/multiscale/compile",{graph});
@@ -349,7 +424,7 @@ $("check").onclick=async()=>{
     finally{checking=false;busy(false);}
 };
 $("manifest").onclick=()=>{
-    if(job||!compiled||compiledSnapshot!==physicalSnapshot())return;
+    if(editingLocked()||!compiled||compiledSnapshot!==physicalSnapshot())return;
     const url=URL.createObjectURL(new Blob([JSON.stringify(compiled,null,2)],{type:"application/json"}));
     const a=document.createElement("a");a.href=url;a.download="multiscale-manifest.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
@@ -500,9 +575,9 @@ function periodicSpace(){
 }
 const probeWorkbench=createProbeWorkbench({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","probe-plot"),stop});
 const waveWorkbench=createWaveWorkbench({plot:(series,x,y,title,target)=>plotSeries(series,x,y,title,"s",target),stop});
-const studyWorkbench=createStudyWorkbench({submit:submitStudy,plot:plotSeries,resetPlot:()=>{if(periodicData)periodicTrace();else if(fieldRows.length)fieldPlot();},applyGraph:d=>{if(!job&&!checking)restore(d);},fetchJson});
+const studyWorkbench=createStudyWorkbench({submit:submitStudy,plot:plotSeries,resetPlot:()=>{if(periodicData)periodicTrace();else if(fieldRows.length)fieldPlot();},applyGraph:d=>{if(!editingLocked())restore(d,"应用反演参数");},fetchJson});
 async function submitStudy(source_job,study){
-    if(job||checking)throw Error("已有原生任务");
+    if(editingLocked())throw Error("已有原生任务或编辑操作");
     clearNativeMonitor();job="submitting";busy(true);$("cancel").disabled=true;
     try{const d=await post("/api/multiscale/studies",{source_job,study});job=d.id;busy(true);poll(job);}
     catch(e){job=null;busy(false);throw e;}
@@ -581,7 +656,7 @@ async function poll(id){
         setTimeout(()=>poll(id),400);
     }catch(e){status(e.message+"；状态查询重试");if(job===id)setTimeout(()=>poll(id),2000);}
 }
-$("run").onclick=async()=>{if(job||checking)return;invalidate();job="submitting";busy(true);$("cancel").disabled=true;try{const d=await post("/api/multiscale/jobs",{graph});job=d.id;busy(true);poll(job);}catch(e){status(e.message);job=null;busy(false);}};
+$("run").onclick=async()=>{if(editingLocked())return;invalidate();job="submitting";busy(true);$("cancel").disabled=true;try{const d=await post("/api/multiscale/jobs",{graph});job=d.id;busy(true);poll(job);}catch(e){status(e.message);job=null;busy(false);}};
 $("cancel").onclick=async()=>{if(!job||job==="submitting")return;try{await post("/api/multiscale/jobs/"+job+"/cancel",{});}catch(e){status(e.message);}};
 window.addEventListener("resize",wires);
 try{const d=await fetchJson("/api/multiscale");available=d.available;compilerAvailable=d.compiler_available;studyWorkbench.setInverse(d.inverse_available===true);studyWorkbench.setGlobal(d.global_available===true);status(available?"原生混合求解器已配置":"可编辑工程；原生求解器尚未配置（见 GUI README）");}catch(e){status(e.message);}
