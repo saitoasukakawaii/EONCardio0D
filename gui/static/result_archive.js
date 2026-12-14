@@ -31,7 +31,7 @@ export function buildRunReport(info,manifest,receipt,{audit=null,periodic=null,s
     }
     return {schema_version:1,format:"eon-native-computation-report",job_id:info.id,mode,
         converged:mode==="periodic"?periodic.converged:null,
-        scope:info.offline?"offline original file consistency checked; numerical diagnostics only; not a live job, signature, clinical or literature validation claim":"numerical diagnostics only; no clinical or literature validation claim",
+        scope:info.legacy_read_only?"read-only historical network evidence; original junction settings and file identities preserved; not an online computation or calibration baseline":info.offline?"offline original file consistency checked; numerical diagnostics only; not a live job, signature, clinical or literature validation claim":"numerical diagnostics only; no clinical or literature validation claim",
         ...(info.offline?{result_source:"offline_verified_native_evidence"}:{}),
         provenance:p,manifest:clone(manifest),native_completion:clone(receipt),
         periodic_metadata:periodic?clone(periodic):null,

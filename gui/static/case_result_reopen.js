@@ -77,11 +77,16 @@ async function readVerifiedCaseBundle(bundle,inventory,verify){
     return {json:name=>{require(texts.has(name),"缺少已核对 JSON："+name);return JSON.parse(texts.get(name));},csv:name=>{require(texts.has(name),"缺少已核对 CSV："+name);return texts.get(name);}};
 }
 const physicalGraph=graph=>({version:graph.version,settings:graph.settings,nodes:graph.nodes.map(({x,y,...n})=>n),edges:graph.edges});
-export async function prepareOfflineCase({raw,normalize,parseZip=readNativeEvidenceZip,verify=verifyEvidence}){
-    require(typeof normalize==="function","缺少原生工程验证器");
+export async function prepareOfflineCase({raw,normalize,restoreView,parseZip=readNativeEvidenceZip,verify=verifyEvidence}){
+    require((typeof normalize==="function")!==(typeof restoreView==="function"),"须明确选择一个原生工程或只读证据验证器");
     const bundle=parseZip(raw),report=bundle.report;
     const loaded=await readVerifiedCaseBundle(bundle,bundle.inventory,verify),original=loaded.json("graph.json");
-    const graph=normalize(original);
+    // Keep the original identity outside the normalizer's reach, including
+    // normalizers that mutate their argument while filling defaults.
+    const input=structuredClone(original);
+    const view=restoreView?restoreView(input):{graph:normalize(input),readOnly:false};
+    require(view&&typeof view.readOnly==="boolean","无效原生证据视图策略");
+    const graph=view.graph;
     // Do not infer missing historical physical defaults from the current
     // software. Only the optional display coordinates may be normalized.
     require(original.version===2&&same(physicalGraph(original),physicalGraph(graph)),"原始工程缺少明确物理参数或与当前编辑器不兼容；不能静默补充历史模型");
@@ -90,7 +95,7 @@ export async function prepareOfflineCase({raw,normalize,parseZip=readNativeEvide
     if(mode==="periodic")require(Number.isInteger(report.periodic_metadata?.cycles)&&report.periodic_metadata.cycles>=1,"无效原生周期拍数");
     // Presence markers, never live URLs. Only the existing verified cache
     // can supply data, and an offline record is not an active solver job.
-    const info={id:report.job_id,status:"completed",offline:true,files:Object.fromEntries(report.retained_native_files.map(name=>[name,true])),
+    const info={id:report.job_id,status:"completed",offline:true,legacy_read_only:view.readOnly,files:Object.fromEntries(report.retained_native_files.map(name=>[name,true])),
         summary:{mode,converged:report.converged,cycles:report.periodic_metadata?.cycles,manifest_sha256:report.provenance.manifest_sha256,provenance:report.provenance,native_file_inventory:bundle.inventory}};
     return {info,graph,...loaded};
 }

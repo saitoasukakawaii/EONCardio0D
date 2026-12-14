@@ -24,7 +24,208 @@ def paced_download(page, **kwargs):
         yield event
 
 
+def historical_zip_fixture(graph, job_id, pressure_offset=0):
+    """Synthetic UI bytes only; never use this fixture as solver evidence."""
+    config=json.loads(json.dumps(next(n for n in graph["nodes"] if n["type"]=="Network1D")["params"]["config"]))
+    for vessel in config["network"]:vessel["label"]="tree__"+vessel["label"]
+    manifest={"version":1,"domains":[{"dimension":"1d","config":config}],"junctions":[]}
+    receipt={"status":"completed","mode":"transient","accepted_steps":1}
+    encode=lambda obj:json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode()
+    rows=["time_s,domain,vessel,cell,x_m,pressure_pa,flow_m3_s,area_m2"]
+    for t in [0,.004]:
+        for vessel in config["network"]:
+            for cell in range(vessel["M"]):
+                rows.append(f'{t},0,{vessel["label"]},{cell},{(cell+.5)*vessel["L"]/vessel["M"]},{10000+pressure_offset+t*1000},1e-6,0.000028')
+    members={"graph.json":encode(graph),"manifest.json":encode(manifest),"complete.json":encode(receipt),
+        "fields.csv":("\n".join(rows)+"\n").encode(),"interfaces.csv":b"time_s,junction\n",
+        "lumped.csv":b"time_s,domain,name,quantity,value_si\n","ledger.csv":b"time_s,domain\n","exchanges.csv":b"time_s,domain,port\n"}
+    inventory={name:{"bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest()} for name,raw in members.items()}
+    provenance={"source_graph_sha256":inventory["graph.json"]["sha256"],"manifest_sha256":inventory["manifest.json"]["sha256"],
+        "completion_sha256":inventory["complete.json"]["sha256"],"runtime":{"compiler_sha256":"a"*64,"runner_sha256":"b"*64,"python_sha256":"c"*64}}
+    report={"format":"eon-native-computation-report","schema_version":1,"job_id":job_id,"mode":"transient","converged":None,
+        "manifest":manifest,"native_completion":receipt,"periodic_metadata":None,"provenance":provenance,
+        "native_file_inventory":inventory,"retained_native_files":list(members)}
+    members["native-computation-report.json"]=encode(report)
+    out=io.BytesIO()
+    with zipfile.ZipFile(out,"w",compression=zipfile.ZIP_STORED) as z:
+        for name,raw in members.items():z.writestr(name,raw)
+    return out.getvalue(),report
+
+
 class MixedBrowser(unittest.TestCase):
+    def test_historical_native_zip_read_only_and_exit_boundaries(self):
+        """Real browser modes with synthetic hashes/curves; no native solve."""
+        fixture=json.loads((Path(__file__).parent/"static/multiscale-imported_tree.json").read_text())
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch();page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];posts=[]
+                    page.on("pageerror",lambda e:errors.append(str(e)))
+                    page.on("request",lambda r:posts.append(r.url) if r.method=="POST" else None)
+                    page.on("dialog",lambda dialog:dialog.accept())
+                    page.route("**/api/multiscale",lambda route:route.fulfill(json={"available":True,"compiler_available":True,
+                        "inverse_available":True,"global_available":True,"campaign_service_id":server.mixed_jobs.service_id}))
+                    page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                    expect(page.locator("#run")).to_be_enabled()
+                    current=page.evaluate("""async graph=>{
+                        const {restoreGraph}=await import('/multiscale_model.js');
+                        return restoreGraph(graph,await (await fetch('/multiscale-catalog.json')).json());
+                    }""",fixture)
+                    missing=json.loads(json.dumps(current))
+                    del next(n for n in missing["nodes"] if n["type"]=="Network1D")["params"]["config"]["solver"]["couplingConservativeJunctions"]
+                    false=json.loads(json.dumps(missing))
+                    next(n for n in false["nodes"] if n["type"]=="Network1D")["params"]["config"]["solver"]["couplingConservativeJunctions"]=False
+                    first,first_report=historical_zip_fixture(missing,"1"*32)
+                    second,second_report=historical_zip_fixture(false,"2"*32,10)
+
+                    def open_zip(raw):
+                        page.locator("#offline-evidence-file").set_input_files({"name":"historical.zip","mimeType":"application/zip","buffer":raw})
+                        expect(page.locator("#status")).to_contain_text("已打开历史只读证据")
+                        expect(page.locator("#offline-evidence-notice")).to_contain_text("历史血管树只读视图")
+                        expect(page.locator("#new")).to_be_enabled()
+
+                    def saved_graph():
+                        with paced_download(page) as download:page.locator("#save").click()
+                        return json.loads(Path(download.value.path()).read_text())
+
+                    open_zip(first)
+                    for name in ["run","check","manifest","import-network","batch-open","plan-open","campaign-open","version-open","undo","redo","study-run"]:
+                        expect(page.locator("#"+name)).to_be_disabled()
+                    expect(page.locator("#study-workbench")).to_be_hidden()
+                    self.assertEqual(saved_graph(),missing)
+                    page.locator('.node[data-node-id="tree"] > b').click()
+                    expect(page.locator("#tree-vessel")).to_be_enabled()
+                    page.locator("#tree-vessel").select_option("distal")
+                    expect(page.locator("#tree-apply")).to_be_disabled()
+                    expect(page.locator("#tree-expand")).to_be_disabled()
+                    for field in page.locator("#tree-parameters input").all():expect(field).to_be_disabled()
+                    # Event handlers enforce the same mode if a stale control
+                    # or a programmatic file selection reaches them.
+                    page.evaluate("""async()=>{for(const id of ['run','check','manifest','study-run','undo','redo'])
+                        await document.getElementById(id).onclick();}""")
+                    page.locator("#network-file").set_input_files({"name":"new.json","mimeType":"application/json",
+                        "buffer":json.dumps(next(n for n in current["nodes"] if n["type"]=="Network1D")["params"]["config"]).encode()})
+                    expect(page.locator("#network-file")).to_have_value("")
+                    self.assertEqual(saved_graph(),missing)
+                    page.locator("#run-archive > summary").click()
+                    with paced_download(page) as download:page.locator("#run-report-export").click()
+                    report=json.loads(Path(download.value.path()).read_text())
+                    self.assertEqual(report["provenance"],first_report["provenance"])
+                    self.assertEqual(report["native_file_inventory"],first_report["native_file_inventory"])
+                    self.assertIn("read-only historical network evidence",report["scope"])
+                    expect(page.locator("#run-capture")).to_be_enabled()
+                    page.locator("#run-capture").click()
+                    expect(page.locator("#run-cases tr")).to_have_count(1)
+                    open_zip(second)
+                    self.assertEqual(saved_graph(),false)
+                    expect(page.locator("#run-capture")).to_be_enabled()
+                    page.locator("#run-capture").click()
+                    expect(page.locator("#run-cases tr")).to_have_count(2)
+                    page.locator("#run-compare").click()
+                    expect(page.locator("#run-compare-plot polyline")).to_have_count(2)
+                    with paced_download(page) as download:page.locator("#run-archive-export").click()
+                    archive=Path(download.value.path()).read_bytes()
+                    # A historical result archive is recognized by content;
+                    # its filename does not turn it into an editable project.
+                    page.locator("#run-archive-file").set_input_files({"name":"historical.eon","mimeType":"application/json","buffer":archive})
+                    expect(page.locator("#run-archive-status")).to_contain_text("原始文件和计算真实性尚未独立核对")
+                    expect(page.locator("#run")).to_be_disabled()
+                    page.locator("#file").set_input_files({"name":"legacy.eon","mimeType":"application/json","buffer":json.dumps(false).encode()})
+                    expect(page.locator("#file")).to_have_value("")
+                    expect(page.locator("#status")).to_contain_text("couplingConservativeJunctions=true")
+                    expect(page.locator("#run")).to_be_disabled()
+                    self.assertEqual(saved_graph(),false)
+                    # A validated new document is the only exit; the legacy
+                    # graph must not survive through either history branch.
+                    page.locator("#file").set_input_files({"name":"current.eon","mimeType":"application/json","buffer":json.dumps(current).encode()})
+                    expect(page.locator("#file")).to_have_value("")
+                    expect(page.locator("#run")).to_be_enabled()
+                    expect(page.locator("#undo")).to_be_disabled();expect(page.locator("#redo")).to_be_disabled()
+                    self.assertEqual(saved_graph(),current)
+                    open_zip(first);page.locator("#new").click()
+                    expect(page.locator(".node")).to_have_count(0)
+                    expect(page.locator("#undo")).to_be_disabled();expect(page.locator("#redo")).to_be_disabled()
+                    open_zip(first);page.locator("#preset").select_option("imported_tree");page.locator("#example").click()
+                    expect(page.locator("#run")).to_be_enabled()
+                    expect(page.locator("#undo")).to_be_disabled();expect(page.locator("#redo")).to_be_disabled()
+                    self.assertEqual(saved_graph(),current)
+                    # A refresh restores neither old physics nor an executable
+                    # legacy baseline. Both supported handoff slots revalidate.
+                    open_zip(first);page.reload()
+                    expect(page.locator("#run")).to_be_enabled()
+                    expect(page.locator(".node.network")).to_have_count(0)
+                    for key in ["eon-multiscale-handoff-v1","eon-home-project-v1-mixed"]:
+                        page.evaluate("""({key,graph})=>sessionStorage.setItem(key,JSON.stringify(key==='eon-multiscale-handoff-v1'?graph:
+                            {schema_version:1,target:'mixed',created_ms:Date.now(),document:graph}))""",{"key":key,"graph":missing})
+                        page.reload()
+                        expect(page.locator("#status")).to_contain_text("couplingConservativeJunctions=true")
+                        expect(page.locator(".node")).to_have_count(0)
+                        expect(page.locator("#undo")).to_be_disabled();expect(page.locator("#redo")).to_be_disabled()
+                        self.assertIsNone(page.evaluate("key=>sessionStorage.getItem(key)",key))
+                    self.assertEqual(posts,[])
+                    self.assertEqual(errors,[])
+                    self.assertEqual(server.mixed_jobs.jobs,{})
+                    browser.close()
+            finally:server.shutdown();worker.join()
+
+    def test_conservative_network_import_preserves_or_refuses_original_settings(self):
+        """Real browser import gate only; never launch a native computation."""
+        fixture=json.loads((Path(__file__).parent/"static/multiscale-imported_tree.json").read_text())
+        config=next(n for n in fixture["nodes"] if n["type"]=="Network1D")["params"]["config"]
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page()
+                    errors=[];posts=[]
+                    page.on("pageerror",lambda e:errors.append(str(e)))
+                    page.on("request",lambda r:posts.append(r.url) if r.method=="POST" else None)
+                    page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                    expect(page.locator(".node")).to_have_count(5)
+                    expect(page.locator("#new")).to_be_enabled()
+                    page.locator("#new").click()
+                    expect(page.locator(".node")).to_have_count(0)
+                    page.locator("#network-file").set_input_files({
+                        "name":"conservative.json","mimeType":"application/json",
+                        "buffer":json.dumps(config).encode()})
+                    expect(page.locator("#network-file")).to_have_value("")
+                    expect(page.locator(".node.network")).to_have_count(1)
+                    expect(page.locator('[data-port="n1"]')).to_have_count(1)
+                    expect(page.locator('[data-port="n3"]')).to_have_count(1)
+                    with paced_download(page) as download:
+                        page.locator("#save").click()
+                    accepted=json.loads(Path(download.value.path()).read_text())
+                    self.assertEqual(accepted["nodes"][0]["params"]["config"],config)
+                    for present,value in ((False,None),(True,False),(True,None),(True,0),(True,1),(True,"true")):
+                        rejected=json.loads(json.dumps(config))
+                        if present:rejected["solver"]["couplingConservativeJunctions"]=value
+                        else:del rejected["solver"]["couplingConservativeJunctions"]
+                        page.locator("#network-file").set_input_files({
+                            "name":"legacy.json","mimeType":"application/json",
+                            "buffer":json.dumps(rejected).encode()})
+                        expect(page.locator("#network-file")).to_have_value("")
+                        expect(page.locator("#status")).to_contain_text("couplingConservativeJunctions=true")
+                        expect(page.locator("#status")).to_contain_text("迁移")
+                        expect(page.locator(".node.network")).to_have_count(1)
+                    legacy=json.loads(json.dumps(accepted))
+                    del legacy["nodes"][0]["params"]["config"]["solver"]["couplingConservativeJunctions"]
+                    page.locator("#file").set_input_files({
+                        "name":"legacy.eon","mimeType":"application/json",
+                        "buffer":json.dumps(legacy).encode()})
+                    expect(page.locator("#file")).to_have_value("")
+                    expect(page.locator("#status")).to_contain_text("couplingConservativeJunctions=true")
+                    with paced_download(page) as download:
+                        page.locator("#save").click()
+                    self.assertEqual(json.loads(Path(download.value.path()).read_text()),accepted)
+                    self.assertFalse(any("/api/run" in url or "/jobs" in url or "/api/transient/run" in url for url in posts))
+                    self.assertEqual(errors,[])
+                    browser.close()
+            finally:
+                server.shutdown();worker.join()
+
     def test_suite_local_handoff_and_unverified_release(self):
         """Local-only artifact verification: no solver execution or external service requests."""
         with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
@@ -687,7 +888,7 @@ class MixedBrowser(unittest.TestCase):
                     page.locator("#new").click()
                     page.locator("#network-file").set_input_files({
                         "name":"tree.yaml","mimeType":"application/yaml",
-                        "buffer":b"blood: {rho: 1060, mu: 0.004, sigma: 0.5}\nsolver: {Period: 0.8, Ccfl: 0.5}\nnetwork:\n  - {label: root, sn: 1, tn: 2, L: 0.1, M: 20, R0: 0.003, E: 700000, h0: 0.0003, Pd: 10000, inlet: external}\n  - {label: distal, sn: 2, tn: 3, L: 0.1, M: 20, R0: 0.003, E: 700000, h0: 0.0003, Pd: 10000, outletType: external}\n"})
+                        "buffer":b"blood: {rho: 1060, mu: 0.004, sigma: 0.5}\nsolver: {Period: 0.8, Ccfl: 0.5, couplingConservativeJunctions: true}\nnetwork:\n  - {label: root, sn: 1, tn: 2, L: 0.1, M: 20, R0: 0.003, E: 700000, h0: 0.0003, Pd: 10000, inlet: external}\n  - {label: distal, sn: 2, tn: 3, L: 0.1, M: 20, R0: 0.003, E: 700000, h0: 0.0003, Pd: 10000, outletType: external}\n"})
                     expect(page.locator(".node.network")).to_have_count(1)
                     expect(page.locator('[data-port="n1"]')).to_have_count(1)
                     expect(page.locator('[data-port="n3"]')).to_have_count(1)

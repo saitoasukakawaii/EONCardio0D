@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: saitoasukakawaii/EONCardioCoupling
-          ref: 037dcd3105e715445d6b9128f54950d2eefe4f8d
+          ref: be54ad768ef8e9fbf027c253bf4fe74c5f212427
           path: coupling
       - uses: actions/checkout@v4
         with:
@@ -84,6 +84,10 @@ jobs:
         run: |
           python -B tools/linux/test_candidate.py
           python -B tools/linux/test_native_download.py
+          python -B tools/linux/test_clean_runtime.py
+          python -B tools/linux/test_runtime_evidence.py
+          python -B tools/release/test_native_evidence.py
+          python -B tools/release/test_standalone_smoke.py
       - name: Build current 0D and transient binaries
         run: |
           cmake -S experimental/transient-api -B build-linux-legacy -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DEON_FETCH_DEPS=OFF
@@ -119,8 +123,13 @@ jobs:
             --archive eon-cardio-linux-candidate.zip
       - name: Relocated browser smoke and exact candidate binding
         run: |
-          python tools/linux/smoke_candidate.py --archive eon-cardio-linux-candidate.zip --receipt linux-candidate-smoke.json
           python -B tools/release/verify_source_lock.py --receipt source-lock-receipt.json
+          python tools/linux/smoke_candidate.py --archive eon-cardio-linux-candidate.zip --receipt linux-candidate-smoke.json \
+            --evidence-dir linux-native-evidence --source-lock-receipt source-lock-receipt.json
+          python -B tools/release/native_evidence.py --directory linux-native-evidence --smoke-receipt linux-candidate-smoke.json
+          python -B tools/release/standalone_smoke.py --directory linux-native-evidence-standalone --smoke-receipt linux-candidate-smoke.json
+          python -B tools/linux/runtime_evidence.py --archive linux-native-evidence/native-evidence.zip \
+            --report linux-native-evidence/native-report.json --receipt linux-native-raw-audit.json
           python - <<'PY'
           import hashlib,json,pathlib
           p=pathlib.Path("eon-cardio-linux-candidate.zip")
@@ -131,7 +140,31 @@ jobs:
           source=json.loads(pathlib.Path("source-lock-receipt.json").read_text())
           assert r["source_revisions"]==source["source_revisions"]
           PY
-      - name: Retain only qualification metadata (no redistributable archive)
+      - name: Qualify the same ZIP in a runtime-only Ubuntu container
+        run: |
+          set -euo pipefail
+          docker build --pull --file tools/linux/clean-runtime.Dockerfile --tag eon-clean-runtime tools/linux
+          mkdir clean-runtime-output
+          chmod 0777 clean-runtime-output
+          docker image inspect eon-clean-runtime > clean-runtime-image.json
+          docker run --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:rw,exec,nosuid,size=512m \
+            --mount "type=bind,src=$PWD/eon-cardio-linux-candidate.zip,dst=/candidate.zip,readonly" \
+            --mount "type=bind,src=$PWD/tools/linux,dst=/checks,readonly" \
+            --mount "type=bind,src=$PWD/tools/release,dst=/release,readonly" \
+            --mount "type=bind,src=$PWD/clean-runtime-output,dst=/evidence" \
+            eon-clean-runtime --archive /candidate.zip --output /evidence/result
+          python -B tools/release/standalone_smoke.py --directory clean-runtime-output/result/standalone \
+            --smoke-receipt clean-runtime-output/result/clean-runtime-smoke.json
+          python - <<'PY'
+          import json,pathlib
+          browser=json.loads(pathlib.Path("linux-candidate-smoke.json").read_text())
+          clean=json.loads(pathlib.Path("clean-runtime-output/result/clean-runtime-smoke.json").read_text())
+          for key in ("package","candidate_manifest","source_revisions"):
+              assert browser[key]==clean[key],"different candidate used by clean runtime: "+key
+          assert clean["native"]["accepted_steps"]>0
+          PY
+      - name: Retain qualification evidence (no redistributable archive)
         if: success()
         uses: actions/upload-artifact@v4
         with:
@@ -140,4 +173,10 @@ jobs:
             linux-candidate-smoke.json
             source-lock-receipt.json
             build-environment.txt
+            linux-native-evidence/
+            linux-native-evidence-standalone/
+            linux-native-raw-audit.json
+            clean-runtime-image.json
+            clean-runtime-output/result/
           if-no-files-found: error
+          retention-days: 90

@@ -61,7 +61,7 @@ const catalog=JSON.parse(readFileSync(new URL("./static/multiscale-catalog.json"
 const restored=restoreGraph(g,catalog);
 assert.deepEqual(restored.nodes,g.nodes);
 assert.deepEqual(restored.edges,g.edges);
-// Existing pinned native compiler, not a numerical solve.
+// Matching native compiler, not a numerical solve.
 if(process.env.EON_MULTISCALE_COMPILER){
     const dir=mkdtempSync(join(tmpdir(),"eon-med-native-"));
     try{
@@ -72,6 +72,7 @@ if(process.env.EON_MULTISCALE_COMPILER){
         assert.equal(compiled.version,1);
         assert.ok(compiled.junctions.length>=3);
         assert.equal(compiled.domains.filter(d=>d.dimension==="1d").flatMap(d=>d.config.network).length,4);
+        assert.ok(compiled.domains.filter(d=>d.dimension==="1d").every(d=>d.config.solver.couplingConservativeJunctions===true));
     }finally{rmSync(dir,{recursive:true,force:true});}
 }
 console.log("verified MEDIMG network files, explicit SI conversion, sample topology and unsupported geometry guards passed");

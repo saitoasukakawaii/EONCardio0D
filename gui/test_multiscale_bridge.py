@@ -14,6 +14,38 @@ from unittest.mock import patch
 from multiscale_bridge import Jobs, PERIODIC_FILES, native_diagnostic, diagnostic_topology, failure_location, check_control_manifest, portable_runtime
 
 class BridgeTests(unittest.TestCase):
+    def test_network_import_preserves_strict_boolean_types(self):
+        from server import parse_native_network, InputLoader
+        import yaml
+        values = [("true", True), ("false", False), ('"true"', "true"),
+                  ("'true'", "true"), ("1", 1), ("0", 0), ("null", None),
+                  ("yes", "yes"), ("TRUE", "TRUE")]
+        for token, expected in values:
+            with self.subTest(token=token):
+                for text in (
+                        "solver: {couplingConservativeJunctions: " + token + "}\n"
+                        "network: [{label: true, wellBalancedArtery: " + token + "}]\n",
+                        '{"solver":{"couplingConservativeJunctions":' + token + '},'
+                        '"network":[{"label":"true","wellBalancedArtery":' + token + '}]}'):
+                    result = parse_native_network(text)
+                    flag = result["solver"]["couplingConservativeJunctions"]
+                    self.assertIs(type(flag), type(expected))
+                    self.assertEqual(flag, expected)
+                    balanced = result["network"][0]["wellBalancedArtery"]
+                    self.assertIs(type(balanced), type(expected))
+                    self.assertEqual(balanced, expected)
+                    self.assertEqual(result["network"][0]["label"], "true")
+        result = parse_native_network("solver: {}\nnetwork: [{label: NO}]\n")
+        self.assertNotIn("couplingConservativeJunctions", result["solver"])
+        self.assertEqual(result["network"][0]["label"], "NO")
+        self.assertEqual(yaml.load("name: true", Loader=InputLoader)["name"], "true")
+        for text in (
+                "solver: {couplingConservativeJunctions: true, couplingConservativeJunctions: false}\nnetwork: []",
+                "solver: {couplingConservativeJunctions: !!bool true}\nnetwork: []",
+                "solver: &s {couplingConservativeJunctions: true}\nnetwork: [*s]"):
+            with self.assertRaises(ValueError):
+                parse_native_network(text)
+
     def test_portable_runtime_discovery_is_all_or_nothing(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);(root/"multiscale").mkdir();(root/"runtime").mkdir()
