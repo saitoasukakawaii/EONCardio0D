@@ -1,3 +1,4 @@
+import {researchViews} from "./research_export.js";
 // Offline, printable HTML generated from an existing native evidence report.
 // All dynamic text is escaped; no active content, remote resources or URLs.
 const escape=s=>String(s??"未提供").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -58,4 +59,23 @@ export function comparisonHtml(report){
         (aligned?'<h2>4. 原生采样覆盖</h2>'+table(["作业","原生点数","相交原生区间","最大原生间隔 (s)"],report.coverage.map(c=>[c.job_id,c.native_samples,c.intersecting_native_intervals,fmt(c.max_native_gap_s)]))+'<p>积分对分段线性重建精确；不代表真实连续解的误差。不外推、不自动移相。</p>':'')+
         '<h2>来源收据</h2>'+table(["工况","作业 ID","原生 manifest SHA-256","周期收敛","来源状态"],report.cases.map(c=>[c.name,c.job_id,c.provenance.manifest_sha256,c.converged===null?"不适用":String(c.converged),report.archive_sources?.find(s=>s.job_id===c.job_id)?.source??"未提供"]));
     return page("多工况原生观测比较报告",body);
+}
+
+export function researchComparisonHtml(report){
+    const views=researchViews(report);
+    if(report.format==="eon-native-run-comparison")return comparisonHtml(report);
+    const spatial=report.format==="eon-native-spatial-probe-comparison";
+    let body='<p class="lead">'+(spatial?"多空间探针离散原生误差报告":"多物理量同步原生采样报告")+'</p>'+
+        '<p>仅作数值诊断；严格共同原生时间网格，不插值、不移相。'+(spatial?"仅代表已归档的离散单元，不代表全血管误差。":"")+'</p>'+
+        (report.unconverged_periodic?'<p>包含未收敛末拍，仅供诊断。</p>':'')+
+        '<h2>比较约定</h2>'+pairs({mode:report.mode,baseline_job_id:report.baseline_job_id,job_ids:report.job_ids,time_semantics:report.time_semantics,alignment:report.alignment,samples:report.times_s.length,start_s:report.times_s[0],end_s:report.times_s.at(-1),target:report.target,spatial_scope:report.spatial_scope})+
+        '<h2>匹配覆盖</h2>'+table(["作业","捕获数","匹配数","未匹配或排除"],report.coverage.map(c=>[c.job_id,c.captured_cells??c.captured_channels,c.matched_cells??c.common_channels,JSON.stringify(c.unmatched_cells??c.excluded_channels)]));
+    if(report.selected_frame)body+='<h2>选择的原生采样帧</h2>'+pairs({sample_index:report.selected_frame.sample_index,t_s:report.selected_frame.t_s})+
+        table(["作业","观测","物理量","位置","SI 原值","来源状态"],report.selected_frame.observations.map(o=>[o.job_id,o.name,o.quantity,JSON.stringify(o.location),fmt(o.value_si),o.source]));
+    for(const [i,p] of views.entries()){
+        body+='<h2>通道 '+(i+1)+'：'+escape(p.quantity)+' · '+escape(p.location.object)+'</h2>'+pairs({location:p.location,unit:p.unit,samples:p.samples,metric_convention:p.metric_convention})+
+            chart(p.series,p.unit)+table(["候选观测","Bias (SI)","MAE (SI)","RMSE (SI)","最大绝对差 (SI)"],p.metrics.map(m=>[m.name,...[m.bias_si,m.mae_si,m.rmse_si,m.max_abs_si].map(fmt)]))+
+            table(["观测","作业","manifest SHA-256","原生工程 SHA-256","周期收敛","来源状态"],p.cases.map(c=>[c.name,c.job_id,c.provenance.manifest_sha256,c.provenance.source_graph_sha256,c.converged===null?"不适用":String(c.converged),p.archive_sources?.find(s=>s.job_id===c.job_id)?.source??"未提供"]));
+    }
+    return page(spatial?"多空间探针原生对照报告":"多物理量原生同步对照报告",body);
 }
