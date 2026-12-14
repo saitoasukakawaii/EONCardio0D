@@ -132,3 +132,36 @@ export function treeLayout(info){
     for(const j of info.nodeIds){const d=visited.has(j)?level.get(j):residual+Math.floor((j-1)/8);const row=columns.get(d)??0;columns.set(d,row+1);positions.set(j,{x:40+125*d,y:32+64*row});}
     return {positions,width:Math.max(260,...[...positions.values()].map(p=>p.x+75)),height:Math.max(120,...[...positions.values()].map(p=>p.y+38))};
 }
+
+export function renderNetworkEditor(container,node,settings,catalog,{selectedLabel,onSelect,onApply,onExpand,disabled=false}){
+    const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
+    const ns="http://www.w3.org/2000/svg",svg=(tag,attrs)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;};
+    const intro=el("p","封装血管树 · 原生端口编号与参考方向；箭头不代表计算流向。");container.append(intro);
+    let info;
+    try{info=inspectNetwork(node,settings,catalog);}catch(e){const p=el("p","内部编辑不可用："+e.message+"。原始配置保留，请修复全局设置或重新导入。");p.setAttribute("role","alert");container.append(p);return;}
+    const chosen=info.vessels.find(v=>v.label===selectedLabel)??info.vessels[0];
+    const layout=treeLayout(info),viewport=el("div");viewport.className="tree-preview";
+    const diagram=svg("svg",{width:layout.width,height:layout.height,viewBox:"0 0 "+layout.width+" "+layout.height,role:"img","aria-label":"血管树参考拓扑"});
+    const defs=svg("defs",{}),marker=svg("marker",{id:"tree-arrow",viewBox:"0 0 10 10",refX:9,refY:5,markerWidth:5,markerHeight:5,orient:"auto-start-reverse"});marker.append(svg("path",{d:"M0 0L10 5L0 10z",fill:"#556b83"}));defs.append(marker);diagram.append(defs);
+    for(const v of info.vessels){
+        const a=layout.positions.get(v.sn),b=layout.positions.get(v.tn),dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy)||1;
+        const path=svg("line",{x1:a.x+dx/length*10,y1:a.y+dy/length*10,x2:b.x-dx/length*12,y2:b.y-dy/length*12,stroke:v===chosen?"#8b48b5":"#556b83","stroke-width":v===chosen?4:2,"marker-end":"url(#tree-arrow)"});
+        const title=svg("title",{});title.textContent=v.label+" · n"+v.sn+" → n"+v.tn;path.append(title);diagram.append(path);
+        const label=svg("text",{x:(a.x+b.x)/2,y:(a.y+b.y)/2-7,"text-anchor":"middle","font-size":10,fill:"#273b50"});label.textContent=v.label.length>18?v.label.slice(0,16)+"…":v.label;diagram.append(label);
+    }
+    for(const j of info.nodeIds){const p=layout.positions.get(j),terminal=info.terminals.has("n"+j);diagram.append(svg("circle",{cx:p.x,cy:p.y,r:8,fill:terminal?"#fff1eb":"#e3efff",stroke:terminal?"#a75c38":"#557b9b","stroke-width":terminal?2:1}));const text=svg("text",{x:p.x,y:p.y+23,"text-anchor":"middle","font-size":11,fill:"#273b50"});text.textContent="n"+j;diagram.append(text);}
+    viewport.append(diagram);container.append(viewport);
+    const label=el("label","内部血管"),select=el("select");select.id="tree-vessel";select.disabled=disabled;
+    for(const v of info.vessels){const o=el("option",v.label+" · n"+v.sn+" → n"+v.tn);o.value=v.label;select.append(o);}select.value=chosen.label;select.onchange=()=>onSelect(select.value);label.append(select);container.append(label);
+    const heading=el("p",geometrySummary(chosen.kind,chosen.params));heading.id="tree-geometry";container.append(heading);
+    const form=el("form");form.id="tree-parameters";
+    for(const [k,v] of Object.entries(chosen.params)){
+        const l=el("label",parameterLabels[k]??k),input=el("input");input.type="number";input.step=k==="M"?"1":"any";input.value=v;input.required=true;input.name=k;input.dataset.treeParam=k;input.disabled=disabled;l.append(input);form.append(l);
+    }
+    const feedback=el("p");feedback.id="tree-edit-feedback";feedback.setAttribute("role","status");
+    const apply=el("button","应用内部血管参数");apply.id="tree-apply";apply.type="submit";apply.disabled=disabled;form.append(apply);
+    form.onsubmit=e=>{e.preventDefault();if(disabled)return;try{const params=Object.fromEntries([...form.querySelectorAll("input")].map(i=>[i.name,i.valueAsNumber]));validateVesselParams(chosen.kind,params,catalog);onApply(chosen.label,params);}catch(err){feedback.textContent=err.message;}};
+    container.append(form,feedback);
+    const note=el("p","内部参数编辑保留原始连接和边界。展开会把每段血管变成主画布元件，可重新连线；不会自动重封装。请先保存工程备份。");container.append(note);
+    const expand=el("button","展开至主画布");expand.id="tree-expand";expand.type="button";expand.disabled=disabled;expand.onclick=()=>{if(!disabled)onExpand();};container.append(expand);
+}
