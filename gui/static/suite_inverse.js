@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const select=$("inverse-task-select"),message=$("inverse-native-message"),summary=$("inverse-native-summary"),result=$("inverse-native-result");
 const actions=["status","prepare","run","retry","recover-audit","verify","view"];
-let server=null,pending=false,timer=null,uncertain=false;
+let server=null,pending=false,refreshing=false,timer=null,uncertain=false;
 const selected=()=>server?.tasks.find(t=>t.id===select.value);
 function request(method="GET",body=null){
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
@@ -19,8 +19,8 @@ function render(){
     for(const t of server?.tasks??[])select.append(new Option(t.label,t.id));
     if([...select.options].some(o=>o.value===old))select.value=old;
     const task=selected(),last=task?.last,native=last?.ok?last.native:null,status=native?.status;
-    const active=server?.active,blocked=pending||!!active||uncertain||!server?.available||!task;
-    select.disabled=pending||!!active;
+    const active=server?.active,blocked=pending||refreshing||!!active||uncertain||!server?.available||!task;
+    select.disabled=pending||refreshing||!!active;
     summary.replaceChildren();result.replaceChildren();
     $("inverse-native-download").disabled=true;
     if(task)for(const [k,v] of [["已批准计划 SHA-256",task.plan_sha256],["累计回调保留上限",task.max_total_model_callbacks],
@@ -43,7 +43,7 @@ function render(){
         "recover-audit":status==="audit_failed"&&native?.audit_recovery_available===true,
         verify:status==="audited",view:status==="audited"};
     for(const a of actions)$("inverse-native-"+a).disabled=blocked||!enabled[a];
-    $("inverse-native-refresh").disabled=pending;
+    $("inverse-native-refresh").disabled=pending||refreshing;
     message.textContent=uncertain?"上次 HTTP 响应未确认；只允许重新读取服务状态，不自动重发。":
         active?"正在执行已登记操作："+active.task_id+" / "+active.action:
         !server?.available?(server?.configuration_error??"未启用可信 EONOpt 本机任务注册表。"):
@@ -51,10 +51,11 @@ function render(){
         last?.ok?"原生操作已返回："+last.action+"。审计完成不等于收敛或临床验证。":"请选择“核实状态”，不自动计算。";
 }
 async function refresh(){
-    if(pending)return;
+    if(pending||refreshing)return;
+    refreshing=true;render();
     try{server=await request();uncertain=false;}
-    catch(e){uncertain=true;message.textContent="无法读取本机任务："+e.message;}
-    render();
+    catch(e){uncertain=true;}
+    finally{refreshing=false;render();}
     if(timer)clearTimeout(timer);timer=null;
     if(server?.active||uncertain)timer=setTimeout(refresh,2000);
 }
