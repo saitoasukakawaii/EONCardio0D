@@ -23,6 +23,8 @@ jobs:
       - run: python3 -m playwright install --with-deps chromium
       - run: python3 gui/test_multiscale_bridge.py
       - run: node gui/test_multiscale_model.mjs
+      - run: EON_MULTISCALE_COMPILER="$PWD/coupling/tools/multiscale_graph.py" node gui/test_network_editor.mjs
+      - run: node --check gui/static/network_editor.js
       - run: node gui/test_coupling_audit.mjs
       - run: node --check gui/static/coupling_audit.js
       - run: node gui/test_coupling_visualization.mjs
