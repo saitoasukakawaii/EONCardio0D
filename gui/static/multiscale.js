@@ -1,4 +1,5 @@
 import {createFieldOverlay,drawNativeStrip} from "./native_field_overlay.js";
+import {createRevisionLibrary} from "./revision_library.js";
 import {createCanvasNavigation} from "./canvas_navigation.js";
 import {createStudyCanvas} from "./study_canvas.js";
 import {createNativeFlowOverlay,arrowDirection} from "./native_flow_overlay.js";
@@ -528,7 +529,7 @@ $("save-workspace").onclick=()=>{if(!editingLocked())saveDocument(workspaceDocum
 $("remove").onclick=()=>{if(editingLocked()||!selected)return;const id=selected;graph.nodes=graph.nodes.filter(n=>n.id!==id);graph.edges=graph.edges.filter(e=>e.a.node!==id&&e.b.node!==id);first=null;selected=null;selectedEdge=null;invalidate("删除 "+id);render();};
 $("remove-edge").onclick=deleteEdge;
 window.addEventListener("keydown",e=>{
-    if($("case-library").open||editingLocked()||e.target?.closest?.("input,textarea,select,[contenteditable]"))return;
+    if($("case-library").open||$("version-library").open||editingLocked()||e.target?.closest?.("input,textarea,select,[contenteditable]"))return;
     const k=e.key.toLowerCase();
     if((e.ctrlKey||e.metaKey)&&!e.altKey&&(k==="z"||k==="y")){
         e.preventDefault();moveHistory(k==="y"||e.shiftKey?"redo":"undo");return;
@@ -539,7 +540,7 @@ function busy(v){
     const locked=v||editingLocked();
     renderStorageInfo(interfaceGroups.find(g=>g.key===$("mixed-group").value));studyWorkbench.setBusy(locked);
     $("run").disabled=locked||!available;$("check").disabled=locked||!compilerAvailable;$("manifest").disabled=locked||!compiled;$("cancel").disabled=!v;
-    for(const id of ["new","example","open","preset","import-network","case-library-open","save","save-workspace"])$(id).disabled=locked;
+    for(const id of ["new","example","open","preset","import-network","case-library-open","save","save-workspace","version-open"])$(id).disabled=locked;
     for(const b of $("nodes").querySelectorAll(".proxy-expand"))b.disabled=locked;
     updateHistoryButtons();groupControls();inspector();
 }
@@ -768,6 +769,7 @@ function periodicSpace(){
     const series=periodicBeats().map(([name,rows])=>({name,rows:cs.map(c=>({x:c.x_m,y:Number(rows[phase]?.[c.channel])*scale}))}));
     plotSeries(series,"x","y",cs[0].object+" · "+q+" ("+unit+") · phase "+(periodicData.last[phase]?.phase_s||"")+" s","m");
 }
+createRevisionLibrary({getWorkspace:()=>workspaceDocument(graph,layout),normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},restore,download:saveDocument,isLocked:editingLocked});
 const canvasNavigation=createCanvasNavigation({getRectangles:()=>nodeRectangles($("stage").getBoundingClientRect()),isDragging:()=>dragging,onChange:wires});
 const fieldOverlay=createFieldOverlay({redraw:paintFieldStrips});
 const flowOverlay=createNativeFlowOverlay({redraw:drawFlowArrows});
