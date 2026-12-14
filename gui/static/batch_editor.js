@@ -43,17 +43,26 @@ export function batchTargets(graph,catalog,kind,key,{scope=null,query=""}={}){
     }
     return result;
 }
-export function prepareBatch(graph,catalog,{kind,key,operation,value,targets}){
-    const field=batchFields(kind,catalog).find(f=>f.key===key);
-    require(field,"无效模块类型或参数");
-    require(["set","multiply"].includes(operation)&&positive(value),"请输入有限正数或正倍率");
-    require(Array.isArray(targets)&&targets.length>0&&targets.length<=MAX_BATCH_TARGETS&&new Set(targets).size===targets.length,"请选择 1–512 个不重复的参数目标");
-    const candidates=new Map(batchTargets(graph,catalog,kind,key).map(t=>[t.id,t])),next=clone(graph),nodes=new Map(next.nodes.map(n=>[n.id,n])),trees=new Set(),standalone=new Set(),rows=[];
-    for(const id of targets){
-        const t=candidates.get(id);require(t,"批量编辑目标不存在、原始值无效或类型不一致");
-        const n=nodes.get(t.node);
-        const after=operation==="set"?value:t.value*value;
-        require(positive(after),"候选参数非正或溢出："+t.label);
+// All edits resolve against the same unmodified baseline and are committed
+// together. Validate the FINAL combined mesh, not intermediate row ordering.
+export function prepareParameterChanges(graph,catalog,changes){
+    require(Array.isArray(changes)&&changes.length>0&&changes.length<=MAX_BATCH_TARGETS,"请选择 1–512 个参数修改");
+    const next=clone(graph),nodes=new Map(next.nodes.map(n=>[n.id,n])),trees=new Set(),standalone=new Set(),rows=[],seen=new Set(),cache=new Map();
+    for(const change of changes){
+        const {kind,key,node,vessel,unit,expected,value}=change;
+        const field=batchFields(kind,catalog).find(f=>f.key===key);
+        require(batchKinds(catalog).includes(kind)&&field&&field.unit===unit,"模块类型、参数或单位不匹配");
+        require(typeof node==="string"&&(vessel===null||typeof vessel==="string"),"无效参数目标身份");
+        require(positive(expected)&&positive(value),"原值及候选值必须为有限正数");
+        const target=identity(node,vessel),editId=JSON.stringify([node,vessel,key]);
+        require(!seen.has(editId),"同一物理参数重复修改："+node+(vessel===null?"":"/"+vessel)+"."+key);
+        seen.add(editId);
+        const cacheKey=JSON.stringify([kind,key]);
+        if(!cache.has(cacheKey))cache.set(cacheKey,new Map(batchTargets(graph,catalog,kind,key).map(t=>[t.id,t])));
+        const t=cache.get(cacheKey).get(target);
+        require(t,"批量编辑目标不存在、原始值无效或类型不一致");
+        require(t.value===expected,"原始值与当前工程不一致："+t.label+"."+key);
+        const n=nodes.get(t.node),after=value;
         if(key==="M")require(Number.isInteger(after)&&after>=2&&after<=4000,"候选单元数必须为 2–4000 整数，不自动取整："+t.label);
         let params;
         if(t.vessel!==null){
@@ -62,23 +71,36 @@ export function prepareBatch(graph,catalog,{kind,key,operation,value,targets}){
             const hits=n.params.config.network.filter(v=>v.label===t.vessel);
             require(hits.length===1&&vesselKind(hits[0])===kind,"封装血管身份发生变化");
             params=hits[0];
-        }else{standalone.add(n.id);params=n.params;}
-        require(params[key]===t.value,"原始参数与预览不一致");
+        }else{if(catalog[kind].dimension==="1d")standalone.add(n.id);params=n.params;}
+        require(params[key]===expected,"原始参数与预览不一致");
         params[key]=after;
         const relative=(after-t.value)/t.value*100;
-        rows.push({...t,before:t.value,after,relative_percent:Number.isFinite(relative)?relative:null,changed:after!==t.value});
+        rows.push({...t,kind,key,unit,before:t.value,after,relative_percent:Number.isFinite(relative)?relative:null,changed:after!==t.value});
     }
     for(const id of trees)inspectNetwork(nodes.get(id),next.settings,catalog);
-    if(catalog[kind].dimension==="1d")for(const id of standalone)validateVesselParams(kind,nodes.get(id).params,catalog);
+    for(const id of standalone){const n=nodes.get(id);validateVesselParams(n.type,n.params,catalog);}
     let cells=0;
     for(const n of next.nodes){
         if(n.type==="Network1D")for(const v of n.params.config.network){require(Number.isInteger(v.M)&&v.M>=2&&v.M<=4000,"原生血管单元数无效");cells+=v.M;}
         else if(catalog[n.type].dimension==="1d"){require(Number.isInteger(n.params.M)&&n.params.M>=2&&n.params.M<=4000,"原生血管单元数无效");cells+=n.params.M;}
     }
     require(cells<=20000,"候选工程超过原生 20000 单元预算");
-    // Structural validation does not certify numerical feasibility.
     const candidate=restoreGraph(next,catalog);
-    return {candidate,rows,kind,key,unit:field.unit,operation,value,total_cells:cells,changed:rows.filter(r=>r.changed).length};
+    return {candidate,rows,total_cells:cells,changed:rows.filter(r=>r.changed).length};
+}
+export function prepareBatch(graph,catalog,{kind,key,operation,value,targets}){
+    const field=batchFields(kind,catalog).find(f=>f.key===key);
+    require(field,"无效模块类型或参数");
+    require(["set","multiply"].includes(operation)&&positive(value),"请输入有限正数或正倍率");
+    require(Array.isArray(targets)&&targets.length>0&&targets.length<=MAX_BATCH_TARGETS&&new Set(targets).size===targets.length,"请选择 1–512 个不重复的参数目标");
+    const candidates=new Map(batchTargets(graph,catalog,kind,key).map(t=>[t.id,t]));
+    const changes=targets.map(id=>{
+        const t=candidates.get(id);require(t,"批量编辑目标不存在、原始值无效或类型不一致");
+        const after=operation==="set"?value:t.value*value;
+        require(positive(after),"候选参数非正或溢出："+t.label);
+        return {kind,key,node:t.node,vessel:t.vessel,unit:field.unit,expected:t.value,value:after};
+    });
+    return {...prepareParameterChanges(graph,catalog,changes),kind,key,unit:field.unit,operation,value};
 }
 export function createBatchEditor({getGraph,getLayout,catalog,isLocked,canCompile,compile,applyGraph}){
     const $=id=>document.getElementById(id),dialog=$("batch-dialog"),kind=$("batch-kind"),field=$("batch-field"),scope=$("batch-scope"),search=$("batch-search"),op=$("batch-operation"),value=$("batch-value");
