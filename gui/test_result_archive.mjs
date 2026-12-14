@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {buildRunReport,captureRun,compareRuns,selectComparisonCases,selectObservationCases,defaultObservationSelection,buildSynchronizedPanels,synchronizedPanelFrame,spatialComparisonTargets,buildSpatialComparison,spatialMetricSeries} from "./static/result_archive.js";
 import {observationKey} from "./static/portable_result_archive.js";
 import {comparisonMetricsCsv,comparisonSamplesCsv,researchViews} from "./static/research_export.js";
+import {diffNativeManifests,buildManifestResponseComparison} from "./static/manifest_response.js";
 import {researchComparisonHtml} from "./static/printable_report.js";
 import {createProbeDataset} from "./static/probe_workbench.js";
 const h=c=>c.repeat(64);
@@ -160,3 +161,42 @@ assert.throws(()=>comparisonMetricsCsv({...spatial,schema_version:2}),/不支持
 assert.throws(()=>comparisonMetricsCsv({...result,metrics:[{...result.metrics[0],rmse_si:NaN}]}),/误差指标/);
 assert.throws(()=>comparisonSamplesCsv({...result,cases:[{...ca,rows:[{t:0,value_si:1},{t:0,value_si:2}]},cb]}),/原生观测采样/);
 console.log("research HTML/CSV exports, native rows, source receipts and spreadsheet formula guards passed");
+
+const mb={version:1,settings:{hr:75,macro_dt_s:.001},domains:[
+    {dimension:"0d",ports:["p"],config:{modules:[{name:"R1",type:"R",from:"p",to:"sink",R:.1}]}},
+    {dimension:"1d",ports:[1],config:{network:[{label:"artery",sn:1,tn:2,M:4,E:100000,L:.1}]}}
+],junctions:[{name:"J1",ports:[{model:0,port:0},{model:1,port:0}],initial_pressure_pa:100}]};
+const mc=JSON.parse(JSON.stringify(mb));mc.settings.hr=80;mc.domains[0].config.modules[0].R=.2;mc.domains[1].config.network[0].E=120000;mc.junctions[0].initial_pressure_pa=110;
+const diff=diffNativeManifests(mb,mc);
+assert.equal(diff.native_structure_matched,true);
+assert.deepEqual(diff.changes.map(d=>d.path),["/settings/hr","/domains/0/config/modules/0/R","/domains/1/config/network/0/E","/junctions/0/initial_pressure_pa"]);
+assert.equal(diff.changes[1].relative_percent,100);
+assert.equal(diff.changes[2].delta_native,20000);
+assert.equal(diffNativeManifests(mc,mb).changes[2].delta_native,-20000);
+const topology=JSON.parse(JSON.stringify(mc));topology.domains[1].config.network[0].tn=3;
+const unmatched=diffNativeManifests(mb,topology);
+assert.equal(unmatched.native_structure_matched,false);
+assert.ok(unmatched.changes.some(d=>d.path==="/domains"&&d.delta_native===null&&d.category==="unmatched_structure"));
+assert.ok(!unmatched.changes.some(d=>d.path.endsWith("/E")));
+const optional=JSON.parse(JSON.stringify(mb));optional.settings["a/b~c"]=null;optional.settings.hr=0;
+const optDiff=diffNativeManifests(mb,optional);
+assert.ok(optDiff.changes.some(d=>d.path==="/settings/a~1b~0c"&&d.kind==="added"&&d.after_present));
+assert.equal(diffNativeManifests(optional,mb).changes.find(d=>d.path==="/settings/hr").relative_percent,null);
+assert.throws(()=>diffNativeManifests(mb,{...mc,domains:[{dimension:"unknown"}]}),/原生域/);
+const rb={...a,manifest:mb,provenance:{...a.provenance,manifest_sha256:h("1")}};
+const rc={...b,manifest:mc,provenance:{...b.provenance,source_graph_sha256:h("2"),manifest_sha256:h("3")}};
+const inputs=new Map([["A",rb],["B",rc]]);
+const snapA={...ca,provenance:rb.provenance},snapB={...cb,provenance:rc.provenance};
+const associated=compareRuns([snapA,snapB]);associated.archive_sources=[{job_id:"A",source:"captured_in_current_session"},{job_id:"B",source:"imported_archive_raw_files_not_reverified"}];
+const configResult=buildManifestResponseComparison({reports:inputs,jobIds:["A","B"],baselineJobId:"A",response:associated,sourceStates:{A:"captured_in_current_session",B:"imported_archive_raw_files_not_reverified"}});
+assert.equal(configResult.format,"eon-native-manifest-response-comparison");
+assert.equal(configResult.candidates[0].changes.length,4);
+assert.equal(configResult.candidates[0].graph_digest_changed,true);
+assert.equal(configResult.candidates[0].response_metrics[0].rmse_si,result.metrics[0].rmse_si);
+assert.equal(configResult.candidates[0].response_metrics[0].candidate_source,"imported_archive_raw_files_not_reverified");
+assert.equal(configResult.candidates[0].runtime_equal,true);
+assert.equal(buildManifestResponseComparison({reports:inputs,jobIds:["A","B"],baselineJobId:"A"}).candidates[0].response_metrics.length,0);
+assert.throws(()=>buildManifestResponseComparison({reports:inputs,jobIds:["A","B"],baselineJobId:"B",response:associated}),/响应报告/);
+assert.throws(()=>buildManifestResponseComparison({reports:inputs,jobIds:["A","B"],baselineJobId:"A",response:result}),/响应报告/);
+assert.throws(()=>buildManifestResponseComparison({reports:new Map([["A",rb],["B",{...rc,provenance:{...rc.provenance,manifest_sha256:rb.provenance.manifest_sha256}}]]),jobIds:["A","B"],baselineJobId:"A"}),/相同 manifest 摘要/);
+console.log("manifest structural guard, literal native differences, provenance-bound response and no-causality scope passed");
