@@ -3,7 +3,7 @@
 
 namespace eon::cardio::experimental {
 
-enum class BEParameterKind { resistance, prescribed_pressure, leaflet_kp };
+enum class BEParameterKind { resistance, prescribed_pressure, leaflet_kp, leaflet_upper_stop };
 struct BEParameter {
     BEParameterKind kind;
     std::string name; // exact expanded Config node/branch name
@@ -229,6 +229,12 @@ private:
             for(const auto& l:net.leaves_)if(l.e.name==p.name){
                 fp[l.w][k]=-(v.x[l.a]-v.x[l.b])*std::cos(v.x[l.theta]);return;
             }
+        }else if(p.kind==BEParameterKind::leaflet_upper_stop){
+            // The moving bound is differentiated by the discrete guard and
+            // reset map in coupled_impact. At fixed state the free-side
+            // residual has no direct stop partial; its geometry derivative
+            // is carried by the reset angle history column.
+            for(const auto& l:net.leaves_)if(l.e.name==p.name)return;
         }
         throw std::invalid_argument("Unknown or unsupported BE tangent parameter: "+p.name);
     }
