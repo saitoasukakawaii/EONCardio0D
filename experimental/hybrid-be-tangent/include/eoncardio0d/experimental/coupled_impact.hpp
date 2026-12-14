@@ -23,6 +23,9 @@ inline HybridBETangent::CoupledImpact HybridBETangent::coupled_impact(
     implicit_detail::state_dimensions(before_sys,previous.value);
     interior(net,previous);
     const auto& leaf=net.leaves_.front();
+    for(const auto& p:parameters)
+        if(p.kind==BEParameterKind::leaflet_upper_stop&&p.name!=leaf.e.name)
+            throw std::invalid_argument("Upper-stop tangent parameter must name the active leaflet");
     auto accepted=net.advance(previous,end,root_tol,0,options);
     if(accepted.substeps!=2||accepted.events.size()!=1||accepted.events.front().branch!=leaf.e.name)
         throw SolveFailure("Expected exactly two native substeps and one isolated impact");
@@ -119,16 +122,23 @@ inline HybridBETangent::CoupledImpact HybridBETangent::coupled_impact(
     const double g=a.duration[leaf.theta];
     if(!std::isfinite(g)||(upper?g<=1e-7:g>=-1e-7))
         throw SolveFailure("Grazing or ill-conditioned discrete duration guard");
+    const auto moving_upper_stop=[&](std::size_t c){
+        return upper&&c>=n&&parameters[c-n].kind==BEParameterKind::leaflet_upper_stop&&
+            parameters[c-n].name==leaf.e.name;
+    };
     Vector time(cols);
     for(std::size_t c=0;c<cols;++c){
-        time[c]=-a.x[leaf.theta][c]/g;
+        // Guard is theta-stop for an upper impact. The stop parameter enters
+        // the guard directly with derivative -1.
+        time[c]=-(a.x[leaf.theta][c]-(moving_upper_stop(c)?1.:0.))/g;
         for(std::size_t i=0;i<n;++i)a.x[i][c]+=a.duration[i]*time[c];
     }
-    // Impact reset fixes theta and omega. All other differential history
-    // is conserved; algebraic remap values are not independent BE history.
+    // Impact reset fixes theta to the active bound and omega to zero.
+    // A moving upper stop therefore contributes d(theta_reset)/d(stop)=1.
     Matrix remap=a.x;
     std::fill(remap[leaf.theta].begin(),remap[leaf.theta].end(),0.);
     std::fill(remap[leaf.w].begin(),remap[leaf.w].end(),0.);
+    for(std::size_t c=0;c<cols;++c)if(moving_upper_stop(c))remap[leaf.theta][c]=1.;
     auto b=local(after_sys,post,k,remap,true);
     for(std::size_t i=0;i<n;++i)for(std::size_t c=0;c<cols;++c)
         b.x[i][c]-=b.duration[i]*time[c]; // dk=-d tau

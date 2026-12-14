@@ -100,14 +100,16 @@ modules:
     initial=HybridBETangent::consistent(net,initial).accepted;
     const double end=.2,stop=cfg.branches[0].stop,ref=cfg.branches[0].reference;
     const std::vector<BEParameter> parameters{{BEParameterKind::leaflet_kp,"AV"},
-        {BEParameterKind::prescribed_pressure,"A"},{BEParameterKind::resistance,"outlet"}};
+        {BEParameterKind::prescribed_pressure,"A"},{BEParameterKind::resistance,"outlet"},
+        {BEParameterKind::leaflet_upper_stop,"AV"}};
     const auto z=HybridBETangent::coupled_impact(net,initial,end,parameters);
-    const Vector p{initial.value.x[T],initial.value.x[W],initial.value.x[V],40.,10.,3.};
+    const Vector p{initial.value.x[T],initial.value.x[W],initial.value.x[V],40.,10.,3.,stop};
     const auto reference=[&](const Vector& u){
         // Independently eliminate the coupled reservoir/storage equations.
         // At theta=stop, Q=a*sqrt(PA-V/C), V=(Vold+h Q)/(1+h/(C R)).
         // Solve Q by scalar bisection, then solve the discrete guard.
-        const double area=4*std::pow((1-std::cos(stop))/(1-std::cos(ref)),2);
+        const double moved_stop=u[6];
+        const double area=4*std::pow((1-std::cos(moved_stop))/(1-std::cos(ref)),2);
         const auto sub=[&](double dt,double old){
             const double D=1+dt/(2*u[5]);
             double l=0.,r=area*std::sqrt(u[4]);
@@ -121,15 +123,15 @@ modules:
         double l=0.,r=end;
         for(unsigned it=0;it<100;++it){
             const double t=(l+r)/2;const auto s=sub(t,u[2]);
-            const double w=(u[1]+t*u[3]*(u[4]-s[0]/2)*std::cos(stop))/(1+t);
-            if(u[0]+t*w<stop)l=t;else r=t;
+            const double w=(u[1]+t*u[3]*(u[4]-s[0]/2)*std::cos(moved_stop))/(1+t);
+            if(u[0]+t*w<moved_stop)l=t;else r=t;
         }
         const double t=(l+r)/2;const auto a=sub(t,u[2]),b=sub(end-t,a[0]);
-        return Vector{t,b[0],b[0]/2,b[1],b[2],b[0]-u[2],stop,0.,
+        return Vector{t,b[0],b[0]/2,b[1],b[2],b[0]-u[2],moved_stop,0.,
             t*a[1]+(end-t)*b[1],t*a[2]+(end-t)*b[2]};
     };
     const auto native=[&](const Vector& u){
-        auto c=cfg;c.branches[0].kp=u[3];c.nodes[0].pext=u[4];c.branches[1].r=u[5];
+        auto c=cfg;c.branches[0].kp=u[3];c.nodes[0].pext=u[4];c.branches[1].r=u[5];c.branches[0].stop=u[6];
         HybridNetwork n(c);auto s=initial;s.value.x[T]=u[0];s.value.x[W]=u[1];s.value.x[V]=u[2];
         s=HybridBETangent::consistent(n,s).accepted;
         const auto a=n.advance(s,end,1e-12,0);
@@ -141,7 +143,7 @@ modules:
     for(std::size_t i=0;i<base.size();++i)near(base[i],actual[i],2e-7,"Independent coupled BE solution");
     const std::vector<std::size_t> rows{V,P,Q,O,E,T,W};
     const std::vector<std::size_t> history{T,W,V};
-    const Vector increments{1e-4,1e-3,1e-3,.02,1e-3,1e-3};
+    const Vector increments{1e-4,1e-3,1e-3,.02,1e-3,1e-3,1e-4};
     double max_ref=0.,max_native=0.;
     for(std::size_t j=0;j<p.size();++j){
         const bool state=j<3;const auto c=state?history[j]:j-3;
@@ -163,6 +165,8 @@ modules:
         }
     }
     require(std::abs(z.time_parameter[0])>1e-6&&std::abs(z.parameter[V][0])>1e-7,"Missing coupled event sensitivity");
+    near(z.parameter[T][3],1.,1e-12,"Moving upper-stop reset derivative");
+    near(z.parameter[W][3],0.,1e-12,"Moving upper-stop reset velocity derivative");
     require(std::abs(z.root_defect)<1e-7,"Guard closure");
     bool rejected=false;
     try{(void)HybridBETangent::coupled_impact(net,initial,.001,parameters);}
