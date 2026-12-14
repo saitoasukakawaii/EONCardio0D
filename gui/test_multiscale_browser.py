@@ -35,6 +35,31 @@ class MixedBrowser(unittest.TestCase):
                     page.locator("#verify-package").click()
                     expect(page.locator("#package-status")).to_contain_text("摘要匹配")
                     expect(page.locator("#release-status")).to_contain_text("正式发布未验收")
+                    names=["graph.json","manifest.json","complete.json","interfaces.csv","fields.csv","lumped.csv","ledger.csv","exchanges.csv"]
+                    inventory={name:{"bytes":1,"sha256":str(i)*64} for i,name in enumerate(names)}
+                    receipt={"format":"eon-windows-mixed-smoke-receipt","schema_version":2,
+                        "scope":"relocated Windows short native transient qualification, not a release or literature claim",
+                        "job_id":"1"*32,"accepted_steps":2,"raw_fields_rows":10,"max_interface_residual_m3":1e-13,
+                        "native_file_inventory":inventory,
+                        "provenance":{"source_graph_sha256":inventory["graph.json"]["sha256"],
+                            "manifest_sha256":inventory["manifest.json"]["sha256"],
+                            "completion_sha256":inventory["complete.json"]["sha256"],
+                            "runtime":{"compiler_sha256":"a"*64,"runner_sha256":"b"*64,"python_sha256":"c"*64}},
+                        "package":{"sha256":hashlib.sha256(raw).hexdigest(),"bytes":len(raw),"method":"extracted_from_hashed_private_snapshot"}}
+                    def inspect_receipt(data):
+                        page.locator("#smoke-file").set_input_files({"name":"smoke.json","mimeType":"application/json","buffer":json.dumps(data).encode()})
+                        page.locator("#check-smoke").click()
+                        expect(page.locator("#smoke-status")).to_contain_text("收据结构一致")
+                    binding=page.locator("#release-rows tr").filter(has_text="冒烟收据与同一候选包绑定")
+                    inspect_receipt(receipt)
+                    expect(binding).to_contain_text("收据所述包与候选字节一致")
+                    expect(page.locator("#release-status")).to_contain_text("正式发布未验收")
+                    wrong={**receipt,"package":{**receipt["package"],"bytes":len(raw)+1}}
+                    inspect_receipt(wrong)
+                    expect(binding).to_contain_text("冒烟收据与候选包不一致")
+                    legacy={k:v for k,v in receipt.items() if k not in ("schema_version","package")}
+                    inspect_receipt(legacy)
+                    expect(binding).to_contain_text("未验收")
                     page.locator("#package-sha").fill("0"*64)
                     expect(page.locator("#package-status")).to_contain_text("输入已改变")
                     page.locator("#verify-package").click()
