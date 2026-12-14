@@ -639,7 +639,7 @@ function parseCSV(raw){const lines=raw.trim().split(/\r?\n/),header=lines.shift(
 function options(id,values){$(id).replaceChildren();for(const v of new Set(values)){const op=document.createElement("option");op.value=v;op.textContent=v;$(id).append(op);}}
 // SVGElement does not reflect HTMLElement.hidden; set the actual attribute.
 function setPlotView(joint){$("joint-profile").hidden=!joint;$("plot").toggleAttribute("hidden",joint);}
-function plotSeries(series,x,y,title,xunit="s",target="plot"){
+function plotSeries(series,x,y,title,xunit="s",target="plot",discrete=false){
     if(target==="plot")setPlotView(false);
     const svgEl=$(target);svgEl.replaceChildren();
     const groups=series.map(({name,rows})=>({name,p:rows.filter(r=>r[x]!==""&&r[y]!==""&&r[x]!==undefined&&r[y]!==undefined).map(r=>[Number(r[x]),Number(r[y])]).filter(a=>a.every(Number.isFinite))})).filter(g=>g.p.length);
@@ -652,7 +652,11 @@ function plotSeries(series,x,y,title,xunit="s",target="plot"){
     const colors=["#2467aa","#c26533","#23866b","#8b5aab"];
     groups.forEach((g,i)=>{
         const points=g.p.filter((_,j)=>j%Math.max(1,Math.ceil(g.p.length/3000))===0||j===g.p.length-1);
-        svgEl.append(svg("polyline",{points:points.map(([t,v])=>[65+615*(t-xmin)/(xmax-xmin),148-125*(v-ymin)/(ymax-ymin)].join(",")).join(" "),stroke:colors[i%4],"stroke-width":2,fill:"none"}));
+        if(discrete){
+            // Each observed cell is a point. Do not connect or interpolate
+            // sparse axial observations; distinct radii keep coincident cases visible.
+            for(const [t,v] of g.p)svgEl.append(svg("circle",{cx:65+615*(t-xmin)/(xmax-xmin),cy:148-125*(v-ymin)/(ymax-ymin),r:3+i*1.4,stroke:colors[i%4],"stroke-width":1.8,fill:"none","class":"native-spatial-point"}));
+        }else svgEl.append(svg("polyline",{points:points.map(([t,v])=>[65+615*(t-xmin)/(xmax-xmin),148-125*(v-ymin)/(ymax-ymin)].join(",")).join(" "),stroke:colors[i%4],"stroke-width":2,fill:"none"}));
         if(groups.length>1){const label=svg("text",{x:75+i*115,y:174,fill:colors[i%4],"font-size":10});label.textContent=g.name;svgEl.append(label);}
     });
     for(const [a,b,t] of [[65,12,title],[3,25,ymax.toPrecision(5)],[3,148,ymin.toPrecision(5)],[65,161,xmin.toPrecision(4)+" "+xunit],[600,161,xmax.toPrecision(4)+" "+xunit]]){const label=svg("text",{x:a,y:b,fill:"#35465b","font-size":11});label.textContent=t;svgEl.append(label);}
@@ -802,7 +806,7 @@ const canvasNavigation=createCanvasNavigation({getRectangles:()=>nodeRectangles(
 const fieldOverlay=createFieldOverlay({download:saveDocument,redraw:paintFieldStrips,onEnable:()=>{$("flow-overlay-enable").checked=false;flowOverlay.stop();drawFlowArrows();}});
 const flowOverlay=createNativeFlowOverlay({redraw:drawFlowArrows,onEnable:()=>{$("field-overlay-enable").checked=false;fieldOverlay.stop();paintFieldStrips();}});
 function downloadHtml(html,name){const url=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-const resultArchive=createResultArchive({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","run-compare-plot"),download:saveDocument,downloadHtml,isLocked:editingLocked});
+const resultArchive=createResultArchive({plot:(series,x,y,title,target="run-compare-plot",xunit="s",discrete=false)=>plotSeries(series,x,y,title,xunit,target,discrete),download:saveDocument,downloadHtml,isLocked:editingLocked});
 const syncPlayback=createSynchronizedPlayback({field:fieldOverlay,flow:flowOverlay,stopOther:()=>{stop();fieldOverlay.stop();flowOverlay.stop();}});
 const probeWorkbench=createProbeWorkbench({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","probe-plot"),stop});
 const waveWorkbench=createWaveWorkbench({plot:(series,x,y,title,target)=>plotSeries(series,x,y,title,"s",target),stop});
