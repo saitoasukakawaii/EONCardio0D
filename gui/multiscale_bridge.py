@@ -216,7 +216,7 @@ class Jobs:
             campaign_identity=None
             if campaign is not None:
                 if study is not None or source_job is not None:raise ValueError("Campaign request cannot be a study")
-                if not isinstance(campaign,dict) or set(campaign)!={"service_id","job_id","graph_json"}:raise ValueError("Invalid campaign request")
+                if not isinstance(campaign,dict) or set(campaign)!={"service_id","job_id","graph_json","graph_sha256"}:raise ValueError("Invalid campaign request")
                 service,client_id,graph_json=(campaign[k] for k in ("service_id","job_id","graph_json"))
                 if service!=self.service_id:raise ValueError("Native service instance changed; do not resubmit an old receipt")
                 if not isinstance(client_id,str) or not re.fullmatch(r"[a-f0-9]{32}",client_id):raise ValueError("Invalid campaign job ID")
@@ -230,6 +230,7 @@ class Jobs:
                 graph=json.loads(graph_json,object_pairs_hook=unique_pairs)
                 self.encode_graph(graph)
                 digest=hashlib.sha256(graph_json.encode("utf-8")).hexdigest()
+                if campaign["graph_sha256"]!=digest:raise ValueError("Campaign graph digest mismatch")
                 campaign_identity={"service_id":service,"job_id":client_id,"graph_sha256":digest}
                 old=self.campaign_receipts.get(client_id)
                 if old:
@@ -309,6 +310,18 @@ class Jobs:
             j=self.jobs.get(ident)
             if j:return self.snapshot(j)
             return {"id":ident,"status":"expired","campaign_receipt":dict(receipt)}
+
+    def cancel_campaign(self,receipt):
+        with self.lock:
+            if not isinstance(receipt,dict) or set(receipt)!={"service_id","job_id","graph_sha256"}:raise ValueError("Invalid campaign cancel receipt")
+            if receipt.get("service_id")!=self.service_id:raise ValueError("Native service instance changed")
+            ident=receipt["job_id"]
+            if not isinstance(ident,str) or self.campaign_receipts.get(ident)!=receipt:raise ValueError("Campaign cancellation identity mismatch")
+            j=self.jobs.get(ident)
+            if not j:return None
+            if j["status"] in ("queued","running"):
+                j["cancel"].set();j["progress"]="cancelling"
+            return self.snapshot(j)
 
     def cancel(self,ident):
         with self.lock:
