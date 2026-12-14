@@ -7,16 +7,43 @@ const require=(ok,msg)=>{if(!ok)throw Error(msg);};
 const canonical=x=>JSON.stringify(x,(_,v)=>v!==null&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
 const same=(a,b)=>canonical(a)===canonical(b);
 const MAX_INTERACTIVE=8*1024*1024;
+export async function readBoundedCaseZipResponse(response){
+    const stream=response.body;
+    let reader=null,complete=false;
+    try{
+        const header=response.headers.get("Content-Length"),encoding=response.headers.get("Content-Encoding");
+        const length=Number(header);
+        require(typeof header==="string"&&/^[1-9][0-9]*$/.test(header)&&Number.isSafeInteger(length)&&length>=22&&length<=MAX_EVIDENCE_ZIP_BYTES,"原生证据 ZIP 长度无效或超过预算");
+        require(encoding===null||encoding.trim().toLowerCase()==="identity","原生证据 ZIP 不允许 HTTP 内容压缩");
+        require(stream&&typeof stream.getReader==="function","原生证据 ZIP 缺少可读取响应流");
+        reader=stream.getReader();
+        // Allocate exactly the declared, bounded byte count. Do not call
+        // arrayBuffer(): a broken length or decoded body could exceed it.
+        const raw=new Uint8Array(length);
+        let offset=0;
+        for(;;){
+            const {done,value}=await reader.read();
+            if(done)break;
+            require(value instanceof Uint8Array&&value.byteLength>0,"原生证据 ZIP 响应块无效");
+            require(value.byteLength<=length-offset,"原生证据 ZIP 超出声明长度");
+            raw.set(value,offset);offset+=value.byteLength;
+        }
+        require(offset===length,"原生证据 ZIP 下载不完整");
+        complete=true;
+        return raw.buffer;
+    }finally{
+        if(!complete){
+            // Best effort only: a broken transport must not hold the UI
+            // indefinitely while waiting for cancellation to settle.
+            try{Promise.resolve((reader??stream)?.cancel()).catch(()=>{});}catch{}
+        }
+        if(reader)reader.releaseLock();
+    }
+}
 export async function fetchRetainedCaseZip(jobId){
     require(/^[a-f0-9]{32}$/.test(jobId),"无效原生作业编号");
-    return campaignJsonRequest("/api/multiscale/jobs/"+jobId+"/evidence.zip",{},{
-        timeoutMs:30000,decode:async response=>{
-            const length=Number(response.headers.get("Content-Length"));
-            require(Number.isSafeInteger(length)&&length>0&&length<=MAX_EVIDENCE_ZIP_BYTES,"原生证据 ZIP 长度无效或超过预算");
-            const raw=await response.arrayBuffer();
-            require(raw.byteLength===length,"原生证据 ZIP 下载不完整");
-            return raw;
-        }
+    return campaignJsonRequest("/api/multiscale/jobs/"+jobId+"/evidence.zip",{redirect:"error"},{
+        timeoutMs:30000,decode:readBoundedCaseZipResponse
     });
 }
 export async function prepareRetainedCase({workspace,receipt,info,readZip=fetchRetainedCaseZip,parseZip=readNativeEvidenceZip,verify=verifyEvidence}){
