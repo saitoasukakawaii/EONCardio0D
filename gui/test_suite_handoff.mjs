@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
-import {localToolUrl,classifySuiteDocument,inspectInversePlan,verifyInverseProblem,inspectWindowsSmoke,readPackageSha,verifyPackageBytes,releaseReview,PACKAGE_LIMIT} from "./static/suite_handoff.js";
+import {localToolUrl,classifySuiteDocument,inspectInversePlan,verifyInverseProblem,inspectWindowsSmoke,readPackageSha,verifyPackageBytes,inspectLinuxSmoke,verifyLinuxDependencyReceipt,releaseReview,PACKAGE_LIMIT} from "./static/suite_handoff.js";
 import {classifyDocument,queueProject} from "./static/home_router.js";
 const h=c=>c.repeat(64),enc=s=>new TextEncoder().encode(s),decode=b=>JSON.parse(new TextDecoder().decode(b));
 const digest=async b=>createHash("sha256").update(b).digest("hex");
@@ -90,3 +90,28 @@ assert.equal(releaseReview({smoke:boundSmoke,packageCheck:{...packageCheck,bytes
 assert.equal(releaseReview({smoke:boundSmoke,packageCheck:{...packageCheck,sha256:h("f")}}).smoke_package_binding,"mismatch");
 assert.equal(releaseReview({smoke,packageCheck}).smoke_package_binding,"unverified");
 console.log("legacy receipt compatibility, exact v2 package byte binding and release gate rejection passed");
+
+const dep=enc("actual host receipt fixture"),depHash=await digest(dep);
+const linuxReceipt={format:"eon-linux-gui-candidate-smoke",schema_version:1,platform:"linux-x86_64-ubuntu-24.04",
+    package:{sha256:zipHash,bytes:zip.length},candidate_manifest:{sha256:h("a"),bytes:123},
+    source_revisions:{gui_cardio0d:"a".repeat(40),coupling:"b".repeat(40),coupled_cardio0d:"c".repeat(40),coupled_cardio1d:"d".repeat(40)},
+    dependency_receipt:{sha256:depHash,bytes:dep.length},browser_scope:"relocated home, opt-in suite defaults, mixed short native transient, original ZIP readback",
+    native:{job_id:receipt.job_id,accepted_steps:2,max_interface_residual_m3:1e-13,provenance},
+    redistribution:"not_reviewed_no_binary_publication",scope:"host-dependent Linux short browser qualification; not full GUI, all-platform, external-suite or release acceptance"};
+const linux=inspectLinuxSmoke(linuxReceipt);
+assert.equal(linux.status,"linux_short_browser_metadata_consistent");
+assert.equal(classifyDocument(linuxReceipt).target,"suite");
+const linuxDependencyCheck=await verifyLinuxDependencyReceipt(dep,linux,{digest});
+assert.equal(linuxDependencyCheck.sha256,depHash);
+await assert.rejects(()=>verifyLinuxDependencyReceipt(enc("different"),linux,{digest}));
+assert.throws(()=>inspectLinuxSmoke({...linuxReceipt,redistribution:"approved"}));
+assert.throws(()=>inspectLinuxSmoke({...linuxReceipt,native:{...linuxReceipt.native,max_interface_residual_m3:1e-11}}));
+assert.throws(()=>inspectLinuxSmoke({...linuxReceipt,source_revisions:{gui_cardio0d:"a".repeat(40)}}));
+const linuxReview=releaseReview({linux,linuxPackageCheck:packageCheck,linuxDependencyCheck});
+assert.equal(linuxReview.linux_target_acceptance,"receipt_bound_match");
+assert.equal(linuxReview.linux_dependency_receipt,"matched");
+assert.equal(linuxReview.redistribution_review,"unverified");
+assert.equal(linuxReview.release_ready,false);
+assert.equal(releaseReview({linux,linuxPackageCheck:{...packageCheck,bytes:1}}).linux_target_acceptance,"mismatch");
+assert.equal(releaseReview({linux}).linux_target_acceptance,"unverified");
+console.log("Linux package and dependency receipt binding, release hold and source revision guards passed");
