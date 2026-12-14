@@ -121,6 +121,7 @@ def prepare(graph, study, source_root, periodic):
                 isinstance(p["node"],str) and isinstance(p["key"],str), "Invalid parameter")
         n=nodes.get(p["node"],{}); key=p["key"]
         require(key in PARAMETERS.get(n.get("type"),()) and (p["node"],key) not in seen, "Unsupported or duplicate parameter")
+        require(isinstance(n.get("params"),dict) and key in n["params"],"Selected parameter absent from source graph")
         x=number(n["params"][key]);lo=number(p["lower"]);hi=number(p["upper"])
         require(0<lo<=x<=hi and lo<hi and math.isfinite(hi-lo), "Bounds must be positive and contain baseline")
         seen.add((p["node"],key));params.append({**p,"lower":lo,"upper":hi,"initial":x})
@@ -212,4 +213,5 @@ def run_study(graph, problem, forward, calibrate=None, cancel=lambda:None):
     if result:
         report["objective_initial"]=number(.5*math.fsum(((a-b)/s)**2 for a,b,s in zip(initial,problem["targets"],scale)))
         report["objective_final"]=number(.5*math.fsum(((a-b)/s)**2 for a,b,s in zip(final,problem["targets"],scale)))
+    require(all(math.isfinite(c["rms_normalized"]) for c in columns),"Nonfinite sensitivity norm")
     return report,changed_graph(graph,p,x)

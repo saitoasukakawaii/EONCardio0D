@@ -1,9 +1,6 @@
 """Bounded asynchronous bridge; only operator-configured native executables."""
 import json
 import importlib.util
-_study_spec=importlib.util.spec_from_file_location("_eon_parameter_study",__import__("pathlib").Path(__file__).resolve().with_name("parameter_study.py"))
-study_api=importlib.util.module_from_spec(_study_spec)
-_study_spec.loader.exec_module(study_api)
 import os
 from pathlib import Path
 import re
@@ -14,6 +11,10 @@ import sys
 import tempfile
 import threading
 import time
+
+_study_spec=importlib.util.spec_from_file_location("_eon_parameter_study",Path(__file__).resolve().with_name("parameter_study.py"))
+study_api=importlib.util.module_from_spec(_study_spec)
+_study_spec.loader.exec_module(study_api)
 
 FILES={"interfaces.csv","fields.csv","lumped.csv","ledger.csv","exchanges.csv","complete.json"}
 PERIODIC_FILES={"periodic_last.csv","periodic_channels.csv","periodic_labels.csv","periodic_history.csv","periodic.json","complete.json"}
@@ -117,7 +118,7 @@ class Jobs:
                 j={"id":ident,"status":"queued","progress":"queued","error":"",
                    "periodic":isinstance(graph.get("settings"),dict) and "periodic" in graph["settings"],
                    "root":root,"cancel":threading.Event()}
-                if prepared is not None:j.update(study=prepared,source_job=source_job)
+                if prepared is not None:j.update(study=prepared,source_job=source_job,source_identity=source["identity"])
                 j["thread"]=threading.Thread(target=self.work,args=(j,),daemon=True)
                 self.jobs[ident]=j;j["thread"].start()
             except BaseException:
@@ -239,6 +240,7 @@ class Jobs:
             self.change(j,progress="native solver")
             self.process(j,[self.runner,root/"manifest.json",root/"result"],deadline)
             files,summary=self.completed_files(root/"result",j["periodic"])
+            if j["identity"]!=self.runtime_identity():raise RuntimeError("Native runtime changed during solve")
             self.change(j,files=files,summary=summary)
             state="completed"
         except InterruptedError:state="cancelled"
@@ -252,6 +254,7 @@ class Jobs:
     def work_study(self,j):
         root=j["root"];graph=json.loads((root/"graph.json").read_text(encoding="utf-8"))
         identity=self.runtime_identity()
+        if identity!=j["source_identity"]:raise RuntimeError("Native runtime changed since baseline")
         problem=j["study"];deadline=time.monotonic()+STUDY_TIMEOUT
         calibration_hash=study_api.sha(self.calibration) if problem["mode"]=="inverse" else None
         calibrate=study_api.optimizer(self.calibration) if calibration_hash else None

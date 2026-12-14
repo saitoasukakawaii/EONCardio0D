@@ -1,5 +1,9 @@
 """Real loopback UI and browser gestures; optional native runner qualification."""
+import csv
+import io
+import json
 import os
+import time
 from pathlib import Path
 import tempfile
 import threading
@@ -67,6 +71,58 @@ class MixedBrowser(unittest.TestCase):
                         self.assertGreater(page.locator("#plot polyline").count(),0)
                         page.locator("#show-lumped").click()
                         expect(page.locator("#plot polyline").first).to_be_visible()
+                        # Real native finite differences through the graphical study controls.
+                        expect(page.locator("#study-workbench")).to_be_visible()
+                        page.locator("#study-workbench summary").click()
+                        page.get_by_role("checkbox",name="inR.R",exact=True).check()
+                        option=page.locator("#study-channels option").filter(has_text="artery · pressure_pa · cell 0 [域").first
+                        channel_value=option.get_attribute("value")
+                        self.assertIsNotNone(channel_value)
+                        page.locator("#study-channels").select_option(value=channel_value)
+                        page.locator("#study-run").click()
+                        expect(page.locator("#study-result-summary")).to_contain_text("局部敏感性分析完成",timeout=180000)
+                        expect(page.locator("#study-sensitivity tr")).to_have_count(1)
+                        study_link=page.locator('#study-downloads a[download="study_report.json"]')
+                        report=page.request.get(study_link.get_attribute("href")).json()
+                        self.assertEqual(report["native_evaluations"],2)
+                        self.assertTrue(report["baseline_reused"])
+                        self.assertGreater(report["sensitivity_columns"][0]["rms_normalized"],0)
+                        if os.environ.get("EON_OPT_CALIBRATION"):
+                            # Generate a distinct native synthetic target using the same topology.
+                            # Never claim a reference experiment or clinical validation.
+                            target_graph=json.loads(Path(dl.value.path()).read_text(encoding="utf-8"))
+                            next(n for n in target_graph["nodes"] if n["id"]=="inR")["params"]["R"]=.12
+                            target_id=server.mixed_jobs.submit(target_graph)["id"]
+                            deadline=time.monotonic()+180
+                            while time.monotonic()<deadline:
+                                target_state=server.mixed_jobs.get(target_id)
+                                if target_state["status"] in ("completed","failed","cancelled"):break
+                                time.sleep(.1)
+                            self.assertEqual(target_state["status"],"completed",target_state)
+                            raw=server.mixed_jobs.file(target_id,"fields.csv").decode("utf-8")
+                            chan=report["series"][0]["channel"]
+                            rows=[r for r in csv.DictReader(io.StringIO(raw)) if
+                                  (r["domain"],r["vessel"],r["cell"])==(chan["domain"],chan["object"],chan["cell"])]
+                            self.assertGreaterEqual(len(rows),2)
+                            targets="channel,time_s,observed_si,sigma_si\n"+"\n".join("1,"+r["time_s"]+","+r["pressure_pa"]+",10" for r in rows)
+                            page.locator("#study-mode").select_option("inverse")
+                            page.locator("#study-target-csv").fill(targets)
+                            page.locator("#study-run").click()
+                            expect(page.locator("#study-result-summary")).to_contain_text("反演停止原因",timeout=300000)
+                            result=page.request.get(study_link.get_attribute("href")).json()
+                            self.assertEqual(result["mode"],"inverse")
+                            self.assertTrue(result["eonopt_calibration_sha256"])
+                            self.assertGreater(result["objective_initial"],0)
+                            self.assertLess(result["objective_final"],.05*result["objective_initial"])
+                            self.assertAlmostEqual(result["final_parameters"][0],.12,delta=.003)
+                            self.assertGreaterEqual(page.locator("#plot polyline").count(),3)
+                            graph_link=page.locator('#study-downloads a[download="calibrated_graph.json"]')
+                            candidate=page.request.get(graph_link.get_attribute("href")).json()
+                            self.assertAlmostEqual(next(n for n in candidate["nodes"] if n["id"]=="inR")["params"]["R"],.12,delta=.003)
+                            expect(page.locator("#study-apply")).to_be_enabled()
+                            page.once("dialog",lambda dialog:dialog.accept())
+                            page.locator("#study-apply").click()
+                            expect(page.locator("#study-workbench")).to_be_hidden()
                     else:self.assertTrue(page.locator("#run").is_disabled())
                     # Real YAML import exposes actual terminal node IDs and retains graph.
                     page.locator("#new").click()
@@ -126,7 +182,6 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#reference-status")).to_contain_text("未收敛")
                         expect(page.locator("#plot polyline")).to_have_count(2)
                         with page.expect_download() as report_download:page.locator("#reference-export").click()
-                        import json
                         report=json.loads(Path(report_download.value.path()).read_text(encoding="utf-8"))
                         self.assertFalse(report["converged"])
                         self.assertEqual(report["rmse"],0)

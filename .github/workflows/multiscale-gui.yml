@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'gui/**'
+      - 'cmake/StageWindows.cmake'
       - '.github/workflows/multiscale-gui.yml'
   workflow_dispatch:
 jobs:
@@ -62,6 +63,11 @@ jobs:
           repository: saitoasukakawaii/EONCardio1D
           ref: df4f7c765270efc3cefe40e0a614ce08832d5869
           path: upstream-cardio1d
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONOpt
+          ref: c9d262f32149b38206d12cc52f93973ed44081b8
+          path: eonopt
       - run: sudo apt-get update && sudo apt-get install -y gfortran libeigen3-dev libfftw3-dev libyaml-cpp-dev libjsoncpp-dev pkg-config
       - run: cmake -S coupling -B build-mixed -DCMAKE_BUILD_TYPE=Release -DEON_CARDIO1D_SOURCE_DIR="$PWD/upstream-cardio1d" -DEON_CARDIO0D_SOURCE_DIR="$PWD/upstream-cardio0d" -DHREATS_NATIVE=OFF -DHREATS_STRICT_FP=ON -DUSE_OpenMP=OFF -DEONCARDIO1D_ALLOW_FETCH_DEPS=OFF
       - run: cmake --build build-mixed --target eon-multiscale --parallel 2
@@ -70,4 +76,5 @@ jobs:
       - run: |
           export EON_MULTISCALE_COMPILER="$PWD/coupling/tools/multiscale_graph.py"
           export EON_MULTISCALE_EXE="$PWD/build-mixed/eon-multiscale"
+          export EON_OPT_CALIBRATION="$PWD/eonopt/tools/calibration.py"
           python3 gui/test_multiscale_browser.py

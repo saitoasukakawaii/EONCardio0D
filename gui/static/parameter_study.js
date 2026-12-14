@@ -2,7 +2,7 @@
 const PARAMETERS={R:["R"],RL:["R","L"],Valve:["R"],C:["C"],Chamber:["Ep","Ea"],
     RCR:["Rp","Rd","C"],Vessel1D:["E","R0","h0"],TaperedVessel1D:["E","Rp","Rd","h0"],Vein1D:["E","R0","h0"]};
 const KINDS=new Set(["pressure_pa","flow_m3_s","volume_m3","area_m2","interface_pressure_pa","interface_inward_flow_m3_s"]);
-const num=s=>{if(typeof s==="string"&&!s.trim())throw Error("存在空数值");const v=Number(s);if(!Number.isFinite(v))throw Error("数值必须有限");return v;};
+const num=s=>{if(typeof s==="string"&&!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/.test(s.trim()))throw Error("存在空值或非十进制数值");const v=Number(s);if(!Number.isFinite(v))throw Error("数值必须有限");return v;};
 const descriptor=(source,domain,object,cell,quantity,channel="")=>({source,domain,object,cell,quantity,channel});
 const channelLabel=c=>c.object+" · "+c.quantity+(c.cell!==""?" · cell "+c.cell:"")+(c.domain!==""?" [域 "+c.domain+"]":"");
 const fmt=v=>Number(v).toPrecision(6);
@@ -100,7 +100,7 @@ export function createStudyWorkbench({submit,plot,applyGraph,fetchJson}){
     };
     $("study-channels").onchange=()=>{clearReport();$("study-target-csv").value="";update();};
     $("study-mode").onchange=()=>{clearReport();update();};
-    $("study-config").addEventListener("input",e=>{if(e.target.id!=="study-target-csv")clearReport();else clearReport();});
+    $("study-config").addEventListener("input",e=>{clearReport();});
     $("study-config").addEventListener("change",e=>{if(e.target.id==="study-channels"||e.target.id==="study-mode")return;clearReport();});
     $("study-run").onclick=async()=>{
         if(running||!source)return;clearReport();
