@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EONCardio · 0D 周期参数反演任务</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="phase-inverse-job.css">
+<script type="module" src="phase-inverse-editor.js"></script>
+</head>
+<body>
+<header><nav><a href="/home.html">软件首页</a><a href="/inverse-report.html">EONOpt 报告</a></nav><h1>0D 周期参数反演任务</h1>
+<p>编辑固定总容积、预定相位的仿射储容阻性网络反演任务。仅在浏览器内编辑和导出；本页不执行求解器。</p></header>
+<main>
+<section class="panel">
+<div class="toolbar"><label>打开原生 JSON 任务 <input id="job-file" type="file" accept=".json,application/json"></label><button id="example" type="button">载入合成示例</button></div>
+<p class="muted">支持 schema_version=1 的原生任务 JSON，暂不在浏览器解析 YAML；原始文件不会被修改。默认示例为两储容数学模型，不是患者模型。</p>
+<div class="toolbar"><label>反演后端 <select id="backend"></select></label><button id="check" type="button">检查任务</button><button id="export" type="button">导出 JSON</button></div>
+<p id="backend-description" class="muted"></p>
+<p id="status" role="status" aria-live="polite">等待检查</p><p id="counts" class="muted"></p>
+</section>
+<section class="panel"><h2>网络与相位</h2>
+<p>模型字段使用原生单位：容积 mL、阻力 mmHg·s/mL、顺应性 mL/mmHg、时长 s。通过明确的“应用模型”操作更新节点、支路及相位引用。</p>
+<label for="model">网络模型 JSON（不含反演变量和观测）</label><textarea id="model" rows="12" spellcheck="false"></textarea>
+<button id="apply-model" type="button">应用模型</button><p id="model-status" class="muted"></p>
+</section>
+<section class="panel"><div class="toolbar heading"><h2>反演变量</h2><button id="add-variable" type="button">添加变量</button></div>
+<p>R、C 采用基准物理值乘 exp(scale·z)，参考容积采用基准值加 scale·z；边界、初值和先验均在坐标 z 中定义。</p>
+<div class="scroll"><table><thead><tr><th>类型</th><th>目标</th><th>相位</th><th>尺度</th><th>下界</th><th>上界</th><th>初值</th><th>先验</th><th>惩罚</th><th>操作</th></tr></thead><tbody id="variables"></tbody></table></div>
+</section>
+<section class="panel"><div class="toolbar heading"><h2>观测</h2><button id="add-observation" type="button">添加观测</button></div>
+<p>体积 mL、压力 mmHg、流量 mL/s、累计有符号输运 mL。每条观测绑定相位和网格步；步 0 为该相位起点。留出观测永不进入优化。</p>
+<div class="toolbar"><button id="prev" type="button">上一页</button><span id="page"></span><button id="next" type="button">下一页</button></div>
+<div class="scroll"><table><thead><tr><th>ID</th><th>相位</th><th>步</th><th>类型</th><th>目标</th><th>观测值</th><th>权重</th><th>角色</th><th>操作</th></tr></thead><tbody id="observations"></tbody></table></div>
+</section>
+<section class="panel"><h2>优化选项</h2><p>留空即不写入字段，由所选原生后端采用自身默认值；不自动推断先验或改变权重。</p><div id="options" class="options"></div></section>
+<section class="panel"><h2>原生运行</h2><p>使用已构建且支持所选后端的 <code>eon-phase-inverse</code>。先检查实际可用后端，再运行导出的 JSON：</p><pre>eon-phase-inverse --capabilities
+eon-phase-inverse phase-inverse-job.json &gt; phase-inverse-result.json</pre>
+<p>本页结构检查通过不代表周期轨迹存在、反演收敛或临床可用。原生程序的退出码、KKT 残差和验证凭证仍需独立检查。</p></section>
+</main></body></html>

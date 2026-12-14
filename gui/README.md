@@ -447,3 +447,31 @@ Windows 首次实际资格工作流在 CMake 配置阶段失败：UCRT64 安装 
 GUI-69D5：混合工作台可直接“打开原生证据 ZIP”，即使原服务作业已过期。使用与在线恢复相同的本地 ZIP、CRC、长度、SHA-256 和报告元数据核对，再验证原始 v2 工程的物理字段没有被当前编辑器默认值改变。只有预检成功才替换当前工程；原生 ZIP 不含视觉分组，按原坐标与默认视觉布局恢复。离线原生数据可进行现有波形、空间场、守恒、同步、观测捕获和报告比较，但不生成实时作业链接、不作为参数研究基线，也不提交求解请求。报告注明离线来源，导出的历史观测档案再次导入时仍标为未重新核验原始文件。单交互文件不超过 8 MiB；过大文件继续通过独立证据工具核对。来源完整性不是数值正确性或临床验收。
 
 GUI-69D6：在线恢复原生证据 ZIP 采用严格有界的响应流读取，不再使用整包 `arrayBuffer()`。仅接受明确、合法且在原有 ZIP 字节预算内的 Content-Length，拒绝 HTTP 内容压缩、重定向、超出声明长度、截断或中断响应；失败时取消读取并释放流锁，保留当前工程与原有结果。不改变离线文件核验、SHA-256、原生文件身份检查及 30 秒 HTTP 超时，不自动重试或启动原生计算。现有 Node 证据 ZIP 回归增加真实 Response 与合成流的成功及失败测试。
+
+## 0D fixed-inventory phase inverse task editor (DOYLE-04G7A)
+
+Open `/phase-inverse-job.html` from the home workbench. It is a separate
+editor for the version-1 experimental `eon-phase-inverse` job schema, not
+an implicit conversion from general 0D/1D project topology. Import/export
+uses JSON (native CLI also reads YAML). The default analytic two-storage
+example is synthetic. The network/schedule JSON editor and structured
+parameter/observation tables preserve native units and scaled coordinates.
+Model application is explicit, invalid imports are atomic, backend option
+removal requires confirmation, and export is blocked on unapplied model
+changes or invalid references/weights/bounds. Observations are paginated
+25 per page without truncating the underlying list (256/4096 total-row
+limits by backend; explicit trust has a 16-training-row cap).
+
+The browser checks bounded structure, duplicate keys, finite numbers,
+parameter overlap, selected native work limits and compatible options;
+it does not establish periodic feasibility, numeric convergence, actual
+installed backend availability, identifiability or clinical validity.
+No solver launches, local storage autosaves, network submissions or file
+uploads are performed. Export the exact JSON and run an independently
+built CLI, first checking `eon-phase-inverse --capabilities`. The EONOpt
+report reader remains a separate read-only tool. Native job execution and
+phase-result visualization are subsequent work.
+
+Targeted qualification uses the actual browser export and real native CLI
+rather than a mock numerical result. No accepted historical literature
+case is repeated.
