@@ -20,7 +20,7 @@ _study_spec.loader.exec_module(study_api)
 FILES={"interfaces.csv","fields.csv","lumped.csv","ledger.csv","exchanges.csv","complete.json"}
 PERIODIC_FILES={"periodic_last.csv","periodic_channels.csv","periodic_labels.csv","periodic_history.csv","periodic.json","complete.json"}
 PERIODIC_OPTIONAL={"periodic_previous.csv"}
-NATIVE_MANIFEST={"manifest.json"}
+NATIVE_MANIFEST={"manifest.json","graph.json"}
 MAX_OUTPUT=64*1024*1024
 TIMEOUT=600
 STUDY_TIMEOUT=1800
@@ -385,7 +385,21 @@ class Jobs:
                         "completion_sha256":study_api.sha(root/"result"/"complete.json"),
                         "runtime":j["identity"]}
             if j["periodic"]:provenance["periodic_metadata_sha256"]=study_api.sha(root/"result"/"periodic.json")
-            self.change(j,files=files|NATIVE_MANIFEST,summary={**summary,"manifest_sha256":manifest_digest,"provenance":provenance})
+            # Inventory the actual committed bytes, not re-serialized browser objects.
+            inventory={}
+            total=0
+            for name in sorted(files|NATIVE_MANIFEST):
+                path=root/name if name in NATIVE_MANIFEST else root/"result"/name
+                if not path.is_file() or path.is_symlink():raise RuntimeError("Invalid native evidence file")
+                length=path.stat().st_size
+                total+=length
+                if total>MAX_OUTPUT:raise RuntimeError("Native evidence exceeds output budget")
+                inventory[name]={"bytes":length,"sha256":study_api.sha(path)}
+            if inventory["graph.json"]["sha256"]!=graph_digest or inventory["manifest.json"]["sha256"]!=manifest_digest or inventory["complete.json"]["sha256"]!=provenance["completion_sha256"]:
+                raise RuntimeError("Native evidence changed during inventory")
+            if j["periodic"] and inventory["periodic.json"]["sha256"]!=provenance["periodic_metadata_sha256"]:
+                raise RuntimeError("Native periodic evidence changed during inventory")
+            self.change(j,files=files|NATIVE_MANIFEST,summary={**summary,"manifest_sha256":manifest_digest,"provenance":provenance,"native_file_inventory":inventory})
             state="completed"
         except InterruptedError:state="cancelled"
         except Exception as e:
