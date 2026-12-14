@@ -1,3 +1,5 @@
+import {moduleGlyph} from "./flat_symbols.js";
+import {createProbeWorkbench} from "./probe_workbench.js";
 import {defaultCoupling,validateCoupling,controlBounds,diagnosticLines,failureCandidates} from "./native_controls.js";
 import {restoreGraph,defaultSettings,defaultPeriodic,portsFor} from "./multiscale_model.js";
 import {createStudyWorkbench} from "./parameter_study.js";
@@ -20,7 +22,7 @@ const portEl=p=>[...document.querySelectorAll(".port")].find(b=>b.dataset.node==
 const style=t=>({"0d":"zero","1d":"one",topology:"topology"})[catalog[t].dimension];
 const svg=(tag,attrs)=>{const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e;};
 function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="播放空间传播";}
-function invalidate(){if(job)return;clearNativeMonitor();couplingAudit.clear();groupMapping=new Map();mappingSource="";mappingError="";exchangeRows=[];$("exchange-controls").hidden=true;setPlotView(false);refreshMixedGroups();wires();stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
+function invalidate(){if(job)return;probeWorkbench.invalidate();clearNativeMonitor();couplingAudit.clear();groupMapping=new Map();mappingSource="";mappingError="";exchangeRows=[];$("exchange-controls").hidden=true;setPlotView(false);refreshMixedGroups();wires();stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
 function edge(a,b){
     if(!a||!b||a.node===b.node||!lookup(a.node)||!lookup(b.node))return;
     if(!portsFor(lookup(a.node),catalog).includes(a.port)||!portsFor(lookup(b.node),catalog).includes(b.port))return;
@@ -61,7 +63,7 @@ function render(){
         const e=document.createElement("div");e.dataset.nodeId=n.id;e.className="node "+style(n.type)+(selected===n.id?" selected":"");e.style.left=n.x+"px";e.style.top=n.y+"px";
         const ports=portsFor(n,catalog);
         if(n.type==="Network1D"){e.classList.add("network");e.style.minHeight=Math.max(65,40+ports.length*22)+"px";}
-        const b=document.createElement("b"),s=document.createElement("small");b.textContent=n.id;s.textContent=n.type;e.append(b,s);
+        const b=document.createElement("b"),s=document.createElement("small");b.textContent=n.id;s.textContent=n.type;e.append(moduleGlyph(n.type),b,s);
         e.addEventListener("pointerdown",ev=>{
             if(ev.target.closest("button")||job)return;
             selected=n.id;selectedEdge=null;wires();document.querySelectorAll(".node").forEach(el=>el.classList.toggle("selected",el===e));inspector();
@@ -72,7 +74,7 @@ function render(){
         });
         for(const [idx,p] of ports.entries()){
             const btn=document.createElement("button"),ep={node:n.id,port:p};
-            btn.className="port "+p+(first&&same(first,ep)?" active":"");btn.dataset.node=n.id;btn.dataset.port=p;btn.title=n.id+":"+p;btn.draggable=true;
+            btn.className="port "+p+(first&&same(first,ep)?" active":"");btn.dataset.node=n.id;btn.dataset.port=p;btn.title=n.id+":"+p;btn.setAttribute("aria-label",n.id+":"+p);btn.draggable=true;
             if(n.type==="Network1D"){
                 btn.classList.add("network-port");btn.style.top=(34+idx*22)+"px";
                 const t=document.createElement("span");t.className="network-port-label";t.style.top=(34+idx*22)+"px";t.textContent=p;e.append(t);
@@ -229,7 +231,7 @@ function add(t,x=40,y=40){
 }
 for(const [t,d] of Object.entries(catalog)){
     if(d.importOnly)continue;
-    const e=document.createElement("button");e.className="palette-item "+style(t);e.textContent=(d.dimension==="1d"?"1D · ":"")+t;e.draggable=true;
+    const e=document.createElement("button");e.className="palette-item "+style(t);e.textContent=(d.dimension==="1d"?"1D · ":"")+t;e.prepend(moduleGlyph(t));e.draggable=true;
     e.addEventListener("dragstart",ev=>ev.dataTransfer.setData("application/x-eon-module",t));
     e.addEventListener("click",()=>add(t,35+graph.nodes.length%5*170,35+Math.floor(graph.nodes.length/5)*100));$("palette").append(e);
 }
@@ -362,6 +364,7 @@ function plotSeries(series,x,y,title,xunit="s",target="plot"){
     let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
     for(const g of groups)for(const [t,v] of g.p){xmin=Math.min(xmin,t);xmax=Math.max(xmax,t);ymin=Math.min(ymin,v);ymax=Math.max(ymax,v);}
     if(xmax===xmin)xmax=xmin+1;if(ymin===ymax){const pad=Math.max(1e-12,Math.abs(ymin)*1e-8);ymin-=pad;ymax+=pad;}
+    for(let i=0;i<=4;i++){const py=23+125*i/4;svgEl.append(svg("line",{x1:65,y1:py,x2:680,y2:py,stroke:"#e2e8f0","stroke-width":1}));}
     svgEl.append(svg("path",{d:"M65 18V148H680",stroke:"#8996a5",fill:"none"}));
     const colors=["#2467aa","#c26533","#23866b","#8b5aab"];
     groups.forEach((g,i)=>{
@@ -494,6 +497,7 @@ function periodicSpace(){
     const series=periodicBeats().map(([name,rows])=>({name,rows:cs.map(c=>({x:c.x_m,y:Number(rows[phase]?.[c.channel])*scale}))}));
     plotSeries(series,"x","y",cs[0].object+" · "+q+" ("+unit+") · phase "+(periodicData.last[phase]?.phase_s||"")+" s","m");
 }
+const probeWorkbench=createProbeWorkbench({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","probe-plot"),stop});
 const studyWorkbench=createStudyWorkbench({submit:submitStudy,plot:plotSeries,resetPlot:()=>{if(periodicData)periodicTrace();else if(fieldRows.length)fieldPlot();},applyGraph:d=>{if(!job&&!checking)restore(d);},fetchJson});
 async function submitStudy(source_job,study){
     if(job||checking)throw Error("已有原生任务");
@@ -535,6 +539,7 @@ async function getPeriodicResults(info,csv){
     $("periodic-error").disabled=periodicData.history.length<2;
     $("periodic-frame").max=Math.max(0,periodicData.last.length-1);$("periodic-frame").value=0;
     referenceWorkbench.channelChanged();periodicTrace();
+    probeWorkbench.configure({periodic:periodicData,id:info.id});
     studyWorkbench.configure(info,graph,{periodic:periodicData});
 }
 async function getResults(info){
@@ -557,6 +562,7 @@ async function getResults(info){
     options("junction",interfaceRows.map(r=>r.junction));
     const active=groupMapping.get($("mixed-group").value);if(active&&[...$("junction").options].some(o=>o.value===active))$("junction").value=active;
     $("plot-controls").hidden=false;configureExchange();configureFrames();fieldPlot();
+    probeWorkbench.configure({fields:fieldRows,lumped:lumpedRows,id:info.id});
     studyWorkbench.configure(info,graph,{fields:fieldRows,lumped:lumpedRows,interfaces:interfaceRows});
 }
 async function poll(id){
