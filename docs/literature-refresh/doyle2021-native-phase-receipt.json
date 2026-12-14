@@ -1,0 +1,200 @@
+{
+  "schema_version": 1,
+  "doi": "10.1093/imammb/dqab012",
+  "source_pdf_sha256": "aa6f4018100cc1dcd58f3215de3fc4a46f0806b2e2cc0f102f097b9ed905b3df",
+  "pr": 95,
+  "producing_head": "0de060f17c667d8903dee15607710ffe22b888bb",
+  "run_id": 49219171237,
+  "dependency_git_blob_sha1": {
+    "include/eoncardio0d/phase_network.hpp": "a1d22abb91da57f1475a3d8023b0f830b2da3505",
+    "experimental/phase-network/CMakeLists.txt": "61db2457d08d5e4fed4059196cf2008ea2a63ff5",
+    "experimental/phase-network/test_phase_network.cpp": "9b80bc3ce75969ff4145faf03adc2e63d300640c",
+    "experimental/phase-network/doyle_native_phase.cpp": "876797df04dfc9e488ee9013918d7c8ae2693853",
+    "experimental/phase-network/verify_doyle.py": "48d4906986999d52bd7b44f65f0fdc760e6c9643",
+    "validation/literature-refresh/doyle2021/doyle2021.py": "f1e009abdf85ca2330be43bd0f792294d857f622",
+    ".github/workflows/next-phase-network.yml": "4e86d9bda21646114035ea5b790fd7156f8f2c1e"
+  },
+  "platform": {
+    "windows-2022": {
+      "job_id": 151416569533,
+      "artifact_id": 16719628177,
+      "artifact_digest": "sha256:4d13ae21b379fe413a3cedf646469abf8a70535f061e64cbf8491de53fa0d950",
+      "receipt": {
+        "numerical_passed": true,
+        "scope": "new opt-in native phase solver; fixed-inventory source equations; no paper acceptance rerun",
+        "limits": {
+          "volume_ml": 0.02,
+          "pressure_mmhg": 0.02,
+          "flow_L_min": 0.02,
+          "tangent_ml": 0.02,
+          "ledger_ml": 1e-7,
+          "closure_ml": 0.000001,
+          "inventory_ml": 0.000001,
+          "tangent_residual_ml": 0.000001
+        },
+        "scores": {
+          "biv": {
+            "1000": {
+              "volume_ml": 0.00003435522577532879,
+              "pressure_mmhg": 0.000004895049869446666,
+              "flow_L_min": 0.000023981286545904368,
+              "closure_ml": 6.119762474554591e-10,
+              "inventory_ml": 9.413270163349807e-10,
+              "ledger_ml": 1.1121485676834908e-12,
+              "tangent_ml": 0.000006932184248853446,
+              "tangent_residual_ml": 2.5721647034515627e-11
+            },
+            "2000": {
+              "volume_ml": 0.000008588725286529098,
+              "pressure_mmhg": 0.000001223828107299596,
+              "flow_L_min": 0.000005995342249320856,
+              "closure_ml": 3.312834451207891e-10,
+              "inventory_ml": 3.1377567211166024e-10,
+              "ledger_ml": 6.871725410917406e-13,
+              "tangent_ml": 0.0000017583424209988152,
+              "tangent_residual_ml": 6.791367468395038e-11
+            }
+          },
+          "healthy": {
+            "1000": {
+              "volume_ml": 0.000028530662277148622,
+              "pressure_mmhg": 0.000005215452006268606,
+              "flow_L_min": 0.000021065819908017147,
+              "closure_ml": 4.980620360583998e-10,
+              "inventory_ml": 2.546585164964199e-10,
+              "ledger_ml": 1.0279971318638559e-12,
+              "tangent_ml": 0.000006150892843947986,
+              "tangent_residual_ml": 3.416289473534562e-11
+            },
+            "2000": {
+              "volume_ml": 0.000007132333390558188,
+              "pressure_mmhg": 0.0000013039772142064976,
+              "flow_L_min": 0.000005266384590640882,
+              "closure_ml": 1.3795897757518105e-9,
+              "inventory_ml": 1.2860255083069205e-9,
+              "ledger_ml": 1.171292229873444e-12,
+              "tangent_ml": 0.0000017087725581177438,
+              "tangent_residual_ml": 1.1505107977427542e-10
+            }
+          },
+          "failing": {
+            "1000": {
+              "volume_ml": 0.000008409241303297676,
+              "pressure_mmhg": 0.000001981024496444661,
+              "flow_L_min": 0.00000581683465838978,
+              "closure_ml": 5.127276381244883e-11,
+              "inventory_ml": 3.728928277269006e-11,
+              "ledger_ml": 9.164127789951237e-13,
+              "tangent_ml": 0.0000046064749028573715,
+              "tangent_residual_ml": 4.026645683552488e-11
+            },
+            "2000": {
+              "volume_ml": 0.0000021025403640351215,
+              "pressure_mmhg": 4.953131167440006e-7,
+              "flow_L_min": 0.0000014542296895569962,
+              "closure_ml": 7.781864042044617e-10,
+              "inventory_ml": 4.256435204297304e-10,
+              "ledger_ml": 8.871731474457967e-13,
+              "tangent_ml": 0.0000014002086885511744,
+              "tangent_residual_ml": 3.7189806789683644e-11
+            }
+          }
+        }
+      }
+    },
+    "ubuntu-24.04": {
+      "job_id": 151416569849,
+      "artifact_id": 16719928384,
+      "artifact_digest": "sha256:a278b54cd25f51fedeb185695a129f53e2e609b8138e37abc89caf2ed9798253",
+      "receipt": {
+        "numerical_passed": true,
+        "scope": "new opt-in native phase solver; fixed-inventory source equations; no paper acceptance rerun",
+        "limits": {
+          "volume_ml": 0.02,
+          "pressure_mmhg": 0.02,
+          "flow_L_min": 0.02,
+          "tangent_ml": 0.02,
+          "ledger_ml": 1e-7,
+          "closure_ml": 0.000001,
+          "inventory_ml": 0.000001,
+          "tangent_residual_ml": 0.000001
+        },
+        "scores": {
+          "biv": {
+            "1000": {
+              "volume_ml": 0.00003435522577532879,
+              "pressure_mmhg": 0.000004895049869446666,
+              "flow_L_min": 0.000023981286545904368,
+              "closure_ml": 6.119762474554591e-10,
+              "inventory_ml": 9.413270163349807e-10,
+              "ledger_ml": 1.1121485676834908e-12,
+              "tangent_ml": 0.000006932184248853446,
+              "tangent_residual_ml": 2.5721647034515627e-11
+            },
+            "2000": {
+              "volume_ml": 0.000008588725286529098,
+              "pressure_mmhg": 0.000001223828107299596,
+              "flow_L_min": 0.000005995342249320856,
+              "closure_ml": 3.312834451207891e-10,
+              "inventory_ml": 3.1377567211166024e-10,
+              "ledger_ml": 6.871725410917406e-13,
+              "tangent_ml": 0.0000017583424209988152,
+              "tangent_residual_ml": 6.791367468395038e-11
+            }
+          },
+          "healthy": {
+            "1000": {
+              "volume_ml": 0.000028530662277148622,
+              "pressure_mmhg": 0.000005215452006268606,
+              "flow_L_min": 0.000021065819908017147,
+              "closure_ml": 4.980620360583998e-10,
+              "inventory_ml": 2.546585164964199e-10,
+              "ledger_ml": 1.0279971318638559e-12,
+              "tangent_ml": 0.000006150892843947986,
+              "tangent_residual_ml": 3.416289473534562e-11
+            },
+            "2000": {
+              "volume_ml": 0.000007132333390558188,
+              "pressure_mmhg": 0.0000013039772142064976,
+              "flow_L_min": 0.000005266384590640882,
+              "closure_ml": 1.3795897757518105e-9,
+              "inventory_ml": 1.2860255083069205e-9,
+              "ledger_ml": 1.171292229873444e-12,
+              "tangent_ml": 0.0000017087725581177438,
+              "tangent_residual_ml": 1.1505107977427542e-10
+            }
+          },
+          "failing": {
+            "1000": {
+              "volume_ml": 0.000008409241303297676,
+              "pressure_mmhg": 0.000001981024496444661,
+              "flow_L_min": 0.00000581683465838978,
+              "closure_ml": 5.127276381244883e-11,
+              "inventory_ml": 3.728928277269006e-11,
+              "ledger_ml": 9.164127789951237e-13,
+              "tangent_ml": 0.0000046064749028573715,
+              "tangent_residual_ml": 4.026645683552488e-11
+            },
+            "2000": {
+              "volume_ml": 0.0000021025403640351215,
+              "pressure_mmhg": 4.953131167440006e-7,
+              "flow_L_min": 0.0000014542296895569962,
+              "closure_ml": 7.781864042044617e-10,
+              "inventory_ml": 4.256435204297304e-10,
+              "ledger_ml": 8.871731474457967e-13,
+              "tangent_ml": 0.0000014002086885511744,
+              "tangent_residual_ml": 3.7189806789683644e-11
+            }
+          }
+        }
+      }
+    }
+  },
+  "known_historical_gate": {
+    "run_id": 49219171179,
+    "job_id": 151416569574,
+    "exit_code": 2,
+    "scope": "historical strict literature discrepancies unchanged; other three targeted jobs passed"
+  },
+  "provenance": "Receipts parsed from completed job stdout; artifact hashes reported by GitHub, not independently downloaded. This is numerical verification of the new opt-in module, not re-acceptance of the paper's failed metrics. Reuse only with matching source, dependencies and protocol."
+}
