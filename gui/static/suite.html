@@ -20,5 +20,5 @@
 <p><label>候选 ZIP <input id="package-file" type="file" accept=".zip"></label></p>
 <p><label>包 SHA-256 或 Get-FileHash 文本 <textarea id="package-sha" rows="3" maxlength="8192" style="width:100%;font:inherit"></textarea></label></p>
 <button id="verify-package" type="button">核对包原始字节</button><p id="package-status" role="status">未检查。</p>
-<h2>发布门禁</h2><table><thead><tr><th>证据项</th><th>本地状态</th></tr></thead><tbody id="release-rows"></tbody></table><p id="release-status" role="status">正式发布未验收。</p></section>
+<h2>Linux 候选包证据检查</h2><p>Ubuntu 24.04 x86-64 候选不是自包含发行版。选择 CI 生成的原始短浏览器收据、同一候选 ZIP 与 build-environment.txt，核对字节；不自动安装依赖、不执行归档。未完成完整平台验收和许可证/再分发审查前不发布二进制。</p><p><label>Linux 冒烟收据 <input id="linux-smoke" type="file" accept=".json"></label></p><p><label>Linux 候选 ZIP <input id="linux-package" type="file" accept=".zip"></label></p><p><label>构建环境原始文件 <input id="linux-environment" type="file" accept=".txt"></label></p><button id="linux-review" type="button">复核 Linux 候选证据</button><p id="linux-status" role="status">未检查。</p><h2>发布门禁</h2><table><thead><tr><th>证据项</th><th>本地状态</th></tr></thead><tbody id="release-rows"></tbody></table><p id="release-status" role="status">正式发布未验收。</p></section>
 <footer>研究用途。文件摘要不是签名、数值验证或临床资格；未核验项不得当作通过。</footer></main></body></html>
