@@ -3,7 +3,7 @@
 
 namespace eon::cardio::experimental {
 
-enum class BEParameterKind { resistance, prescribed_pressure, leaflet_kp, leaflet_upper_stop };
+enum class BEParameterKind { resistance, prescribed_pressure, leaflet_kp, leaflet_upper_stop, leaflet_lower_stop };
 struct BEParameter {
     BEParameterKind kind;
     std::string name; // exact expanded Config node/branch name
