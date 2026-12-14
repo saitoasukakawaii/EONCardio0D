@@ -116,7 +116,10 @@ class BridgeTests(unittest.TestCase):
                 record["study"]={}
                 self.assertIsNone(j.evidence_zip(ident))
                 del record["study"]
-                (root/"result"/"fields.csv").write_bytes(b"tampered")
+                (root/"result"/"fields.csv").write_bytes(b"fixturE\\n")
+                self.assertIsNone(j.evidence_zip(ident))
+                (root/"result"/"fields.csv").write_bytes(raw["fields.csv"])
+                provenance["manifest_sha256"]="0"*64
                 self.assertIsNone(j.evidence_zip(ident))
                 self.assertIsNone(j.evidence_zip("missing"))
             finally:
