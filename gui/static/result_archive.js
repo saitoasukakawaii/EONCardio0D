@@ -1,3 +1,5 @@
+import {commonTimeWindow,compareReconstructedRuns} from "./aligned_comparison.js";
+import {computationHtml,comparisonHtml} from "./printable_report.js";
 // Explicit, bounded run snapshots and auditable discrete same-grid comparisons.
 import {compareProbes,probeQuantities} from "./probe_workbench.js";
 const require=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -72,13 +74,14 @@ export function compareRuns(cases){
         metrics,cases:clone(cases),series:cases.map(c=>({name:c.name,rows:c.rows.map(r=>({t:r.t,value:r.value_si*scale}))}))};
 }
 
-export function createResultArchive({plot,download,isLocked}){
+export function createResultArchive({plot,download,downloadHtml,isLocked}){
     const $=id=>document.getElementById(id),panel=$("run-archive"),groups=$("run-group"),cells=$("run-cell"),quantity=$("run-quantity");
     const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
     let current=null,data=null,cases=[],comparison=null,busy=false,attempted=false;
+    const alignment=$("run-alignment"),alignedFields=$("run-align-fields");
     const msg=s=>{$("run-archive-status").textContent=s;};
     const locked=()=>busy||isLocked();
-    function clearComparison(){comparison=null;$("run-compare-plot").replaceChildren();$("run-compare-metrics").replaceChildren();$("run-comparison-export").disabled=true;}
+    function clearComparison(){comparison=null;$("run-compare-plot").replaceChildren();$("run-compare-metrics").replaceChildren();$("run-comparison-export").disabled=true;$("run-comparison-html").disabled=true;}
     function render(){
         const root=$("run-cases");root.replaceChildren();
         for(const [i,c] of cases.entries()){
@@ -89,9 +92,10 @@ export function createResultArchive({plot,download,isLocked}){
         }
         panel.hidden=!attempted&&!current&&!cases.length;
         $("run-capture").disabled=locked()||!current||!quantity.options.length||!$("run-name").value.trim()||cases.length>=MAX_CASES||cases.some(c=>c.job_id===current.job_id);
-        $("run-report-export").disabled=locked()||!current;
+        $("run-report-export").disabled=locked()||!current;$("run-report-html").disabled=locked()||!current;
         $("run-compare").disabled=locked()||cases.length<2;
-        $("run-comparison-export").disabled=locked()||!comparison;
+        $("run-comparison-export").disabled=locked()||!comparison;$("run-comparison-html").disabled=locked()||!comparison;
+        alignment.disabled=locked()||cases.length<2;alignedFields.hidden=alignment.value!=="linear";for(const id of ["run-align-start","run-align-end","run-align-gap","run-align-overlap"])$(id).disabled=locked()||cases.length<2;
         $("run-name").disabled=locked()||!data;for(const select of [groups,cells,quantity])select.disabled=locked()||!data;
         $("run-archive-count").textContent=cases.length+"/"+MAX_CASES+" 个显式快照；首项为对比基线。";
     }
@@ -129,18 +133,24 @@ export function createResultArchive({plot,download,isLocked}){
             cases.push(c);$("run-name").value="";clearComparison();msg("已捕获原生观测快照；可修改工程并完成下一工况。");render();
         }catch(e){msg(e.message);}
     };
+    $("run-report-html").onclick=()=>{if(!locked()&&current)try{downloadHtml(computationHtml(current),"native-computation-report.html");}catch(e){msg(e.message);}};
+    alignment.onchange=()=>{clearComparison();render();};
+    for(const id of ["run-align-start","run-align-end","run-align-gap"])$(id).oninput=()=>{clearComparison();render();};
+    $("run-align-overlap").onclick=()=>{if(locked())return;try{const w=commonTimeWindow(cases);$("run-align-start").value=w.start;$("run-align-end").value=w.end;clearComparison();render();msg("已填写共同原生区间；请独立声明最大原生采样间隔。");}catch(e){msg(e.message);}};
     $("run-compare").onclick=()=>{
         if(locked())return;clearComparison();
         try{
-            comparison=compareRuns(cases);
-            plot(comparison.series,"t","value","同一原生时间网格 · "+comparison.quantity+" ("+comparison.unit+")");
+            const linear=alignment.value==="linear";
+            comparison=linear?compareReconstructedRuns(cases,{start:$("run-align-start").valueAsNumber,end:$("run-align-end").valueAsNumber,maxGap:$("run-align-gap").valueAsNumber}):compareRuns(cases);
+            plot(comparison.series,"t","value",(linear?"共同窗口线性重建":"同一原生时间网格")+" · "+comparison.quantity+" ("+comparison.unit+")");
             for(const m of comparison.metrics){
                 const tr=make("tr");for(const v of [m.name,m.bias_si,m.mae_si,m.rmse_si,m.max_abs_si])tr.append(make("td",typeof v==="number"?v.toPrecision(6):v));$("run-compare-metrics").append(tr);
             }
-            msg("完成 "+comparison.samples+" 个原生时刻的离散样本比较（SI，候选减基线）。"+(comparison.unconverged_periodic?" 存在未收敛末拍，仅诊断。":""));
+            msg((linear?"共同窗口分段线性重建 · "+comparison.samples+" 个联合分段端点；时间加权 SI 积分，仅为重建误差。":"完成 "+comparison.samples+" 个原生时刻的离散样本比较（SI，候选减基线）。")+(comparison.unconverged_periodic?" 存在未收敛末拍，仅诊断。":""));
         }catch(e){msg(e.message);}
         render();
     };
     $("run-comparison-export").onclick=()=>{if(!locked()&&comparison)download(comparison,"native-run-comparison.json");};
+    $("run-comparison-html").onclick=()=>{if(!locked()&&comparison)try{downloadHtml(comparisonHtml(comparison),"native-run-comparison.html");}catch(e){msg(e.message);}};
     return {configure,clearCurrent,setBusy(v){busy=v;render();}};
 }

@@ -40,6 +40,9 @@ jobs:
       - run: node gui/test_native_field_overlay.mjs
       - run: node gui/test_synchronized_playback.mjs
       - run: node gui/test_result_archive.mjs
+      - run: node gui/test_aligned_comparison.mjs
+      - run: node --check gui/static/aligned_comparison.js
+      - run: node --check gui/static/printable_report.js
       - run: node --check gui/static/synchronized_playback.js
       - run: node --check gui/static/result_archive.js
       - run: node --check gui/static/canvas_navigation.js
