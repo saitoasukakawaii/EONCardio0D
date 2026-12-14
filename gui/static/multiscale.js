@@ -1,5 +1,6 @@
 import {createCaseCampaign} from "./case_campaign.js";
-import {prepareRetainedCase} from "./case_result_reopen.js";
+import {prepareRetainedCase,prepareOfflineCase} from "./case_result_reopen.js";
+import {MAX_EVIDENCE_ZIP_BYTES} from "./native_evidence_zip.js";
 import {campaignJsonRequest} from "./case_recovery.js";
 import {createParameterPlanEditor} from "./parameter_plan.js";
 import {createBatchEditor} from "./batch_editor.js";
@@ -550,7 +551,7 @@ function busy(v){
     const locked=v||editingLocked();
     renderStorageInfo(interfaceGroups.find(g=>g.key===$("mixed-group").value));studyWorkbench.setBusy(locked);syncPlayback.setBusy(locked);resultArchive.setBusy(locked);
     $("run").disabled=locked||!available;$("check").disabled=locked||!compilerAvailable;$("manifest").disabled=locked||!compiled;$("cancel").disabled=!v;
-    for(const id of ["new","example","open","preset","import-network","case-library-open","save","save-workspace","version-open","batch-open","plan-open","campaign-open"])$(id).disabled=locked;
+    for(const id of ["new","example","open","preset","import-network","case-library-open","save","save-workspace","version-open","batch-open","plan-open","campaign-open","offline-evidence-open"])$(id).disabled=locked;
     for(const b of $("nodes").querySelectorAll(".proxy-expand"))b.disabled=locked;
     updateHistoryButtons();groupControls();inspector();batchEditor.refresh();parameterPlanEditor.refresh();caseCampaign.refresh();
 }
@@ -853,15 +854,18 @@ async function getPeriodicResults(info,csv,manifest,json){
     fieldOverlay.configure(graph,catalog,manifest,{periodic:periodicData,id:info.id});
     syncPlayback.configure(probeWorkbench.dataset());
     resultArchive.configure(info,manifest,await json("complete.json"),{periodic:meta,sync:syncPlayback.summary()},probeWorkbench.dataset());
-    studyWorkbench.configure(info,graph,{periodic:periodicData});
+    if(!info.offline)studyWorkbench.configure(info,graph,{periodic:periodicData});
 }
 async function getResults(info,loaded=null){
+    if(info.offline&&!loaded)throw Error("离线结果必须从已核对的本地证据读取");
     if(info.summary?.mode==="study"){studyWorkbench.render(info,await fetchJson(info.files["study_report.json"]));return;}
     $("links").replaceChildren();
-    for(const [name,url] of Object.entries(info.files)){
+    if(info.offline){
+        const note=document.createElement("p");note.id="offline-evidence-notice";note.textContent="离线原生证据：已核对本地 ZIP 文件摘要及元数据，不是当前服务作业；原始文件仍在您打开的 ZIP 中。在线参数研究不可用。";$("links").append(note);
+    }else for(const [name,url] of Object.entries(info.files)){
         const link=document.createElement("a");link.href=url;link.download=name;link.textContent=name;$("links").append(link);
     }
-    if(info.summary?.native_file_inventory){
+    if(!info.offline&&info.summary?.native_file_inventory){
         const link=document.createElement("a");
         link.href="/api/multiscale/jobs/"+info.id+"/evidence.zip";
         link.download="native_evidence.zip";link.textContent="下载完整原始证据 ZIP";
@@ -872,7 +876,7 @@ async function getResults(info,loaded=null){
     const csv=loaded?loaded.csv:async name=>{const r=await fetch(info.files[name]);if(!r.ok)throw Error("结果已过期");const raw=await r.text();if(raw.length>8*1024*1024)throw Error("结果过大，请下载 CSV 后处理");return raw;};
     const json=loaded?loaded.json:name=>fetchJson(info.files[name]);
     let manifest=null;
-    if(info.files["manifest.json"])try{manifest=await json("manifest.json");mapManifest(manifest,"本次原生求解 manifest");}catch(e){mappingError=e.message;refreshMixedGroups();}
+    if(info.files["manifest.json"])try{manifest=await json("manifest.json");mapManifest(manifest,info.offline?"离线原生证据 manifest":"本次原生求解 manifest");}catch(e){mappingError=e.message;refreshMixedGroups();}
     if(info.summary?.mode==="periodic"){await getPeriodicResults(info,csv,manifest,json);return;}
     interfaceRows=parseCSV(await csv("interfaces.csv"));
     let receipt=null,audit=null;
@@ -892,7 +896,7 @@ async function getResults(info,loaded=null){
     syncPlayback.configure(probeWorkbench.dataset());
     resultArchive.configure(info,manifest,receipt,{audit,sync:syncPlayback.summary()},probeWorkbench.dataset());
     waveWorkbench.configure(probeWorkbench.dataset(),manifest);
-    studyWorkbench.configure(info,graph,{fields:fieldRows,lumped:lumpedRows,interfaces:interfaceRows});
+    if(!info.offline)studyWorkbench.configure(info,graph,{fields:fieldRows,lumped:lumpedRows,interfaces:interfaceRows});
 }
 async function reopenCampaignResult(workspace,receipt,info,name){
     // Verify all retained bytes before replacing the current editor graph.
@@ -909,6 +913,29 @@ async function reopenCampaignResult(workspace,receipt,info,name){
         throw Error("工程已恢复，旧结果已清除；无法显示本次原生结果："+e.message);
     }
 }
+$("offline-evidence-open").onclick=()=>{if(!editingLocked())$("offline-evidence-file").click();};
+$("offline-evidence-file").onchange=async()=>{
+    const input=$("offline-evidence-file"),file=input.files[0];input.value="";
+    if(!file||editingLocked())return;
+    if(!window.confirm("打开离线原生证据 ZIP？核对成功后将替换当前画布和当前结果，保留历史观测档案；不会运行求解器。ZIP 不含视觉分组布局。"))return;
+    try{
+        await withProjectLoad(async()=>{
+            if(file.size>MAX_EVIDENCE_ZIP_BYTES)throw Error("原生证据 ZIP 超过容量限制");
+            status("正在核对离线原生证据，尚未替换当前工程…");
+            const loaded=await prepareOfflineCase({raw:await file.arrayBuffer(),normalize:g=>restoreGraph(g,catalog)});
+            restore(loaded.graph,"打开离线原生证据");
+            try{
+                await getResults(loaded.info,loaded);
+                $("run-name").value="离线-"+loaded.info.id.slice(0,8);
+                $("run-name").dispatchEvent(new Event("input"));
+                status("已打开离线原生证据 "+loaded.info.id+"；未执行求解，仅为历史数值诊断"+(loaded.info.summary.mode==="periodic"&&!loaded.info.summary.converged?"；原周期未收敛。":"。"));
+            }catch(e){
+                invalidate("",false);render();
+                throw Error("工程已恢复，但离线结果显示失败；已清除部分结果："+e.message);
+            }
+        });
+    }catch(e){status("离线证据打开失败："+e.message);}
+};
 async function poll(id){
     if(job!==id)return;
     try{
