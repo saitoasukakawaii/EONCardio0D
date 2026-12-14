@@ -91,12 +91,17 @@ jobs:
           # Explicitly provide the real FFTW Fortran include.
           pkg-config --modversion fftw3
           test -f /ucrt64/include/fftw3.f
+          # yaml-cpp 0.8.0 emitterutils.cpp relies on an implicit cstdint
+          # include that current UCRT64 GCC no longer provides. Force-include
+          # the standard header for this native C++ build, without changing
+          # pinned dependency sources, and record the flag in the receipt.
           cmake -S coupling -B build-mixed-win -G Ninja \
             -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
             -DEON_CARDIO1D_SOURCE_DIR="$(cygpath -m "$PWD/upstream-cardio1d")" \
             -DEON_CARDIO0D_SOURCE_DIR="$(cygpath -m "$PWD/upstream-cardio0d")" \
             -DEON_FETCH_DEPS=ON -DEON_WINDOWS_APP=OFF \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DCMAKE_CXX_FLAGS="-include cstdint" \
             -DFETCHCONTENT_SOURCE_DIR_EON_YAML="$(cygpath -m "$PWD/deps-yaml")" \
             -DFETCHCONTENT_SOURCE_DIR_EON_JSON="$(cygpath -m "$PWD/deps-jsoncpp")" \
             -DEONCARDIO1D_EIGEN_INCLUDE_DIR="$(cygpath -m "$PWD/deps-eigen")" \
@@ -104,7 +109,7 @@ jobs:
             -DHREATS_NATIVE=OFF -DHREATS_STRICT_FP=ON -DUSE_OpenMP=OFF \
             -DEONCARDIO1D_ALLOW_FETCH_DEPS=OFF
           cmake --build build-mixed-win --target eon-multiscale --parallel 2
-          { pacman -Q; printf "\nPinned source dependencies\n"; cat native-source-dependencies.txt; } > native-dependency-packages.txt
+          { pacman -Q; printf "\nPinned source dependencies\n"; cat native-source-dependencies.txt; printf "\nNative C++ compatibility flags\n-include cstdint\n"; } > native-dependency-packages.txt
           cygpath -w /ucrt64/bin > ucrt-bin.txt
           ./build-mixed-win/eon-multiscale.exe --coupling-options-version
       - name: Stage actual native PE dependencies
