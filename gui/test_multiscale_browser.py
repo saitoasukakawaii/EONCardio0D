@@ -1,4 +1,5 @@
 """Real loopback UI and browser gestures; optional native runner qualification."""
+from contextlib import contextmanager
 import csv
 import io
 import json
@@ -14,7 +15,69 @@ import unittest
 from playwright.sync_api import sync_playwright, expect
 from server import ModelServer
 
+@contextmanager
+def paced_download(page, **kwargs):
+    # Chromium caps rapid downloads in one frame (10 per second).
+    # Preserve real click/download assertions at a human-like cadence.
+    page.wait_for_timeout(150)
+    with page.expect_download(**kwargs) as event:
+        yield event
+
+
 class MixedBrowser(unittest.TestCase):
+    def test_suite_local_handoff_and_unverified_release(self):
+        """Local-only artifact verification: no solver execution or external service requests."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page()
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    base=f"http://127.0.0.1:{server.server_port}"
+                    page.goto(base+"/home.html")
+                    page.get_by_role("link",name="进入套件交接页").click()
+                    expect(page.locator("#mesh-open")).to_have_attribute("href","http://127.0.0.1:8501/")
+                    expect(page.locator("#medimage-open")).to_have_attribute("href","http://127.0.0.1:8502/")
+                    raw=b"synthetic candidate bytes"
+                    page.locator("#package-file").set_input_files({"name":"candidate.zip","mimeType":"application/zip","buffer":raw})
+                    page.locator("#package-sha").fill(hashlib.sha256(raw).hexdigest())
+                    page.locator("#verify-package").click()
+                    expect(page.locator("#package-status")).to_contain_text("摘要匹配")
+                    expect(page.locator("#release-status")).to_contain_text("正式发布未验收")
+                    names=["graph.json","manifest.json","complete.json","interfaces.csv","fields.csv","lumped.csv","ledger.csv","exchanges.csv"]
+                    inventory={name:{"bytes":1,"sha256":str(i)*64} for i,name in enumerate(names)}
+                    receipt={"format":"eon-windows-mixed-smoke-receipt","schema_version":2,
+                        "scope":"relocated Windows short native transient qualification, not a release or literature claim",
+                        "job_id":"1"*32,"accepted_steps":2,"raw_fields_rows":10,"max_interface_residual_m3":1e-13,
+                        "native_file_inventory":inventory,
+                        "provenance":{"source_graph_sha256":inventory["graph.json"]["sha256"],
+                            "manifest_sha256":inventory["manifest.json"]["sha256"],
+                            "completion_sha256":inventory["complete.json"]["sha256"],
+                            "runtime":{"compiler_sha256":"a"*64,"runner_sha256":"b"*64,"python_sha256":"c"*64}},
+                        "package":{"sha256":hashlib.sha256(raw).hexdigest(),"bytes":len(raw),"method":"extracted_from_hashed_private_snapshot"}}
+                    def inspect_receipt(data):
+                        page.locator("#smoke-file").set_input_files({"name":"smoke.json","mimeType":"application/json","buffer":json.dumps(data).encode()})
+                        page.locator("#check-smoke").click()
+                        expect(page.locator("#smoke-status")).to_contain_text("收据结构一致")
+                    binding=page.locator("#release-rows tr").filter(has_text="冒烟收据与同一候选包绑定")
+                    inspect_receipt(receipt)
+                    expect(binding).to_contain_text("收据所述包与候选字节一致")
+                    expect(page.locator("#release-status")).to_contain_text("正式发布未验收")
+                    wrong={**receipt,"package":{**receipt["package"],"bytes":len(raw)+1}}
+                    inspect_receipt(wrong)
+                    expect(binding).to_contain_text("冒烟收据与候选包不一致")
+                    legacy={k:v for k,v in receipt.items() if k not in ("schema_version","package")}
+                    inspect_receipt(legacy)
+                    expect(binding).to_contain_text("未验收")
+                    page.locator("#package-sha").fill("0"*64)
+                    expect(page.locator("#package-status")).to_contain_text("输入已改变")
+                    page.locator("#verify-package").click()
+                    expect(page.locator("#package-status")).to_contain_text("不一致")
+                    self.assertFalse(errors,errors);self.assertEqual(server.mixed_jobs.jobs,{})
+                    browser.close()
+            finally:server.shutdown();worker.join()
+
     def test_case_campaign_seals_unaccepted_id(self):
         """Lost client POST, real seal endpoint and reload; no native solve."""
         with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
@@ -88,7 +151,7 @@ class MixedBrowser(unittest.TestCase):
                     page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
                     expect(page.locator("#campaign-open")).to_be_enabled()
                     def project():
-                        with page.expect_download() as f:page.locator("#save").click()
+                        with paced_download(page) as f:page.locator("#save").click()
                         return json.loads(Path(f.value.path()).read_text(encoding="utf-8"))
                     original=project()
                     page.locator("#campaign-open").click()
@@ -103,7 +166,7 @@ class MixedBrowser(unittest.TestCase):
                     ident=submitted[0]["job_id"]
                     journal=page.evaluate("JSON.parse(sessionStorage.getItem('eon-native-case-recovery-v1'))")
                     self.assertEqual(journal["receipts"][0]["receipt"]["job_id"],ident)
-                    with page.expect_download() as recovery_file:page.locator("#campaign-export-recovery").click()
+                    with paced_download(page) as recovery_file:page.locator("#campaign-export-recovery").click()
                     self.assertEqual(json.loads(Path(recovery_file.value.path()).read_text(encoding="utf-8")),journal)
                     page.reload()
                     expect(page.locator("#campaign-open")).to_be_enabled()
@@ -123,6 +186,76 @@ class MixedBrowser(unittest.TestCase):
                     self.assertFalse(errors,errors);browser.close()
             finally:server.shutdown();worker.join()
 
+    def test_parameter_sweep_serial_queue_recovery(self):
+        """Use a mocked native HTTP service; never run an extra numerical case."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    service="a"*32;submitted=[];polled=[]
+                    page.route("**/api/multiscale",lambda route:route.fulfill(json={"available":True,"compiler_available":True,"inverse_available":False,"global_available":False,"campaign_service_id":service}))
+                    def completed(request):
+                        return {"id":request["job_id"],"status":"completed","campaign_receipt":{k:request[k] for k in ("service_id","job_id","graph_sha256")},
+                            "summary":{"mode":"transient","native_file_inventory":{"manifest.json":{"bytes":1,"sha256":"b"*64}},
+                                "provenance":{"manifest_sha256":"b"*64,"source_graph_sha256":request["graph_sha256"]}}}
+                    def post(route):
+                        request=route.request.post_data_json;submitted.append(request)
+                        if len(submitted)==2:route.fulfill(status=503,json={"error":"synthetic lost POST response"})
+                        else:route.fulfill(json=completed(request))
+                    def get(route):
+                        ident=route.request.url.rsplit("/",1)[-1];polled.append(ident)
+                        route.fulfill(json=completed(next(r for r in submitted if r["job_id"]==ident)))
+                    page.route("**/api/multiscale/campaign-jobs",post)
+                    page.route("**/api/multiscale/campaign-jobs/"+service+"/*",get)
+                    page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                    expect(page.locator("#campaign-open")).to_be_enabled()
+                    page.locator("#campaign-open").click()
+                    page.get_by_text("单参数扫描 · 候选工况生成",exact=True).click()
+                    page.locator("#campaign-sweep-kind").select_option("R")
+                    page.locator("#campaign-sweep-field").select_option("R")
+                    page.locator("#campaign-sweep-target").select_option(value=json.dumps(["inR",None],separators=(",",":")))
+                    page.locator("#campaign-sweep-prefix").fill("scan")
+                    page.locator("#campaign-sweep-values").fill(".11,.12,.13")
+                    page.locator("#campaign-sweep-preview").click()
+                    expect(page.locator("#campaign-sweep-rows tr")).to_have_count(3)
+                    expect(page.locator("#campaign-sweep-add")).to_be_enabled()
+                    page.locator("#campaign-sweep-add").click()
+                    expect(page.locator("#campaign-rows tr")).to_have_count(3)
+                    self.assertEqual(submitted,[])
+                    page.once("dialog",lambda dialog:dialog.accept())
+                    page.locator("#campaign-queue-run").click()
+                    expect(page.locator("#campaign-status")).to_contain_text("已阻止",timeout=20000)
+                    self.assertEqual(len(submitted),2)
+                    expect(page.locator('#campaign-rows tr[data-case-name="scan-02"]')).to_contain_text("提交状态未知")
+                    expect(page.locator('#campaign-rows tr[data-case-name="scan-03"]')).to_contain_text("未运行")
+                    expect(page.locator("#campaign-queue-run")).to_be_disabled()
+                    journal=page.evaluate("JSON.parse(sessionStorage.getItem('eon-native-case-recovery-v1'))")
+                    self.assertEqual(len(journal["receipts"]),2)
+                    page.reload()
+                    expect(page.locator("#campaign-open")).to_be_enabled()
+                    page.locator("#campaign-open").click()
+                    expect(page.locator("#campaign-queue-run")).to_be_disabled()
+                    self.assertEqual(len(submitted),2)
+                    for name in ("scan-01","scan-02"):
+                        page.locator("#campaign-select").select_option(name)
+                        page.locator("#campaign-reconnect").click()
+                        expect(page.locator('#campaign-rows tr[data-case-name="'+name+'"]')).to_contain_text("完成")
+                    expect(page.locator("#campaign-queue-run")).to_be_enabled()
+                    self.assertEqual(len(submitted),2);self.assertEqual(len(polled),2)
+                    page.once("dialog",lambda dialog:dialog.accept())
+                    page.locator("#campaign-queue-run").click()
+                    expect(page.locator("#campaign-status")).to_contain_text("队列 完成",timeout=20000)
+                    self.assertEqual(len(submitted),3)
+                    self.assertEqual(len({r["job_id"] for r in submitted}),3)
+                    values=[next(n for n in json.loads(r["graph_json"])["nodes"] if n["id"]=="inR")["params"]["R"] for r in submitted]
+                    self.assertEqual(values,[.11,.12,.13])
+                    self.assertEqual(server.mixed_jobs.jobs,{})
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
     def test_case_campaign_definition_and_candidate_capture(self):
         """Capture distinct physical cases and restore/archive without running a solver."""
         with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
@@ -135,7 +268,7 @@ class MixedBrowser(unittest.TestCase):
                     page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
                     expect(page.locator("#campaign-open")).to_be_enabled()
                     def project():
-                        with page.expect_download() as f:page.locator("#save").click()
+                        with paced_download(page) as f:page.locator("#save").click()
                         return json.loads(Path(f.value.path()).read_text(encoding="utf-8"))
                     original=project()
                     page.locator("#campaign-open").click()
@@ -148,7 +281,7 @@ class MixedBrowser(unittest.TestCase):
                     page.locator("#campaign-close").click()
                     page.locator("#plan-open").click()
                     page.locator("#plan-type").select_option("R")
-                    with page.expect_download() as template:page.locator("#plan-template").click()
+                    with paced_download(page) as template:page.locator("#plan-template").click()
                     import csv
                     import io
                     rows=list(csv.DictReader(io.StringIO(Path(template.value.path()).read_text(encoding="utf-8-sig"))))
@@ -164,7 +297,7 @@ class MixedBrowser(unittest.TestCase):
                     self.assertEqual(project(),original)
                     page.locator("#campaign-open").click()
                     expect(page.locator("#campaign-rows tr")).to_have_count(2)
-                    with page.expect_download() as archive:page.locator("#campaign-export").click()
+                    with paced_download(page) as archive:page.locator("#campaign-export").click()
                     data=json.loads(Path(archive.value.path()).read_text(encoding="utf-8"))
                     self.assertEqual(data["format"],"eon-native-case-campaign")
                     self.assertEqual([c["name"] for c in data["cases"]],["baseline","variant"])
@@ -202,11 +335,11 @@ class MixedBrowser(unittest.TestCase):
                     page.locator("#example").click()
                     expect(page.locator('.node[data-node-id="tree"]')).to_have_count(1)
                     def project():
-                        with page.expect_download() as f:page.locator("#save").click()
+                        with paced_download(page) as f:page.locator("#save").click()
                         return json.loads(Path(f.value.path()).read_text(encoding="utf-8"))
                     original=project()
                     page.locator("#plan-open").click()
-                    with page.expect_download() as template:page.locator("#plan-template").click()
+                    with paced_download(page) as template:page.locator("#plan-template").click()
                     rows=list(csv.DictReader(io.StringIO(Path(template.value.path()).read_text(encoding="utf-8-sig"))))
                     self.assertGreater(len(rows),2)
                     self.assertEqual(len({r["baseline_sha256"] for r in rows}),1)
@@ -263,7 +396,7 @@ class MixedBrowser(unittest.TestCase):
                     page.locator("#example").click()
                     expect(page.locator('.node[data-node-id="tree"]')).to_have_count(1)
                     def project():
-                        with page.expect_download() as f:page.locator("#save").click()
+                        with paced_download(page) as f:page.locator("#save").click()
                         return json.loads(Path(f.value.path()).read_text(encoding="utf-8"))
                     original=project()
                     page.locator("#batch-open").click()
@@ -341,7 +474,7 @@ class MixedBrowser(unittest.TestCase):
                     page.locator("#file-open").click()
                     expect(page).to_have_url(base+"/multiscale.html")
                     expect(page.locator(".node")).to_have_count(len(graph["nodes"]))
-                    with page.expect_download() as imported:page.locator("#save-workspace").click()
+                    with paced_download(page) as imported:page.locator("#save-workspace").click()
                     actual=json.loads(Path(imported.value.path()).read_text(encoding="utf-8"))
                     self.assertEqual(actual["format"],workspace["format"])
                     self.assertEqual(actual["layout"],workspace["layout"])
@@ -417,7 +550,7 @@ class MixedBrowser(unittest.TestCase):
                     page.locator('[data-node="source"][data-port="p"]').click()
                     page.locator('[data-node="inR"][data-port="in"]').click()
                     self.assertEqual(page.locator(".edge").count(),4)
-                    with page.expect_download() as dl:page.locator("#save").click()
+                    with paced_download(page) as dl:page.locator("#save").click()
                     self.assertEqual(dl.value.suggested_filename,"multiscale.eon")
                     page.locator("#new").click();self.assertEqual(page.locator(".node").count(),0)
                     page.locator("#file").set_input_files(dl.value.path())
@@ -428,7 +561,7 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#compile-summary")).to_contain_text("原生求解域 3")
                         expect(page.locator("#mixed-info")).to_contain_text("2 个已映射原生接口")
                         expect(page.locator("#manifest")).to_be_enabled()
-                        with page.expect_download() as manifest:page.locator("#manifest").click()
+                        with paced_download(page) as manifest:page.locator("#manifest").click()
                         self.assertEqual(manifest.value.suggested_filename,"multiscale-manifest.json")
                     if os.environ.get("EON_MULTISCALE_EXE"):
                         self.assertTrue(page.locator("#run").is_enabled())
@@ -447,7 +580,7 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#audit-junctions tr").first).to_be_visible()
                         expect(page.locator("#audit-domains tr").first).to_be_visible()
                         expect(page.locator("#audit-ports tr").first).to_be_visible()
-                        with page.expect_download() as audit_download:page.locator("#coupling-audit-export").click()
+                        with paced_download(page) as audit_download:page.locator("#coupling-audit-export").click()
                         audit=json.loads(Path(audit_download.value.path()).read_text(encoding="utf-8"))
                         self.assertGreater(audit["accepted_steps"],0)
                         self.assertLess(max(j["max_abs_residual"] for j in audit["junctions"]),1e-11)
@@ -587,7 +720,7 @@ class MixedBrowser(unittest.TestCase):
                         page.locator("#periodic-space").click()
                         expect(page.locator("#plot polyline")).to_have_count(2)
                         # Native result-derived fixture tests the import/metric path, not literature reproduction.
-                        page.locator("#reference-workbench summary").click()
+                        page.locator("#reference-workbench > summary").click()
                         fixture=page.evaluate("""async () => {
                             const labels=await (await fetch(document.querySelector('[download="periodic_labels.csv"]').href)).text();
                             const channel=labels.trim().split(/\\r?\\n/)[0].split(",").indexOf("channel");
@@ -603,16 +736,26 @@ class MixedBrowser(unittest.TestCase):
                         page.locator("#reference-file").set_input_files({"name":"native-fixture.csv","mimeType":"text/csv","buffer":fixture["csv"].encode()})
                         expect(page.locator("#reference-status")).to_contain_text("已加载")
                         page.locator("#reference-source").fill("synthetic native-output import fixture")
+                        page.get_by_text("预先声明波形对照协议",exact=True).click()
+                        for name,value in [("max_rmse","0"),("max_abs_error","0"),("min_sample_coverage","1"),("max_native_gap_s","0")]:
+                            page.locator("#reference-limit-"+name).fill(value)
+                        page.locator("#reference-freeze").click()
+                        expect(page.locator("#reference-protocol-status")).to_contain_text("已冻结本次协议")
                         page.locator("#reference-compare").click()
                         expect(page.locator("#reference-metrics")).to_contain_text("RMSE 0.0000")
                         expect(page.locator("#reference-status")).to_contain_text("未收敛")
                         expect(page.locator("#plot polyline")).to_have_count(2)
-                        with page.expect_download() as report_download:page.locator("#reference-export").click()
+                        with paced_download(page) as report_download:page.locator("#reference-export").click()
                         report=json.loads(Path(report_download.value.path()).read_text(encoding="utf-8"))
                         self.assertFalse(report["converged"])
                         self.assertEqual(report["rmse"],0)
                         self.assertEqual(report["matched_samples"],report["reference_samples"])
+                        self.assertEqual(report["reference"]["sha256"],hashlib.sha256(fixture["csv"].encode()).hexdigest())
+                        self.assertEqual(report["max_native_interpolation_gap_s"],0)
+                        self.assertEqual(report["declared_protocol_evaluation"]["status"],"diagnostic_only_nonconverged")
+                        self.assertFalse(report["declared_protocol_evaluation"]["criteria_met"])
                         page.locator("#reference-offset").fill("10")
+                        expect(page.locator("#reference-protocol-status")).to_contain_text("未冻结")
                         expect(page.locator("#reference-export")).to_be_disabled()
                         expect(page.locator("#reference-metrics")).to_be_empty()
                         expect(page.locator("#plot text").filter(has_text="参考数据")).to_have_count(0)
@@ -627,7 +770,7 @@ class MixedBrowser(unittest.TestCase):
                         page.locator("#wave-run").click()
                         expect(page.locator("#wave-pressure-plot polyline")).to_have_count(3)
                         expect(page.locator("#wave-status")).to_contain_text("未收敛末拍")
-                        with page.expect_download() as wave_report:page.locator("#wave-export").click()
+                        with paced_download(page) as wave_report:page.locator("#wave-export").click()
                         wave=json.loads(Path(wave_report.value.path()).read_text(encoding="utf-8"))
                         self.assertEqual(wave["mode"],"periodic")
                         self.assertFalse(wave["converged"])
@@ -706,7 +849,7 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#field-joint")).to_be_visible()
                         expect(page.locator("#field-joint-values tr")).to_have_count(3)
                         page.locator("#field-joint-cell").select_option("0")
-                        with page.expect_download() as joint_file:page.locator("#field-joint-export").click()
+                        with paced_download(page) as joint_file:page.locator("#field-joint-export").click()
                         profile=json.loads(Path(joint_file.value.path()).read_text(encoding="utf-8"))
                         self.assertEqual(profile["format"],"eon-native-joint-profile")
                         self.assertEqual(profile["vessel"],"artery")
@@ -798,7 +941,7 @@ class MixedBrowser(unittest.TestCase):
                         page.locator("#probe-compare").click()
                         expect(page.locator("#probe-plot polyline")).to_have_count(3)
                         expect(page.locator("#pwv-calculate")).to_be_disabled()
-                        with page.expect_download() as report:page.locator("#probe-export").click()
+                        with paced_download(page) as report:page.locator("#probe-export").click()
                         doc=json.loads(Path(report.value.path()).read_text(encoding="utf-8"))
                         self.assertEqual(doc["quantity"],"pressure_pa")
                         self.assertEqual(doc["unit"],"mmHg")
@@ -815,7 +958,7 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#wave-pressure-plot polyline")).to_have_count(3)
                         expect(page.locator("#wave-intensity-plot polyline")).to_have_count(3)
                         expect(page.locator("#wave-status")).to_contain_text("分解完成")
-                        with page.expect_download() as wave_report:page.locator("#wave-export").click()
+                        with paced_download(page) as wave_report:page.locator("#wave-export").click()
                         wave=json.loads(Path(wave_report.value.path()).read_text(encoding="utf-8"))
                         self.assertEqual(wave["method"],"constant_local_pressure_velocity_characteristic")
                         self.assertTrue(wave["diagnostic_only"])
@@ -882,7 +1025,7 @@ class MixedBrowser(unittest.TestCase):
                     errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
                     page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
                     expect(page.locator(".node")).to_have_count(5)
-                    with page.expect_download() as initial:page.locator("#save").click()
+                    with paced_download(page) as initial:page.locator("#save").click()
                     original=json.loads(Path(initial.value.path()).read_text(encoding="utf-8"))
                     page.locator("#version-open").click()
                     page.locator("#version-name").fill("baseline")
@@ -907,7 +1050,7 @@ class MixedBrowser(unittest.TestCase):
                     node.locator("b").click()
                     page.locator('#params input[data-setting="R"]').fill("0.12")
                     page.locator('#params input[data-setting="R"]').press("Tab")
-                    with page.expect_download() as changed:page.locator("#save").click()
+                    with paced_download(page) as changed:page.locator("#save").click()
                     edited=json.loads(Path(changed.value.path()).read_text(encoding="utf-8"))
                     r0=next(n for n in original["nodes"] if n["id"]=="inR")
                     r1=next(n for n in edited["nodes"] if n["id"]=="inR")
@@ -924,17 +1067,17 @@ class MixedBrowser(unittest.TestCase):
                     expect(page.locator("#version-diff")).to_contain_text("移动模块 1：inR")
                     page.locator("#version-name").fill("edited")
                     page.locator("#version-add").click()
-                    with page.expect_download() as archive:page.locator("#version-export").click()
+                    with paced_download(page) as archive:page.locator("#version-export").click()
                     saved=json.loads(Path(archive.value.path()).read_text(encoding="utf-8"))
                     self.assertEqual(len(saved["revisions"]),2)
                     page.locator("#version-select").select_option("revision_1")
                     page.locator("#version-restore").click()
                     expect(page.locator("#version-library")).to_be_hidden()
-                    with page.expect_download() as restored:page.locator("#save").click()
+                    with paced_download(page) as restored:page.locator("#save").click()
                     self.assertEqual(json.loads(Path(restored.value.path()).read_text(encoding="utf-8")),original)
                     expect(page.locator("#undo")).to_be_enabled()
                     page.locator("#undo").click()
-                    with page.expect_download() as undone:page.locator("#save").click()
+                    with paced_download(page) as undone:page.locator("#save").click()
                     self.assertEqual(json.loads(Path(undone.value.path()).read_text(encoding="utf-8")),edited)
                     page.locator("#version-open").click()
                     page.once("dialog",lambda d:d.accept())
@@ -956,7 +1099,7 @@ class MixedBrowser(unittest.TestCase):
                     errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
                     page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
                     expect(page.locator(".node")).to_have_count(5)
-                    with page.expect_download() as plain:page.locator("#save").click()
+                    with paced_download(page) as plain:page.locator("#save").click()
                     original=json.loads(Path(plain.value.path()).read_text(encoding="utf-8"))
                     page.locator("#layout-workbench summary").click()
                     page.locator("#group-name").fill("child")
@@ -973,7 +1116,7 @@ class MixedBrowser(unittest.TestCase):
                     expect(page.locator('.subsystem-proxy[data-node-id="@group_2"]')).to_have_count(1)
                     expect(page.locator(".node")).to_have_count(3)
                     expect(page.locator(".edge")).to_have_count(2)
-                    with page.expect_download() as folded:page.locator("#save-workspace").click()
+                    with paced_download(page) as folded:page.locator("#save-workspace").click()
                     doc=json.loads(Path(folded.value.path()).read_text(encoding="utf-8"))
                     self.assertEqual(doc["graph"],original)
                     self.assertTrue(all(g["collapsed"] for g in doc["layout"]["groups"]))
@@ -1008,7 +1151,7 @@ class MixedBrowser(unittest.TestCase):
                     expect(page.locator(".edge")).to_have_count(4)
                     page.locator("#layout-workbench summary").click()
                     expect(page.locator("#routing-mode")).to_have_value("orthogonal")
-                    with page.expect_download() as plain:page.locator("#save").click()
+                    with paced_download(page) as plain:page.locator("#save").click()
                     original=json.loads(Path(plain.value.path()).read_text(encoding="utf-8"))
                     page.locator("#group-name").fill("主动脉入口")
                     page.locator("#group-members").select_option(["inR","artery"])
@@ -1034,7 +1177,7 @@ class MixedBrowser(unittest.TestCase):
                     expect(page.locator("#routing-status")).to_contain_text("直线参考")
                     page.locator("#undo").click()
                     expect(page.locator("#routing-mode")).to_have_value("orthogonal")
-                    with page.expect_download() as saved:page.locator("#save-workspace").click()
+                    with paced_download(page) as saved:page.locator("#save-workspace").click()
                     doc=json.loads(Path(saved.value.path()).read_text(encoding="utf-8"))
                     self.assertEqual(doc["format"],"eon-multiscale-workspace")
                     self.assertEqual(doc["graph"],original)
@@ -1054,9 +1197,9 @@ class MixedBrowser(unittest.TestCase):
                     expect(page.locator(".proxy-port")).to_have_count(2)
                     expect(page.locator('.proxy-port[data-node="inR"][data-port="in"]')).to_have_count(1)
                     expect(page.locator('.proxy-port[data-node="artery"][data-port="out"]')).to_have_count(1)
-                    with page.expect_download() as plain_folded:page.locator("#save").click()
+                    with paced_download(page) as plain_folded:page.locator("#save").click()
                     self.assertEqual(json.loads(Path(plain_folded.value.path()).read_text(encoding="utf-8")),original)
-                    with page.expect_download() as folded:page.locator("#save-workspace").click()
+                    with paced_download(page) as folded:page.locator("#save-workspace").click()
                     folded_doc=json.loads(Path(folded.value.path()).read_text(encoding="utf-8"))
                     self.assertTrue(folded_doc["layout"]["groups"][0]["collapsed"])
                     page.locator("#undo").click()
@@ -1155,14 +1298,14 @@ class MixedBrowser(unittest.TestCase):
                     page.locator("#coupling-solver").select_option("sparse_gmres")
                     page.locator('[data-setting="max_iterations"]').fill("32")
                     page.locator('[data-setting="max_iterations"]').press("Tab")
-                    with page.expect_download() as exported:page.locator("#save").click()
+                    with paced_download(page) as exported:page.locator("#save").click()
                     doc=json.loads(Path(exported.value.path()).read_text(encoding="utf-8"))
                     self.assertEqual(doc["settings"]["coupling"]["linear_solver"],"sparse_gmres")
                     self.assertEqual(doc["settings"]["coupling"]["max_iterations"],32)
                     if os.environ.get("EON_MULTISCALE_COMPILER"):
                         page.locator("#check").click()
                         expect(page.locator("#status")).to_contain_text("拓扑编译通过")
-                        with page.expect_download() as manifest:page.locator("#manifest").click()
+                        with paced_download(page) as manifest:page.locator("#manifest").click()
                         m=json.loads(Path(manifest.value.path()).read_text(encoding="utf-8"))
                         self.assertEqual(m["settings"]["coupling"],doc["settings"]["coupling"])
                     if os.environ.get("EON_MULTISCALE_EXE"):
@@ -1175,7 +1318,7 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#native-locate")).to_be_disabled()
                     page.locator("#coupling-enable").uncheck()
                     expect(page.locator("#native-monitor")).to_be_hidden()
-                    with page.expect_download() as legacy:page.locator("#save").click()
+                    with paced_download(page) as legacy:page.locator("#save").click()
                     self.assertNotIn("coupling",json.loads(Path(legacy.value.path()).read_text(encoding="utf-8"))["settings"])
                     self.assertFalse(errors,errors);browser.close()
             finally:server.shutdown();worker.join()
@@ -1207,7 +1350,7 @@ class MixedBrowser(unittest.TestCase):
                     if os.environ.get("EON_MULTISCALE_COMPILER"):
                         page.locator("#check").click()
                         expect(page.locator("#status")).to_contain_text("拓扑编译通过")
-                        with page.expect_download() as before_download:page.locator("#manifest").click()
+                        with paced_download(page) as before_download:page.locator("#manifest").click()
                         before=json.loads(Path(before_download.value.path()).read_text(encoding="utf-8"))
                     page.locator("#tree-expand").click()
                     expect(page.locator(".node.network")).to_have_count(0,timeout=20000)
@@ -1217,7 +1360,7 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#status")).to_contain_text("原生 manifest 完全一致")
                         page.locator("#check").click()
                         expect(page.locator("#status")).to_contain_text("拓扑编译通过")
-                        with page.expect_download() as after_download:page.locator("#manifest").click()
+                        with paced_download(page) as after_download:page.locator("#manifest").click()
                         after=json.loads(Path(after_download.value.path()).read_text(encoding="utf-8"))
                         self.assertEqual(before,after)
                     path=Path(__file__).resolve().parent/"static/multiscale-direct_storage.json"
@@ -1388,8 +1531,15 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#run-capture")).to_be_enabled()
                         page.locator("#run-capture").click()
                         expect(page.get_by_role("checkbox",name="纳入比较 flow-"+str(pressure),exact=True)).not_to_be_checked()
+                        # Capture a second native axial cell from the same job.
+                        page.locator("#run-name").fill("cell1-"+str(pressure))
+                        page.locator("#run-cell").select_option("1")
+                        page.locator("#run-quantity").select_option("pressure_pa")
+                        expect(page.locator("#run-capture")).to_be_enabled()
+                        page.locator("#run-capture").click()
+                        expect(page.get_by_role("checkbox",name="纳入比较 cell1-"+str(pressure),exact=True)).not_to_be_checked()
                         self.assertEqual(set(server.mixed_jobs.jobs),before_capture)
-                        with page.expect_download() as report_file:page.locator("#run-report-export").click()
+                        with paced_download(page) as report_file:page.locator("#run-report-export").click()
                         native_report=json.loads(Path(report_file.value.path()).read_text(encoding="utf-8"))
                         self.assertEqual(native_report["format"],"eon-native-computation-report")
                         self.assertEqual(native_report["mode"],"transient")
@@ -1399,6 +1549,21 @@ class MixedBrowser(unittest.TestCase):
                         self.assertEqual(set(native_report["native_file_inventory"]),set(native_report["retained_native_files"]))
                         self.assertEqual(native_report["native_file_inventory"]["graph.json"]["sha256"],native_report["provenance"]["source_graph_sha256"])
                         if pressure==80:
+                            page.locator("#run-review-panel > summary").click()
+                            page.locator("#run-review-job").select_option("current:"+native_report["job_id"])
+                            page.locator("#run-review-global_budget_m3").fill("1e-6")
+                            page.locator("#run-review-build").click()
+                            expect(page.locator("#run-review-status")).to_contain_text("独立瞬态收支已按 manifest")
+                            with paced_download(page) as review_file:page.locator("#run-review-export").click()
+                            review=json.loads(Path(review_file.value.path()).read_text(encoding="utf-8"))
+                            self.assertEqual(review["format"],"eon-native-diagnostic-review")
+                            self.assertEqual(review["job_id"],native_report["job_id"])
+                            self.assertEqual(review["provenance"],native_report["provenance"])
+                            self.assertEqual(review["status_counts"]["within_declared_limit"]+review["status_counts"]["exceeds_declared_limit"],1)
+                            self.assertGreater(review["status_counts"]["not_configured"],0)
+                            page.locator("#run-review-global_budget_m3").fill("")
+                            expect(page.locator("#run-review-export")).to_be_disabled()
+                        if pressure==80:
                             # Reuse this completed run; do not launch another solver.
                             verify_page=browser.new_page(viewport={"width":1200,"height":900})
                             verify_page.goto(f"http://127.0.0.1:{server.server_port}/evidence.html")
@@ -1407,7 +1572,7 @@ class MixedBrowser(unittest.TestCase):
                             expect(verify_page.locator("#evidence-table tr")).to_have_count(len(inventory))
                             # One ZIP download retains the exact original bytes even when
                             # the native job will later be evicted from the service.
-                            with page.expect_download() as bundle:
+                            with paced_download(page) as bundle:
                                 page.get_by_role("link",name="下载完整原始证据 ZIP").click()
                             with zipfile.ZipFile(bundle.value.path()) as archive:
                                 self.assertEqual(set(archive.namelist()),set(inventory)|{"native-computation-report.json"})
@@ -1438,7 +1603,7 @@ class MixedBrowser(unittest.TestCase):
                             expect(offline_page.locator("#links a")).to_have_count(0)
                             expect(offline_page.locator("#run")).to_be_enabled()
                             offline_page.locator("#run-archive-open").click()
-                            with offline_page.expect_download() as off_report:offline_page.locator("#run-report-export").click()
+                            with paced_download(offline_page) as off_report:offline_page.locator("#run-report-export").click()
                             local_report=json.loads(Path(off_report.value.path()).read_text(encoding="utf-8"))
                             self.assertEqual(local_report["result_source"],"offline_verified_native_evidence")
                             self.assertEqual(local_report["provenance"],native_report["provenance"])
@@ -1454,7 +1619,7 @@ class MixedBrowser(unittest.TestCase):
                             expect(verify_page.locator("#evidence-table tr")).to_have_count(len(inventory))
                             verify_page.locator("#evidence-verify").click()
                             expect(verify_page.locator("#evidence-status")).to_contain_text("文件及完成元数据一致")
-                            with verify_page.expect_download() as zip_receipt:
+                            with paced_download(verify_page) as zip_receipt:
                                 verify_page.locator("#evidence-export").click()
                             zip_verified=json.loads(Path(zip_receipt.value.path()).read_text(encoding="utf-8"))
                             self.assertEqual(zip_verified["input_kind"],"native_zip")
@@ -1474,7 +1639,7 @@ class MixedBrowser(unittest.TestCase):
                             verify_page.locator("#evidence-files").set_input_files(raw_files)
                             verify_page.locator("#evidence-verify").click()
                             expect(verify_page.locator("#evidence-status")).to_contain_text("文件及完成元数据一致")
-                            with verify_page.expect_download() as receipt:verify_page.locator("#evidence-export").click()
+                            with paced_download(verify_page) as receipt:verify_page.locator("#evidence-export").click()
                             verified=json.loads(Path(receipt.value.path()).read_text(encoding="utf-8"))
                             self.assertEqual(verified["matched_files"],len(inventory))
                             self.assertEqual(verified["job_id"],native_report["job_id"])
@@ -1484,7 +1649,7 @@ class MixedBrowser(unittest.TestCase):
                             expect(verify_page.locator("#evidence-status")).to_contain_text("缺少文件")
                             expect(verify_page.locator("#evidence-export")).to_be_disabled()
                             verify_page.close()
-                        with page.expect_download() as html_file:page.locator("#run-report-html").click()
+                        with paced_download(page) as html_file:page.locator("#run-report-html").click()
                         html=Path(html_file.value.path()).read_text(encoding="utf-8")
                         self.assertIn("原生混合计算报告",html)
                         self.assertIn(native_report["provenance"]["manifest_sha256"],html)
@@ -1498,28 +1663,121 @@ class MixedBrowser(unittest.TestCase):
                     page.locator("#study-capture").click()
                     expect(page.locator("#study-cases tr")).to_have_count(1)
                     baseline(85)
-                    expect(page.locator("#run-cases tr")).to_have_count(4)
+                    expect(page.locator("#run-cases tr")).to_have_count(6)
                     page.locator("#run-compare").click()
                     expect(page.locator("#run-compare-plot polyline")).to_have_count(2)
                     expect(page.locator("#run-compare-metrics tr")).to_have_count(1)
-                    with page.expect_download() as comparison_file:page.locator("#run-comparison-export").click()
+                    with paced_download(page) as comparison_file:page.locator("#run-comparison-export").click()
                     comparison=json.loads(Path(comparison_file.value.path()).read_text(encoding="utf-8"))
                     self.assertEqual(comparison["format"],"eon-native-run-comparison")
                     self.assertEqual(comparison["baseline_name"],"baseline-80")
                     self.assertEqual([c["name"] for c in comparison["cases"]],["baseline-80","baseline-85"])
                     self.assertGreater(comparison["metrics"][0]["rmse_si"],0)
+                    # Reuse both archived native jobs for synchronized P/Q panels.
+                    before_panels=set(server.mixed_jobs.jobs)
+                    page.locator("#run-multi-panel > summary").click()
+                    page.locator("#run-multi-build").click()
+                    expect(page.locator("#run-multi-plots svg")).to_have_count(3)
+                    expect(page.locator("#run-multi-plots polyline")).to_have_count(6)
+                    expect(page.locator("#run-multi-values tr")).to_have_count(6)
+                    expect(page.locator("#run-multi-metrics tr")).to_have_count(3)
+                    expect(page.locator("#run-multi-frame")).to_be_enabled()
+                    page.locator("#run-multi-frame").evaluate("(e)=>{e.value='1';e.dispatchEvent(new Event('input',{bubbles:true}));}")
+                    expect(page.locator("#run-multi-time")).to_contain_text("样本 2/")
+                    cursors=page.locator("#run-multi-plots .run-multi-cursor")
+                    self.assertEqual(cursors.count(),3)
+                    self.assertEqual(cursors.nth(0).get_attribute("x1"),cursors.nth(1).get_attribute("x1"))
+                    self.assertEqual(cursors.nth(0).get_attribute("x1"),cursors.nth(2).get_attribute("x1"))
+                    with paced_download(page) as panel_file:page.locator("#run-multi-export").click()
+                    panel_report=json.loads(Path(panel_file.value.path()).read_text(encoding="utf-8"))
+                    self.assertEqual(panel_report["format"],"eon-native-synchronized-panel-comparison")
+                    self.assertEqual(panel_report["alignment"],"exact_shared_native_grid")
+                    self.assertEqual([p["quantity"] for p in panel_report["panels"]],["pressure_pa","flow_m3_s","pressure_pa"])
+                    self.assertEqual(panel_report["panels"][0]["metrics"],comparison["metrics"])
+                    self.assertEqual(panel_report["selected_frame"]["sample_index"],1)
+                    self.assertEqual(panel_report["selected_frame"]["t_s"],comparison["cases"][0]["rows"][1]["t"])
+                    self.assertEqual(panel_report["selected_frame"]["observations"][0]["value_si"],comparison["cases"][0]["rows"][1]["value_si"])
+                    self.assertEqual(set(server.mixed_jobs.jobs),before_panels)
+                    page.locator("#run-spatial-panel > summary").click()
+                    expect(page.locator("#run-spatial-target option")).to_have_count(1)
+                    page.locator("#run-spatial-build").click()
+                    expect(page.locator("#run-spatial-plot .native-spatial-point")).to_have_count(2)
+                    expect(page.locator("#run-spatial-plot polyline")).to_have_count(0)
+                    expect(page.locator("#run-spatial-rows tr")).to_have_count(2)
+                    expect(page.locator("#run-spatial-status")).to_contain_text("2 个匹配原生单元")
+                    with paced_download(page) as spatial_file:page.locator("#run-spatial-export").click()
+                    spatial_report=json.loads(Path(spatial_file.value.path()).read_text(encoding="utf-8"))
+                    self.assertEqual(spatial_report["format"],"eon-native-spatial-probe-comparison")
+                    self.assertEqual(spatial_report["target"]["quantity"],"pressure_pa")
+                    self.assertEqual([p["location"]["cell"] for p in spatial_report["probes"]],["0","1"])
+                    self.assertLess(spatial_report["probes"][0]["location"]["x_m"],spatial_report["probes"][1]["location"]["x_m"])
+                    self.assertEqual(spatial_report["probes"][0]["metrics"],comparison["metrics"])
+                    self.assertEqual(spatial_report["probes"][0]["cases"],comparison["cases"])
+                    self.assertEqual(spatial_report["displayed_metric"],"rmse_si")
+                    # Research downloads reuse the same completed archives.
+                    for prefix,expected_metrics,expected_samples in [
+                        ("run-comparison",1,2*len(comparison["cases"][0]["rows"])),
+                        ("run-multi",3,6*len(comparison["cases"][0]["rows"])),
+                        ("run-spatial",2,4*len(comparison["cases"][0]["rows"]))
+                    ]:
+                        with paced_download(page) as metrics_file:
+                            page.locator("#"+prefix+"-metrics-csv").click()
+                        metric_rows=list(csv.DictReader(io.StringIO(Path(metrics_file.value.path()).read_text(encoding="utf-8"))))
+                        self.assertEqual(len(metric_rows),expected_metrics)
+                        self.assertTrue(all(row["baseline_job_id"]==comparison["baseline_job_id"] for row in metric_rows))
+                        with paced_download(page) as sample_file:
+                            page.locator("#"+prefix+"-samples-csv").click()
+                        sample_rows=list(csv.DictReader(io.StringIO(Path(sample_file.value.path()).read_text(encoding="utf-8"))))
+                        self.assertEqual(len(sample_rows),expected_samples)
+                        self.assertTrue(all(row["sample_kind"]=="original_native_observation" for row in sample_rows))
+                    for prefix,label in [("run-multi","选择的原生采样帧"),("run-spatial","不代表全血管误差")]:
+                        with paced_download(page) as research_html:
+                            page.locator("#"+prefix+"-html").click()
+                        report_text=Path(research_html.value.path()).read_text(encoding="utf-8")
+                        self.assertIn(label,report_text)
+                        self.assertNotIn("<script",report_text)
+                    page.locator("#run-manifest-panel > summary").click()
+                    page.locator("#run-manifest-response").select_option("multi")
+                    page.locator("#run-manifest-build").click()
+                    expect(page.locator("#run-manifest-summary tr")).to_have_count(1)
+                    expect(page.locator("#run-manifest-metrics tr")).to_have_count(3)
+                    expect(page.locator("#run-manifest-status")).to_contain_text("已关联现有响应指标")
+                    with paced_download(page) as config_file:page.locator("#run-manifest-export").click()
+                    config_report=json.loads(Path(config_file.value.path()).read_text(encoding="utf-8"))
+                    self.assertEqual(config_report["format"],"eon-native-manifest-response-comparison")
+                    self.assertEqual(config_report["baseline"]["job_id"],comparison["baseline_job_id"])
+                    candidate=config_report["candidates"][0]
+                    self.assertTrue(candidate["native_structure_matched"])
+                    self.assertTrue(candidate["graph_digest_changed"])
+                    self.assertTrue(candidate["manifest_digest_changed"])
+                    self.assertTrue(candidate["runtime_equal"])
+                    self.assertGreater(len(candidate["changes"]),0)
+                    self.assertEqual(candidate["response_metrics"][0]["rmse_si"],comparison["metrics"][0]["rmse_si"])
+                    self.assertEqual(set(server.mixed_jobs.jobs),before_panels)
+                    page.locator("#run-spatial-metric").select_option("bias_si")
+                    expect(page.locator("#run-spatial-plot")).to_contain_text("Bias")
+                    expect(page.locator("#run-spatial-plot .native-spatial-point")).to_have_count(2)
+                    self.assertEqual(set(server.mixed_jobs.jobs),before_panels)
                     # Change the comparison subset and baseline without losing
                     # the archived cases or launching another native solve.
                     first_id,second_id=[c["job_id"] for c in comparison["cases"]]
                     page.get_by_role("checkbox",name="纳入比较 baseline-80",exact=True).uncheck()
-                    expect(page.locator("#run-cases tr")).to_have_count(4)
+                    expect(page.locator("#run-multi-export")).to_be_disabled()
+                    expect(page.locator("#run-multi-plots svg")).to_have_count(0)
+                    expect(page.locator("#run-spatial-export")).to_be_disabled()
+                    expect(page.locator("#run-spatial-metrics-csv")).to_be_disabled()
+                    expect(page.locator("#run-multi-samples-csv")).to_be_disabled()
+                    expect(page.locator("#run-manifest-export")).to_be_disabled()
+                    expect(page.locator("#run-manifest-changes tr")).to_have_count(0)
+                    expect(page.locator("#run-spatial-plot .native-spatial-point")).to_have_count(0)
+                    expect(page.locator("#run-cases tr")).to_have_count(6)
                     expect(page.locator("#run-compare")).to_be_disabled()
                     expect(page.locator("#run-comparison-export")).to_be_disabled()
                     page.get_by_role("checkbox",name="纳入比较 baseline-80",exact=True).check()
                     page.locator("#run-baseline").select_option(label="baseline-85 · "+second_id[:8])
                     expect(page.locator("#run-comparison-export")).to_be_disabled()
                     page.locator("#run-compare").click()
-                    with page.expect_download() as reversed_file:page.locator("#run-comparison-export").click()
+                    with paced_download(page) as reversed_file:page.locator("#run-comparison-export").click()
                     reversed_comparison=json.loads(Path(reversed_file.value.path()).read_text(encoding="utf-8"))
                     self.assertEqual(reversed_comparison["baseline_job_id"],second_id)
                     self.assertEqual([c["job_id"] for c in reversed_comparison["cases"]],[second_id,first_id])
@@ -1537,7 +1795,7 @@ class MixedBrowser(unittest.TestCase):
                     expect(page.get_by_role("checkbox",name="纳入比较 baseline-85",exact=True)).not_to_be_checked()
                     page.locator("#run-baseline").select_option(label="flow-80 · "+first_id[:8])
                     page.locator("#run-compare").click()
-                    with page.expect_download() as flow_file:page.locator("#run-comparison-export").click()
+                    with paced_download(page) as flow_file:page.locator("#run-comparison-export").click()
                     flow_comparison=json.loads(Path(flow_file.value.path()).read_text(encoding="utf-8"))
                     self.assertEqual(flow_comparison["quantity"],"flow_m3_s")
                     self.assertEqual([c["name"] for c in flow_comparison["cases"]],["flow-80","flow-85"])
@@ -1552,21 +1810,28 @@ class MixedBrowser(unittest.TestCase):
                     page.locator("#run-align-gap").fill(str(max_gap*1.01))
                     page.locator("#run-compare").click()
                     expect(page.locator("#run-archive-status")).to_contain_text("时间加权 SI 积分")
-                    with page.expect_download() as aligned_file:page.locator("#run-comparison-export").click()
+                    with paced_download(page) as aligned_file:page.locator("#run-comparison-export").click()
                     aligned=json.loads(Path(aligned_file.value.path()).read_text(encoding="utf-8"))
                     self.assertEqual(aligned["alignment"],"piecewise_linear_common_window")
                     self.assertEqual(aligned["cases"],comparison["cases"])
                     self.assertGreater(aligned["metrics"][0]["rmse_si"],0)
-                    with page.expect_download() as printable:page.locator("#run-comparison-html").click()
-                    html=Path(printable.value.path()).read_text(encoding="utf-8")
+                    expect(page.locator("#run-comparison-html")).to_be_enabled()
+                    try:
+                        with paced_download(page) as printable:
+                            page.locator("#run-comparison-html").click()
+                        html=Path(printable.value.path()).read_text(encoding="utf-8")
+                    except Exception as exc:
+                        self.fail("Aligned HTML download failed: "
+                                  +page.locator("#run-archive-status").inner_text()
+                                  +"; page errors="+repr(errors)+"; "+str(exc))
                     self.assertIn("共同窗口时间加权比较",html)
                     self.assertIn("原生采样覆盖",html)
                     self.assertNotIn("<script",html)
-                    with page.expect_download() as archive_file:page.locator("#run-archive-export").click()
+                    with paced_download(page) as archive_file:page.locator("#run-archive-export").click()
                     archive=json.loads(Path(archive_file.value.path()).read_text(encoding="utf-8"))
                     self.assertEqual(archive["format"],"eon-native-result-archive")
                     self.assertEqual(archive["schema_version"],2)
-                    self.assertEqual(len(archive["payload"]["entries"]),4)
+                    self.assertEqual(len(archive["payload"]["entries"]),6)
                     self.assertEqual(len(archive["sha256"]),64)
                     # A fresh workbench can inspect history without running or restoring any model.
                     other=browser.new_page(viewport={"width":1440,"height":1000})
@@ -1575,24 +1840,35 @@ class MixedBrowser(unittest.TestCase):
                     expect(other.locator(".node")).to_have_count(5)
                     other.locator("#run-archive-open").click()
                     other.locator("#run-archive-file").set_input_files(archive_file.value.path())
-                    expect(other.locator("#run-cases tr")).to_have_count(4)
+                    expect(other.locator("#run-cases tr")).to_have_count(6)
                     expect(other.get_by_role("checkbox",name="纳入比较 flow-80",exact=True)).not_to_be_checked()
                     expect(other.locator("#run-archive-status")).to_contain_text("原始文件和计算真实性尚未独立核对")
                     expect(other.locator("#run-report-export")).to_be_disabled()
                     expect(other.locator("#run-cases")).to_contain_text("导入档案")
                     other.locator("#run-compare").click()
                     expect(other.locator("#run-compare-plot polyline")).to_have_count(2)
-                    with other.expect_download() as reexport:other.locator("#run-comparison-export").click()
+                    with paced_download(other) as reexport:other.locator("#run-comparison-export").click()
                     reopened=json.loads(Path(reexport.value.path()).read_text(encoding="utf-8"))
                     self.assertEqual(reopened["metrics"],comparison["metrics"])
                     self.assertEqual(reopened["cases"],comparison["cases"])
                     self.assertTrue(all(s["source"]=="imported_archive_raw_files_not_reverified" for s in reopened["archive_sources"]))
+                    other.locator("#run-multi-panel > summary").click()
+                    other.locator("#run-multi-build").click()
+                    expect(other.locator("#run-multi-plots svg")).to_have_count(3)
+                    expect(other.locator("#run-multi-values")).to_contain_text("导入档案 · 未核原始文件")
+                    with paced_download(other) as offline_panels:other.locator("#run-multi-export").click()
+                    imported_panels=json.loads(Path(offline_panels.value.path()).read_text(encoding="utf-8"))
+                    self.assertTrue(all(s["source"]=="imported_archive_raw_files_not_reverified" for p in imported_panels["panels"] for s in p["archive_sources"]))
+                    other.locator("#run-spatial-panel > summary").click()
+                    other.locator("#run-spatial-build").click()
+                    expect(other.locator("#run-spatial-plot .native-spatial-point")).to_have_count(2)
+                    expect(other.locator("#run-spatial-rows")).to_contain_text("导入档案 · 未核原始文件")
                     archive["payload"]["entries"][0]["snapshot"]["rows"][0]["value_si"]+=1
                     other.once("dialog",lambda d:d.accept())
                     other.locator("#run-archive-file").set_input_files({"name":"tampered.json","mimeType":"application/json",
                         "buffer":json.dumps(archive).encode("utf-8")})
                     expect(other.locator("#run-archive-status")).to_contain_text("SHA-256 校验失败")
-                    expect(other.locator("#run-cases tr")).to_have_count(4)
+                    expect(other.locator("#run-cases tr")).to_have_count(6)
                     self.assertFalse(other_errors,other_errors);other.close()
                     training=target(85)
                     page.locator("#study-target-csv").fill(training)

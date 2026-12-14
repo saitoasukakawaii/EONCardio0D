@@ -1,0 +1,98 @@
+name: Linux GUI candidate qualification
+on:
+  pull_request:
+    paths:
+      - 'tools/linux/**'
+      - '.github/workflows/linux-gui-candidate.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardioCoupling
+          ref: 4939a2fa170addaf97d9bc0c73c735c7d6893346
+          path: coupling
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardio0D
+          ref: 01d285332ca03dda19558f3aeb7b230e3ce13f57
+          path: upstream-cardio0d
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardio1D
+          ref: df4f7c765270efc3cefe40e0a614ce08832d5869
+          path: upstream-cardio1d
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install explicit build and host runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gfortran libeigen3-dev libfftw3-dev libyaml-cpp-dev libjsoncpp-dev pkg-config
+          python -m pip install pyyaml==6.0.3 playwright==1.56.0
+          python -m playwright install --with-deps chromium
+      - name: Archive identity regressions without native execution
+        run: |
+          python -B tools/linux/test_candidate.py
+          python -B tools/linux/test_native_download.py
+      - name: Build current 0D and transient binaries
+        run: |
+          cmake -S experimental/transient-api -B build-linux-legacy -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DEON_FETCH_DEPS=OFF
+          cmake --build build-linux-legacy --target eon-cardio0d eon-transient --parallel 2
+      - name: Build pinned native mixed executable
+        run: |
+          cmake -S coupling -B build-linux-mixed -DCMAKE_BUILD_TYPE=Release -DEON_CARDIO1D_SOURCE_DIR="$PWD/upstream-cardio1d" -DEON_CARDIO0D_SOURCE_DIR="$PWD/upstream-cardio0d" -DHREATS_NATIVE=OFF -DHREATS_STRICT_FP=ON -DUSE_OpenMP=OFF -DEONCARDIO1D_ALLOW_FETCH_DEPS=OFF
+          cmake --build build-linux-mixed --target eon-multiscale --parallel 2
+      - name: Record actual dependency and loader inventory
+        run: |
+          set -euo pipefail
+          {
+            cat /etc/os-release
+            uname -m
+            python --version
+            python -m pip freeze
+            cmake --version
+            c++ --version
+            gfortran --version
+            dpkg-query -W -f='${Package}\t${Version}\n' libeigen3-dev libfftw3-dev libyaml-cpp-dev libjsoncpp-dev gfortran libc6 libstdc++6
+            for binary in build-linux-legacy/legacy/eon-cardio0d build-linux-legacy/eon-transient build-linux-mixed/eon-multiscale; do
+              echo "$binary"
+              ldd "$binary"
+            done
+          } > build-environment.txt
+          if grep -q 'not found' build-environment.txt; then exit 1; fi
+      - name: Stage internal host-dependent candidate
+        run: |
+          python tools/linux/candidate.py --source . --coupling coupling \
+            --cardio0d upstream-cardio0d --cardio1d upstream-cardio1d \
+            --legacy build-linux-legacy/legacy/eon-cardio0d --transient build-linux-legacy/eon-transient \
+            --runner build-linux-mixed/eon-multiscale --dependency-receipt build-environment.txt \
+            --archive eon-cardio-linux-candidate.zip
+      - name: Relocated browser smoke and exact candidate binding
+        run: |
+          python tools/linux/smoke_candidate.py --archive eon-cardio-linux-candidate.zip --receipt linux-candidate-smoke.json
+          python - <<'PY'
+          import hashlib,json,pathlib
+          p=pathlib.Path("eon-cardio-linux-candidate.zip")
+          with p.open("rb") as stream:
+              h=hashlib.file_digest(stream,"sha256").hexdigest()
+          r=json.loads(pathlib.Path("linux-candidate-smoke.json").read_text())
+          assert r["package"]=={"sha256":h,"bytes":p.stat().st_size}
+          PY
+      - name: Retain only qualification metadata (no redistributable archive)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-gui-candidate-qualification-receipts
+          path: |
+            linux-candidate-smoke.json
+            build-environment.txt
+          if-no-files-found: error

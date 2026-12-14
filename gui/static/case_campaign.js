@@ -2,6 +2,8 @@ import {RECOVERY_KEY,MAX_RECOVERY_BYTES,checkReceipt,recoveryJournal,validateRec
 // Explicit in-session scenario library. Only an operator-selected case runs.
 // Archive files contain definitions, NEVER restored execution claims.
 import {parameterBaseline} from "./parameter_plan.js";
+import {batchKinds,batchFields,batchTargets} from "./batch_editor.js";
+import {parseSweepValues,buildParameterSweep,pendingCampaignQueue,executeSequentialQueue} from "./parameter_sweep.js";
 const require=(ok,msg)=>{if(!ok)throw Error(msg);};
 const object=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 const exact=(x,keys)=>object(x)&&Object.keys(x).length===keys.length&&keys.every(k=>Object.hasOwn(x,k));
@@ -33,10 +35,12 @@ export function createCampaignStore(normalize,save=()=>{}){
     const execution=new Map();
     const journal=(items=cases,records=receipts)=>recoveryJournal(envelope(items),items.filter(c=>records.has(c.name)).map(c=>({name:c.name,receipt:records.get(c.name)})));
     function commit(items,records){save(journal(items,records));cases=items;receipts=records;}
-    function add(name,workspace){
-        const validated=validateCampaign(envelope([...cases,{name:name.trim(),workspace}]),normalize);
-        commit(validated.cases,new Map(receipts));
+    function previewAdd(items){
+        require(Array.isArray(items)&&items.length>=1&&items.length<=MAX_CAMPAIGN_CASES,"无效候选工况列表");
+        return validateCampaign(envelope([...cases,...items]),normalize);
     }
+    function addMany(items){const validated=previewAdd(items);commit(validated.cases,new Map(receipts));}
+    function add(name,workspace){addMany([{name:name.trim(),workspace}]);}
     function remove(name){
         const next=new Map(receipts);next.delete(name);
         commit(cases.filter(c=>c.name!==name),next);execution.delete(name);
@@ -64,7 +68,7 @@ export function createCampaignStore(normalize,save=()=>{}){
         require(cases.some(c=>c.name===name),"工况不存在");
         execution.set(name,clone(run));
     }
-    return {add,remove,load,loadRecovery,registerReceipt,setExecution,journal,receipt:name=>receipts.has(name)?clone(receipts.get(name)):null,
+    return {add,addMany,previewAdd,remove,load,loadRecovery,registerReceipt,setExecution,journal,receipt:name=>receipts.has(name)?clone(receipts.get(name)):null,
         list:()=>cases.map(c=>({name:c.name,mode:c.workspace.graph.settings.periodic?"periodic":"transient",nodes:c.workspace.graph.nodes.length,execution:clone(execution.get(c.name)??{state:"ready"})})),
         get:name=>{const c=cases.find(c=>c.name===name);return c?clone(c):null;},
         execution:name=>clone(execution.get(name)??{state:"ready"}),
@@ -83,13 +87,32 @@ export function nativeCaseStatus(job,jobId,mode){
     return out;
 }
 const reconnectable=new Set(["recovered","disconnected","queued","running","submission_unknown","submitting"]);
-export function createCaseCampaign({getWorkspace,normalize,isLocked,available,serviceId,withLock,submit,get,cancel,seal,reopenResult,restore,download,storage=()=>sessionStorage}){
+export function createCaseCampaign({getWorkspace,catalog,normalize,isLocked,available,serviceId,withLock,submit,get,cancel,seal,reopenResult,restore,download,storage=()=>sessionStorage}){
     const $=id=>document.getElementById(id),dialog=$("campaign-dialog"),select=$("campaign-select");
-    let pending=false,cancelling=false,activeName=null,recoveryIssue="";
+    let pending=false,cancelling=false,activeName=null,recoveryIssue="",queueActive=false,queueStop=false,sweepPreview=null;
+    const sweepKind=$("campaign-sweep-kind"),sweepField=$("campaign-sweep-field"),sweepTarget=$("campaign-sweep-target");
+    const sweepMsg=s=>{$("campaign-sweep-status").textContent=s;};
     const store=createCampaignStore(normalize,journal=>{require(!recoveryIssue,"请先处理已有标签页恢复记录");persistRecovery(storage(),journal);});
     const msg=s=>{$("campaign-status").textContent=s;};
     const locked=()=>pending||isLocked();
     const unresolved=()=>store.list().some(c=>reconnectable.has(c.execution.state));
+    function clearSweep(){sweepPreview=null;$("campaign-sweep-rows").replaceChildren();sweepMsg("候选仅为草稿；预览后可一次性加入工况库。");}
+    function sweepCurrent(){return !!sweepPreview&&sweepPreview.workspace===JSON.stringify(getWorkspace())&&sweepPreview.archive===JSON.stringify(store.archive());}
+    function refreshSweepTargets(){
+        clearSweep();sweepTarget.replaceChildren();
+        if(sweepKind.value&&sweepField.value)for(const t of batchTargets(getWorkspace().graph,catalog,sweepKind.value,sweepField.value))
+            sweepTarget.append(new Option(t.label+" · "+t.value,t.id));
+    }
+    function refreshSweepFields(){
+        sweepField.replaceChildren();
+        for(const f of batchFields(sweepKind.value,catalog))sweepField.append(new Option(f.key+" ("+f.unit+")",f.key));
+        refreshSweepTargets();
+    }
+    function initSweep(){
+        sweepKind.replaceChildren(new Option("选择模块类型",""));
+        for(const k of batchKinds(catalog))sweepKind.append(new Option(k,k));
+        $("campaign-sweep-prefix").value="";$("campaign-sweep-values").value="";refreshSweepFields();
+    }
     const label=s=>({ready:"未运行",submitting:"提交中",queued:"已排队",running:"运行中",completed:"完成",failed:"失败",cancelled:"已取消",disconnected:"连接中断",submission_unknown:"提交状态未知",recovered:"恢复待核实",expired:"结果已过期",sealed:"未接收 · 已封存",service_changed:"服务已更换"})[s]??"未知";
     function render(){
         const selected=select.value;
@@ -128,6 +151,12 @@ export function createCaseCampaign({getWorkspace,normalize,isLocked,available,se
         $("campaign-import-recovery").disabled=blocked||unresolved();
         $("campaign-file").disabled=$("campaign-import").disabled;
         $("campaign-recovery-file").disabled=$("campaign-import-recovery").disabled;
+        for(const el of [sweepKind,sweepField,sweepTarget,$("campaign-sweep-prefix"),$("campaign-sweep-values")])el.disabled=blocked||entries.length>=MAX_CAMPAIGN_CASES-1;
+        $("campaign-sweep-preview").disabled=blocked||entries.length>=MAX_CAMPAIGN_CASES-1||!sweepTarget.value||!$("campaign-sweep-prefix").value.trim()||!$("campaign-sweep-values").value.trim();
+        $("campaign-sweep-add").disabled=blocked||!sweepCurrent();
+        let plan=null;try{plan=pendingCampaignQueue(entries,name=>store.receipt(name));}catch{}
+        $("campaign-queue-run").disabled=blocked||!available()||!id(serviceId())||!plan?.ready.length||cancelling;
+        $("campaign-queue-stop").disabled=!queueActive||queueStop;
     }
     async function recover(){
         pending=true;render();
@@ -141,7 +170,7 @@ export function createCaseCampaign({getWorkspace,normalize,isLocked,available,se
         }catch(e){recoveryIssue=String(e.message??e);msg("未覆盖原恢复记录。");}
         finally{pending=false;render();}
     }
-    function open(){if(isLocked())return;msg("");render();dialog.showModal();}
+    function open(){if(isLocked())return;msg("");initSweep();render();dialog.showModal();}
     function capture(name,workspace){
         require(!locked()&&!recoveryIssue,"已有任务、编辑操作或恢复存储错误");
         store.add(name,workspace);render();select.value=name.trim();render();
@@ -150,6 +179,32 @@ export function createCaseCampaign({getWorkspace,normalize,isLocked,available,se
     $("campaign-close").onclick=()=>{if(!pending)dialog.close();};
     dialog.addEventListener("cancel",e=>{if(pending)e.preventDefault();});
     $("campaign-name").oninput=render;select.onchange=render;
+    sweepKind.onchange=()=>{refreshSweepFields();render();};sweepField.onchange=()=>{refreshSweepTargets();render();};
+    sweepTarget.onchange=()=>{clearSweep();render();};
+    for(const id of ["campaign-sweep-prefix","campaign-sweep-values"])$(id).oninput=()=>{clearSweep();render();};
+    $("campaign-sweep-preview").onclick=()=>{
+        if($("campaign-sweep-preview").disabled)return;clearSweep();
+        try{
+            const workspace=getWorkspace(),archive=JSON.stringify(store.archive()),p=buildParameterSweep(workspace,catalog,{prefix:$("campaign-sweep-prefix").value.trim(),kind:sweepKind.value,key:sweepField.value,targetId:sweepTarget.value,values:parseSweepValues($("campaign-sweep-values").value)});
+            store.previewAdd(p.cases);
+            sweepPreview={...p,workspace:JSON.stringify(workspace),archive};
+            for(const r of p.rows){
+                const tr=document.createElement("tr");
+                for(const v of [r.name,r.target,r.key,r.unit,r.baseline,r.value,r.changed?"修改":"基线",r.total_cells]){const td=document.createElement("td");td.textContent=String(v);tr.append(td);}
+                $("campaign-sweep-rows").append(tr);
+            }
+            sweepMsg(p.cases.length+" 个候选均通过本地类型和网格预算检查；尚未原生编译或计算。");
+        }catch(e){clearSweep();sweepMsg(e.message);}
+        render();
+    };
+    $("campaign-sweep-add").onclick=()=>{
+        if($("campaign-sweep-add").disabled)return;
+        try{
+            require(sweepCurrent(),"扫描预览已过期，请重新生成");const n=sweepPreview.cases.length;
+            store.addMany(sweepPreview.cases);clearSweep();sweepMsg("已原子保存 "+n+" 个工况定义；未提交任何求解任务。");
+        }catch(e){sweepMsg(e.message);}
+        render();
+    };
     $("campaign-add").onclick=()=>{
         try{capture($("campaign-name").value,getWorkspace());$("campaign-name").value="";render();msg("已保存当前物理工况及标签页恢复定义；未执行求解。");}catch(e){msg(e.message);}
     };
@@ -196,9 +251,37 @@ export function createCaseCampaign({getWorkspace,normalize,isLocked,available,se
         finally{pending=false;activeName=null;render();}
     }
     $("campaign-run").onclick=()=>run(true);$("campaign-reconnect").onclick=()=>run(false);
+    $("campaign-queue-run").onclick=async()=>{
+        if($("campaign-queue-run").disabled)return;
+        let plan;
+        try{plan=pendingCampaignQueue(store.list(),name=>store.receipt(name));}catch(e){msg(e.message);return;}
+        if(!plan.ready.length||!window.confirm("按工况库顺序串行运行 "+plan.ready.length+" 个尚未提交工况？已确认完成的 "+plan.reused.length+" 个工况跳过；失败、未收敛或提交不明将停止。"))return;
+        const service=serviceId();
+        pending=true;queueActive=true;queueStop=false;render();
+        try{
+            const out=await withLock(async()=>executeSequentialQueue({
+                names:plan.ready,shouldStop:()=>queueStop,
+                runOne:async name=>{
+                    require(available()&&serviceId()===service&&!unresolved(),"原生服务变化或存在未核实作业，停止队列");
+                    const c=store.get(name);require(c&&store.execution(name).state==="ready"&&!store.receipt(name),"队列工况不再是未提交状态");
+                    activeName=name;select.value=name;render();
+                    const receipt=await makeCaseReceipt(c.workspace.graph,service);
+                    if(queueStop)return {state:"stopped_before_submit"};
+                    // Persist before POST. No retry on an ambiguous response.
+                    store.registerReceipt(name,receipt);
+                    return executeRecoverableCase({graph:c.workspace.graph,receipt,submitNow:true,submit,get,parseNative:nativeCaseStatus,
+                        update:e=>{store.setExecution(name,e);msg("串行队列 · "+name+" · "+e.message);render();}});
+                }
+            }));
+            msg("队列 "+(out.state==="completed"?"完成":out.state==="stopped"?"已停止":"已阻止")+"；本次完成 "+out.completed.length+" 项，跳过既有完成工况 "+plan.reused.length+" 项"+(out.blocked_case?"；停止于 "+out.blocked_case+" ("+out.native_state+")":"")+"。不自动重试或恢复后续提交。");
+        }catch(e){msg("队列停止："+String(e.message??e));}
+        finally{pending=false;queueActive=false;queueStop=false;activeName=null;render();}
+    };
+    $("campaign-queue-stop").onclick=()=>{if(queueActive){queueStop=true;render();msg("已请求停止后续提交；当前原生作业不会自动取消。");}};
     $("campaign-cancel").onclick=async()=>{
         const name=activeName??select.value,e=store.execution(name),receipt=store.receipt(name);
         if($("campaign-cancel").disabled||!receipt||!id(e.job_id))return;
+        if(queueActive)queueStop=true;
         cancelling=true;render();
         try{await cancel(receipt);msg("已请求取消；以原提交身份的最终状态为准。");}
         catch(err){msg("取消请求未确认："+err.message);}

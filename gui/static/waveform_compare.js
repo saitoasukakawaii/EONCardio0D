@@ -67,13 +67,14 @@ export function nativeSeries(rows,channel,kind){
 
 export function compareWaveforms(native,reference,offset=0){
     const sim=checkedSeries(native),ref=checkedSeries(reference),shift=numeric(offset);
-    const pairs=[];let j=0;
+    const pairs=[];let j=0,maxNativeGap=0;
     for(const [phase,value] of ref){
         const t=phase+shift;if(!Number.isFinite(t))throw Error("相位偏移溢出");
         if(t<sim[0][0]||t>sim.at(-1)[0])continue;
         while(j<sim.length-2&&sim[j+1][0]<t)j++;
         const [a,x]=sim[j],[b,y]=sim[j+1];
         const width=b-a;if(!Number.isFinite(width)||width<=0)throw Error("原生相位跨度无效");
+        if(t!==a&&t!==b)maxNativeGap=Math.max(maxNativeGap,width);
         const w=(t-a)/width,pred=x*(1-w)+y*w,err=pred-value;
         if(![pred,err].every(Number.isFinite))throw Error("插值数值溢出");
         pairs.push({phase_s:t,reference_phase_s:phase,reference:value,simulation:pred,error:err});
@@ -85,6 +86,6 @@ export function compareWaveforms(native,reference,offset=0){
     const duration=ref.at(-1)[0]-ref[0][0],matchedDuration=pairs.at(-1).phase_s-pairs[0].phase_s;
     if(!Number.isFinite(duration)||!Number.isFinite(matchedDuration)||duration<=0||matchedDuration<=0)throw Error("相位跨度无效");
     return {method:"linear_native_at_reference_samples_no_extrapolation",offset_s:shift,reference_samples:ref.length,matched_samples:n,
-        sample_coverage:n/ref.length,reference_span_s:duration,matched_span_s:matchedDuration,
+        sample_coverage:n/ref.length,reference_span_s:duration,matched_span_s:matchedDuration,max_native_interpolation_gap_s:maxNativeGap,
         rmse:maxAbs*Math.sqrt(scaledSq/n),mae:maxAbs*(scaledAbs/n),bias:maxAbs*(scaledBias/n),max_abs_error:maxAbs,pairs};
 }

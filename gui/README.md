@@ -475,3 +475,197 @@ phase-result visualization are subsequent work.
 Targeted qualification uses the actual browser export and real native CLI
 rather than a mock numerical result. No accepted historical literature
 case is repeated.
+
+
+## GUI-74–76：本机套件交接与候选发布证据
+
+首页的“套件交接与发布证据”进入 `suite.html`，静态本地页面不调用
+求解器、执行命令、自动发现其他服务或传输文件。
+
+- **GUI-74**：按 EONOpt [EOPT-156B 原生计划协议](https://github.com/saitoasukakawaii/EONOpt/blob/40445726d1ce62258210403b791c51eae7cff5a5/docs/gui_inverse_plan.md)
+  识别 `eonopt.inverse-plan.v1` 与请求格式。选择计划和原始 problem 后
+  核对训练/留出组、绑定顺序、声明回调预算、problem 的精确字节 SHA-256
+  及嵌入内容。单文件 4 MiB。计划自身的摘要仅显示，不是认证；完整
+  config/request/spec 重建、原生 prepare 与运行时检查仍由上游工具完成。
+  不执行外部 spec，不宣告一般联合反演兼容性。
+- **GUI-75**：显式打开已由用户启动的 EONMesh（127.0.0.1:8501）
+  或 EONMedImage（127.0.0.1:8502）。固定入口不探测服务、不自动提交
+  工程或医学影像。网格配方候选由首页路由至交接说明；实际几何和相对
+  路径必须由 EONMesh 原生解析与验证，MedImage 数据交换由其自身执行。
+  不能把 3D 网格直接当作 0D–1D 网络；跨项目联合启动和真实数据
+  往返尚未验收。首页也接受历史计算档案 v2 的路由。
+- **GUI-76**：独立核对既有 Windows 混合短瞬态冒烟收据的结构、阈值
+  与原生文件清单来源摘要；核对候选 ZIP（最多 256 MiB）与显式
+  SHA-256 或 Get-FileHash 文本。不执行、不解压 ZIP，不复核
+  冒烟原始数值文件。旧冒烟收据未绑定候选 ZIP 摘要，因此两个一致性
+  检查不能证明同一候选包实际执行过冒烟测试。页面始终标记正式发布
+  未验收：同包绑定、目标 Linux 环境、完整 GUI、跨模块端到端、
+  依赖许可证和再分发审查须分别提供真实证据。
+
+测试：`node gui/test_suite_handoff.mjs`、`node gui/test_home_router.mjs`；
+既有 `gui/test_multiscale_browser.py` 增加真实本机页面、候选字节摘要
+匹配/拒绝与不创建作业回归。隔离 JS 执行实际源码和测试（含 SHA-256、
+编码与断言适配）分别通过 50、21 项断言；完整 Node/Chromium CI
+及外部套件端到端验证未验收。无新增数值求解。
+
+
+### GUI-76B：候选 ZIP 与实际冒烟收据绑定
+
+Windows 混合冒烟 CI 现在对可信候选 ZIP 创建私有、限额内的字节副本，
+同时计算 SHA-256 和长度，检查 ZIP 成员路径、类型、重复/别名冲突与
+解压预算，再从该副本解包并执行原有隔离目录短瞬态测试。
+仅在原有数值、收据及文件摘要门槛全部通过后生成 schema_version=2
+收据；另用 Get-FileHash 核对构建目录内候选包仍然匹配。
+
+```powershell
+python tools/windows/smoke_multiscale.py --package candidate.zip --receipt mixed-windows-smoke.json
+```
+
+仅在 Windows 对可信构建产物显式执行。历史 `--bundle` 目录模式仍可用，
+但不绑定任何 ZIP。浏览器核对 v2 收据声明的 SHA-256 和字节数，
+旧版或缺失证据保持未绑定；错配明确显示失败。即便同包一致，也
+不证明收据签名、独立数值复验、完整 GUI/跨平台或正式发布验收。
+本地 ZIP 上限 256 MiB、展开上限 1 GiB、成员上限 20000；
+测试脚本仅用合成归档验证身份和边界，不执行其中的二进制。
+
+
+### GUI-74B/C：可信本机反演任务控制器（候选）
+
+默认禁用。需要经过管理员审核的本地 EONOpt EOPT-156C/D 安装，
+其原生 `gui_inverse_plan.py prepare` 和 `inverse_task.py` 支持
+批准计划绑定、累计回调预算及仅审计恢复；当前上游候选分支尚未
+作为正式依赖验收。不得用早期 156B 代替。
+
+将 `EON_SUITE_INVERSE_REGISTRY` 环境变量指向本机可信 JSON，
+示例（绝对路径、SHA-256 均须替换为真实值）：
+
+```json
+{
+  "schema": "eon-suite-inverse-registry.v1",
+  "python": "/absolute/venv/bin/python3.12",
+  "tools": "/absolute/EONOpt/tools",
+  "script_sha256": {
+    "gui_inverse_plan.py": "<64 lowercase hex>",
+    "inverse_task.py": "<64 lowercase hex>",
+    "inverse_task_view.py": "<64 lowercase hex>"
+  },
+  "tasks": [{
+    "id": "approved-model",
+    "label": "Approved local inverse",
+    "config": "/absolute/config.json",
+    "request": "/absolute/request.json",
+    "problem": "/absolute/problem.json",
+    "root": "/absolute/new-task",
+    "plan_sha256": "<approved upstream plan SHA-256>",
+    "max_total_model_callbacks": 100
+  }]
+}
+```
+
+预先生成并批准原生计划，保证配置、spec、执行器、环境和工作目录
+可信且不被并发修改；入口不是沙箱或远程计算服务。最多 8 个登记任务，
+浏览器仅可提交登记 ID、固定动作和批准摘要。执行前再次读取原生
+状态、原始任务绑定和累计保留预算；准备、执行、显式重试、独立复核、
+仅审计恢复与视图生成均走原生 CLI，且占用本机共享计算槽。
+原生锁仍由上游控制器管理，不会自动删除锁或重跑已审计任务。
+GUI 进程正常关闭等待本次操作结束；不提供强制取消。刷新/重连
+只读状态，应用重启后须手动核实原任务。上游审计视图输出限 4 MiB，
+仅保留在本机内存及显式下载中。
+
+测试：`python3 gui/test_suite_inverse.py` 使用注入的原生 CLI 响应，
+覆盖绑定、预算、错误恢复与共享槽，不启动真实数值模型。
+完整上游集成、真实数值执行和浏览器验收仍需独立通过。
+
+
+### GUI-75B/C：原生医学几何与降阶网络交接（候选）
+
+GUI 的可信医学网格入口默认禁用。将 `EON_SUITE_MESH_REGISTRY`
+指向本机管理员审核的 JSON，示例：
+
+```json
+{
+  "schema":"eon-suite-medical-mesh-registry.v1",
+  "executable":"/absolute/venv/bin/eonmesh",
+  "executable_sha256":"<64 lowercase hex>",
+  "jobs":[{
+    "id":"reviewed-geometry",
+    "label":"Reviewed local research geometry",
+    "source":"/absolute/medical-bundle",
+    "output":"/absolute/new-mesh",
+    "manifest_sha256":"<approved original medical manifest hash>"
+  }]
+}
+```
+
+使用 EONMesh main 878da9aa90d127ae9ae7f7fc7324e10ca3c3091e 已有的
+medical-check/medical-build/check 合同，不复制网格生成算法。源包
+需是 MedicalGeometryBundle v1（LPS/mm），输出新目录，另保存同级
+`<output>.eon-medical-handoff.json`，绑定原始 manifest、几何、输出
+manifest 与 CLI 摘要。原生读回失败不签发收据；不自动清理或重建失败
+输出。已存在网格通过原始收据复核。管理员须保持依赖、解释器、
+配置和数据可信且不可被并发修改；CLI 摘要不覆盖所有依赖。
+不调用 FSI 求解器，不上传医学影像。
+
+本地 MEDIMG network-bundle v1 目录（原生 481ec64cc825e661a1f92b06bf8c336e816d46f6）
+经完整文件集合、SHA-256 和 SI 身份检查。映射严格保留相邻原始半径
+样本和中心线弧长，允许一入一出和二叉树。每段原生直管/渐缩管，
+要求分支内壁厚常量（数值一致性容差 1e-8 相对），显式 E、
+参考压力、目标单元长度、入口 R 和每个出口 R/远端压力；
+不得自动将中性 R/L/C 当作校准参数。需要用户填写瞬态设置。
+候选文件保留来源摘要、分段映射和原生编译 manifest；只有成功
+原生预编译后才允许交接画布，不自动运行。暂不支持非树、变壁厚、
+三维全耦合或临床患者模型资格。原始网络资料必须另行保存。
+
+测试：`node gui/test_medical_network.mjs`（CI 指定原生编译器进行
+实际预编译）、`python3 gui/test_suite_medical.py`（注入 CLI 响应）。
+本轮已执行实际获取的 JS 源码和测试，31项隔离断言通过；
+真实 EONMesh 构建和原生编译/浏览器集成尚未验收。
+
+
+### GUI-76C/D/E：Linux 候选包与发布门禁（候选）
+
+`.github/workflows/linux-gui-candidate.yml` 构建 Ubuntu 24.04 x86-64
+目标候选：当前 GUI/0D/瞬态、固定 Coupling/0D/1D 混合原生程序。
+候选依赖目标机器兼容共享库及明确安装的 Python/PyYAML，
+不是自包含或通用 Linux 发行包。原始包与 manifest 对应，私有 ZIP
+副本中逐文件核对后只恢复明确入口的执行权限；从含空格的异地
+目录启动实际本机 GUI，检查首页/默认禁用的外部入口、一次短合成
+混合计算、原生完成收据、独立接口残差和原始文件 ZIP 字节摘要。
+这不是完整桌面、周期、跨系统或跨模块验收。
+
+CI 记录实际源码提交、编译器/系统包版本、Python 包清单和动态
+加载器依赖，将构建环境文件摘要与候选包、原生冒烟收据绑定。
+仅保留验收元数据，不上传候选二进制；所有正式发布、依赖完全锁定、
+项目/上游许可确认、第三方通知和再分发审查仍须独立完成。
+其他 GUI 修改后须重新针对最终候选显式触发本工作流，不能沿用
+旧包的验收收据。套件页可核对原始 Linux 收据、候选 ZIP 与构建
+环境字节，但未独立复演、未完成的资格项永远不显示发布通过。
+
+测试：`python tools/linux/test_candidate.py` 为合成归档测试，
+`tools/linux/smoke_candidate.py` 为真实目标环境浏览器与数值冒烟。
+本轮实际获取的套件与首页测试源码在隔离 JS 环境分别通过
+83、21 项断言；Python、Linux 原生构建/Chromium 和 Windows
+最终同包验证仍待真实 CI。没有发布安装包或声明生产资格。
+
+
+#### GUI-76C/D 候选验收加固
+
+Linux 候选打包只收集已记录源码提交中的 tracked 文件，
+拒绝 tracked 修改及缺失/空的关键 GUI 模块、编译器和运行时入口。
+本机未跟踪的示例、生成文件或研究数据不进入候选包。
+解包前校验完整必需文件集合、严格 manifest、文件长度/摘要及
+文件与目录冲突。候选生成和私有解包的合成仓库回归均不运行二进制。
+
+真实候选浏览器冒烟使用已完成的同一短瞬态作业：
+分别下载 GUI 报告和原始证据 ZIP，独立检查成员唯一性、长度、SHA-256、
+原始 manifest/完成收据与两份报告的共同身份；再在新浏览器上下文
+离线打开该 ZIP，导出原作业报告，对照原生身份及独立瞬态收支。
+离线阶段不得访问 live job、campaign 或 study 路由，不提交第二次
+数值计算。新增收据 native.offline_reopen 仅在本次实际测试通过时写入。
+历史 Linux 收据不因这一代码变更获得离线重开资格。
+服务器错误日志写入本机临时文件，避免未读取 stderr 管道阻塞。
+
+本轮实际本地 Python 执行 `tools/linux/test_candidate.py` 四项、
+`tools/linux/test_native_download.py` 四项均通过，测试/生产文件的
+Git blob 摘要与上传版本相同。真实候选构建、Chromium 原生计算与
+离线交接仍须由 Linux CI 完成，不属于上述合成测试通过范围。

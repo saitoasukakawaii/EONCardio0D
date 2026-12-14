@@ -534,7 +534,16 @@ $("network-file").onchange=async()=>{
         });
     }catch(e){status(e.message);}finally{$("network-file").value="";}
 };
-function saveDocument(doc,name,pretty=true){const url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,pretty?2:0)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+// Attach the download anchor to the active document and retain its Blob URL
+// beyond the click dispatch. Chromium may start a download asynchronously,
+// especially after a sequence of report exports in the same workbench.
+function downloadBlob(raw,type,name){
+    const url=URL.createObjectURL(new Blob([raw],{type})),a=document.createElement("a");
+    a.href=url;a.download=name;a.hidden=true;
+    try{document.body.append(a);a.click();}
+    finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+}
+function saveDocument(doc,name,pretty=true){downloadBlob(JSON.stringify(doc,null,pretty?2:0),"application/json",name);}
 $("save").onclick=()=>{if(!editingLocked())saveDocument(graph,"multiscale.eon");};
 $("save-workspace").onclick=()=>{if(!editingLocked())saveDocument(workspaceDocument(graph,layout),"multiscale-workspace.json");};
 $("remove").onclick=()=>{if(editingLocked()||!selected)return;const id=selected;graph.nodes=graph.nodes.filter(n=>n.id!==id);graph.edges=graph.edges.filter(e=>e.a.node!==id&&e.b.node!==id);first=null;selected=null;selectedEdge=null;invalidate("删除 "+id);render();};
@@ -639,7 +648,7 @@ function parseCSV(raw){const lines=raw.trim().split(/\r?\n/),header=lines.shift(
 function options(id,values){$(id).replaceChildren();for(const v of new Set(values)){const op=document.createElement("option");op.value=v;op.textContent=v;$(id).append(op);}}
 // SVGElement does not reflect HTMLElement.hidden; set the actual attribute.
 function setPlotView(joint){$("joint-profile").hidden=!joint;$("plot").toggleAttribute("hidden",joint);}
-function plotSeries(series,x,y,title,xunit="s",target="plot"){
+function plotSeries(series,x,y,title,xunit="s",target="plot",discrete=false){
     if(target==="plot")setPlotView(false);
     const svgEl=$(target);svgEl.replaceChildren();
     const groups=series.map(({name,rows})=>({name,p:rows.filter(r=>r[x]!==""&&r[y]!==""&&r[x]!==undefined&&r[y]!==undefined).map(r=>[Number(r[x]),Number(r[y])]).filter(a=>a.every(Number.isFinite))})).filter(g=>g.p.length);
@@ -652,7 +661,11 @@ function plotSeries(series,x,y,title,xunit="s",target="plot"){
     const colors=["#2467aa","#c26533","#23866b","#8b5aab"];
     groups.forEach((g,i)=>{
         const points=g.p.filter((_,j)=>j%Math.max(1,Math.ceil(g.p.length/3000))===0||j===g.p.length-1);
-        svgEl.append(svg("polyline",{points:points.map(([t,v])=>[65+615*(t-xmin)/(xmax-xmin),148-125*(v-ymin)/(ymax-ymin)].join(",")).join(" "),stroke:colors[i%4],"stroke-width":2,fill:"none"}));
+        if(discrete){
+            // Each observed cell is a point. Do not connect or interpolate
+            // sparse axial observations; distinct radii keep coincident cases visible.
+            for(const [t,v] of g.p)svgEl.append(svg("circle",{cx:65+615*(t-xmin)/(xmax-xmin),cy:148-125*(v-ymin)/(ymax-ymin),r:3+i*1.4,stroke:colors[i%4],"stroke-width":1.8,fill:"none","class":"native-spatial-point"}));
+        }else svgEl.append(svg("polyline",{points:points.map(([t,v])=>[65+615*(t-xmin)/(xmax-xmin),148-125*(v-ymin)/(ymax-ymin)].join(",")).join(" "),stroke:colors[i%4],"stroke-width":2,fill:"none"}));
         if(groups.length>1){const label=svg("text",{x:75+i*115,y:174,fill:colors[i%4],"font-size":10});label.textContent=g.name;svgEl.append(label);}
     });
     for(const [a,b,t] of [[65,12,title],[3,25,ymax.toPrecision(5)],[3,148,ymin.toPrecision(5)],[65,161,xmin.toPrecision(4)+" "+xunit],[600,161,xmax.toPrecision(4)+" "+xunit]]){const label=svg("text",{x:a,y:b,fill:"#35465b","font-size":11});label.textContent=t;svgEl.append(label);}
@@ -789,7 +802,7 @@ const parameterEditOptions={getGraph:()=>graph,getLayout:()=>layout,catalog,isLo
     }};
 const batchEditor=createBatchEditor(parameterEditOptions);
 const parameterPlanEditor=createParameterPlanEditor({...parameterEditOptions,saveCase:(name,candidate)=>caseCampaign.capture(name,workspaceDocument(candidate,layout))});
-const caseCampaign=createCaseCampaign({getWorkspace:()=>workspaceDocument(graph,layout),
+const caseCampaign=createCaseCampaign({getWorkspace:()=>workspaceDocument(graph,layout),catalog,
     normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},
     isLocked:editingLocked,available:()=>available,serviceId:()=>campaignServiceId,withLock:withProjectLoad,
     submit:request=>campaignJsonRequest("/api/multiscale/campaign-jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)}),
@@ -801,8 +814,9 @@ createRevisionLibrary({getWorkspace:()=>workspaceDocument(graph,layout),normaliz
 const canvasNavigation=createCanvasNavigation({getRectangles:()=>nodeRectangles($("stage").getBoundingClientRect()),isDragging:()=>dragging,onChange:wires});
 const fieldOverlay=createFieldOverlay({download:saveDocument,redraw:paintFieldStrips,onEnable:()=>{$("flow-overlay-enable").checked=false;flowOverlay.stop();drawFlowArrows();}});
 const flowOverlay=createNativeFlowOverlay({redraw:drawFlowArrows,onEnable:()=>{$("field-overlay-enable").checked=false;fieldOverlay.stop();paintFieldStrips();}});
-function downloadHtml(html,name){const url=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-const resultArchive=createResultArchive({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","run-compare-plot"),download:saveDocument,downloadHtml,isLocked:editingLocked});
+function downloadHtml(html,name){downloadBlob(html,"text/html;charset=utf-8",name);}
+function downloadCsv(csv,name){downloadBlob(csv,"text/csv;charset=utf-8",name);}
+const resultArchive=createResultArchive({plot:(series,x,y,title,target="run-compare-plot",xunit="s",discrete=false)=>plotSeries(series,x,y,title,xunit,target,discrete),download:saveDocument,downloadHtml,downloadCsv,isLocked:editingLocked});
 const syncPlayback=createSynchronizedPlayback({field:fieldOverlay,flow:flowOverlay,stopOther:()=>{stop();fieldOverlay.stop();flowOverlay.stop();}});
 const probeWorkbench=createProbeWorkbench({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","probe-plot"),stop});
 const waveWorkbench=createWaveWorkbench({plot:(series,x,y,title,target)=>plotSeries(series,x,y,title,"s",target),stop});
@@ -835,7 +849,7 @@ async function getPeriodicResults(info,csv,manifest,json){
         info.files["periodic_previous.csv"]?csv("periodic_previous.csv"):Promise.resolve(null)]);
     const labelMap=new Map(parseCSV(labels).map(r=>[r.channel,r]));
     const all=parseCSV(channels).map(r=>({...r,...labelMap.get(r.channel)}));
-    periodicData={id:info.id,converged:meta.converged,cycles:meta.cycles,period_s:meta.period_s,channels:all,last:parseCSV(last),history:parseCSV(history),previous:previous?parseCSV(previous):[]};
+    periodicData={id:info.id,converged:meta.converged,cycles:meta.cycles,period_s:meta.period_s,provenance:info.summary?.provenance??null,source_status:info.offline?"offline_verified_native_evidence":"captured_in_current_session",channels:all,last:parseCSV(last),history:parseCSV(history),previous:previous?parseCSV(previous):[]};
     labeledOptions("periodic-channel",all.map(c=>[c.channel,c.object+" · "+c.kind+(c.cell!==""?" · cell "+c.cell:"")+(c.domain!==""?" [域 "+c.domain+"]":"")]));
     const stored=new Map(),vessels=new Map();
     for(const r of all){

@@ -32,10 +32,20 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Install independent sensitivity verifier dependency
+        run: python -m pip install numpy==2.3.5
+      - name: Independent local information and covariance fixtures (no solver)
+        run: python -B experimental/phase-inverse-cli/test_sensitivity_analysis.py
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev pkg-config
       - run: cmake -S experimental/phase-inverse-cli -B build-phase-inverse-cli -DCMAKE_BUILD_TYPE=Release -DEON_PHASE_CLI_EONOPT=OFF
       - run: cmake --build build-phase-inverse-cli --config Release --target eon-phase-inverse --parallel 2
+      - name: Native-only explicit sensitivity diagnostic
+        shell: pwsh
+        run: |
+          $exe = if ($env:RUNNER_OS -eq 'Windows') { 'build-phase-inverse-cli/Release/eon-phase-inverse.exe' } else { 'build-phase-inverse-cli/eon-phase-inverse' }
+          python -B experimental/phase-inverse-cli/test_sensitivity_native.py $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Native-only CLI qualification
         run: ctest --test-dir build-phase-inverse-cli -C Release -V --output-on-failure
       - uses: actions/upload-artifact@v4
@@ -73,6 +83,12 @@ jobs:
           cmake -S experimental/phase-inverse-cli -B build-phase-inverse-cli -DCMAKE_BUILD_TYPE=Release -DEON_PHASE_CLI_EONOPT=ON "-DEONOPT_SOURCE_DIR=$root/upstream-eonopt"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: cmake --build build-phase-inverse-cli --config Release --target eon-phase-inverse --parallel 2
+      - name: Integrated-build explicit sensitivity diagnostic
+        shell: pwsh
+        run: |
+          $exe = if ($env:RUNNER_OS -eq 'Windows') { 'build-phase-inverse-cli/Release/eon-phase-inverse.exe' } else { 'build-phase-inverse-cli/eon-phase-inverse' }
+          python -B experimental/phase-inverse-cli/test_sensitivity_native.py $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Four-backend CLI qualification
         id: eonopt-tests
         run: ctest --test-dir build-phase-inverse-cli -C Release -V --output-on-failure

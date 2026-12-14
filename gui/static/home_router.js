@@ -1,17 +1,20 @@
+import {classifySuiteDocument} from "./suite_handoff.js";
 // Fixed destinations for the local EON application. File shape is routing,
 // not native validation; each editor must still validate the entire project.
-export const routes=Object.freeze({home:"/home.html",zero:"/",mixed:"/multiscale.html",transient:"/transient.html",inverse:"/inverse-report.html",phaseInverse:"/phase-inverse-job.html",evidence:"/evidence.html"});
+export const routes=Object.freeze({home:"/home.html",zero:"/",mixed:"/multiscale.html",transient:"/transient.html",inverse:"/inverse-report.html",phaseInverse:"/phase-inverse-job.html",evidence:"/evidence.html",suite:"/suite.html"});
 const object=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 const require=(ok,msg)=>{if(!ok)throw Error(msg);};
 const bytes=x=>new TextEncoder().encode(JSON.stringify(x)).byteLength;
 const projectLimit=2*1024*1024,mixedLimit=1024*1024;
 export function classifyDocument(d){
     require(object(d),"不支持的文件结构");
+    const suite=classifySuiteDocument(d);
+    if(suite)return {...suite,target:"suite",direct:false};
     if(d.format==="eon-multiscale-workspace"&&d.schema_version===1&&d.graph?.version===2)
         return {kind:"mixed-workspace",target:"mixed",label:"0D–1D 含布局工作台",direct:true};
     if(["eon-native-case-campaign","eon-native-case-recovery"].includes(d.format)&&d.schema_version===1)
         return {kind:d.format,target:"mixed",label:d.format==="eon-native-case-recovery"?"原生工况恢复记录":"多工况定义",direct:false,guide:"进入 0D–1D 工作台的工况库，使用对应导入入口；不自动提交。"};
-    if(d.format==="eon-native-result-archive"&&d.schema_version===1)
+    if(d.format==="eon-native-result-archive"&&[1,2].includes(d.schema_version))
         return {kind:"result-archive",target:"mixed",label:"历史计算结果档案",direct:false,guide:"打开混合工作台后，点击顶部“结果档案”，再选择此文件。"};
     if(d.format==="eon-multiscale-revisions"&&d.schema_version===1)
         return {kind:"revision-archive",target:"mixed",label:"工程版本归档",direct:false,guide:"打开混合工作台后，在“工程版本”中导入此归档。"};

@@ -27,6 +27,11 @@ jobs:
       - run: python3 -m pip install pyyaml playwright
       - run: python3 -m playwright install --with-deps chromium
       - run: python3 gui/test_multiscale_bridge.py
+      - run: python3 gui/test_suite_inverse.py
+      - run: python3 gui/test_suite_medical.py
+      - run: EON_MULTISCALE_COMPILER="$PWD/coupling/tools/multiscale_graph.py" node gui/test_medical_network.mjs
+      - run: node --check gui/static/suite_medical.js
+      - run: node --check gui/static/suite_inverse.js
       - run: node gui/test_multiscale_model.mjs
       - run: node gui/test_native_controls.mjs
       - run: node gui/test_probe_workbench.mjs
@@ -45,10 +50,13 @@ jobs:
       - run: node gui/test_aligned_comparison.mjs
       - run: node gui/test_portable_result_archive.mjs
       - run: node gui/test_home_router.mjs
+      - run: node gui/test_suite_handoff.mjs
       - run: node gui/test_native_evidence_verifier.mjs
       - run: node gui/test_native_evidence_zip.mjs
       - run: node gui/test_batch_editor.mjs
       - run: node gui/test_parameter_plan.mjs
+      - run: node gui/test_parameter_sweep.mjs
+      - run: node --check gui/static/parameter_sweep.js
       - run: node gui/test_case_campaign.mjs
       - run: node --check gui/static/case_campaign.js
       - run: node --check gui/static/case_recovery.js
