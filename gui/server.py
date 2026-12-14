@@ -357,7 +357,7 @@ class ModelServer(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     timeout = 15
 
-    def reply(self, data, status=200, kind="application/json; charset=utf-8"):
+    def reply(self, data, status=200, kind="application/json; charset=utf-8", filename=None):
         if isinstance(data, dict):
             data = json.dumps(data, allow_nan=False, separators=(",", ":")).encode()
         self.send_response(status)
@@ -368,7 +368,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; "
                          "img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
-        if kind.startswith("text/csv"):
+        if filename is not None:
+            if not re.fullmatch(r"[a-z_.]+",filename):
+                raise ValueError("Invalid native download filename")
+            self.send_header("Content-Disposition",f'attachment; filename="{filename}"')
+        elif kind.startswith("text/csv"):
             self.send_header("Content-Disposition", 'attachment; filename="eon-waveforms.csv"')
         self.end_headers()
         self.wfile.write(data)
@@ -391,7 +395,7 @@ class Handler(BaseHTTPRequestHandler):
             ident,name=mixed.groups()
             if name:
                 raw=self.server.mixed_jobs.file(ident,name)
-                if raw is not None:return self.reply(raw,kind="application/json" if name.endswith(".json") else "text/csv; charset=utf-8")
+                if raw is not None:return self.reply(raw,kind="application/json" if name.endswith(".json") else "text/csv; charset=utf-8",filename=name)
             else:
                 data=self.server.mixed_jobs.get(ident)
                 if data is not None:return self.reply(data)
