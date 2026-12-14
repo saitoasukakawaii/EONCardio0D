@@ -22,6 +22,7 @@ PERIODIC_OPTIONAL={"periodic_previous.csv"}
 MAX_OUTPUT=64*1024*1024
 TIMEOUT=600
 STUDY_TIMEOUT=1800
+MAX_RETAINED_JOBS=6
 STUDY_FILES={"study_report.json","calibrated_graph.json"}
 
 def configured(name):
@@ -107,7 +108,16 @@ class Jobs:
                 if not source or source["status"]!="completed" or "study" in source:raise ValueError("Source native result missing or expired")
                 if source.get("identity")!=self.runtime_identity():raise ValueError("Native runtime changed; rerun source graph")
                 graph=json.loads((source["root"]/"graph.json").read_text(encoding="utf-8"))
-                prepared=study_api.prepare(graph,study,source["root"]/"result",source["periodic"])
+                if "cases" in study or "data_id" in study:
+                    def load_source(sid):
+                        if not isinstance(sid,str):raise ValueError("Invalid case source")
+                        s=self.jobs.get(sid)
+                        if not s or s["status"]!="completed" or "study" in s:raise ValueError("Campaign source expired; rerun and capture case")
+                        if s.get("identity")!=source["identity"]:raise ValueError("Campaign source runtime mismatch")
+                        return (json.loads((s["root"]/"graph.json").read_text(encoding="utf-8")),s["root"]/"result",
+                                s["periodic"],study_api.sha(s["root"]/"manifest.json"))
+                    prepared=study_api.prepare_campaign(study,source_job,load_source)
+                else:prepared=study_api.prepare(graph,study,source["root"]/"result",source["periodic"])
                 if prepared["mode"]=="inverse" and not self.inverse_available:raise ValueError("Configure EON_OPT_CALIBRATION")
                 if prepared["mode"] in study_api.GLOBAL_MODES and not self.global_available:raise ValueError("Configure EON_OPT_DESIGN_CLI")
             content=self.encode_graph(graph)
@@ -115,8 +125,10 @@ class Jobs:
             root=None
             ident=secrets.token_hex(16)
             try:
-                while len(self.jobs)>=3:
-                    old=next(v for v in self.jobs.values() if v["id"]!=source_job)
+                protected={source_job}
+                if prepared and "campaign" in prepared:protected.update(e["source_job"] for e in prepared["campaign"]["cases"])
+                while len(self.jobs)>=MAX_RETAINED_JOBS:
+                    old=next(v for v in self.jobs.values() if v["id"] not in protected)
                     if old["status"] not in ("completed","failed","cancelled"):raise RuntimeError("Job capacity")
                     shutil.rmtree(old["root"],ignore_errors=True);del self.jobs[old["id"]]
                 root=Path(tempfile.mkdtemp(prefix="eon-mixed-"))
@@ -267,13 +279,18 @@ class Jobs:
         if identity!=j["source_identity"]:raise RuntimeError("Native runtime changed since baseline")
         problem=j["study"];deadline=time.monotonic()+STUDY_TIMEOUT
         calibration_hash=study_api.sha(self.calibration) if problem["mode"]=="inverse" else None
-        calibrate=study_api.optimizer(self.calibration) if calibration_hash else None
+        mod=study_api.calibration_module(self.calibration) if calibration_hash else None
+        calibrate=getattr(mod,"calibrate" if problem["algorithm"]=="gauss_newton" else "calibrate_pattern",None) if mod else None
+        diagnostics=getattr(mod,"inverse_diagnostics",None) if mod else None
+        if mod and not callable(calibrate):raise ValueError("Selected EONOpt algorithm unavailable")
         design_hash=study_api.sha(self.design_cli) if problem["mode"] in study_api.GLOBAL_MODES else None
         def cancel():
             if j["cancel"].is_set():raise InterruptedError("cancelled")
             if time.monotonic()>deadline:raise RuntimeError("Parameter study timed out")
         calls=0;receipts=[]
-        def forward(candidate):
+        def forward(candidate,series=None,periodic=None,case="current"):
+            if series is None:series=problem["series"]
+            if periodic is None:periodic=j["periodic"]
             nonlocal calls
             cancel();calls+=1
             self.change(j,progress="native evaluation "+str(calls))
@@ -282,9 +299,9 @@ class Jobs:
                 (d/"graph.json").write_text(self.encode_graph(candidate),encoding="utf-8")
                 self.process(task,[self.python,"-I",self.compiler,d/"graph.json","--out",d/"manifest.json"],deadline)
                 self.process(task,[self.runner,d/"manifest.json",d/"result"],deadline)
-                _,summary=self.completed_files(d/"result",j["periodic"])
-                y=study_api.observations(d/"result",problem["series"],j["periodic"])
-                receipts.append({"graph_sha256":study_api.sha(d/"graph.json"),"manifest_sha256":study_api.sha(d/"manifest.json"),
+                _,summary=self.completed_files(d/"result",periodic)
+                y=study_api.observations(d/"result",series,periodic)
+                receipts.append({"case":case,"graph_sha256":study_api.sha(d/"graph.json"),"manifest_sha256":study_api.sha(d/"manifest.json"),
                                  "completion_sha256":study_api.sha(d/"result"/"complete.json"),"summary":summary})
                 return y
         def design_cli(mode,space,args,values=None):
@@ -300,8 +317,10 @@ class Jobs:
                 return json.loads(raw.decode("utf-8"))
         if design_hash:
             report,candidate=study_api.run_global(graph,problem,forward,design_cli,cancel)
+        elif "campaign" in problem:
+            report,candidate=study_api.run_campaign(graph,problem,forward,calibrate,cancel,diagnostics)
         else:
-            report,candidate=study_api.run_study(graph,problem,forward,calibrate,cancel)
+            report,candidate=study_api.run_study(graph,problem,forward,calibrate,cancel,diagnostics)
         cancel()
         if identity!=self.runtime_identity() or (calibration_hash and calibration_hash!=study_api.sha(self.calibration)) or (design_hash and design_hash!=study_api.sha(self.design_cli)):
             raise RuntimeError("Study runtime changed")
