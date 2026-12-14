@@ -3,7 +3,7 @@ import {createHash} from "node:crypto";
 import {readNativeEvidenceZip,crc32} from "./static/native_evidence_zip.js";
 import {verifyEvidence} from "./static/native_evidence_verifier.js";
 import {caseGraphJson} from "./static/case_recovery.js";
-import {prepareRetainedCase} from "./static/case_result_reopen.js";
+import {prepareRetainedCase,prepareOfflineCase} from "./static/case_result_reopen.js";
 const encoder=new TextEncoder(),enc=s=>encoder.encode(s),digest=async raw=>createHash("sha256").update(new Uint8Array(raw)).digest("hex"),h="a".repeat(64);
 assert.equal(crc32(enc("123456789")),0xcbf43926);
 // A deterministic ZIP_STORED fixture written with the documented ZIP32 headers.
@@ -78,3 +78,26 @@ for(const periodic of [false,true]){
     await assert.rejects(()=>prepareRetainedCase({...options,receipt:wrongReceipt}),/提交身份/);
 }
 console.log("verified retained case restoration, exact original graph, cached raw files and corruption rejection passed");
+
+// Offline restoration uses the same original evidence bytes but must not
+// invent a live job URL or replace historical physical parameters.
+for(const periodic of [false,true]){
+    const graph={version:2,settings:periodic?{periodic:{}}:{},nodes:[],edges:[]};
+    const {members,report}=await fixture(periodic,graph),raw=zip(members);
+    const options={raw,normalize:g=>g,verify:(r,f)=>verifyEvidence(r,f,{digest})};
+    const loaded=await prepareOfflineCase(options);
+    assert.equal(loaded.info.offline,true);
+    assert.equal(loaded.info.id,report.job_id);
+    assert.equal(loaded.info.summary.mode,report.mode);
+    assert.equal(loaded.info.summary.converged,report.converged);
+    assert.deepEqual(loaded.graph,JSON.parse(caseGraphJson(graph)));
+    assert.equal(Object.values(loaded.info.files).every(x=>x===true),true);
+    assert.equal(loaded.csv(periodic?"periodic_last.csv":"fields.csv"),"fixture\n");
+    assert.deepEqual(loaded.json("manifest.json"),report.manifest);
+    await assert.rejects(()=>prepareOfflineCase({...options,normalize:g=>({...g,settings:{...g.settings,hr:90}})}),/物理参数/);
+    const corrupted=members.map(([name,b])=>[name,name===(periodic?"periodic_last.csv":"fields.csv")?enc("fixturE\n"):b]);
+    await assert.rejects(()=>prepareOfflineCase({...options,raw:zip(corrupted)}),/SHA-256/);
+    const wrong=await fixture(periodic,{...graph,settings:periodic?{}:{periodic:{}}});
+    await assert.rejects(()=>prepareOfflineCase({...options,raw:zip(wrong.members)}),/求解模式/);
+}
+console.log("offline verified native evidence: transient/periodic restoration, no live links, no silent defaults and corruption guards passed");
