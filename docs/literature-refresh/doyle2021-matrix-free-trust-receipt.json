@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "qualification": "DOYLE-04G6F-C matrix-free trust inverse",
+  "scope": "Synthetic fixed-clock equilibrium, not clinical or published inverse reproduction.",
+  "pr": 122,
+  "producing_head": "b8f1563c99aa6d23135dcc0a1058fe515b23f60d",
+  "tested_merge_sha": "965d29eb968fbc9fa5ed02c0f7ea53b3d1b09d6a",
+  "accepted_main_merge_sha": "768bb857834a84cfe295aeb7a73dbaa015cca090",
+  "eonopt_revision": "315722993c8b3865cdbdc69cbdb9a19514d5d5e7",
+  "run_id": 49244827518,
+  "run_url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49244827518",
+  "selected_matching_git_blob_sha1": {
+    "include/eoncardio0d/phase_network.hpp": "a1d22abb91da57f1475a3d8023b0f830b2da3505",
+    "experimental/phase-inverse/include/eoncardio0d/experimental/phase_inverse.hpp": "81f3dd1e9ad424f7baf7cef1bfd9eec48363d8aa",
+    "experimental/phase-observation-operator/include/eoncardio0d/experimental/phase_cached_adjoint.hpp": "666727b5436edd71de541dd2b680059627b80362",
+    "experimental/phase-observation-operator/include/eoncardio0d/experimental/phase_observation_operator.hpp": "567328e87b8bd2893bec633fe107f53744fb8b1a",
+    "experimental/phase-matrix-free-trust/include/eoncardio0d/experimental/phase_matrix_free_trust.hpp": "7b59d4636953c2e43156a2b8d0ca15b0102a3f97",
+    "experimental/phase-matrix-free-trust/test_phase_matrix_free_trust.cpp": "a7e7b2e7439e0b728668d5b257f501f7bcd6dcee",
+    ".github/workflows/next-phase-matrix-free-trust.yml": "eea2076d4a19baa15b53a8a8aa43048a4e834c3e"
+  },
+  "platform": {
+    "ubuntu-24.04": {
+      "job_id": 151500000150,
+      "raw_test_output": "schemes=2 training_rows=100 capacity_rows=4096 max_coordinate_error=1.8824941605544154e-11 max_projected_gradient=4.3327770538059696e-10 max_primal_trajectories=5 max_curvature_actions=20 rejected_trial_retention=2 active_bound_kkt=2 budget_stops=4",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "artifact_id": 16732489354,
+      "artifact_digest": "sha256:424d630464955d9b8f9f1d60e5ba37014dc9dbd48ed58faa32e8fa3d82844bf9"
+    },
+    "windows-2022": {
+      "job_id": 151500000476,
+      "raw_test_output": "schemes=2 training_rows=100 capacity_rows=4096 max_coordinate_error=1.8824941605544154e-11 max_projected_gradient=4.3328811372145282e-10 max_primal_trajectories=5 max_curvature_actions=20 rejected_trial_retention=2 active_bound_kkt=2 budget_stops=4",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "artifact_id": 16733296458,
+      "artifact_digest": "sha256:a6c64755a37fda9c769be543bf4efd80260328630092745fbe0e9d9e93f6953d"
+    }
+  },
+  "provenance": "Selected source/test/workflow blobs were independently retrieved at both tested and accepted merge commits. Metrics from completed original logs; ZIP SHA-256 from artifact metadata, not independently recomputed. No new solver execution.",
+  "limitations": [
+    "100-row inverse recovery and 4096-row single-evaluation capacity, not full 4096-row optimization.",
+    "Numerical first-order KKT and cached operation accounting do not establish identifiability or performance.",
+    "Not a whole-main-tree re-execution."
+  ]
+}
