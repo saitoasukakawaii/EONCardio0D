@@ -29,18 +29,9 @@ public:
             const std::vector<BEParameter>& parameters={},
             const NewtonOptions& options={}){
         const auto n=net.names_.size(),m=parameters.size();
-        if(n>128||m>128||!std::isfinite(end)||end<=previous.value.time_s||
-           !net.cfg_.hearts.empty()||!net.cfg_.diaphragms.empty()||!net.cfg_.coronary.empty())
-            throw std::invalid_argument("Unsupported BE tangent topology or controls");
-        for(const auto& v:net.cfg_.nodes)
-            if((v.activation!=Activation::passive&&v.activation!=Activation::cosine&&
-                v.activation!=Activation::pressure&&v.activation!=Activation::junction)||
-                v.beta!=0||v.s!=0||v.slope!=0)
-                throw std::invalid_argument("BE tangent requires affine independent storage");
-        for(const auto& b:net.cfg_.branches)
-            if(b.valve||b.dynamic_valve||b.bed||
-               (b.cq>0&&(b.kp<=0||b.kb!=0||b.kv!=0)))
-                throw std::invalid_argument("Unsupported switched or nonsmooth BE tangent law");
+        validate_topology(net,m);
+        if(!std::isfinite(end)||end<=previous.value.time_s)
+            throw std::invalid_argument("Invalid BE tangent end time");
         if(previous.modes.size()!=net.leaves_.size())
             throw std::invalid_argument("Invalid tangent mode dimension");
         const auto sys=net.system(previous.modes,false,&previous.value);
@@ -56,17 +47,7 @@ public:
         // For this supported subset F_rate is diagonal and known exactly.
         // Rate-coordinate unknown z: x=x_old+h*z, xdot=z (differential);
         // x=z, xdot=0 (algebraic).
-        Vector mass(n,0.);
-        for(const auto& node:net.cfg_.nodes)
-            if(node.activation!=Activation::pressure&&node.activation!=Activation::junction)
-                mass[net.dof("V_"+node.name)]=1.;
-        for(const auto& b:net.cfg_.branches)
-            if(b.l>0)mass[net.dof("Q_"+canonical_branch(b.name))]=b.l;
-        mass[net.dof("external_net_ml")]=1.;
-        for(const auto& l:net.leaves_){mass[l.theta]=1.;mass[l.w]=1.;}
-        for(std::size_t k=0;k<n;++k)
-            if(sys.differential[k]!=(mass[k]>0))
-                throw SolveFailure("Unrecognized differential rate row");
+        const auto mass=rate_mass(net,sys);
         const auto fx=sys.jacobian(end,v.x,v.xdot,0.);
         Matrix j=fx;
         for(std::size_t i=0;i<n;++i){
@@ -116,7 +97,96 @@ public:
         out.accepted=std::move(accepted);
         return out;
     }
+    struct Consistency {
+        HybridNetwork::State accepted;
+        std::vector<std::string> coordinates;
+        std::vector<bool> differential;
+        Matrix state,parameter,rate_state,rate_parameter;
+    };
+    // Native mixed consistent initialization at a fixed time. Differential
+    // history is held fixed; algebraic coordinates and differential rates
+    // are solved together. Interior leaflets are supported via remap; the
+    // default lower-stop initialization is deliberately not differentiated.
+    static Consistency consistent(const HybridNetwork& net,const HybridNetwork::State& history,
+            const std::vector<BEParameter>& parameters={},const NewtonOptions& options={}){
+        const auto n=net.names_.size(),m=parameters.size();
+        validate_topology(net,m);
+        if(history.modes.size()!=net.leaves_.size())
+            throw std::invalid_argument("Invalid consistency mode dimension");
+        const auto sys=net.system(history.modes,true);
+        implicit_detail::state_dimensions(sys,history.value);
+        interior(net,history);
+        auto value=consistent_initial(sys,history.value.time_s,history.value.x,history.value.xdot,options);
+        HybridNetwork::State accepted{std::move(value),history.modes};
+        interior(net,accepted);
+        const auto& v=accepted.value;
+        const auto mass=rate_mass(net,sys);
+        const auto fx=sys.jacobian(v.time_s,v.x,v.xdot,0.);
+        Matrix j=fx;
+        for(std::size_t i=0;i<n;++i){
+            for(std::size_t k=0;k<n;++k)if(sys.differential[k])
+                j[i][k]=(i==k?mass[k]:0.);
+            for(double& x:j[i])x/=sys.residual_scale[i];
+        }
+        Matrix fp(n,Vector(m));
+        for(std::size_t k=0;k<m;++k)parameter_column(net,parameters[k],v,fp,k);
+        Consistency out;
+        out.coordinates=net.names_;out.differential=sys.differential;
+        out.state.assign(n,Vector(n));out.rate_state=out.state;
+        out.parameter.assign(n,Vector(m));out.rate_parameter=out.parameter;
+        for(std::size_t k=0;k<n;++k)if(sys.differential[k]){
+            Vector rhs(n);
+            for(std::size_t i=0;i<n;++i)rhs[i]=-fx[i][k]/sys.residual_scale[i];
+            const auto z=implicit_detail::linear_solve(j,std::move(rhs));
+            for(std::size_t i=0;i<n;++i){
+                if(sys.differential[i]){
+                    out.state[i][k]=(i==k?1.:0.);
+                    out.rate_state[i][k]=z[i];
+                }else out.state[i][k]=z[i];
+            }
+        }
+        for(std::size_t k=0;k<m;++k){
+            Vector rhs(n);
+            for(std::size_t i=0;i<n;++i)rhs[i]=-fp[i][k]/sys.residual_scale[i];
+            const auto z=implicit_detail::linear_solve(j,std::move(rhs));
+            for(std::size_t i=0;i<n;++i){
+                if(sys.differential[i])out.rate_parameter[i][k]=z[i];
+                else out.parameter[i][k]=z[i];
+            }
+        }
+        out.accepted=std::move(accepted);
+        return out;
+    }
 private:
+    static void validate_topology(const HybridNetwork& net,std::size_t m){
+        if(net.names_.size()>128||m>128||
+           !net.cfg_.hearts.empty()||!net.cfg_.diaphragms.empty()||!net.cfg_.coronary.empty())
+            throw std::invalid_argument("Unsupported BE tangent topology or controls");
+        for(const auto& v:net.cfg_.nodes)
+            if((v.activation!=Activation::passive&&v.activation!=Activation::cosine&&
+                v.activation!=Activation::pressure&&v.activation!=Activation::junction)||
+                v.beta!=0||v.s!=0||v.slope!=0)
+                throw std::invalid_argument("BE tangent requires affine independent storage");
+        for(const auto& b:net.cfg_.branches)
+            if(b.valve||b.dynamic_valve||b.bed||
+               (b.cq>0&&(b.kp<=0||b.kb!=0||b.kv!=0)))
+                throw std::invalid_argument("Unsupported switched or nonsmooth BE tangent law");
+    }
+    static Vector rate_mass(const HybridNetwork& net,const ResidualSystem& sys){
+        const auto n=net.names_.size();
+        Vector mass(n,0.);
+        for(const auto& node:net.cfg_.nodes)
+            if(node.activation!=Activation::pressure&&node.activation!=Activation::junction)
+                mass[net.dof("V_"+node.name)]=1.;
+        for(const auto& b:net.cfg_.branches)
+            if(b.l>0)mass[net.dof("Q_"+canonical_branch(b.name))]=b.l;
+        mass[net.dof("external_net_ml")]=1.;
+        for(const auto& l:net.leaves_){mass[l.theta]=1.;mass[l.w]=1.;}
+        for(std::size_t k=0;k<n;++k)
+            if(sys.differential[k]!=(mass[k]>0))
+                throw SolveFailure("Unrecognized differential rate row");
+        return mass;
+    }
     static void interior(const HybridNetwork& net,const HybridNetwork::State& state){
         const auto& x=state.value.x;
         for(std::size_t i=0;i<net.leaves_.size();++i){
