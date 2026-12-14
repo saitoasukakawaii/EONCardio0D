@@ -1,0 +1,30 @@
+name: NEXT native fixed-phase shooting
+on:
+  pull_request:
+    paths:
+      - 'experimental/native-shooting/**'
+      - 'experimental/hybrid-be-tangent/**'
+      - 'experimental/hybrid/include/**'
+      - 'experimental/dae/include/**'
+      - 'include/eoncardio0d/experimental/**'
+      - '.github/workflows/next-native-shooting.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shooting:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - run: cmake -S experimental/native-shooting -B build-shooting -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-shooting --config Release --target test_native_shooting --parallel 2
+      - run: ctest --test-dir build-shooting -C Release -R '^test_native_shooting$' --output-on-failure -V
