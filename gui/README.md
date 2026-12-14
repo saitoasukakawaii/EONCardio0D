@@ -527,3 +527,51 @@ python tools/windows/smoke_multiscale.py --package candidate.zip --receipt mixed
 不证明收据签名、独立数值复验、完整 GUI/跨平台或正式发布验收。
 本地 ZIP 上限 256 MiB、展开上限 1 GiB、成员上限 20000；
 测试脚本仅用合成归档验证身份和边界，不执行其中的二进制。
+
+
+### GUI-74B/C：可信本机反演任务控制器（候选）
+
+默认禁用。需要经过管理员审核的本地 EONOpt EOPT-156C/D 安装，
+其原生 `gui_inverse_plan.py prepare` 和 `inverse_task.py` 支持
+批准计划绑定、累计回调预算及仅审计恢复；当前上游候选分支尚未
+作为正式依赖验收。不得用早期 156B 代替。
+
+将 `EON_SUITE_INVERSE_REGISTRY` 环境变量指向本机可信 JSON，
+示例（绝对路径、SHA-256 均须替换为真实值）：
+
+```json
+{
+  "schema": "eon-suite-inverse-registry.v1",
+  "python": "/absolute/venv/bin/python3.12",
+  "tools": "/absolute/EONOpt/tools",
+  "script_sha256": {
+    "gui_inverse_plan.py": "<64 lowercase hex>",
+    "inverse_task.py": "<64 lowercase hex>",
+    "inverse_task_view.py": "<64 lowercase hex>"
+  },
+  "tasks": [{
+    "id": "approved-model",
+    "label": "Approved local inverse",
+    "config": "/absolute/config.json",
+    "request": "/absolute/request.json",
+    "problem": "/absolute/problem.json",
+    "root": "/absolute/new-task",
+    "plan_sha256": "<approved upstream plan SHA-256>",
+    "max_total_model_callbacks": 100
+  }]
+}
+```
+
+预先生成并批准原生计划，保证配置、spec、执行器、环境和工作目录
+可信且不被并发修改；入口不是沙箱或远程计算服务。最多 8 个登记任务，
+浏览器仅可提交登记 ID、固定动作和批准摘要。执行前再次读取原生
+状态、原始任务绑定和累计保留预算；准备、执行、显式重试、独立复核、
+仅审计恢复与视图生成均走原生 CLI，且占用本机共享计算槽。
+原生锁仍由上游控制器管理，不会自动删除锁或重跑已审计任务。
+GUI 进程正常关闭等待本次操作结束；不提供强制取消。刷新/重连
+只读状态，应用重启后须手动核实原任务。上游审计视图输出限 4 MiB，
+仅保留在本机内存及显式下载中。
+
+测试：`python3 gui/test_suite_inverse.py` 使用注入的原生 CLI 响应，
+覆盖绑定、预算、错误恢复与共享槽，不启动真实数值模型。
+完整上游集成、真实数值执行和浏览器验收仍需独立通过。
