@@ -75,7 +75,7 @@ function modelOf(job){return Object.fromEntries(["inventory_ml","scheme","nodes"
 function validateJob(job){
     fields(job,["schema_version","inventory_ml","scheme","nodes","branches","phases","variables","observations"],["backend","options"],"反演任务");
     require(job.schema_version===1,"不支持的任务版本");
-    const backend=job.backend??"native_adjoint";require(BACKENDS.includes(backend),"未知反演后端");
+    const backend=Object.hasOwn(job,"backend")?job.backend:"native_adjoint";require(BACKENDS.includes(backend),"未知反演后端");
     const {nodes,branches,phases,sampleCount}=validateModel(modelOf(job));
     sequence(job.variables,1,64,"反演变量");
     const variableKeys=["kind","name","phase","scale","lower","upper","initial","prior","penalty"];
@@ -102,8 +102,8 @@ function validateJob(job){
     require(sampleCount*work<=50000000,"伴随轨迹超出工作预算");
     if(backend==="eonopt_trust")require(sampleCount*work*training<=50000000,"显式观测伴随超出工作预算");
     if(backend==="eonopt_matrix_free_trust")require(training*work<=50000000,"矩阵自由观测超出工作预算");
-    validateOptions(backend,job.options??{});
-    const serialized=JSON.stringify(job);require(bytes(serialized)<=LIMIT,"导出任务超过 1 MiB");
+    validateOptions(backend,Object.hasOwn(job,"options")?job.options:{});
+    const serialized=JSON.stringify(job);require(bytes(serialized)+1<=LIMIT,"导出任务超过 1 MiB");
     return {backend,training,holdout,variables:job.variables.length,samples:sampleCount,bytes:bytes(serialized)};
 }
 
