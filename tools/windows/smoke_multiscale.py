@@ -16,6 +16,8 @@ import threading
 import time
 import urllib.request
 
+from package_identity import run_bound_smoke
+
 
 def check(ok, message):
     if not ok:
@@ -80,14 +82,15 @@ def smoke(bundle, evidence_path=None):
                 raw=request(files[name])
                 check(len(raw)==entry["bytes"] and hashlib.sha256(raw).hexdigest()==entry["sha256"],
                       "Native evidence digest mismatch: "+name)
+            result = {"format":"eon-windows-mixed-smoke-receipt",
+                      "scope":"relocated Windows short native transient qualification, not a release or literature claim",
+                      "job_id":ident,"accepted_steps":receipt["accepted_steps"],"raw_fields_rows":len(fields),
+                      "max_interface_residual_m3":max(abs(float(r["residual_m3"])) for r in rows),
+                      "native_file_inventory":inventory,"provenance":job["summary"]["provenance"]}
             if evidence_path:
-                evidence_path.write_text(json.dumps({"format":"eon-windows-mixed-smoke-receipt",
-                    "scope":"relocated Windows short native transient qualification, not a release or literature claim",
-                    "job_id":ident,"accepted_steps":receipt["accepted_steps"],"raw_fields_rows":len(fields),
-                    "max_interface_residual_m3":max(abs(float(r["residual_m3"])) for r in rows),
-                    "native_file_inventory":inventory,"provenance":job["summary"]["provenance"]},
-                    indent=2),encoding="utf-8")
+                evidence_path.write_text(json.dumps(result, indent=2),encoding="utf-8")
             print("Relocated Windows mixed bundle: compiler, solver, native receipt and interface audit OK", flush=True)
+            return result
         finally:
             proc.terminate()
             proc.wait(timeout=10)
@@ -96,7 +99,13 @@ def smoke(bundle, evidence_path=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bundle", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--bundle", type=Path, help="Legacy directory smoke; no ZIP identity claim")
+    source.add_argument("--package", type=Path, help="Trusted candidate ZIP, executed from a private hashed snapshot")
     parser.add_argument("--receipt", type=Path)
     args=parser.parse_args()
-    smoke(args.bundle,args.receipt)
+    if args.package is not None:
+        check(os.name == "nt", "Run the portable mixed qualification on Windows")
+        run_bound_smoke(args.package, smoke, args.receipt)
+    else:
+        smoke(args.bundle,args.receipt)

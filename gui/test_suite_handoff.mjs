@@ -67,3 +67,26 @@ assert.equal(review.redistribution_review,"unverified");
 assert.equal(review.release_ready,false);
 assert.equal(releaseReview({smoke:{status:"pass"},packageCheck:{status:"pass"}}).release_ready,false);
 console.log("suite routing, inverse plan budget and exact problem bytes, package identity and conservative release gates passed");
+
+const boundPackage={sha256:zipHash,bytes:zip.length,method:"extracted_from_hashed_private_snapshot"};
+const boundReceipt={...receipt,schema_version:2,package:boundPackage};
+const boundSmoke=inspectWindowsSmoke(boundReceipt);
+assert.deepEqual(boundSmoke.package,boundPackage);
+assert.equal(smoke.package,null);
+assert.equal(inspectWindowsSmoke({...receipt,schema_version:1}).package,null);
+assert.throws(()=>inspectWindowsSmoke({...receipt,schema_version:3}));
+assert.throws(()=>inspectWindowsSmoke({...receipt,schema_version:2}));
+assert.throws(()=>inspectWindowsSmoke({...receipt,package:boundPackage}));
+for(const patch of [{sha256:"bad"},{bytes:0},{bytes:1.5},{bytes:PACKAGE_LIMIT+1},{method:"unbound"},{extra:true}]){
+    assert.throws(()=>inspectWindowsSmoke({...boundReceipt,package:{...boundPackage,...patch}}));
+}
+const samePackage=releaseReview({smoke:boundSmoke,packageCheck});
+assert.equal(samePackage.smoke_package_binding,"receipt_bound_match");
+assert.equal(samePackage.release_ready,false);
+assert.equal(samePackage.full_gui_acceptance,"unverified");
+assert.equal(releaseReview({smoke:boundSmoke}).smoke_package_binding,"unverified");
+assert.equal(releaseReview({packageCheck}).smoke_package_binding,"unverified");
+assert.equal(releaseReview({smoke:boundSmoke,packageCheck:{...packageCheck,bytes:zip.length+1}}).smoke_package_binding,"mismatch");
+assert.equal(releaseReview({smoke:boundSmoke,packageCheck:{...packageCheck,sha256:h("f")}}).smoke_package_binding,"mismatch");
+assert.equal(releaseReview({smoke,packageCheck}).smoke_package_binding,"unverified");
+console.log("legacy receipt compatibility, exact v2 package byte binding and release gate rejection passed");
