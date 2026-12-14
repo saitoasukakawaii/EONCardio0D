@@ -1,0 +1,35 @@
+name: NEXT atomic accepted-state checkpoint IO
+on:
+  pull_request:
+    paths:
+      - 'experimental/checkpoint-io/**'
+      - 'experimental/hybrid-feedback/**'
+      - '.github/workflows/next-atomic-checkpoint.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  atomic:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - run: cmake -S experimental/checkpoint-io -B build-checkpoint-io -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-checkpoint-io --config Release --target test_atomic_checkpoint --parallel 2
+      - run: ctest --test-dir build-checkpoint-io -C Release --output-on-failure -V
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atomic-checkpoint-${{ runner.os }}
+          path: |
+            build-checkpoint-io/atomic-evidence
+            build-checkpoint-io/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
