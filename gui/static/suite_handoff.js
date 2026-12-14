@@ -66,10 +66,11 @@ export function inspectWindowsSmoke(receipt){
     require(typeof receipt.job_id==="string"&&/^[0-9a-f]{32}$/.test(receipt.job_id)&&positiveInt(receipt.accepted_steps)&&positiveInt(receipt.raw_fields_rows),"冒烟计数或作业编号无效");
     require(finite(receipt.max_interface_residual_m3)&&receipt.max_interface_residual_m3>=0&&receipt.max_interface_residual_m3<1e-11,"接口残差不满足原冒烟门槛");
     const inv=receipt.native_file_inventory,p=receipt.provenance;
-    require(obj(inv)&&Object.keys(inv).length<=128&&["graph.json","manifest.json","complete.json","interfaces.csv","fields.csv"].every(k=>Object.hasOwn(inv,k)),"原生文件清单不完整");
+    const expected=["graph.json","manifest.json","complete.json","interfaces.csv","fields.csv","lumped.csv","ledger.csv","exchanges.csv"];
+    require(obj(inv)&&Object.keys(inv).length===expected.length&&expected.every(k=>Object.hasOwn(inv,k)),"原生文件清单不完整或有额外条目");
     let total=0;
     for(const [name,item] of Object.entries(inv)){
-        require(/^[A-Za-z0-9_.-]+$/.test(name)&&![".",".."].includes(name)&&obj(item)&&Number.isSafeInteger(item.bytes)&&item.bytes>=0&&hash(item.sha256),"无效清单条目");
+        require(/^[A-Za-z0-9_.-]+$/.test(name)&&![".",".."].includes(name)&&keys(item,["bytes","sha256"])&&Number.isSafeInteger(item.bytes)&&item.bytes>=0&&hash(item.sha256),"无效清单条目");
         total+=item.bytes;
     }
     require(Number.isSafeInteger(total)&&total<=64*1024*1024,"原生文件清单超过限额");
