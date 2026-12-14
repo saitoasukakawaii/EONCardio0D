@@ -67,3 +67,77 @@ export function inversePreview(graph,report,candidate){
         return next;
     }};
 }
+
+export function createStudyCanvas({getGraph,redraw,locate,normalizeGraph}){
+    const $=id=>document.getElementById(id),el=(tag,s)=>{const n=document.createElement(tag);if(s!==undefined)n.textContent=s;return n;};
+    let report=null,identity=null,metrics=null,busy=false,changed=[];
+    const panel=$("study-canvas"),metric=$("study-canvas-metric"),channel=$("study-canvas-channel"),enabled=$("study-canvas-enable");
+    const message=s=>{$("study-canvas-status").textContent=s;};
+    function clear(){report=null;identity=null;metrics=null;changed=[];enabled.checked=false;panel.hidden=true;$("study-canvas-rows").replaceChildren();$("study-change-rows").replaceChildren();$("study-change-panel").hidden=true;message("");redraw();}
+    function valid(){return report&&physicalIdentity(getGraph())===identity;}
+    function draw(){
+        metrics=null;$("study-canvas-rows").replaceChildren();
+        try{
+            if(!valid())throw Error("研究基线已失效");
+            metrics=studyCanvasRows(getGraph(),report,metric.value,Number(channel.value||0));
+            for(const r of metrics.rows){
+                const tr=el("tr"),cell=el("td"),b=el("button","定位");
+                b.type="button";b.dataset.studyParameter=r.id;b.disabled=busy;b.onclick=()=>{if(!busy&&valid())locate(r);};cell.append(b);
+                tr.append(el("td",r.id),el("td",r.value===null?"未定义":r.value.toPrecision(6)),cell);$("study-canvas-rows").append(tr);
+            }
+            channel.disabled=busy||!(metric.value==="channel"||report.mode==="morris"||report.mode==="sobol");
+            message(metrics.label+" · 模块或折叠组显示其参数最大绝对值；保留原符号，不跨通道求和。"+(report.mode==="inverse"?" 局部敏感性在反演终值处计算。":""));
+        }catch(e){message(e.message);}
+        redraw();
+    }
+    function configure(d,source){
+        clear();panel.hidden=false;
+        try{
+            require(d.source_job===source,"研究报告不属于当前原生基线作业");
+            const params=reportParameters(getGraph(),d);
+            report=d;identity=physicalIdentity(getGraph());
+            metric.replaceChildren();channel.replaceChildren();
+            if(d.mode==="morris"||d.mode==="sobol")metric.append(new Option(d.mode==="morris"?"Morris μ*":"Sobol ST","global"));
+            else{
+                metric.append(new Option("全部观测 RMS","rms"),new Option("单通道 RMS","channel"));
+                if(d.mode==="inverse")metric.append(new Option("反演相对变化 (%)","change"));
+            }
+            const series=d.mode==="morris"||d.mode==="sobol"?d.statistics:d.series;
+            for(const [i,s] of (series??[]).entries()){
+                const q=s.channel;channel.append(new Option((i+1)+" · "+q.object+" / "+q.quantity+(q.cell!==""?" / cell "+q.cell:""),String(i)));
+            }
+            if(d.mode==="inverse"){
+                require(Array.isArray(d.final_parameters)&&d.final_parameters.length===params.length,"无效反演终值");
+                changed=params.map((p,i)=>{const final=d.final_parameters[i];require(positive(final)&&final>=p.lower&&final<=p.upper,"反演值超出声明边界");return {...p,final,changed:final!==p.initial};});
+                $("study-change-panel").hidden=false;
+                for(const r of changed){
+                    const tr=el("tr"),td=el("td"),ck=el("input");
+                    ck.type="checkbox";ck.dataset.changeId=r.id;ck.setAttribute("aria-label","应用 "+r.id);ck.checked=r.changed;ck.disabled=busy||!r.changed;td.append(ck);
+                    tr.append(td,el("td",r.id),el("td",String(r.initial)),el("td",String(r.final)),el("td",((r.final-r.initial)/r.initial*100).toPrecision(5)));
+                    $("study-change-rows").append(tr);
+                }
+                $("study-change-note").textContent="可选部分参数；部分应用是新模型，不等于已优化候选，必须重新原生计算。"+(d.calibration?.reason!=="converged"?" 本次反演未报告收敛。":"");
+            }
+            enabled.checked=true;draw();
+        }catch(e){report=null;identity=null;metrics=null;changed=[];enabled.checked=false;message("画布研究映射不可用："+e.message);redraw();}
+    }
+    const selection=()=>[...$("study-change-rows").querySelectorAll("input:checked")].map(n=>n.dataset.changeId);
+    function applyCandidate(candidate,d,ids){
+        require(valid()&&report===d&&d.mode==="inverse"&&!busy,"反演基线或研究状态已变化");
+        return inversePreview(getGraph(),d,normalizeGraph(candidate)).apply(ids);
+    }
+    function marks(ids){
+        if(!valid()||!enabled.checked||!metrics)return null;
+        const candidates=metrics.rows.filter(r=>ids.includes(r.node)&&r.value!==null);
+        if(!candidates.length)return null;
+        const row=candidates.reduce((a,b)=>Math.abs(a.value)>=Math.abs(b.value)?a:b);
+        return {value:row.value,ratio:metrics.max?Math.abs(row.value)/metrics.max:0,count:candidates.length,label:metrics.label,parameter:row.id};
+    }
+    metric.onchange=draw;channel.onchange=draw;enabled.onchange=redraw;
+    function setBusy(v){
+        busy=v;enabled.disabled=v;metric.disabled=v;channel.disabled=v||!(metric.value==="channel"||report?.mode==="morris"||report?.mode==="sobol");
+        for(const b of $("study-canvas-rows").querySelectorAll("button"))b.disabled=v;
+        for(const ck of $("study-change-rows").querySelectorAll("input"))ck.disabled=v||!changed.some(r=>r.id===ck.dataset.changeId&&r.changed);
+    }
+    return {configure,clear,selection,applyCandidate,marks,setBusy};
+}
