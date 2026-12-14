@@ -1476,6 +1476,21 @@ class MixedBrowser(unittest.TestCase):
                         self.assertEqual(set(native_report["native_file_inventory"]),set(native_report["retained_native_files"]))
                         self.assertEqual(native_report["native_file_inventory"]["graph.json"]["sha256"],native_report["provenance"]["source_graph_sha256"])
                         if pressure==80:
+                            page.locator("#run-review-panel > summary").click()
+                            page.locator("#run-review-job").select_option("current:"+native_report["job_id"])
+                            page.locator("#run-review-global_budget_m3").fill("1e-6")
+                            page.locator("#run-review-build").click()
+                            expect(page.locator("#run-review-status")).to_contain_text("独立瞬态收支已按 manifest")
+                            with page.expect_download() as review_file:page.locator("#run-review-export").click()
+                            review=json.loads(Path(review_file.value.path()).read_text(encoding="utf-8"))
+                            self.assertEqual(review["format"],"eon-native-diagnostic-review")
+                            self.assertEqual(review["job_id"],native_report["job_id"])
+                            self.assertEqual(review["provenance"],native_report["provenance"])
+                            self.assertEqual(review["status_counts"]["within_declared_limit"]+review["status_counts"]["exceeds_declared_limit"],1)
+                            self.assertGreater(review["status_counts"]["not_configured"],0)
+                            page.locator("#run-review-global_budget_m3").fill("")
+                            expect(page.locator("#run-review-export")).to_be_disabled()
+                        if pressure==80:
                             # Reuse this completed run; do not launch another solver.
                             verify_page=browser.new_page(viewport={"width":1200,"height":900})
                             verify_page.goto(f"http://127.0.0.1:{server.server_port}/evidence.html")
