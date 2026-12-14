@@ -38,6 +38,10 @@ jobs:
       - run: node gui/test_canvas_navigation.mjs
       - run: node gui/test_revision_library.mjs
       - run: node gui/test_native_field_overlay.mjs
+      - run: node gui/test_synchronized_playback.mjs
+      - run: node gui/test_result_archive.mjs
+      - run: node --check gui/static/synchronized_playback.js
+      - run: node --check gui/static/result_archive.js
       - run: node --check gui/static/canvas_navigation.js
       - run: node --check gui/static/revision_library.js
       - run: node --check gui/static/native_field_overlay.js

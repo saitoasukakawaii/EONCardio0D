@@ -364,6 +364,7 @@ class Jobs:
                 self.work_study(j);state="completed";return
             j["identity"]=self.runtime_identity()
             deadline=time.monotonic()+TIMEOUT
+            graph_digest=study_api.sha(root/"graph.json")
             self.process(j,[self.python,"-I",self.compiler,root/"graph.json","--out",root/"manifest.json"],deadline)
             manifest_digest=study_api.sha(root/"manifest.json")
             graph=json.loads((root/"graph.json").read_text(encoding="utf-8"))
@@ -378,7 +379,13 @@ class Jobs:
             if manifest_digest!=study_api.sha(root/"manifest.json"):raise RuntimeError("Native manifest changed during solve")
             files,summary=self.completed_files(root/"result",j["periodic"])
             if j["identity"]!=self.runtime_identity():raise RuntimeError("Native runtime changed during solve")
-            self.change(j,files=files|NATIVE_MANIFEST,summary={**summary,"manifest_sha256":manifest_digest})
+            if graph_digest!=study_api.sha(root/"graph.json"):raise RuntimeError("Native source graph changed during solve")
+            provenance={"source_graph_sha256":graph_digest,
+                        "manifest_sha256":manifest_digest,
+                        "completion_sha256":study_api.sha(root/"result"/"complete.json"),
+                        "runtime":j["identity"]}
+            if j["periodic"]:provenance["periodic_metadata_sha256"]=study_api.sha(root/"result"/"periodic.json")
+            self.change(j,files=files|NATIVE_MANIFEST,summary={**summary,"manifest_sha256":manifest_digest,"provenance":provenance})
             state="completed"
         except InterruptedError:state="cancelled"
         except Exception as e:

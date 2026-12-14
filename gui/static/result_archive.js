@@ -1,0 +1,146 @@
+// Explicit, bounded run snapshots and auditable discrete same-grid comparisons.
+import {compareProbes,probeQuantities} from "./probe_workbench.js";
+const require=(ok,msg)=>{if(!ok)throw Error(msg);};
+const clone=x=>JSON.parse(JSON.stringify(x));
+const finite=x=>typeof x==="number"&&Number.isFinite(x);
+const hash=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const MAX_POINTS=20000,MAX_CASES=4,MAX_BYTES=8*1024*1024;
+const size=x=>new TextEncoder().encode(JSON.stringify(x)).byteLength;
+function provenance(summary){
+    const p=summary?.provenance;
+    require(p&&hash(p.source_graph_sha256)&&hash(p.manifest_sha256)&&p.manifest_sha256===summary.manifest_sha256&&hash(p.completion_sha256)&&["compiler_sha256","runner_sha256","python_sha256"].every(k=>hash(p.runtime?.[k])),"缺少有效原生计算来源收据");
+    if(summary.mode==="periodic")require(hash(p.periodic_metadata_sha256),"缺少原生周期元数据摘要");
+    return clone(p);
+}
+export function buildRunReport(info,manifest,receipt,{audit=null,periodic=null,sync=null}={}){
+    require(info?.status==="completed"&&typeof info.id==="string"&&info.id&&["transient","periodic"].includes(info.summary?.mode),"仅已完成原生作业可生成报告");
+    const mode=info.summary.mode,p=provenance(info.summary);
+    require(manifest?.version===1&&Array.isArray(manifest.domains)&&Array.isArray(manifest.junctions)&&receipt?.status==="completed","缺少本次原生 manifest 或完成收据");
+    if(mode==="periodic"){
+        require(receipt.mode==="periodic"&&typeof periodic?.converged==="boolean"&&periodic.converged===receipt.converged&&periodic.converged===info.summary.converged&&periodic.cycles===info.summary.cycles,"周期收敛收据不一致");
+    }else{
+        require(receipt.mode!=="periodic","瞬态收据类型不一致");
+        if(audit)require(audit.mode==="transient"&&audit.accepted_steps===receipt.accepted_steps,"独立收支与完成收据不一致");
+    }
+    return {schema_version:1,format:"eon-native-computation-report",job_id:info.id,mode,
+        converged:mode==="periodic"?periodic.converged:null,
+        scope:"numerical diagnostics only; no clinical or literature validation claim",
+        provenance:p,manifest:clone(manifest),native_completion:clone(receipt),
+        periodic_metadata:periodic?clone(periodic):null,
+        independent_transient_audit:audit?clone(audit):null,
+        synchronization:sync?clone(sync):null,
+        retained_native_files:Object.keys(info.files??{}).sort()};
+}
+export function captureRun(report,dataset,probe,quantity,name){
+    require(report?.format==="eon-native-computation-report"&&dataset?.id===report.job_id&&dataset.mode===report.mode&&dataset.converged===report.converged,"快照与完成作业身份不一致");
+    require(typeof name==="string"&&name.trim().length>0&&name.length<=64,"工况名称须为1–64字符");
+    const r=compareProbes(dataset,[probe],quantity),s=r.series[0];
+    require(s.rows.length<=MAX_POINTS,"快照超过 20000 个原生采样点，请下载原始 CSV");
+    return {name:name.trim(),job_id:report.job_id,mode:report.mode,converged:report.converged,
+        provenance:clone(report.provenance),quantity,unit:r.unit,
+        location:{source:s.source,domain:s.domain,object:s.object,cell:s.cell,x_m:s.x_m},
+        rows:s.rows.map(({t,value_si})=>({t,value_si}))};
+}
+export function compareRuns(cases){
+    require(Array.isArray(cases)&&cases.length>=2&&cases.length<=MAX_CASES,"请选择2–4个已完成作业快照");
+    const base=cases[0],seen=new Set(),names=new Set();
+    require(Object.hasOwn(probeQuantities,base.quantity)&&["transient","periodic"].includes(base.mode),"无效物理量或时间语义");
+    const times=base.rows.map(r=>r.t);
+    require(times.length>=2&&times.length<=MAX_POINTS&&times.every((t,i)=>finite(t)&&(!i||t>times[i-1])),"无效原生比较时间网格");
+    for(const c of cases){
+        require(typeof c.name==="string"&&c.name.trim()&&typeof c.job_id==="string"&&c.job_id&&!seen.has(c.job_id)&&!names.has(c.name),"须为不同作业和名称");seen.add(c.job_id);names.add(c.name);
+        require(c.mode===base.mode&&c.quantity===base.quantity&&equal(c.location,base.location),"工况的原生域、物理量、位置或时间语义不同");
+        require(c.rows.length===times.length&&c.rows.every((r,i)=>r.t===times[i]&&finite(r.value_si)),"原生时间网格或数值不一致；不插值、不自动移相");
+        require(hash(c.provenance?.manifest_sha256),"缺少原生 manifest 摘要");
+    }
+    const [scale,unit]=probeQuantities[base.quantity];
+    const metrics=cases.slice(1).map(c=>{
+        let sum=0,squares=0,abs=0,max=0;
+        for(let i=0;i<times.length;i++){
+            const d=c.rows[i].value_si-base.rows[i].value_si;
+            sum+=d;abs+=Math.abs(d);squares+=d*d;max=Math.max(max,Math.abs(d));
+        }
+        const out={job_id:c.job_id,name:c.name,bias_si:sum/times.length,mae_si:abs/times.length,rmse_si:Math.sqrt(squares/times.length),max_abs_si:max};
+        require([out.bias_si,out.mae_si,out.rmse_si,out.max_abs_si].every(finite),"比较指标溢出");
+        return out;
+    });
+    return {schema_version:1,format:"eon-native-run-comparison",mode:base.mode,quantity:base.quantity,unit,
+        location:clone(base.location),baseline_job_id:base.job_id,baseline_name:base.name,
+        metric_convention:"unweighted native sample differences in SI, candidate minus baseline",
+        diagnostic_only:true,unconverged_periodic:cases.some(c=>c.mode==="periodic"&&!c.converged),samples:times.length,
+        metrics,cases:clone(cases),series:cases.map(c=>({name:c.name,rows:c.rows.map(r=>({t:r.t,value:r.value_si*scale}))}))};
+}
+
+export function createResultArchive({plot,download,isLocked}){
+    const $=id=>document.getElementById(id),panel=$("run-archive"),groups=$("run-group"),cells=$("run-cell"),quantity=$("run-quantity");
+    const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+    let current=null,data=null,cases=[],comparison=null,busy=false,attempted=false;
+    const msg=s=>{$("run-archive-status").textContent=s;};
+    const locked=()=>busy||isLocked();
+    function clearComparison(){comparison=null;$("run-compare-plot").replaceChildren();$("run-compare-metrics").replaceChildren();$("run-comparison-export").disabled=true;}
+    function render(){
+        const root=$("run-cases");root.replaceChildren();
+        for(const [i,c] of cases.entries()){
+            const tr=make("tr"),td=make("td"),button=make("button","移除");
+            button.type="button";button.disabled=locked();button.onclick=()=>{if(locked())return;cases.splice(i,1);clearComparison();render();};td.append(button);
+            for(const v of [c.name,c.job_id.slice(0,8),c.mode==="periodic"?(c.converged?"周期收敛":"周期未收敛"):"瞬态",c.location.object+" / "+c.quantity,c.rows.length])tr.append(make("td",String(v)));
+            tr.append(td);root.append(tr);
+        }
+        panel.hidden=!attempted&&!current&&!cases.length;
+        $("run-capture").disabled=locked()||!current||!quantity.options.length||!$("run-name").value.trim()||cases.length>=MAX_CASES||cases.some(c=>c.job_id===current.job_id);
+        $("run-report-export").disabled=locked()||!current;
+        $("run-compare").disabled=locked()||cases.length<2;
+        $("run-comparison-export").disabled=locked()||!comparison;
+        $("run-name").disabled=locked()||!data;for(const select of [groups,cells,quantity])select.disabled=locked()||!data;
+        $("run-archive-count").textContent=cases.length+"/"+MAX_CASES+" 个显式快照；首项为对比基线。";
+    }
+    function clearCurrent(){attempted=false;current=null;data=null;for(const select of [groups,cells,quantity])select.replaceChildren();$("run-current").textContent="当前工程无可用原生报告；已捕获快照仍可比较。";render();}
+    function configure(info,manifest,receipt,details,dataset){
+        clearCurrent();attempted=true;panel.hidden=false;
+        try{
+            current=buildRunReport(info,manifest,receipt,details);
+            data=dataset?.id===current.job_id&&dataset.mode===current.mode?dataset:null;
+            $("run-current").textContent=current.job_id+" · "+(current.mode==="periodic"?(current.converged?"周期收敛":"周期未收敛，仅诊断"):"固定时长完成")+" · manifest "+current.provenance.manifest_sha256.slice(0,12);
+            if(data)for(const g of data.groups.values())groups.append(new Option(g.name+" [域 "+g.domain+"]",g.id));
+            chooseGroup();
+            msg("可导出本次原生计算报告。"+(data?" 捕获一个观测通道用于后续不同工况比较。":" 探针数据不可用，无法捕获波形。"));
+        }catch(e){current=null;data=null;msg("原生报告不可用："+e.message);}
+        render();panel.hidden=false;
+    }
+    function chooseCell(){
+        quantity.replaceChildren();const loc=data?.groups.get(groups.value)?.locations.get(cells.value);
+        if(loc)for(const q of loc.channels.keys())quantity.append(new Option(probeQuantities[q][2]+" ("+probeQuantities[q][1]+")",q));
+        render();
+    }
+    function chooseGroup(){
+        cells.replaceChildren();const g=data?.groups.get(groups.value);
+        if(g)for(const loc of [...g.locations.values()].sort((a,b)=>Number(a.cell)-Number(b.cell)))cells.append(new Option(loc.cell===""?"原生节点/支路":"cell "+loc.cell+" · x="+loc.x.toPrecision(6)+" m",loc.cell));
+        chooseCell();
+    }
+    $("run-name").oninput=render;groups.onchange=chooseGroup;cells.onchange=chooseCell;quantity.onchange=render;
+    $("run-report-export").onclick=()=>{if(!locked()&&current)download(current,"native-computation-report.json");};
+    $("run-capture").onclick=()=>{
+        if(locked()||!current||!data||!quantity.value)return;
+        try{
+            const c=captureRun(current,data,{group:groups.value,cell:cells.value},quantity.value,$("run-name").value);
+            require(cases.length<MAX_CASES&&!cases.some(x=>x.job_id===c.job_id||x.name===c.name),"工况已捕获或名称重复");
+            require(size([...cases,c])<=MAX_BYTES,"工况快照超过8 MiB");
+            cases.push(c);$("run-name").value="";clearComparison();msg("已捕获原生观测快照；可修改工程并完成下一工况。");render();
+        }catch(e){msg(e.message);}
+    };
+    $("run-compare").onclick=()=>{
+        if(locked())return;clearComparison();
+        try{
+            comparison=compareRuns(cases);
+            plot(comparison.series,"t","value","同一原生时间网格 · "+comparison.quantity+" ("+comparison.unit+")");
+            for(const m of comparison.metrics){
+                const tr=make("tr");for(const v of [m.name,m.bias_si,m.mae_si,m.rmse_si,m.max_abs_si])tr.append(make("td",typeof v==="number"?v.toPrecision(6):v));$("run-compare-metrics").append(tr);
+            }
+            msg("完成 "+comparison.samples+" 个原生时刻的离散样本比较（SI，候选减基线）。"+(comparison.unconverged_periodic?" 存在未收敛末拍，仅诊断。":""));
+        }catch(e){msg(e.message);}
+        render();
+    };
+    $("run-comparison-export").onclick=()=>{if(!locked()&&comparison)download(comparison,"native-run-comparison.json");};
+    return {configure,clearCurrent,setBusy(v){busy=v;render();}};
+}

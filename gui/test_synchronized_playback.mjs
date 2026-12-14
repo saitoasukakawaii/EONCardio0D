@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import {synchronizedFrames,exactPointValue} from "./static/synchronized_playback.js";
+const field={id:"job",mode:"transient",converged:null,times:[0,.2,.5]};
+const flow={id:"job",mode:"transient",converged:null,intervals:[{t0:0,t1:.1},{t0:.1,t1:.2},{t0:.2,t1:.5}]};
+const a=synchronizedFrames(field,flow);
+assert.deepEqual(a.matches,[{fieldIndex:1,t:.2,portIndex:1,t0:.1,t1:.2},{fieldIndex:2,t:.5,portIndex:2,t0:.2,t1:.5}]);
+assert.equal(a.fieldCount,3);assert.equal(a.portCount,3);
+assert.throws(()=>synchronizedFrames({...field,id:"other"},flow));
+assert.throws(()=>synchronizedFrames({...field,times:[.19,.49]},flow));
+assert.throws(()=>synchronizedFrames(field,{...flow,intervals:[{t0:0,t1:.1},{t0:.11,t1:.2}]}));
+assert.throws(()=>synchronizedFrames({...field,times:[.2,.2]},flow));
+const f={id:"p",mode:"periodic",converged:false,times:[.1,.2,.5]},p={...flow,id:"p",mode:"periodic",converged:false};
+assert.equal(synchronizedFrames(f,p).matches.length,3);
+assert.throws(()=>synchronizedFrames({...f,times:[.2,.5]},p));
+assert.throws(()=>synchronizedFrames({...f,converged:true},p));
+const rows=[{t:.1,value_si:10},{t:.2,value_si:0},{t:.5,value_si:-7}];
+assert.equal(exactPointValue(rows,.2),0);assert.equal(exactPointValue(rows,.5),-7);assert.equal(exactPointValue(rows,.3),null);assert.equal(exactPointValue(rows,0),null);
+console.log("same-job exact endpoint synchronization, interval semantics and missing sample handling passed");
