@@ -79,14 +79,14 @@ export function parseTargets(text, selected){
     if(series.some(s=>s.samples.length<2))throw Error("每通道至少两个观测");
     return series;
 }
-export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson}){
+export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson,canvas}){
     const $=id=>document.getElementById(id),el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
     let source=null,channels=[],parameters=[],inverseAvailable=false,globalAvailable=false,running=false,report=null,candidateURL=null;
     // Deliberate in-memory case registry across baseline reruns; server validates source retention.
     let cases=[];
     const state=s=>{$("study-status").textContent=s;};
     function clearReport(){
-        const had=report!==null;report=null;candidateURL=null;$("study-output").hidden=true;if(had)resetPlot();$("study-apply").disabled=true;
+        const had=report!==null;report=null;candidateURL=null;canvas?.clear();$("study-output").hidden=true;if(had)resetPlot();$("study-apply").disabled=true;
         $("study-rows").replaceChildren();$("study-sensitivity").replaceChildren();$("study-history").replaceChildren();$("study-downloads").replaceChildren();$("study-global-results").hidden=true;$("study-global-table").replaceChildren();$("study-case-results").replaceChildren();$("study-fisher").replaceChildren();$("study-covariance").replaceChildren();$("study-correlation").replaceChildren();$("study-intervals").replaceChildren();$("study-diagnostics").hidden=true;$("study-case-panel").hidden=true;
     }
     function selection(){
@@ -124,7 +124,7 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
         $("study-capture").disabled=running||!source||!inverse||cases.length>=2;
         renderCases();
         $("study-run").disabled=running||!source||!channels.length||(inverse&&!inverseAvailable)||(global&&!globalAvailable);
-        $("study-apply").disabled=running||!candidateURL||report?.mode!=="inverse";
+        $("study-apply").disabled=running||!candidateURL||report?.mode!=="inverse"||(canvas&&!canvas.selection().length);
         $("study-mode").querySelector('[value="inverse"]').disabled=!inverseAvailable;
         for(const n of $("study-config").querySelectorAll("input,select,textarea,button"))if(n.id!=="study-run"&&n.id!=="study-capture"&&!n.closest("#study-cases"))n.disabled=running||(n.id==="study-template"&&!inverse);
         $("study-mode").querySelector('[value="inverse"]').disabled=!inverseAvailable;
@@ -243,11 +243,19 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
         plot(curves,"t","y",(caseReport.name?caseReport.name+" · ":"")+channelLabel(s.channel)+" · SI");
     }
     $("study-result-channel").onchange=plotReport;
+    $("study-change-rows").addEventListener("change",update);
     $("study-apply").onclick=async()=>{
         if(running||!candidateURL||!report||report.mode!=="inverse")return;
+        const current=report,ids=canvas?.selection();
+        if(canvas&&!ids.length)return;
         const warning=report.calibration?.reason!=="converged"?"反演未报告收敛；当前参数仅供诊断。\n":"";
-        if(!window.confirm(warning+"将本次反演的参数应用到画布？原生结果将失效。请保存原工程。"))return;
-        try{const url=candidateURL,d=await fetchJson(url);if(url!==candidateURL||running)return;applyGraph(d);}catch(e){state(e.message);}
+        if(!window.confirm(warning+"将"+(canvas?ids.length+" 项选定反演参数":"本次反演参数")+"应用到画布？部分应用不是已验证的完整候选。旧原生结果将失效，请重新计算。"))return;
+        try{
+            const url=candidateURL,d=await fetchJson(url);
+            if(url!==candidateURL||report!==current||running)return;
+            if(canvas&&JSON.stringify(ids)!==JSON.stringify(canvas.selection()))throw Error("参数选择已变化，请重新确认");
+            applyGraph(canvas?canvas.applyCandidate(d,current,ids):d);
+        }catch(e){state(e.message);}
     };
     function row(body,cells){const tr=el("tr");for(const value of cells)tr.append(el("td",value));body.append(tr);}
     function matrix(id,values,names,heat){
@@ -283,7 +291,7 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
             " · "+(info.optimizer_reason==="converged"?"优化器报告收敛":"优化器未报告梯度收敛，区间仅作诊断");
     }
     function render(info,d){
-        clearReport();report=d;$("study-output").hidden=false;
+        clearReport();report=d;$("study-output").hidden=false;canvas?.configure(d,source);
         if(GLOBAL.has(d.mode)){
             $("study-global-results").hidden=false;
             $("study-local-results").hidden=true;
@@ -321,5 +329,5 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
         for(const [name,url] of Object.entries(info.files)){const a=el("a",name);a.href=url;a.download=name;$("study-downloads").append(a,document.createTextNode(" "));}
         candidateURL=info.files["calibrated_graph.json"];state("研究完成；局部误差与敏感性不是临床验证或全局可辨识性结论。");update();plotReport();
     }
-    return {configure,invalidate,render,setBusy(v){running=v;update();},setInverse(v){inverseAvailable=v;update();},setGlobal(v){globalAvailable=v;update();}};
+    return {configure,invalidate,render,setBusy(v){running=v;canvas?.setBusy(v);update();},setInverse(v){inverseAvailable=v;update();},setGlobal(v){globalAvailable=v;update();}};
 }
