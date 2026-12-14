@@ -304,7 +304,7 @@ def run_study(graph, problem, forward, calibrate=None, cancel=lambda:None, diagn
             "method":"bounded full native trajectory finite differences; normalized by parameter range and observation scale",
             "normalization":"measurement sigma" if result else "maximum absolute baseline value per channel",
             "native_evaluations":len(records),"native_evaluation_limit":limit,
-            "baseline_reused":True,"evaluations":records,scope":"local model study; any Gaussian covariance is a local approximation, not clinical validation"}
+            "baseline_reused":True,"evaluations":records,"scope":"local model study; any Gaussian covariance is a local approximation, not clinical validation"}
     if result:
         report["objective_initial"]=number(.5*math.fsum(((a-b)/s)**2 for a,b,s in zip(initial,problem["targets"],scale)))
         report["objective_final"]=number(.5*math.fsum(((a-b)/s)**2 for a,b,s in zip(final,problem["targets"],scale)))
