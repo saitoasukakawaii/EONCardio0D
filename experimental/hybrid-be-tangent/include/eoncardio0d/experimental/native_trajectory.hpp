@@ -274,7 +274,7 @@ inline NativePeriodMap native_period_map(const NativeTrajectory& t,double period
 // norm is an upper bound, not an eigenvalue or an instability claim.
 struct NativeFloquet {
     std::vector<std::complex<double>> multipliers;
-    double norm_bound=0.,spectral_radius=0.;
+    double norm_bound=0.,spectral_radius=std::numeric_limits<double>::quiet_NaN();
     bool exact_spectrum=false;
     enum class Verdict { stable, unstable, inconclusive };
     Verdict verdict=Verdict::inconclusive;
@@ -309,6 +309,7 @@ inline NativeFloquet native_floquet(const NativePeriodMap& p,double margin=1e-8)
         out.exact_spectrum=true;
     }
     if(out.exact_spectrum){
+        out.spectral_radius=0.;
         for(const auto& z:out.multipliers){
             const double mag=std::abs(z);
             if(!std::isfinite(mag))throw SolveFailure("Nonfinite Floquet multiplier");
