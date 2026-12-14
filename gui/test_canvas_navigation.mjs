@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {clampZoom,logicalPoint,fitZoom,zoomScroll,mapViewport} from "./static/canvas_navigation.js";
+assert.equal(clampZoom(.01),.25);assert.equal(clampZoom(20),2.5);assert.equal(clampZoom(NaN),1);
+assert.deepEqual(logicalPoint(250,300,{left:50,top:100},2),{x:100,y:100});
+assert.deepEqual(logicalPoint(100,150,{left:50,top:100},.5),{x:100,y:100});
+assert.equal(fitZoom(1000,500,500,400),.5);
+assert.equal(fitZoom(1000,500,3000,3000),1);
+assert.equal(zoomScroll(200,100,1,2),500);
+assert.equal(zoomScroll(0,100,1,.5),0);
+assert.deepEqual(mapViewport(1000,500,400,200,200,100,2),{x:.1,y:.1,w:.2,h:.2});
+assert.deepEqual(mapViewport(1000,500,1000,500,200,100,.5),{x:0,y:0,w:1,h:1});
+console.log("logical camera transforms, fit, anchor and minimap bounds passed");
