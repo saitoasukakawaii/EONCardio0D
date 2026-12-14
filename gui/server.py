@@ -335,9 +335,9 @@ class ModelServer(ThreadingHTTPServer):
         with TemporaryDirectory(prefix="eon-cardio-") as folder:
             path = Path(folder) / "model.yaml"
             path.write_text(as_yaml(cfg), encoding="utf-8")
-            proc = subprocess.run([str(self.exe), str(path), "--out", folder],
-                                  stdin=subprocess.DEVNULL, capture_output=True, timeout=90,
-                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            proc = transient_bridge.native_process.run_bounded(
+                [str(self.exe), str(path), "--out", folder], cwd=folder,
+                timeout=90, output_limit=MAX_CSV+MAX_REQUEST)
             if os.name == "nt" and (proc.returncode & 0xffffffff) in (0xc0000135, 0xc000007b):
                 raise RuntimeError("Windows 无法加载求解器，请检查依赖 DLL 和程序架构")
             if proc.returncode not in (0, 2):

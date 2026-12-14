@@ -1,16 +1,46 @@
 name: Mixed workbench
 on:
   pull_request:
+    # These files feed the packaged GUI or its native binaries. Keep the
+    # three candidate gates in sync; historical solver campaigns stay separate.
     paths:
-      - 'tools/release/**'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - 'include/**'
+      - 'src/**'
       - 'gui/**'
-      - 'cmake/StageWindows.cmake'
-      - 'cmake/StageWindowsMultiscale.cmake'
-      - 'cmake/WindowsApp.cmake'
+      - 'examples/**'
+      - 'experimental/transient-api/CMakeLists.txt'
+      - 'experimental/transient-api/main.cpp'
+      - 'experimental/transient-api/include/**'
+      - 'experimental/transient-api/cases/**'
+      - 'experimental/hybrid-time/include/**'
+      - 'experimental/hybrid/include/**'
+      - 'experimental/dae/include/**'
+      - 'experimental/cvsim21-events/include/**'
+      - 'experimental/cvsim21/include/**'
+      - 'experimental/heldt-reflex/include/**'
+      - 'experimental/bound-feedback/include/**'
+      - 'experimental/hybrid-feedback/include/**'
+      - 'validation/lechuga/cases/**'
+      - 'validation/mynard/**'
+      - 'validation/replay/arteries/native/**'
+      - 'validation/replay/ks2006b/**'
+      - 'validation/replay/sharma-sinus/fig2a.csv'
+      - 'validation/replay/inverse/tonini.yaml'
+      - 'validation/replay/mynard2012/replay.cpp'
+      - 'validation/replay/mynard-diagnosis/replay.cpp'
+      - 'validation/replay/forward-expansion/forward.cpp'
+      - 'validation/replay/disease/smith.cpp'
+      - 'validation/replay/inverse/forward.cpp'
+      - 'tools/release/**'
+      - 'tools/linux/**'
       - 'tools/windows/**'
       - 'tools/verify_native_evidence.py'
       - 'tools/test_verify_native_evidence.py'
       - '.github/workflows/multiscale-gui.yml'
+      - '.github/workflows/windows-multiscale.yml'
+      - '.github/workflows/linux-gui-candidate.yml'
   workflow_dispatch:
 jobs:
   browser:
@@ -22,6 +52,7 @@ jobs:
           repository: saitoasukakawaii/EONCardioCoupling
           ref: 037dcd3105e715445d6b9128f54950d2eefe4f8d
           path: coupling
+      - run: python3 -B tools/release/test_candidate_ci_coverage.py
       - run: python3 -B tools/release/test_source_lock.py
       - run: python3 -B tools/release/verify_source_lock.py --compiler-only
       - uses: actions/setup-node@v4
@@ -82,6 +113,7 @@ jobs:
       - run: node --check gui/static/native_flow_overlay.js
       - run: node --check gui/static/workspace_layout.js
       - run: node --check gui/static/orthogonal_router.js
+      - run: python3 -B tools/windows/test_tracked_resources.py
       - run: python3 tools/windows/test_multiscale_payload.py
       - run: EON_MULTISCALE_COMPILER="$PWD/coupling/tools/multiscale_graph.py" node gui/test_case_library.mjs
       - run: node --check gui/static/graph_history.js

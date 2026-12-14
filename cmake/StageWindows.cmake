@@ -31,23 +31,23 @@ stage(yaml.whl
   "https://files.pythonhosted.org/packages/97/c9/39d5b874e8b28845e4ec2202b5da735d0199dbe5b8fb85f91398814a9a46/pyyaml-6.0.3-cp313-cp313-win_amd64.whl"
   79005a0d97d5ddabfeeea4cf676af11e647e41d81c9a7722a193022accdb6b7c)
 
-file(COPY "${SOURCE}/validation/replay/sharma-sinus/fig2a.csv" DESTINATION "${APP}/examples/reference")
-file(COPY "${SOURCE}/gui/server.py" "${SOURCE}/gui/transient_bridge.py" "${SOURCE}/gui/multiscale_bridge.py" "${SOURCE}/gui/parameter_study.py" "${SOURCE}/gui/suite_inverse.py" "${SOURCE}/gui/suite_medical.py" "${SOURCE}/gui/static" DESTINATION "${APP}/gui")
-configure_file("${SOURCE}/experimental/transient-api/cases/cvsim21.json" "${APP}/examples/cvsim21-transient.json" COPYONLY)
-file(MAKE_DIRECTORY "${APP}/examples/transient")
-configure_file("${SOURCE}/experimental/transient-api/cases/rc.yaml" "${APP}/examples/transient/rc.yaml" COPYONLY)
-configure_file("${SOURCE}/experimental/transient-api/cases/bound_feedback.yaml" "${APP}/examples/transient/bound_feedback.yaml" COPYONLY)
-file(COPY "${SOURCE}/examples/" DESTINATION "${APP}/examples" FILES_MATCHING
-     PATTERN "*.yaml" PATTERN "*.json")
-file(COPY "${SOURCE}/validation/lechuga/cases/" DESTINATION "${APP}/examples"
-     FILES_MATCHING PATTERN "ph*.yaml")
-file(COPY "${SOURCE}/validation/mynard/" DESTINATION "${APP}/examples/mynard"
-     FILES_MATCHING PATTERN "*.yaml")
-file(COPY "${SOURCE}/validation/replay/arteries/native/" DESTINATION "${APP}/examples/varanis_comparison"
-     FILES_MATCHING PATTERN "*.yaml")
-file(COPY "${SOURCE}/validation/replay/inverse/tonini.yaml" DESTINATION "${APP}/examples/tonini_driver")
-file(COPY "${SOURCE}/validation/replay/ks2006b/" DESTINATION "${APP}/examples/ks2006b_comparison"
-     FILES_MATCHING PATTERN "*.yaml")
-file(COPY "${SOURCE}/examples/verified/mynard2012.csv" "${SOURCE}/examples/verified/mynard_pulmonary_mitral.csv" DESTINATION "${APP}/examples/verified")
+include("${SOURCE}/tools/windows/TrackedResources.cmake")
+eon_stage_file("validation/replay/sharma-sinus/fig2a.csv" "${APP}/examples/reference/fig2a.csv")
+foreach(module IN ITEMS server transient_bridge native_process multiscale_bridge parameter_study suite_inverse suite_medical)
+  eon_stage_file("gui/${module}.py" "${APP}/gui/${module}.py")
+endforeach()
+eon_stage_tree("gui/static" "${APP}/gui/static")
+eon_stage_file("experimental/transient-api/cases/cvsim21.json" "${APP}/examples/cvsim21-transient.json")
+eon_stage_file("experimental/transient-api/cases/rc.yaml" "${APP}/examples/transient/rc.yaml")
+eon_stage_file("experimental/transient-api/cases/bound_feedback.yaml" "${APP}/examples/transient/bound_feedback.yaml")
+eon_stage_tree("examples" "${APP}/examples" "*.yaml" "*.json")
+eon_stage_tree("validation/lechuga/cases" "${APP}/examples" "ph*.yaml")
+eon_stage_tree("validation/mynard" "${APP}/examples/mynard" "*.yaml")
+eon_stage_tree("validation/replay/arteries/native" "${APP}/examples/varanis_comparison" "*.yaml")
+eon_stage_file("validation/replay/inverse/tonini.yaml" "${APP}/examples/tonini_driver/tonini.yaml")
+eon_stage_tree("validation/replay/ks2006b" "${APP}/examples/ks2006b_comparison" "*.yaml")
+eon_stage_file("examples/verified/mynard2012.csv" "${APP}/examples/verified/mynard2012.csv")
+eon_stage_file("examples/verified/mynard_pulmonary_mitral.csv" "${APP}/examples/verified/mynard_pulmonary_mitral.csv")
+eon_stage_file("tools/windows/START.txt" "${APP}/START.txt")
+eon_finish_resources()
 file(COPY "${LICENSES}" DESTINATION "${APP}")
-configure_file("${SOURCE}/tools/windows/START.txt" "${APP}/START.txt" COPYONLY)
