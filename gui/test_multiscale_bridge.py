@@ -7,7 +7,7 @@ from threading import BoundedSemaphore
 import time
 import unittest
 from unittest.mock import patch
-from multiscale_bridge import Jobs, PERIODIC_FILES
+from multiscale_bridge import Jobs, PERIODIC_FILES, native_diagnostic, diagnostic_topology, failure_location, check_control_manifest
 
 class BridgeTests(unittest.TestCase):
     def test_unavailable(self):
@@ -42,6 +42,53 @@ class BridgeTests(unittest.TestCase):
                     b=j.submit({"version":2})["id"];j.cancel(b);self.assertEqual(terminal(b)["status"],"cancelled")
                     self.assertIsNone(j.file(b,"fields.csv"))
                     self.assertIsNone(j.file(b,"manifest.json"))
+                finally:j.close()
+    def test_native_diagnostic_protocol(self):
+        d=native_diagnostic(b"eon_diag transient 2 3 3 1 0.002 0.001 10 4 8 0 1e-15")
+        self.assertEqual(d["native_1d_substeps"],10)
+        self.assertEqual(d["worst_junction_index"],0)
+        p=native_diagnostic(b"eon_diag periodic 1 4 20 2 0.8")
+        self.assertEqual(p["accepted_steps"],20)
+        self.assertNotIn("native_1d_substeps",p)
+        for line in (b"eon_diag periodic 2 1 4 0 .8",b"eon_diag periodic 1 2 4 0 nan",
+                     b"eon_diag transient 1 2 1 0 .1 0 1 2 3 0 0",
+                     b"eon_diag transient 1 2 1 0 .1 .1 1 2 3 512 0",b"x"*300):
+            self.assertIsNone(native_diagnostic(line))
+        m={"domains":[{"dimension":"storage","ports":[0],"config":{"name":"C1","Vinit":75}}],
+           "junctions":[{"name":"EON_J1","ports":[{"model":0,"port":0}],"initial_pressure_pa":100}]}
+        t=diagnostic_topology(m)
+        self.assertEqual(t["domains"][0]["config"],{"name":"C1"})
+        self.assertEqual(failure_location("Native trial failed at model 0: error",t),{"domain":0})
+        self.assertEqual(failure_location("Interface Newton iteration limit reached; worst residual junction EON_J1",t),
+                         {"worst_residual_junction":"EON_J1"})
+        self.assertEqual(failure_location("Native trial failed at model 99",t),{})
+    def test_control_manifest_fail_closed(self):
+        g={"settings":{"coupling":{"linear_solver":"sparse_gmres"}}}
+        check_control_manifest(g,g)
+        with self.assertRaises(RuntimeError):check_control_manifest(g,{"settings":{}})
+        with self.assertRaises(RuntimeError):check_control_manifest({},g)
+        with self.assertRaises(RuntimeError):check_control_manifest(g,{"settings":{"coupling":{"linear_solver":"dense"}}})
+    @unittest.skipIf(os.name=="nt","Unix executable script fixture")
+    def test_old_runner_rejects_explicit_controls(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);compiler=root/"compile.py";runner=root/"runner"
+            compiler.write_text("import pathlib,sys,json\ng=json.loads(pathlib.Path(sys.argv[1]).read_text());pathlib.Path(sys.argv[-1]).write_text(json.dumps({'settings':g['settings']}))\n")
+            runner.write_text("#!"+sys.executable+"\nimport sys\nprint('legacy runner')\nsys.exit(0)\n")
+            runner.chmod(0o700)
+            with patch.dict(os.environ,{"EON_MULTISCALE_COMPILER":str(compiler),"EON_MULTISCALE_EXE":str(runner),"EON_MULTISCALE_PYTHON":sys.executable}):
+                j=Jobs(BoundedSemaphore(1))
+                try:
+                    ident=j.submit({"version":2,"settings":{"coupling":{"linear_solver":"sparse_gmres"}}})["id"]
+                    deadline=time.monotonic()+8
+                    while time.monotonic()<deadline:
+                        result=j.get(ident)
+                        if result["status"] in ("completed","failed","cancelled"):break
+                        time.sleep(.05)
+                    self.assertEqual(result["status"],"failed")
+                    self.assertEqual(result["stage"],"negotiating")
+                    self.assertIn("does not support explicit coupling controls",result["error"])
+                    self.assertIsNone(j.file(ident,"manifest.json"))
                 finally:j.close()
     def test_periodic_result_contract(self):
         import json

@@ -243,6 +243,47 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#periodic-controls")).to_be_hidden()
                     self.assertFalse(errors,errors);browser.close()
             finally:server.shutdown();worker.join()
+    def test_native_coupling_controls(self):
+        """Explicit controls survive the project and reach the actual compiled runner."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                    page.wait_for_selector(".node")
+                    expect(page.locator("#coupling-enable")).not_to_be_checked()
+                    page.locator("#coupling-enable").check()
+                    page.locator("#coupling-solver").select_option("sparse_gmres")
+                    page.locator('[data-setting="max_iterations"]').fill("32")
+                    page.locator('[data-setting="max_iterations"]').press("Tab")
+                    with page.expect_download() as exported:page.locator("#save").click()
+                    doc=json.loads(Path(exported.value.path()).read_text(encoding="utf-8"))
+                    self.assertEqual(doc["settings"]["coupling"]["linear_solver"],"sparse_gmres")
+                    self.assertEqual(doc["settings"]["coupling"]["max_iterations"],32)
+                    if os.environ.get("EON_MULTISCALE_COMPILER"):
+                        page.locator("#check").click()
+                        expect(page.locator("#status")).to_contain_text("拓扑编译通过")
+                        with page.expect_download() as manifest:page.locator("#manifest").click()
+                        m=json.loads(Path(manifest.value.path()).read_text(encoding="utf-8"))
+                        self.assertEqual(m["settings"]["coupling"],doc["settings"]["coupling"])
+                    if os.environ.get("EON_MULTISCALE_EXE"):
+                        page.locator("#run").click()
+                        expect(page.locator('#links a[download="manifest.json"]')).to_be_visible(timeout=180000)
+                        expect(page.locator("#native-telemetry")).to_contain_text("累计接受态 1D 子步")
+                        expect(page.locator("#native-stage")).to_contain_text("结果收据核验")
+                        m=page.request.get(page.locator('#links a[download="manifest.json"]').evaluate("(a)=>a.href")).json()
+                        self.assertEqual(m["settings"]["coupling"],doc["settings"]["coupling"])
+                        expect(page.locator("#native-locate")).to_be_disabled()
+                    page.locator("#coupling-enable").uncheck()
+                    expect(page.locator("#native-monitor")).to_be_hidden()
+                    with page.expect_download() as legacy:page.locator("#save").click()
+                    self.assertNotIn("coupling",json.loads(Path(legacy.value.path()).read_text(encoding="utf-8"))["settings"])
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
     def test_tree_editor_and_direct_storage_configuration(self):
         """Edit the native tree without changing its ports, then expand with the compiler."""
         with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:

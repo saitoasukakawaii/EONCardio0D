@@ -1,3 +1,4 @@
+import {defaultCoupling,validateCoupling,controlBounds,diagnosticLines,failureCandidates} from "./native_controls.js";
 import {restoreGraph,defaultSettings,defaultPeriodic,portsFor} from "./multiscale_model.js";
 import {createStudyWorkbench} from "./parameter_study.js";
 import {createReferenceWorkbench} from "./waveform_workbench.js";
@@ -11,7 +12,7 @@ const fetchJson=async(url,options)=>{const r=await fetch(url,options);const j=aw
 const post=(url,body)=>fetchJson(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
 const catalog=await fetchJson("multiscale-catalog.json");
 let graph={version:2,nodes:[],edges:[],settings:{...defaultSettings}},selected=null,selectedEdge=null,first=null,job=null,available=false,compilerAvailable=false,checking=false,compiled=null,compiledSnapshot=null,fieldRows=[],interfaceRows=[],lumpedRows=[],frames=[],timer=null,periodicData=null;
-let interfaceGroups=[],groupMapping=new Map(),mappingSource="",mappingError="",exchangeRows=[];
+let interfaceGroups=[],groupMapping=new Map(),mappingSource="",mappingError="",exchangeRows=[],failureNodes=new Set(),failureGroup=null;
 const status=s=>{$("status").textContent=s;};
 const lookup=id=>graph.nodes.find(n=>n.id===id);
 const same=(a,b)=>a.node===b.node&&a.port===b.port;
@@ -19,7 +20,7 @@ const portEl=p=>[...document.querySelectorAll(".port")].find(b=>b.dataset.node==
 const style=t=>({"0d":"zero","1d":"one",topology:"topology"})[catalog[t].dimension];
 const svg=(tag,attrs)=>{const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e;};
 function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="播放空间传播";}
-function invalidate(){if(job)return;couplingAudit.clear();groupMapping=new Map();mappingSource="";mappingError="";exchangeRows=[];$("exchange-controls").hidden=true;setPlotView(false);refreshMixedGroups();wires();stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
+function invalidate(){if(job)return;clearNativeMonitor();couplingAudit.clear();groupMapping=new Map();mappingSource="";mappingError="";exchangeRows=[];$("exchange-controls").hidden=true;setPlotView(false);refreshMixedGroups();wires();stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
 function edge(a,b){
     if(!a||!b||a.node===b.node||!lookup(a.node)||!lookup(b.node))return;
     if(!portsFor(lookup(a.node),catalog).includes(a.port)||!portsFor(lookup(b.node),catalog).includes(b.port))return;
@@ -43,6 +44,7 @@ function wires(){
     const layer=$("wires"),box=$("stage").getBoundingClientRect();layer.replaceChildren();
     const focus=interfaceGroups.find(g=>g.key===$("mixed-group").value),mixed=new Set(interfaceGroups.flatMap(g=>g.edges)),focused=new Set(focus?.edges??[]),ports=new Set((focus?.endpoints??[]).map(endpointKey));
     for(const b of document.querySelectorAll(".port"))b.classList.toggle("interface-focus",ports.has(endpointKey({node:b.dataset.node,port:b.dataset.port})));
+    for(const n of document.querySelectorAll(".node"))n.classList.toggle("native-failure",failureNodes.has(n.dataset.nodeId));
     graph.edges.forEach((e,i)=>{
         const a=portEl(e.a)?.getBoundingClientRect(),b=portEl(e.b)?.getBoundingClientRect();if(!a||!b)return;
         const geometry={x1:a.left+a.width/2-box.left,y1:a.top+a.height/2-box.top,x2:b.left+b.width/2-box.left,y2:b.top+b.height/2-box.top};
@@ -56,7 +58,7 @@ function render(){
     $("stage").style.minWidth=Math.max(1050,...graph.nodes.map(n=>n.x+190))+"px";
     $("stage").style.minHeight=Math.max(620,...graph.nodes.map(n=>n.y+Math.max(100,40+portsFor(n,catalog).length*22)))+"px";
     for(const n of graph.nodes){
-        const e=document.createElement("div");e.className="node "+style(n.type)+(selected===n.id?" selected":"");e.style.left=n.x+"px";e.style.top=n.y+"px";
+        const e=document.createElement("div");e.dataset.nodeId=n.id;e.className="node "+style(n.type)+(selected===n.id?" selected":"");e.style.left=n.x+"px";e.style.top=n.y+"px";
         const ports=portsFor(n,catalog);
         if(n.type==="Network1D"){e.classList.add("network");e.style.minHeight=Math.max(65,40+ports.length*22)+"px";}
         const b=document.createElement("b"),s=document.createElement("small");b.textContent=n.id;s.textContent=n.type;e.append(b,s);
@@ -134,14 +136,72 @@ function inspector(){
     });
     const modeLabel=document.createElement("label");modeLabel.textContent="求解模式";modeLabel.append(mode);$("settings").append(modeLabel);
     for(const [k,v] of Object.entries(graph.settings)){
-        if(k==="periodic"||graph.settings.periodic&&["duration_s","field_stride"].includes(k))continue;
+        if(k==="periodic"||k==="coupling"||graph.settings.periodic&&["duration_s","field_stride"].includes(k))continue;
         field($("settings"),k,v,x=>graph.settings[k]=x);
     }
     if(graph.settings.periodic){
         const title=document.createElement("p");title.textContent="周期设置（SI 绝对容差，比较同一心动相位）";$("settings").append(title);
         for(const [k,v] of Object.entries(graph.settings.periodic))field($("settings"),k,v,x=>graph.settings.periodic[k]=x);
     }
+    renderCouplingControls();
 }
+function renderCouplingControls(){
+    const panel=$("coupling-controls");panel.replaceChildren();
+    const label=document.createElement("label"),toggle=document.createElement("input");
+    toggle.type="checkbox";toggle.id="coupling-enable";toggle.checked=Object.hasOwn(graph.settings,"coupling");toggle.disabled=!!job||checking;
+    label.append(toggle,document.createTextNode(" 自定义原生耦合控制"));panel.append(label);
+    toggle.onchange=()=>{if(job||checking)return;if(toggle.checked)graph.settings.coupling=defaultCoupling(!!graph.settings.periodic);else delete graph.settings.coupling;invalidate();inspector();};
+    const note=document.createElement("p");note.textContent=toggle.checked?"需要支持 EON_MULTISCALE_CONTROLS_1 的原生运行器；旧运行器将明确拒绝，而非忽略。":"沿用原生瞬态/周期默认容差；不写入额外配置。";panel.append(note);
+    if(!toggle.checked)return;
+    const controls={...defaultCoupling(!!graph.settings.periodic),...graph.settings.coupling};
+    const change=(k,v)=>{graph.settings.coupling=validateCoupling({...graph.settings.coupling,[k]:v});};
+    const l=document.createElement("label"),s=document.createElement("select");l.textContent="接口线性求解器";s.id="coupling-solver";s.disabled=!!job||checking;
+    for(const [value,text] of [["dense","Dense Newton"],["sparse_gmres","Sparse GMRES Newton"]]){const o=document.createElement("option");o.value=value;o.textContent=text;s.append(o);}
+    s.value=controls.linear_solver;s.onchange=()=>{if(job||checking)return;change("linear_solver",s.value);invalidate();inspector();};l.append(s);panel.append(l);
+    const names={abs_flow_tol_m3_s:"绝对流量容差 (m³/s)",rel_flow_tol:"相对流量容差",max_iterations:"Newton 迭代上限",max_backtracks:"线搜索上限",gmres_restart:"GMRES restart",gmres_max_iterations:"GMRES 迭代上限",gmres_relative_tol:"GMRES 相对容差"};
+    for(const [k,[lo,hi,integer]] of Object.entries(controlBounds)){
+        if(k.startsWith("gmres_")&&controls.linear_solver!=="sparse_gmres")continue;
+        field(panel,k,controls[k],v=>change(k,v),names[k]);
+        const input=panel.querySelector('[data-setting="'+k+'"]');input.min=lo;input.max=hi;input.step=integer?"1":"any";input.disabled=!!job||checking;
+    }
+    const fixed=document.createElement("p");fixed.textContent="压力保持型接口 · 串行子域试算 · CFL 设置为 1D 配置值，不是实测 CFL。";panel.append(fixed);
+}
+function clearNativeMonitor(){
+    failureNodes.clear();failureGroup=null;
+    $("native-monitor").hidden=true;$("native-telemetry").textContent="";$("native-failure-info").textContent="";$("native-locate").disabled=true;
+}
+function renderNativeMonitor(d){
+    $("native-monitor").hidden=false;
+    const stages={compiler:"拓扑编译",negotiating:"耦合控制协议检查",native:"原生计算",receipt:"结果收据核验"};
+    $("native-stage").textContent="阶段："+(stages[d.stage]??d.progress??d.status);
+    $("native-telemetry").textContent=diagnosticLines(d.diagnostic).join("\n");
+    if(d.status!=="failed")return;
+    const where=d.failure_location,topology=d.diagnostic_topology;
+    if(!where||!topology){$("native-failure-info").textContent="原生失败未提供可核验的接口或子域位置；不推测故障位置。";return;}
+    const found=failureCandidates(topology,where,graph);
+    failureNodes=new Set(found.nodes);
+    if(found.junction){
+        mapManifest(topology,"本次失败作业原生拓扑");
+        const match=[...groupMapping].find(([,j])=>j===found.junction);
+        if(match){failureGroup=match[0];$("mixed-group").value=failureGroup;updateMixedInfo();}
+    }
+    const bits=[];
+    if(Number.isInteger(where.domain))bits.push("原生报错子域 "+where.domain+(Number.isInteger(where.port)?" / 端口 "+where.port:""));
+    if(where.worst_residual_junction)bits.push("最后有效 Newton 迭代最大归一化残差接口 "+where.worst_residual_junction+"（不等同根因）");
+    else if(found.junction)bits.push("原生报错端口所属接口 "+found.junction);
+    if(found.nodes.length)bits.push("对应画布模块："+found.nodes.join(", "));
+    $("native-failure-info").textContent=bits.join("；");
+    $("native-locate").disabled=!failureGroup&&!failureNodes.size;
+    wires();
+}
+$("native-locate").onclick=()=>{
+    if(failureGroup){
+        $("mixed-group").value=failureGroup;updateMixedInfo();wires();$("locate-mixed").click();
+    }else{
+        const node=[...document.querySelectorAll(".node")].find(n=>failureNodes.has(n.dataset.nodeId));
+        node?.scrollIntoView({block:"nearest",inline:"nearest"});
+    }
+};
 async function expandSelectedNetwork(n){
     if(job||checking||lookup(n.id)!==n)return;
     try{
@@ -437,7 +497,7 @@ function periodicSpace(){
 const studyWorkbench=createStudyWorkbench({submit:submitStudy,plot:plotSeries,resetPlot:()=>{if(periodicData)periodicTrace();else if(fieldRows.length)fieldPlot();},applyGraph:d=>{if(!job&&!checking)restore(d);},fetchJson});
 async function submitStudy(source_job,study){
     if(job||checking)throw Error("已有原生任务");
-    job="submitting";busy(true);$("cancel").disabled=true;
+    clearNativeMonitor();job="submitting";busy(true);$("cancel").disabled=true;
     try{const d=await post("/api/multiscale/studies",{source_job,study});job=d.id;busy(true);poll(job);}
     catch(e){job=null;busy(false);throw e;}
 }
@@ -502,7 +562,7 @@ async function getResults(info){
 async function poll(id){
     if(job!==id)return;
     try{
-        const d=await fetchJson("/api/multiscale/jobs/"+id);if(job!==id)return;status(d.status+" · "+d.progress+(d.error?"\n"+d.error:""));
+        const d=await fetchJson("/api/multiscale/jobs/"+id);if(job!==id)return;status(d.status+" · "+d.progress+(d.error?"\n"+d.error:""));renderNativeMonitor(d);
         if(["completed","failed","cancelled"].includes(d.status)){
             if(d.status==="completed")try{await getResults(d);}catch(e){status("completed · "+e.message);}
             job=null;busy(false);return;
