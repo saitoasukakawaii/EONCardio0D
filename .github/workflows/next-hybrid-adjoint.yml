@@ -1,0 +1,26 @@
+name: NEXT hybrid derivative chain
+on:
+  pull_request:
+    paths:
+      - 'experimental/hybrid-adjoint/**'
+      - 'experimental/hybrid-sensitivity/include/**'
+      - 'include/eoncardio0d/experimental/implicit.hpp'
+      - '.github/workflows/next-hybrid-adjoint.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  chain:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: cmake -S experimental/hybrid-adjoint -B build-hybrid-adjoint -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-hybrid-adjoint --config Release --target test_hybrid_adjoint --parallel 2
+      - run: ctest --test-dir build-hybrid-adjoint -C Release -R '^test_hybrid_adjoint$' --output-on-failure -V
