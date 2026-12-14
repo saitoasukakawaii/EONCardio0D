@@ -100,20 +100,64 @@ export function defaultObservationSelection(cases){
     for(const c of cases)if(!jobs.has(c.job_id)){jobs.add(c.job_id);keys.push(observationKey(c));}
     return keys;
 }
+// Build a strict, common-native-grid panel report from already captured runs.
+// The selected observations choose jobs, not the quantities to display.
+const panelKey=c=>JSON.stringify([c.quantity,c.location.source,c.location.domain,c.location.object,c.location.cell,c.location.x_m]);
+export function buildSynchronizedPanels(cases,jobIds,baselineJobId){
+    require(Array.isArray(cases)&&cases.length<=MAX_OBSERVATIONS&&Array.isArray(jobIds)&&jobIds.length>=2&&jobIds.length<=MAX_CASES,"请选择 2–4 个不同原生作业");
+    const ids=new Set(jobIds);
+    require(ids.size===jobIds.length&&ids.has(baselineJobId),"同步比较作业或基准身份无效");
+    const ordered=[baselineJobId,...jobIds.filter(id=>id!==baselineJobId)];
+    const groups=ordered.map(id=>cases.filter(c=>c.job_id===id));
+    require(groups.every(g=>g.length>=1&&g.length<=ARCHIVE_MAX_OBSERVATIONS_PER_JOB),"原生作业观测缺失或超限");
+    const mode=groups[0][0].mode;
+    require(["transient","periodic"].includes(mode)&&groups.every(g=>g.every(c=>c.mode===mode&&c.converged===g[0].converged&&equal(c.provenance,g[0].provenance))),"原生时间语义或同一作业来源不一致");
+    const maps=groups.map(g=>new Map(g.map(c=>[panelKey(c),c])));
+    require(maps.every((m,i)=>m.size===groups[i].length),"重复原生面板通道");
+    const keys=[...maps[0].keys()].filter(k=>maps.every(m=>m.has(k)));
+    require(keys.length>=2,"同步分屏至少需要两个所有选中作业共同的原生观测通道");
+    const panels=keys.map(k=>compareRuns(maps.map(m=>m.get(k))));
+    const times=panels[0].cases[0].rows.map(r=>r.t);
+    require(times.every(t=>t>=0)&&panels.every(p=>p.cases.every(c=>c.rows.length===times.length&&c.rows.every((r,i)=>r.t===times[i]))),"各面板原生时间网格不一致；同步分屏不插值、不移相");
+    require(panels.every(p=>p.series.every(s=>s.rows.every(r=>finite(r.value)))),"同步面板显示单位换算溢出");
+    return {format:"eon-native-synchronized-panel-comparison",schema_version:1,mode,baseline_job_id:baselineJobId,job_ids:ordered,
+        time_semantics:mode==="periodic"?"native_last_cycle_phase_s":"native_absolute_time_s",alignment:"exact_shared_native_grid",diagnostic_only:true,
+        unconverged_periodic:panels.some(p=>p.unconverged_periodic),times_s:times,
+        coverage:ordered.map((id,i)=>({job_id:id,captured_channels:groups[i].length,common_channels:keys.length,excluded_channels:groups[i].length-keys.length})),
+        panels};
+}
+export function synchronizedPanelFrame(report,index){
+    require(report?.format==="eon-native-synchronized-panel-comparison"&&report.schema_version===1&&Number.isInteger(index)&&index>=0&&index<report.times_s.length,"无效同步原生采样编号");
+    const t=report.times_s[index];
+    return {sample_index:index,t_s:t,observations:report.panels.flatMap(p=>p.cases.map((c,i)=>({
+        job_id:c.job_id,name:c.name,quantity:p.quantity,unit:p.unit,location:clone(p.location),value_si:c.rows[index].value_si,value:p.series[i].rows[index].value,
+        source:p.archive_sources?.find(s=>s.job_id===c.job_id)?.source??"not_provided"
+    })))};
+}
+
 export function createResultArchive({plot,download,downloadHtml,isLocked}){
     const $=id=>document.getElementById(id),panel=$("run-archive"),groups=$("run-group"),cells=$("run-cell"),quantity=$("run-quantity");
     const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
     let current=null,data=null,cases=[],comparison=null,busy=false,attempted=false,ioBusy=false;
     let reports=new Map(),imported=new Set(),offlineSources=new Set(),manuallyOpened=false;
-    let selected=new Set(),baselineId="";
-    const baseline=$("run-baseline");
+    let selected=new Set(),baselineId="",multiReport=null,multiCursors=[];
+    const baseline=$("run-baseline"),multiSlider=$("run-multi-frame"),multiGrid=$("run-multi-plots");
+    const sourceFor=c=>imported.has(observationKey(c))?"imported_archive_raw_files_not_reverified":offlineSources.has(observationKey(c))?"offline_verified_native_evidence":"captured_in_current_session";
+    const sourceLabel=s=>({imported_archive_raw_files_not_reverified:"导入档案 · 未核原始文件",offline_verified_native_evidence:"离线原生证据 · 已核文件",captured_in_current_session:"本次会话捕获"})[s]??"未提供";
+    const multiMsg=s=>{$("run-multi-status").textContent=s;};
     const alignment=$("run-alignment"),alignedFields=$("run-align-fields");
     const msg=s=>{$("run-archive-status").textContent=s;};
     const locked=()=>busy||ioBusy||isLocked();
     const payload=()=>({entries:cases.map(snapshot=>({snapshot,report:reports.get(snapshot.job_id)}))});
     function clearComparison(){comparison=null;$("run-compare-plot").replaceChildren();$("run-compare-metrics").replaceChildren();$("run-comparison-export").disabled=true;$("run-comparison-html").disabled=true;}
+    function clearMulti(){
+        multiReport=null;multiCursors=[];multiGrid.replaceChildren();
+        $("run-multi-values").replaceChildren();$("run-multi-metrics").replaceChildren();$("run-multi-time").textContent="";
+        multiSlider.value="0";multiSlider.max="0";multiSlider.disabled=true;$("run-multi-export").disabled=true;
+        multiMsg("请选择工况后生成同步分屏；不执行求解。");
+    }
     function invalidateSelection(){
-        clearComparison();
+        clearComparison();clearMulti();
         for(const id of ["run-align-start","run-align-end","run-align-gap"])$(id).value="";
         msg("比较选择已变化；请重新执行比较，原始工况档案不变。");
     }
@@ -157,6 +201,8 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
         const blocked=captureBlock();$("run-capture").disabled=locked()||!!blocked||!$("run-name").value.trim();$("run-capture").title=blocked;
         $("run-report-export").disabled=locked()||!current;$("run-report-html").disabled=locked()||!current;
         $("run-compare").disabled=locked()||selected.size<2;
+        $("run-multi-build").disabled=locked()||selected.size<2;
+        $("run-multi-export").disabled=locked()||!multiReport;multiSlider.disabled=locked()||!multiReport;
         $("run-comparison-export").disabled=locked()||!comparison;$("run-comparison-html").disabled=locked()||!comparison;
         alignment.disabled=locked()||selected.size<2;alignedFields.hidden=alignment.value!=="linear";for(const id of ["run-align-start","run-align-end","run-align-gap","run-align-overlap"])$(id).disabled=locked()||selected.size<2;
         $("run-name").disabled=locked()||!data;for(const select of [groups,cells,quantity])select.disabled=locked()||!data;
@@ -236,7 +282,7 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
             const chosen=selectedCases();
             comparison=linear?compareReconstructedRuns(chosen,{start:$("run-align-start").valueAsNumber,end:$("run-align-end").valueAsNumber,maxGap:$("run-align-gap").valueAsNumber}):compareRuns(chosen);
             plot(comparison.series,"t","value",(linear?"共同窗口线性重建":"同一原生时间网格")+" · "+comparison.quantity+" ("+comparison.unit+")");
-            comparison.archive_sources=chosen.map(c=>({job_id:c.job_id,source:imported.has(observationKey(c))?"imported_archive_raw_files_not_reverified":offlineSources.has(observationKey(c))?"offline_verified_native_evidence":"captured_in_current_session"}));
+            comparison.archive_sources=chosen.map(c=>({job_id:c.job_id,source:sourceFor(c)}));
             for(const m of comparison.metrics){
                 const tr=make("tr");for(const v of [m.name,m.bias_si,m.mae_si,m.rmse_si,m.max_abs_si])tr.append(make("td",typeof v==="number"?v.toPrecision(6):v));$("run-compare-metrics").append(tr);
             }
@@ -244,6 +290,52 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
         }catch(e){clearComparison();msg(e.message);}
         render();
     };
+    function panelTitle(p){
+        const l=p.location;
+        return probeQuantities[p.quantity][2]+" ("+p.unit+") · "+l.object+" [域 "+l.domain+"]"+(l.source==="1d"?" / cell "+l.cell+" · x="+l.x_m+" m":"");
+    }
+    function frameMulti(){
+        if(!multiReport)return;
+        const frame=synchronizedPanelFrame(multiReport,Number(multiSlider.value)),times=multiReport.times_s;
+        const x=65+615*(frame.t_s-times[0])/(times.at(-1)-times[0]);
+        for(const line of multiCursors){line.setAttribute("x1",String(x));line.setAttribute("x2",String(x));}
+        $("run-multi-time").textContent=(multiReport.mode==="periodic"?"原生末拍相位":"原生绝对时间")+" "+frame.t_s.toPrecision(8)+" s · 样本 "+(frame.sample_index+1)+"/"+times.length;
+        const body=$("run-multi-values");body.replaceChildren();
+        for(const o of frame.observations){
+            const tr=make("tr"),p=probeQuantities[o.quantity][2],l=o.location;
+            for(const v of [p+" / "+l.object+" [域 "+l.domain+"]"+(l.source==="1d"?" / cell "+l.cell:""),"#"+(multiReport.job_ids.indexOf(o.job_id)+1)+" "+o.name,o.value.toPrecision(7),o.unit,sourceLabel(o.source)])tr.append(make("td",v));
+            body.append(tr);
+        }
+    }
+    $("run-multi-build").onclick=()=>{
+        if(locked())return;clearMulti();
+        try{
+            const chosen=selectedCases(),report=buildSynchronizedPanels(cases,chosen.map(c=>c.job_id),chosen[0].job_id);
+            for(const [i,p] of report.panels.entries()){
+                p.archive_sources=p.cases.map(c=>({job_id:c.job_id,source:sourceFor(c)}));
+                const section=make("section"),heading=make("h3",panelTitle(p));
+                const chart=document.createElementNS("http://www.w3.org/2000/svg","svg");chart.id="run-multi-plot-"+i;
+                chart.setAttribute("viewBox","0 0 700 180");chart.setAttribute("role","img");chart.setAttribute("aria-label",panelTitle(p));
+                section.append(heading,chart);multiGrid.append(section);
+                // Use the existing native plot renderer and its exact shared x-axis.
+                plot(p.series.map((s,j)=>({...s,name:"#"+(j+1)+(j===0?" 基准":"")})),"t","value",probeQuantities[p.quantity][2]+" ("+p.unit+")",chart.id);
+                const cursor=document.createElementNS("http://www.w3.org/2000/svg","line");
+                for(const [k,v] of Object.entries({y1:18,y2:148,stroke:"#172b4d","stroke-width":1.5,"stroke-dasharray":"4 3","pointer-events":"none","class":"run-multi-cursor"}))cursor.setAttribute(k,String(v));
+                chart.append(cursor);multiCursors.push(cursor);
+                for(const m of p.metrics){
+                    const tr=make("tr");
+                    for(const v of [panelTitle(p),"#"+(report.job_ids.indexOf(m.job_id)+1)+" "+m.name,...[m.bias_si,m.mae_si,m.rmse_si,m.max_abs_si].map(x=>x.toPrecision(6))])tr.append(make("td",v));
+                    $("run-multi-metrics").append(tr);
+                }
+            }
+            multiReport=report;multiSlider.max=String(report.times_s.length-1);multiSlider.value="0";frameMulti();
+            const excluded=report.coverage.reduce((n,c)=>n+c.excluded_channels,0);
+            multiMsg(report.panels.length+" 个共同原生通道 · "+report.times_s.length+" 个完全一致采样时刻；未参与的非共同观测 "+excluded+" 个。"+(report.unconverged_periodic?" 包含未收敛末拍，仅诊断。":"")+" #1 为基准；各面板独立物理单位，误差分别按 SI 计算。");
+        }catch(e){clearMulti();multiMsg(e.message);}
+        render();
+    };
+    multiSlider.oninput=()=>{if(!locked())frameMulti();};
+    $("run-multi-export").onclick=()=>{if(!locked()&&multiReport)download({...multiReport,selected_frame:synchronizedPanelFrame(multiReport,Number(multiSlider.value))},"native-synchronized-panel-comparison.json");};
     $("run-comparison-export").onclick=()=>{if(!locked()&&comparison)download(comparison,"native-run-comparison.json");};
     $("run-comparison-html").onclick=()=>{if(!locked()&&comparison)try{downloadHtml(comparisonHtml(comparison),"native-run-comparison.html");}catch(e){msg(e.message);}};
     return {configure,clearCurrent,setBusy(v){busy=v;render();}};
