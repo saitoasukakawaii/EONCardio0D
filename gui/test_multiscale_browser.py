@@ -243,6 +243,58 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#periodic-controls")).to_be_hidden()
                     self.assertFalse(errors,errors);browser.close()
             finally:server.shutdown();worker.join()
+    def test_flat_symbols_and_native_probe_workbench(self):
+        """Flat module graphics preserve port interactions; native probes share one time grid."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                    expect(page.locator(".node .module-glyph")).to_have_count(5)
+                    self.assertEqual(page.locator(".node").first.evaluate("el => getComputedStyle(el).boxShadow"),"none")
+                    expect(page.locator(".canvas-legend")).to_be_visible()
+                    expect(page.locator(".edge.mixed-interface")).to_have_count(2)
+                    expect(page.locator("#probe-workbench")).to_be_hidden()
+                    if os.environ.get("EON_MULTISCALE_EXE"):
+                        page.locator("#run").click()
+                        expect(page.locator("#probe-workbench")).to_be_visible(timeout=180000)
+                        page.locator("#probe-workbench summary").click()
+                        groups=page.locator("#probe-group option")
+                        vessel=groups.filter(has_text="1D · artery").first
+                        zero=groups.filter(has_text="0D ·").first
+                        self.assertIsNotNone(vessel.get_attribute("value"))
+                        page.locator("#probe-group").select_option(vessel.get_attribute("value"))
+                        page.locator("#probe-cell").select_option(index=0)
+                        page.locator("#probe-add").click()
+                        page.locator("#probe-cell").select_option(index=1)
+                        page.locator("#probe-add").click()
+                        page.locator("#probe-compare").click()
+                        expect(page.locator("#probe-plot polyline")).to_have_count(2)
+                        expect(page.locator("#pwv-calculate")).to_be_enabled()
+                        page.locator("#probe-group").select_option(zero.get_attribute("value"))
+                        page.locator("#probe-add").click()
+                        page.locator("#probe-compare").click()
+                        expect(page.locator("#probe-plot polyline")).to_have_count(3)
+                        expect(page.locator("#pwv-calculate")).to_be_disabled()
+                        with page.expect_download() as report:page.locator("#probe-export").click()
+                        doc=json.loads(Path(report.value.path()).read_text(encoding="utf-8"))
+                        self.assertEqual(doc["quantity"],"pressure_pa")
+                        self.assertEqual(doc["unit"],"mmHg")
+                        self.assertEqual(len(doc["series"]),3)
+                        self.assertEqual({s["source"] for s in doc["series"]},{"0d","1d"})
+                        times=[[r["t"] for r in s["rows"]] for s in doc["series"]]
+                        self.assertEqual(times[0],times[1]);self.assertEqual(times[0],times[2])
+                        page.locator("#new").click()
+                        expect(page.locator("#probe-workbench")).to_be_hidden()
+                        expect(page.locator("#probe-plot polyline")).to_have_count(0)
+                    page.set_viewport_size({"width":390,"height":844})
+                    self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),400)
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
     def test_native_coupling_controls(self):
         """Explicit controls survive the project and reach the actual compiled runner."""
         with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
