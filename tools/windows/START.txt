@@ -70,3 +70,9 @@ Bjørdalsbakke 体循环开环和闭环正向计算共六例。在 cmd.exe 中�
   .\eon-transient.exe .\examples\transient\rc.yaml --out .\rc-result
   .\eon-transient.exe .\examples\cvsim21-transient.json --out .\tilt-result
 输出目录须为尚不存在的新目录。
+
+
+可选 0D–1D 联合运行时（仅当包中包含完整且已验收的 multiscale 目录）
+图形界面可打开 0D–1D 工作台，载入内置短混合算例并运行。
+可选打包依赖必须由打包者从可信的匹配源码构建，附 SHA256SUMS 与 NOTICE.txt；
+纯 0D 包不自动下载混合运行器，也不承诺 1D 求解可用。

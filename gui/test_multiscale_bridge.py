@@ -7,9 +7,21 @@ from threading import BoundedSemaphore
 import time
 import unittest
 from unittest.mock import patch
-from multiscale_bridge import Jobs, PERIODIC_FILES, native_diagnostic, diagnostic_topology, failure_location, check_control_manifest
+from multiscale_bridge import Jobs, PERIODIC_FILES, native_diagnostic, diagnostic_topology, failure_location, check_control_manifest, portable_runtime
 
 class BridgeTests(unittest.TestCase):
+    def test_portable_runtime_discovery_is_all_or_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);(root/"multiscale").mkdir();(root/"runtime").mkdir()
+            self.assertIsNone(portable_runtime(root))
+            for n in ("multiscale/multiscale_graph.py","multiscale/eon-multiscale.exe",
+                      "runtime/python.exe","runtime/python313._pth","multiscale/SHA256SUMS","multiscale/NOTICE.txt"):
+                (root/n).write_text("fixture")
+            self.assertEqual(portable_runtime(root),tuple((root/n).resolve() for n in
+                ("multiscale/multiscale_graph.py","multiscale/eon-multiscale.exe","runtime/python.exe")))
+            (root/"runtime/python.exe").unlink()
+            self.assertIsNone(portable_runtime(root))
+
     def test_unavailable(self):
         with patch.dict(os.environ,{"EON_MULTISCALE_COMPILER":"","EON_MULTISCALE_EXE":""}):
             j=Jobs(BoundedSemaphore(1))

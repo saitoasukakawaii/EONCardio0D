@@ -366,6 +366,67 @@ class MixedBrowser(unittest.TestCase):
                     self.assertFalse(errors,errors);browser.close()
             finally:server.shutdown();worker.join()
 
+    def test_flat_layout_groups_and_workspace(self):
+        """Workspace grouping is visual-only; original native project format remains unchanged."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                    expect(page.locator(".node")).to_have_count(5)
+                    expect(page.locator(".edge")).to_have_count(4)
+                    page.locator("#layout-workbench summary").click()
+                    expect(page.locator("#routing-mode")).to_have_value("orthogonal")
+                    with page.expect_download() as plain:page.locator("#save").click()
+                    original=json.loads(Path(plain.value.path()).read_text(encoding="utf-8"))
+                    page.locator("#group-name").fill("主动脉入口")
+                    page.locator("#group-members").select_option(["inR","artery"])
+                    page.locator("#group-create").click()
+                    expect(page.locator(".layout-frame")).to_have_count(1)
+                    expect(page.locator(".node.layout-member")).to_have_count(2)
+                    node=page.locator('.node[data-node-id="artery"]')
+                    other=page.locator('.node[data-node-id="inR"]')
+                    node.scroll_into_view_if_needed()
+                    coords=lambda n:n.evaluate("el => [parseFloat(el.style.left),parseFloat(el.style.top)]")
+                    before=coords(node);other_before=coords(other)
+                    box=node.locator("b").bounding_box()
+                    page.mouse.move(box["x"]+10,box["y"]+5);page.mouse.down()
+                    page.mouse.move(box["x"]+30,box["y"]+25,steps=5);page.mouse.up()
+                    after=coords(node);other_after=coords(other)
+                    self.assertNotEqual(after,before)
+                    self.assertEqual([after[i]-before[i] for i in range(2)],
+                                     [other_after[i]-other_before[i] for i in range(2)])
+                    page.locator("#undo").click()
+                    self.assertEqual(coords(node),before);self.assertEqual(coords(other),other_before)
+                    expect(page.locator(".layout-frame")).to_have_count(1)
+                    page.locator("#routing-mode").select_option("straight")
+                    expect(page.locator("#routing-status")).to_contain_text("直线参考")
+                    page.locator("#undo").click()
+                    expect(page.locator("#routing-mode")).to_have_value("orthogonal")
+                    with page.expect_download() as saved:page.locator("#save-workspace").click()
+                    doc=json.loads(Path(saved.value.path()).read_text(encoding="utf-8"))
+                    self.assertEqual(doc["format"],"eon-multiscale-workspace")
+                    self.assertEqual(doc["graph"],original)
+                    self.assertEqual(doc["layout"]["groups"][0]["members"],["inR","artery"])
+                    page.locator("#new").click();expect(page.locator(".node")).to_have_count(0)
+                    page.locator("#file").set_input_files(saved.value.path())
+                    expect(page.locator(".node")).to_have_count(5)
+                    expect(page.locator(".layout-frame")).to_have_count(1)
+                    if os.environ.get("EON_MULTISCALE_COMPILER"):
+                        page.locator("#check").click()
+                        expect(page.locator("#status")).to_contain_text("拓扑编译通过")
+                    page.locator("#layout-group").select_option("group_1")
+                    page.locator("#group-delete").click()
+                    expect(page.locator(".layout-frame")).to_have_count(0)
+                    expect(page.locator(".node")).to_have_count(5)
+                    expect(page.locator(".edge")).to_have_count(4)
+                    page.locator("#undo").click();expect(page.locator(".layout-frame")).to_have_count(1)
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
     def test_case_library_and_graph_history(self):
         """Search evidence classes and undo graph changes without native computation."""
         with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:

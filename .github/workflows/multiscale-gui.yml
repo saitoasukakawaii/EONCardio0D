@@ -4,6 +4,9 @@ on:
     paths:
       - 'gui/**'
       - 'cmake/StageWindows.cmake'
+      - 'cmake/StageWindowsMultiscale.cmake'
+      - 'cmake/WindowsApp.cmake'
+      - 'tools/windows/**'
       - '.github/workflows/multiscale-gui.yml'
   workflow_dispatch:
 jobs:
@@ -27,6 +30,11 @@ jobs:
       - run: node gui/test_probe_workbench.mjs
       - run: node gui/test_wave_analysis.mjs
       - run: node gui/test_graph_history.mjs
+      - run: node gui/test_workspace_layout.mjs
+      - run: node gui/test_orthogonal_router.mjs
+      - run: node --check gui/static/workspace_layout.js
+      - run: node --check gui/static/orthogonal_router.js
+      - run: python3 tools/windows/test_multiscale_payload.py
       - run: EON_MULTISCALE_COMPILER="$PWD/coupling/tools/multiscale_graph.py" node gui/test_case_library.mjs
       - run: node --check gui/static/graph_history.js
       - run: node --check gui/static/case_library.js
