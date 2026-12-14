@@ -1,6 +1,36 @@
 // Real native model study, no browser-side physics or optimizer.
 const PARAMETERS={R:["R"],RL:["R","L"],Valve:["R"],C:["C"],Chamber:["Ep","Ea"],
     RCR:["Rp","Rd","C"],Vessel1D:["E","R0","h0"],TaperedVessel1D:["E","Rp","Rd","h0"],Vein1D:["E","R0","h0"]};
+const MAX_PARAMETERS=8,MAX_CHANNELS=8;
+const GLOBAL=new Set(["morris","sobol"]);
+const parameterName=p=>p.node+(p.vessel?"/"+p.vessel:"")+"."+p.key;
+export function collectParameters(graph){
+    const result=[];
+    for(const n of graph.nodes){
+        const add=(params,kind,vessel)=>{
+            for(const key of PARAMETERS[kind]||[]){
+                const x=params?.[key];if(!Number.isFinite(x)||x<=0)continue;
+                result.push({node:n.id,key,initial:x,...(vessel?{vessel}:{})});
+            }
+        };
+        if(n.type==="Network1D"){
+            const vessels=n.params?.config?.network;
+            if(!Array.isArray(vessels))continue;
+            const counts=new Map();
+            for(const v of vessels)counts.set(v?.label,(counts.get(v?.label)||0)+1);
+            for(const v of vessels){
+                if(typeof v?.label!=="string"||!v.label||counts.get(v.label)!==1)continue;
+                const kind=v.vesselType==="vein"?"Vein1D":("Rp" in v||"Rd" in v)?"TaperedVessel1D":"Vessel1D";
+                add(v,kind,v.label);
+            }
+        }else add(n.params,n.type);
+    }
+    return result;
+}
+export function designRows(mode,parameters,samples){
+    if(!GLOBAL.has(mode)||!Number.isInteger(parameters)||parameters<1||parameters>MAX_PARAMETERS||!Number.isInteger(samples)||samples<(mode==="morris"?2:4)||samples>64)throw Error("无效全局采样配置");
+    return samples*(parameters+(mode==="morris"?1:2));
+}
 const KINDS=new Set(["pressure_pa","flow_m3_s","volume_m3","area_m2","interface_pressure_pa","interface_inward_flow_m3_s"]);
 const num=s=>{if(typeof s==="string"&&!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/.test(s.trim()))throw Error("存在空值或非十进制数值");const v=Number(s);if(!Number.isFinite(v))throw Error("数值必须有限");return v;};
 const descriptor=(source,domain,object,cell,quantity,channel="")=>({source,domain,object,cell,quantity,channel});
@@ -36,11 +66,11 @@ export function parseTargets(text, selected){
     if(text.length>128*1024)throw Error("观测 CSV 超过 128 KiB");
     const lines=text.replace(/^\uFEFF/,"").trim().split(/\r?\n/);
     if(lines.shift().trim()!=="channel,time_s,observed_si,sigma_si")throw Error("观测 CSV 表头应为 channel,time_s,observed_si,sigma_si");
-    if(lines.length>256)throw Error("观测最多 256 个采样点");
+    if(lines.length>512)throw Error("观测最多 512 个采样点");
     const series=selected.map(c=>({channel:c.channel,samples:[]}));
     for(const line of lines){
         const cells=line.split(",").map(s=>s.trim());
-        if(cells.length!==4||!(/^[1-4]$/.test(cells[0])))throw Error("无效观测行或通道编号");
+        if(cells.length!==4||!(/^[1-8]$/.test(cells[0])))throw Error("无效观测行或通道编号");
         const s=series[Number(cells[0])-1];if(!s)throw Error("通道编号超出已选通道");
         const [t,v,sigma]=cells.slice(1).map(num);
         if(sigma<=0||(s.samples.length&&t<=s.samples.at(-1)[0]))throw Error("标准差须为正，且每通道时间严格递增");
@@ -51,72 +81,96 @@ export function parseTargets(text, selected){
 }
 export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson}){
     const $=id=>document.getElementById(id),el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
-    let source=null,channels=[],parameters=[],inverseAvailable=false,running=false,report=null,candidateURL=null;
+    let source=null,channels=[],parameters=[],inverseAvailable=false,globalAvailable=false,running=false,report=null,candidateURL=null;
     const state=s=>{$("study-status").textContent=s;};
     function clearReport(){
         const had=report!==null;report=null;candidateURL=null;$("study-output").hidden=true;if(had)resetPlot();$("study-apply").disabled=true;
-        $("study-rows").replaceChildren();$("study-sensitivity").replaceChildren();$("study-history").replaceChildren();$("study-downloads").replaceChildren();
+        $("study-rows").replaceChildren();$("study-sensitivity").replaceChildren();$("study-history").replaceChildren();$("study-downloads").replaceChildren();$("study-global-results").hidden=true;$("study-global-table").replaceChildren();
     }
     function selection(){
         return [...$("study-channels").selectedOptions].map(o=>channels[Number(o.value)]);
     }
+    function selectedCount(){
+        return [...$("study-params").rows].filter(tr=>tr.querySelector("input[type=checkbox]").checked).length;
+    }
+    function updateCost(){
+        const mode=$("study-mode").value,p=selectedCount();
+        if(!GLOBAL.has(mode)){$("study-design-cost").textContent="";return;}
+        try{
+            const rows=designRows(mode,p,num($("study-samples").value)),budget=num($("study-budget").value);
+            $("study-design-cost").textContent=rows+" 个设计点；最多 "+rows+" 次新原生求解"+(rows>budget||rows>192?" · 超出预算":" · 重复点及基线可复用");
+        }catch(e){$("study-design-cost").textContent="请选择参数及有效采样数";}
+    }
     function update(){
-        const inverse=$("study-mode").value==="inverse";
+        const mode=$("study-mode").value,inverse=mode==="inverse",global=GLOBAL.has(mode);
+        $("study-global-config").hidden=!global;
+        $("study-levels-label").hidden=mode!=="morris";
+        $("study-budget").max=global?"192":"96";
         $("study-targets").hidden=!inverse;
-        $("study-run").disabled=running||!source||!channels.length||(inverse&&!inverseAvailable);
+        $("study-run").disabled=running||!source||!channels.length||(inverse&&!inverseAvailable)||(global&&!globalAvailable);
         $("study-apply").disabled=running||!candidateURL||report?.mode!=="inverse";
         $("study-mode").querySelector('[value="inverse"]').disabled=!inverseAvailable;
         for(const n of $("study-config").querySelectorAll("input,select,textarea,button"))if(n.id!=="study-run")n.disabled=running||(n.id==="study-template"&&!inverse);
         $("study-mode").querySelector('[value="inverse"]').disabled=!inverseAvailable;
+        for(const op of $("study-mode").options)if(GLOBAL.has(op.value))op.disabled=!globalAvailable;
+        updateCost();
         const selected=selection();
         $("study-channel-map").textContent=selected.map((s,i)=>(i+1)+": "+channelLabel(s.channel)+" · "+s.points[0][0]+"–"+s.points.at(-1)[0]+" s").join("\n");
     }
-    function invalidate(){source=null;channels=[];parameters=[];clearReport();$("study-workbench").hidden=true;$("study-target-csv").value="";$("study-params").replaceChildren();$("study-channels").replaceChildren();update();}
+    function invalidate(){source=null;channels=[];parameters=[];clearReport();$("study-workbench").hidden=true;$("study-target-csv").value="";$("study-param-filter").value="";$("study-params").replaceChildren();$("study-channels").replaceChildren();update();}
     function configure(info,graph,data){
         invalidate();
         $("study-workbench").hidden=false;
         if(data.periodic&&!data.periodic.converged){state("原生周期尚未收敛；请先收敛再开展敏感性或反演。");return;}
         source=info.id;channels=collectChannels(data);
-        for(const n of graph.nodes)for(const key of PARAMETERS[n.type]||[]){
-            const x=n.params[key];if(!Number.isFinite(x)||x<=0)continue;
-            parameters.push({node:n.id,key,initial:x});
-            const tr=el("tr"),check=el("input");check.type="checkbox";check.setAttribute("aria-label",n.id+"."+key);
+        parameters=collectParameters(graph);
+        for(const p of parameters){
+            const x=p.initial,name=parameterName(p);
+            const tr=el("tr"),check=el("input");check.type="checkbox";check.setAttribute("aria-label",name);
+            tr.dataset.parameter=name;
             const lo=el("input"),hi=el("input");for(const input of [lo,hi]){input.type="number";input.step="any";input.required=true;}
-            lo.value=x*.7;hi.value=x*1.3;lo.setAttribute("aria-label",n.id+"."+key+" lower");hi.setAttribute("aria-label",n.id+"."+key+" upper");
-            for(const item of [check,el("span",n.id+"."+key),el("span",String(x)),lo,hi]){const td=el("td");td.append(item);tr.append(td);}
+            lo.value=x*.7;hi.value=x*1.3;lo.setAttribute("aria-label",name+" lower");hi.setAttribute("aria-label",name+" upper");
+            for(const item of [check,el("span",name),el("span",String(x)),lo,hi]){const td=el("td");td.append(item);tr.append(td);}
             $("study-params").append(tr);
         }
         channels.forEach((s,i)=>{const o=el("option",channelLabel(s.channel));o.value=String(i);$("study-channels").append(o);});
         if(channels.length)$("study-channels").options[0].selected=true;
-        state("原生基线已就绪。选择 1–4 个参数与 1–4 个观测通道；默认边界为基线 ±30%，请按实际物理范围修改。");update();
+        state("原生基线已就绪。选择 1–8 个参数与 1–8 个观测通道；默认边界为基线 ±30%，请按实际物理范围修改。");update();
     }
     $("study-template").onclick=()=>{
         try{
-            const selected=selection();if(selected.length<1||selected.length>4)throw Error("选择 1–4 个观测通道");
+            const selected=selection();if(selected.length<1||selected.length>MAX_CHANNELS)throw Error("选择 1–8 个观测通道");
             // Empty values intentionally require the user to supply actual targets.
             $("study-target-csv").value="channel,time_s,observed_si,sigma_si\n"+selected.flatMap((s,i)=>sampleTimes(s.points,12).map(t=>[i+1,t,"",""].join(","))).join("\n");
             state("已生成时间与通道模板；请填入实际 SI 观测值和严格为正的标准差，不会自动生成参考数据。");
         }catch(e){state(e.message);}
     };
     $("study-channels").onchange=()=>{clearReport();$("study-target-csv").value="";update();};
-    $("study-mode").onchange=()=>{clearReport();update();};
-    $("study-config").addEventListener("input",e=>{clearReport();});
+    $("study-mode").onchange=()=>{clearReport();if(GLOBAL.has($("study-mode").value))$("study-budget").value="192";else if(Number($("study-budget").value)>96)$("study-budget").value="96";update();};
+    $("study-param-filter").oninput=()=>{const q=$("study-param-filter").value.toLowerCase();for(const tr of $("study-params").rows)tr.hidden=!tr.dataset.parameter.toLowerCase().includes(q);};
+    $("study-config").addEventListener("input",e=>{if(e.target.id==="study-param-filter")return;clearReport();updateCost();});
     $("study-config").addEventListener("change",e=>{if(e.target.id==="study-channels"||e.target.id==="study-mode")return;clearReport();});
     $("study-run").onclick=async()=>{
         if(running||!source)return;clearReport();
         try{
             const mode=$("study-mode").value,selected=selection();
-            if(selected.length<1||selected.length>4)throw Error("选择 1–4 个观测通道");
+            if(selected.length<1||selected.length>MAX_CHANNELS)throw Error("选择 1–8 个观测通道");
             const chosen=[];
             [...$("study-params").rows].forEach((tr,i)=>{
                 const [ck,lo,hi]=tr.querySelectorAll("input");if(!ck.checked)return;
                 const p=parameters[i],lower=num(lo.value),upper=num(hi.value);
                 if(!(lower>0&&lower<=p.initial&&p.initial<=upper&&lower<upper))throw Error("参数边界必须为正且包含基线");
-                chosen.push({node:p.node,key:p.key,lower,upper});
+                chosen.push({node:p.node,key:p.key,lower,upper,...(p.vessel?{vessel:p.vessel}:{})});
             });
-            if(chosen.length<1||chosen.length>4)throw Error("选择 1–4 个参数");
+            if(chosen.length<1||chosen.length>MAX_PARAMETERS)throw Error("选择 1–8 个参数");
             const series=mode==="inverse"?parseTargets($("study-target-csv").value,selected):selected.map(s=>({channel:s.channel,samples:sampleTimes(s.points).map(t=>[t])}));
             const study={mode,parameters:chosen,series,budget:num($("study-budget").value),iterations:num($("study-iterations").value),fd_step:num($("study-step").value)};
+            if(GLOBAL.has(mode)){
+                const samples=num($("study-samples").value),seed=num($("study-seed").value),levels=num($("study-levels").value);
+                const rows=designRows(mode,chosen.length,samples);
+                if(rows>study.budget||rows>192)throw Error("采样设计超出原生计算预算");
+                study.design={samples,seed,levels};
+            }
             state("提交原生参数研究…");await submit(source,study);
         }catch(e){state("研究提交失败："+e.message);}
     };
@@ -141,9 +195,26 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
     function row(body,cells){const tr=el("tr");for(const value of cells)tr.append(el("td",value));body.append(tr);}
     function render(info,d){
         clearReport();report=d;$("study-output").hidden=false;
+        if(GLOBAL.has(d.mode)){
+            $("study-global-results").hidden=false;
+            $("study-local-results").hidden=true;
+            $("study-result-summary").textContent=(d.mode==="morris"?"Morris 全局筛选":"Sobol/Jansen 全局敏感性")+" · "+d.design_rows+" 个设计点 · "+d.native_evaluations+" 次新原生求解 · "+d.cached_rows+" 个复用点";
+            $("study-global-scope").textContent="独立均匀参数分布；逐通道时间平均值 / 基线峰值。有限采样探索性结果，不代表收敛；Sobol 估计可出现负值，不截断。";
+            const morris=d.mode==="morris";
+            $("study-global-head").replaceChildren();
+            for(const h of (morris?["通道","参数","μ","μ*","σ"]:["通道","参数","一阶 S1","总效应 ST","状态"]))$("study-global-head").append(el("th",h));
+            const show=v=>v===null?"未定义":fmt(v);
+            for(const s of d.statistics)for(let i=0;i<d.parameter_names.length;i++){
+                row($("study-global-table"),morris?[channelLabel(s.channel),d.parameter_names[i],show(s.mean[i]),show(s.mean_absolute[i]),show(s.standard_deviation[i])]:
+                    [channelLabel(s.channel),d.parameter_names[i],show(s.first[i]),show(s.total[i]),s.status==="computed"?"有限样本":"零方差"]);
+            }
+            for(const [name,url] of Object.entries(info.files)){const a=el("a",name);a.href=url;a.download=name;$("study-downloads").append(a,document.createTextNode(" "));}
+            resetPlot();state("全局研究完成；下载报告获取原始设计点、统计与计算收据。");update();return;
+        }
+        $("study-local-results").hidden=false;
         const reason=d.calibration?.reason;
         $("study-result-summary").textContent=(d.mode==="inverse"?"反演停止原因："+reason+" · 目标函数 "+fmt(d.objective_initial)+" → "+fmt(d.objective_final):"局部敏感性分析完成")+" · 新原生求解 "+d.native_evaluations+" 次 · 基线复用";
-        for(const [i,p] of d.parameters.entries())row($("study-rows"),[p.node+"."+p.key,fmt(d.initial_parameters[i]),fmt(d.final_parameters[i]),fmt(p.lower),fmt(p.upper)]);
+        for(const [i,p] of d.parameters.entries())row($("study-rows"),[parameterName(p),fmt(d.initial_parameters[i]),fmt(d.final_parameters[i]),fmt(p.lower),fmt(p.upper)]);
         const rank=d.local_rank;$("study-rank").textContent="局部数值秩 "+rank.rank+"/"+rank.parameters+(rank.rank<rank.parameters?" · 参数可能不可区分，建议增添独立观测或重新选择参数。":" · 当前局部矩阵满秩，不代表全局唯一。");
         const cols=d.sensitivity_columns.slice().sort((a,b)=>b.rms_normalized-a.rms_normalized),max=Math.max(...cols.map(c=>c.rms_normalized),1e-30);
         for(const c of cols){const tr=el("tr"),v=el("td",fmt(c.rms_normalized)),bar=el("progress");bar.max=max;bar.value=c.rms_normalized;bar.setAttribute("aria-label",c.parameter+" normalized RMS sensitivity");const td=el("td");td.append(bar);tr.append(el("td",c.parameter),v,td);$("study-sensitivity").append(tr);}
@@ -152,5 +223,5 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
         for(const [name,url] of Object.entries(info.files)){const a=el("a",name);a.href=url;a.download=name;$("study-downloads").append(a,document.createTextNode(" "));}
         candidateURL=info.files["calibrated_graph.json"];state("研究完成；局部误差与敏感性不是临床验证或全局可辨识性结论。");update();plotReport();
     }
-    return {configure,invalidate,render,setBusy(v){running=v;update();},setInverse(v){inverseAvailable=v;update();}};
+    return {configure,invalidate,render,setBusy(v){running=v;update();},setInverse(v){inverseAvailable=v;update();},setGlobal(v){globalAvailable=v;update();}};
 }

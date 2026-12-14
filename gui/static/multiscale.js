@@ -373,7 +373,7 @@ async function poll(id){
 $("run").onclick=async()=>{if(job||checking)return;invalidate();job="submitting";busy(true);$("cancel").disabled=true;try{const d=await post("/api/multiscale/jobs",{graph});job=d.id;busy(true);poll(job);}catch(e){status(e.message);job=null;busy(false);}};
 $("cancel").onclick=async()=>{if(!job||job==="submitting")return;try{await post("/api/multiscale/jobs/"+job+"/cancel",{});}catch(e){status(e.message);}};
 window.addEventListener("resize",wires);
-try{const d=await fetchJson("/api/multiscale");available=d.available;compilerAvailable=d.compiler_available;studyWorkbench.setInverse(d.inverse_available===true);status(available?"原生混合求解器已配置":"可编辑工程；原生求解器尚未配置（见 GUI README）");}catch(e){status(e.message);}
+try{const d=await fetchJson("/api/multiscale");available=d.available;compilerAvailable=d.compiler_available;studyWorkbench.setInverse(d.inverse_available===true);studyWorkbench.setGlobal(d.global_available===true);status(available?"原生混合求解器已配置":"可编辑工程；原生求解器尚未配置（见 GUI README）");}catch(e){status(e.message);}
 let handoff=null;
 try{
     handoff=sessionStorage.getItem("eon-multiscale-handoff-v1");
