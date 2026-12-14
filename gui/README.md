@@ -575,3 +575,48 @@ GUI 进程正常关闭等待本次操作结束；不提供强制取消。刷新/
 测试：`python3 gui/test_suite_inverse.py` 使用注入的原生 CLI 响应，
 覆盖绑定、预算、错误恢复与共享槽，不启动真实数值模型。
 完整上游集成、真实数值执行和浏览器验收仍需独立通过。
+
+
+### GUI-75B/C：原生医学几何与降阶网络交接（候选）
+
+GUI 的可信医学网格入口默认禁用。将 `EON_SUITE_MESH_REGISTRY`
+指向本机管理员审核的 JSON，示例：
+
+```json
+{
+  "schema":"eon-suite-medical-mesh-registry.v1",
+  "executable":"/absolute/venv/bin/eonmesh",
+  "executable_sha256":"<64 lowercase hex>",
+  "jobs":[{
+    "id":"reviewed-geometry",
+    "label":"Reviewed local research geometry",
+    "source":"/absolute/medical-bundle",
+    "output":"/absolute/new-mesh",
+    "manifest_sha256":"<approved original medical manifest hash>"
+  }]
+}
+```
+
+使用 EONMesh main 878da9aa90d127ae9ae7f7fc7324e10ca3c3091e 已有的
+medical-check/medical-build/check 合同，不复制网格生成算法。源包
+需是 MedicalGeometryBundle v1（LPS/mm），输出新目录，另保存同级
+`<output>.eon-medical-handoff.json`，绑定原始 manifest、几何、输出
+manifest 与 CLI 摘要。原生读回失败不签发收据；不自动清理或重建失败
+输出。已存在网格通过原始收据复核。管理员须保持依赖、解释器、
+配置和数据可信且不可被并发修改；CLI 摘要不覆盖所有依赖。
+不调用 FSI 求解器，不上传医学影像。
+
+本地 MEDIMG network-bundle v1 目录（原生 481ec64cc825e661a1f92b06bf8c336e816d46f6）
+经完整文件集合、SHA-256 和 SI 身份检查。映射严格保留相邻原始半径
+样本和中心线弧长，允许一入一出和二叉树。每段原生直管/渐缩管，
+要求分支内壁厚常量（数值一致性容差 1e-8 相对），显式 E、
+参考压力、目标单元长度、入口 R 和每个出口 R/远端压力；
+不得自动将中性 R/L/C 当作校准参数。需要用户填写瞬态设置。
+候选文件保留来源摘要、分段映射和原生编译 manifest；只有成功
+原生预编译后才允许交接画布，不自动运行。暂不支持非树、变壁厚、
+三维全耦合或临床患者模型资格。原始网络资料必须另行保存。
+
+测试：`node gui/test_medical_network.mjs`（CI 指定原生编译器进行
+实际预编译）、`python3 gui/test_suite_medical.py`（注入 CLI 响应）。
+本轮已执行实际获取的 JS 源码和测试，31项隔离断言通过；
+真实 EONMesh 构建和原生编译/浏览器集成尚未验收。
