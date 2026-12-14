@@ -70,6 +70,27 @@ export async function campaignJsonRequest(url,options={},{
     try{return await Promise.race([request(),deadline]);}
     finally{unschedule(timer);}
 }
+// A seal response and a status query use identical identity validation.
+// "sealed" is a server assertion that the original ID was never accepted
+// and now cannot start a late job in this service instance.
+export function readRecoverableCaseStatus(job,receipt,mode,parseNative){
+    const r=checkReceipt(receipt);
+    const state=(state,message)=>({state,job_id:r.job_id,message});
+    if(job?.status==="service_changed"){
+        require(validJobId(job.service_id)&&job.service_id!==r.service_id,"服务实例响应不一致");
+        return state("service_changed","原生服务已重启或更换；不会重新提交。请使用已保存证据。");
+    }
+    if(job?.status==="not_found"){
+        require(job.service_id===r.service_id,"查询服务实例不一致");
+        return state("submission_unknown","当前服务没有找到该提交标识；可再次查询或主动封存未接收的编号。");
+    }
+    require(job?.id===r.job_id&&sameReceipt(job.campaign_receipt,r),"原生作业提交身份或工程摘要不一致");
+    if(job.status==="expired")return state("expired","原始作业已过保留期限；不会重新提交。");
+    if(job.status==="sealed")return state("sealed","原编号未被本服务接收，已永久封存至服务关闭；迟到请求无法启动计算。");
+    const native=parseNative(job,r.job_id,mode);
+    if(native.state==="completed")require(job.summary?.provenance?.source_graph_sha256===r.graph_sha256,"完成收据与提交工程字节摘要不一致");
+    return native;
+}
 // Native state is accepted only when echoed server identity and exact submitted
 // graph digest match. Missing/expired receipts are not permission to rerun.
 export async function executeRecoverableCase({graph,receipt,submitNow,submit,get,update,parseNative,wait=ms=>new Promise(r=>setTimeout(r,ms)),maxPolls=1800,digest}){
@@ -77,21 +98,7 @@ export async function executeRecoverableCase({graph,receipt,submitNow,submit,get
     require(await caseGraphDigest(graph,digest)===r.graph_sha256,"工况工程与提交标识不一致");
     const mode=graph.settings.periodic?"periodic":"transient";
     const emit=(state,message,extra={})=>{const out={state,job_id:r.job_id,message,...extra};update(out);return out;};
-    const interpret=job=>{
-        if(job?.status==="service_changed"){
-            require(validJobId(job.service_id)&&job.service_id!==r.service_id,"服务实例响应不一致");
-            return emit("service_changed","原生服务已重启或更换；不会重新提交。请使用已保存证据。");
-        }
-        if(job?.status==="not_found"){
-            require(job.service_id===r.service_id,"查询服务实例不一致");
-            return emit("submission_unknown","当前服务没有找到该提交标识；不能证明原作业未运行，仅允许再次查询。");
-        }
-        require(job?.id===r.job_id&&sameReceipt(job.campaign_receipt,r),"原生作业提交身份或工程摘要不一致");
-        if(job.status==="expired")return emit("expired","原始作业已过保留期限；不会重新提交。");
-        const native=parseNative(job,r.job_id,mode);
-        if(native.state==="completed")require(job.summary?.provenance?.source_graph_sha256===r.graph_sha256,"完成收据与提交工程字节摘要不一致");
-        update(native);return native;
-    };
+    const interpret=job=>{const out=readRecoverableCaseStatus(job,r,mode,parseNative);update(out);return out;};
     if(submitNow){
         emit("submitting","已记录提交标识，正在提交一次原生作业");
         try{

@@ -151,6 +151,7 @@ class Jobs:
         # Never reuse a campaign job ID during this server instance, even after
         # the raw result is evicted. Keep only bounded, small receipt metadata.
         self.campaign_receipts={}
+        self.campaign_sealed=set()
         self.closed=False
 
     @property
@@ -235,6 +236,7 @@ class Jobs:
                 old=self.campaign_receipts.get(client_id)
                 if old:
                     if old!=campaign_identity:raise ValueError("Campaign job ID belongs to a different graph")
+                    if client_id in self.campaign_sealed:raise ValueError("Campaign submission sealed before acceptance; do not resubmit")
                     j=self.jobs.get(client_id)
                     if j:return self.snapshot(j)
                     raise ValueError("Campaign job already accepted; raw result expired; do not resubmit")
@@ -263,6 +265,8 @@ class Jobs:
             root=None
             ident=campaign_identity["job_id"] if campaign_identity else secrets.token_hex(16)
             try:
+                if not campaign_identity:
+                    while ident in self.jobs or ident in self.campaign_receipts:ident=secrets.token_hex(16)
                 protected={source_job}
                 if prepared and "campaign" in prepared:protected.update(e["source_job"] for e in prepared["campaign"]["cases"])
                 while len(self.jobs)>=MAX_RETAINED_JOBS:
@@ -307,9 +311,36 @@ class Jobs:
             if service_id!=self.service_id:return {"status":"service_changed","service_id":self.service_id}
             receipt=self.campaign_receipts.get(ident)
             if not receipt:return {"status":"not_found","service_id":self.service_id}
+            if ident in self.campaign_sealed:return {"id":ident,"status":"sealed","campaign_receipt":dict(receipt)}
             j=self.jobs.get(ident)
             if j:return self.snapshot(j)
             return {"id":ident,"status":"expired","campaign_receipt":dict(receipt)}
+
+    def seal_campaign(self,receipt):
+        """Resolve a lost submission safely under the same lock as submit.
+
+        Seal only an ID never accepted by this service. Any later POST with
+        that ID is rejected. Existing accepted jobs are reported, not stopped.
+        """
+        with self.lock:
+            if self.closed:raise RuntimeError("Job manager closed")
+            if not isinstance(receipt,dict) or set(receipt)!={"service_id","job_id","graph_sha256"}:raise ValueError("Invalid campaign seal receipt")
+            if receipt["service_id"]!=self.service_id:raise ValueError("Native service instance changed")
+            ident=receipt["job_id"];digest=receipt["graph_sha256"]
+            if not isinstance(ident,str) or not re.fullmatch(r"[a-f0-9]{32}",ident) or not isinstance(digest,str) or not re.fullmatch(r"[a-f0-9]{64}",digest):
+                raise ValueError("Invalid campaign seal identity")
+            old=self.campaign_receipts.get(ident)
+            if old is not None:
+                if old!=receipt:raise ValueError("Campaign seal identity mismatch")
+                if ident in self.campaign_sealed:return {"id":ident,"status":"sealed","campaign_receipt":dict(old)}
+                j=self.jobs.get(ident)
+                if j:return self.snapshot(j)
+                return {"id":ident,"status":"expired","campaign_receipt":dict(old)}
+            if ident in self.jobs:raise ValueError("Campaign job ID already in use")
+            if len(self.campaign_receipts)>=MAX_CAMPAIGN_RECEIPTS:raise RuntimeError("Campaign receipt capacity reached; cannot seal new identity")
+            self.campaign_receipts[ident]=dict(receipt)
+            self.campaign_sealed.add(ident)
+            return {"id":ident,"status":"sealed","campaign_receipt":dict(receipt)}
 
     def cancel_campaign(self,receipt):
         with self.lock:

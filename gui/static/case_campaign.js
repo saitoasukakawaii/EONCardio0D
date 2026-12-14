@@ -1,4 +1,4 @@
-import {RECOVERY_KEY,MAX_RECOVERY_BYTES,checkReceipt,recoveryJournal,validateRecoveryJournal,persistRecovery,makeCaseReceipt,executeRecoverableCase} from "./case_recovery.js";
+import {RECOVERY_KEY,MAX_RECOVERY_BYTES,checkReceipt,recoveryJournal,validateRecoveryJournal,persistRecovery,makeCaseReceipt,executeRecoverableCase,readRecoverableCaseStatus} from "./case_recovery.js";
 // Explicit in-session scenario library. Only an operator-selected case runs.
 // Archive files contain definitions, NEVER restored execution claims.
 import {parameterBaseline} from "./parameter_plan.js";
@@ -83,14 +83,14 @@ export function nativeCaseStatus(job,jobId,mode){
     return out;
 }
 const reconnectable=new Set(["recovered","disconnected","queued","running","submission_unknown","submitting"]);
-export function createCaseCampaign({getWorkspace,normalize,isLocked,available,serviceId,withLock,submit,get,cancel,restore,download,storage=()=>sessionStorage}){
+export function createCaseCampaign({getWorkspace,normalize,isLocked,available,serviceId,withLock,submit,get,cancel,seal,restore,download,storage=()=>sessionStorage}){
     const $=id=>document.getElementById(id),dialog=$("campaign-dialog"),select=$("campaign-select");
     let pending=false,cancelling=false,activeName=null,recoveryIssue="";
     const store=createCampaignStore(normalize,journal=>{require(!recoveryIssue,"请先处理已有标签页恢复记录");persistRecovery(storage(),journal);});
     const msg=s=>{$("campaign-status").textContent=s;};
     const locked=()=>pending||isLocked();
     const unresolved=()=>store.list().some(c=>reconnectable.has(c.execution.state));
-    const label=s=>({ready:"未运行",submitting:"提交中",queued:"已排队",running:"运行中",completed:"完成",failed:"失败",cancelled:"已取消",disconnected:"连接中断",submission_unknown:"提交状态未知",recovered:"恢复待核实",expired:"结果已过期",service_changed:"服务已更换"})[s]??"未知";
+    const label=s=>({ready:"未运行",submitting:"提交中",queued:"已排队",running:"运行中",completed:"完成",failed:"失败",cancelled:"已取消",disconnected:"连接中断",submission_unknown:"提交状态未知",recovered:"恢复待核实",expired:"结果已过期",sealed:"未接收 · 已封存",service_changed:"服务已更换"})[s]??"未知";
     function render(){
         const selected=select.value;
         select.replaceChildren(new Option("选择一个工况",""));
@@ -118,6 +118,7 @@ export function createCaseCampaign({getWorkspace,normalize,isLocked,available,se
         $("campaign-restore").disabled=blocked||!has;
         $("campaign-run").disabled=blocked||!has||!available()||!id(serviceId())||run.state!=="ready"||!!store.receipt(select.value)||unresolved();
         $("campaign-reconnect").disabled=blocked||!has||!store.receipt(select.value)||!reconnectable.has(run.state);
+        $("campaign-seal").disabled=blocked||cancelling||!has||!store.receipt(select.value)||!["recovered","submission_unknown","disconnected","submitting"].includes(run.state);
         const active=activeName?store.execution(activeName):run;
         $("campaign-cancel").disabled=!!recoveryIssue||cancelling||!id(active.job_id)||!["queued","running","disconnected"].includes(active.state);
         $("campaign-export").disabled=busy||!entries.length;
@@ -183,6 +184,21 @@ export function createCaseCampaign({getWorkspace,normalize,isLocked,available,se
         try{await cancel(receipt);msg("已请求取消；以原提交身份的最终状态为准。");}
         catch(err){msg("取消请求未确认："+err.message);}
         finally{cancelling=false;render();}
+    };
+    $("campaign-seal").onclick=async()=>{
+        if($("campaign-seal").disabled)return;
+        const name=select.value,c=store.get(name),receipt=store.receipt(name);
+        if(!c||!receipt||!window.confirm("若原编号尚未被当前服务接收，将永久封存该编号，阻止迟到的旧请求启动计算。若原作业已被接收，只返回原状态，不取消作业。是否继续？"))return;
+        pending=true;render();
+        try{
+            await withLock(async()=>{
+                const response=await seal(receipt);
+                const out=readRecoverableCaseStatus(response,receipt,c.workspace.graph.settings.periodic?"periodic":"transient",nativeCaseStatus);
+                store.setExecution(name,out);
+                msg(out.state==="sealed"?out.message:"未创建新作业；原状态："+out.message);
+            });
+        }catch(e){msg("封存未确认；保留原提交身份："+String(e.message??e));}
+        finally{pending=false;render();}
     };
     $("campaign-export").onclick=()=>{if(!$("campaign-export").disabled)download(store.archive(),"eon-case-campaign.json",false);};
     $("campaign-export-recovery").onclick=()=>{if(!$("campaign-export-recovery").disabled)download(store.journal(),"eon-case-recovery.json",false);};

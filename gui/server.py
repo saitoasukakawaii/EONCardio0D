@@ -464,6 +464,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/multiscale/studies":
                 if set(body)!={"source_job","study"} or not isinstance(body["study"],dict):raise ValueError("Study requires source job and study")
                 return self.reply(self.server.mixed_jobs.submit(study=body["study"],source_job=body["source_job"]),202)
+            if self.path == "/api/multiscale/campaign-seal":
+                return self.reply(self.server.mixed_jobs.seal_campaign(body))
             if self.path == "/api/multiscale/campaign-cancel":
                 data=self.server.mixed_jobs.cancel_campaign(body)
                 return self.reply(data if data is not None else {"error":"Campaign result expired"},200 if data else 404)

@@ -793,6 +793,7 @@ const caseCampaign=createCaseCampaign({getWorkspace:()=>workspaceDocument(graph,
     submit:request=>campaignJsonRequest("/api/multiscale/campaign-jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)}),
     get:r=>campaignJsonRequest("/api/multiscale/campaign-jobs/"+r.service_id+"/"+r.job_id),
     cancel:r=>campaignJsonRequest("/api/multiscale/campaign-cancel",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(r)}),
+    seal:r=>campaignJsonRequest("/api/multiscale/campaign-seal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(r)}),
     restore,download:saveDocument});
 createRevisionLibrary({getWorkspace:()=>workspaceDocument(graph,layout),normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},restore,download:(d,n)=>saveDocument(d,n,false),isLocked:editingLocked});
 const canvasNavigation=createCanvasNavigation({getRectangles:()=>nodeRectangles($("stage").getBoundingClientRect()),isDragging:()=>dragging,onChange:wires});
