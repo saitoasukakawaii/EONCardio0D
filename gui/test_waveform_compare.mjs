@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {freezeReferenceProtocol,evaluateReferenceProtocol} from "./static/reference_protocol.js";
 import {parseReference,nativeSeries,compareWaveforms} from "./static/waveform_compare.js";
 
 const eq=(a,b)=>assert.ok(Math.abs(a-b)<1e-10, a+" != "+b);
@@ -31,3 +32,25 @@ for(const [kind,alternate,siValue,displayValue] of [
 }
 assert.throws(()=>compareWaveforms([[-1e308,0],[1e308,1]],[[-1,0],[1,1]]),/跨度/);
 console.log("Reference waveform tests passed");
+
+const h=c=>c.repeat(64),run={id:"a".repeat(32),cycles:3,converged:true,period_s:1,provenance:{source_graph_sha256:h("1"),manifest_sha256:h("2"),completion_sha256:h("3"),periodic_metadata_sha256:h("4")}};
+const channel={channel:"p",kind:"pressure_pa",object:"artery",domain:"1",cell:"0",x_m:".01"};
+const opts={run,channel,reference:{source:"synthetic fixture",file:"ref.csv",sha256:h("5")},offset:"0",limits:{max_rmse:"0.1",max_abs_error:"0.2",min_sample_coverage:"1",max_native_gap_s:"1"}};
+const protocol=freezeReferenceProtocol(opts);
+assert.equal(protocol.unit,"mmHg");assert.equal(protocol.reference.sha256,h("5"));
+assert.equal(exact.max_native_interpolation_gap_s,1);
+assert.equal(evaluateReferenceProtocol(protocol,exact).criteria_met,true);
+const strict=freezeReferenceProtocol({...opts,limits:{...opts.limits,max_native_gap_s:"0.5"}});
+assert.equal(evaluateReferenceProtocol(strict,exact).criteria_met,false);
+assert.equal(evaluateReferenceProtocol(protocol,partial).criteria_met,false);
+const exactSamples=compareWaveforms([[0,1],[1,2]],[[0,1],[1,2]]);
+assert.equal(exactSamples.max_native_interpolation_gap_s,0);
+const diagnostic=freezeReferenceProtocol({...opts,run:{...run,converged:false}});
+assert.equal(evaluateReferenceProtocol(diagnostic,exact).status,"diagnostic_only_nonconverged");
+assert.equal(evaluateReferenceProtocol(diagnostic,exact).criteria_met,false);
+assert.throws(()=>evaluateReferenceProtocol(protocol,shifted),/冻结协议/);
+assert.throws(()=>freezeReferenceProtocol({...opts,limits:{...opts.limits,min_sample_coverage:"1.01"}}));
+assert.throws(()=>freezeReferenceProtocol({...opts,limits:{...opts.limits,max_rmse:""}}));
+assert.throws(()=>freezeReferenceProtocol({...opts,reference:{...opts.reference,sha256:"bad"}}));
+assert.throws(()=>freezeReferenceProtocol({...opts,run:{...run,provenance:{}}}));
+console.log("reference byte identity, frozen thresholds, interpolation gap and convergence qualification guards passed");

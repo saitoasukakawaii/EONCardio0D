@@ -849,7 +849,7 @@ async function getPeriodicResults(info,csv,manifest,json){
         info.files["periodic_previous.csv"]?csv("periodic_previous.csv"):Promise.resolve(null)]);
     const labelMap=new Map(parseCSV(labels).map(r=>[r.channel,r]));
     const all=parseCSV(channels).map(r=>({...r,...labelMap.get(r.channel)}));
-    periodicData={id:info.id,converged:meta.converged,cycles:meta.cycles,period_s:meta.period_s,channels:all,last:parseCSV(last),history:parseCSV(history),previous:previous?parseCSV(previous):[]};
+    periodicData={id:info.id,converged:meta.converged,cycles:meta.cycles,period_s:meta.period_s,provenance:info.summary?.provenance??null,source_status:info.offline?"offline_verified_native_evidence":"captured_in_current_session",channels:all,last:parseCSV(last),history:parseCSV(history),previous:previous?parseCSV(previous):[]};
     labeledOptions("periodic-channel",all.map(c=>[c.channel,c.object+" · "+c.kind+(c.cell!==""?" · cell "+c.cell:"")+(c.domain!==""?" [域 "+c.domain+"]":"")]));
     const stored=new Map(),vessels=new Map();
     for(const r of all){
