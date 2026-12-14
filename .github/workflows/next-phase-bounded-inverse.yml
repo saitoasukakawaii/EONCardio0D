@@ -1,0 +1,34 @@
+name: DOYLE bounded periodic inverse
+on:
+  pull_request:
+    paths:
+      - 'experimental/phase-inverse/**'
+      - 'experimental/phase-adjoint/include/**'
+      - 'experimental/phase-tangent/include/**'
+      - 'include/eoncardio0d/phase_network.hpp'
+      - '.github/workflows/next-phase-bounded-inverse.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phase-inverse:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: cmake -S experimental/phase-inverse -B build-phase-inverse -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-phase-inverse --config Release --parallel 2
+      - name: Bounded inverse tests only
+        run: ctest --test-dir build-phase-inverse -C Release -V --output-on-failure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-inverse-${{ matrix.os }}
+          path: build-phase-inverse/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
