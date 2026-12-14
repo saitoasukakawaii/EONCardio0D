@@ -59,7 +59,8 @@ export function inversePreview(graph,report,candidate){
     });
     // Native result may have different canvas coordinates, but must be the
     // exact physical baseline with only the declared fit parameters changed.
-    require(physicalIdentity(expected)===physicalIdentity(candidate),"反演候选包含未声明的物理修改或参数不匹配");
+    const canonical=g=>JSON.stringify(JSON.parse(physicalIdentity(g)),(_,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+    require(canonical(expected)===canonical(candidate),"反演候选包含未声明的物理修改或参数不匹配");
     return {rows,apply(ids){
         const selected=new Set(ids);require(selected.size>0&&[...selected].every(id=>rows.some(r=>r.id===id&&r.changed)),"请选择实际变化的反演参数");
         const next=clone(graph);
@@ -126,12 +127,14 @@ export function createStudyCanvas({getGraph,redraw,locate,normalizeGraph}){
         require(valid()&&report===d&&d.mode==="inverse"&&!busy,"反演基线或研究状态已变化");
         return inversePreview(getGraph(),d,normalizeGraph(candidate)).apply(ids);
     }
-    function marks(ids){
-        if(!valid()||!enabled.checked||!metrics)return null;
+    function marking(){
+        if(!valid()||!enabled.checked||!metrics)return ()=>null;
+        return ids=>{
         const candidates=metrics.rows.filter(r=>ids.includes(r.node)&&r.value!==null);
         if(!candidates.length)return null;
         const row=candidates.reduce((a,b)=>Math.abs(a.value)>=Math.abs(b.value)?a:b);
         return {value:row.value,ratio:metrics.max?Math.abs(row.value)/metrics.max:0,count:candidates.length,label:metrics.label,parameter:row.id};
+        };
     }
     metric.onchange=draw;channel.onchange=draw;enabled.onchange=redraw;
     function setBusy(v){
@@ -139,5 +142,5 @@ export function createStudyCanvas({getGraph,redraw,locate,normalizeGraph}){
         for(const b of $("study-canvas-rows").querySelectorAll("button"))b.disabled=v;
         for(const ck of $("study-change-rows").querySelectorAll("input"))ck.disabled=v||!changed.some(r=>r.id===ck.dataset.changeId&&r.changed);
     }
-    return {configure,clear,selection,applyCandidate,marks,setBusy};
+    return {configure,clear,selection,applyCandidate,marking,setBusy};
 }
