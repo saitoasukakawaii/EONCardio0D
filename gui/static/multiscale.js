@@ -793,7 +793,7 @@ const parameterEditOptions={getGraph:()=>graph,getLayout:()=>layout,catalog,isLo
     }};
 const batchEditor=createBatchEditor(parameterEditOptions);
 const parameterPlanEditor=createParameterPlanEditor({...parameterEditOptions,saveCase:(name,candidate)=>caseCampaign.capture(name,workspaceDocument(candidate,layout))});
-const caseCampaign=createCaseCampaign({getWorkspace:()=>workspaceDocument(graph,layout),
+const caseCampaign=createCaseCampaign({getWorkspace:()=>workspaceDocument(graph,layout),catalog,
     normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},
     isLocked:editingLocked,available:()=>available,serviceId:()=>campaignServiceId,withLock:withProjectLoad,
     submit:request=>campaignJsonRequest("/api/multiscale/campaign-jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)}),
