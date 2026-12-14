@@ -7,12 +7,13 @@ export function validateLayout(raw,graph){
     require(["straight","orthogonal"].includes(raw.routing)&&Array.isArray(raw.groups)&&raw.groups.length<=128,"无效布线模式或分组数量");
     const nodes=new Set(graph.nodes.map(n=>n.id)),used=new Set(),ids=new Set();
     const groups=raw.groups.map(g=>{
-        require(object(g)&&Object.keys(g).length===3&&typeof g.id==="string"&&/^group_[1-9][0-9]{0,5}$/.test(g.id)&&!ids.has(g.id),"无效或重复分组 ID");
+        require(object(g)&&Object.keys(g).every(k=>["id","name","members","collapsed"].includes(k))&&typeof g.id==="string"&&/^group_[1-9][0-9]{0,5}$/.test(g.id)&&!ids.has(g.id),"无效或重复分组 ID");
         require(typeof g.name==="string"&&g.name.trim().length>0&&g.name.length<=64,"分组名称须为1–64字符");
         require(Array.isArray(g.members)&&g.members.length>=2&&g.members.length<=256,"每组需要至少两个模块");
         ids.add(g.id);
         for(const id of g.members){require(nodes.has(id)&&!used.has(id),"分组成员缺失、重复或已属于其他组");used.add(id);}
-        return {id:g.id,name:g.name.trim(),members:[...g.members]};
+        require(g.collapsed===undefined||typeof g.collapsed==="boolean","无效折叠状态");
+        return {id:g.id,name:g.name.trim(),members:[...g.members],...(g.collapsed===true?{collapsed:true}:{})};
     });
     return {routing:raw.routing,groups};
 }
@@ -49,4 +50,31 @@ export function translatedPositions(positions,dx,dy,min=8,max=10000){
     const loY=Math.max(...positions.map(p=>Math.min(min,p.y)-p.y)),hiY=Math.min(...positions.map(p=>max-p.y));
     dx=Math.min(hiX,Math.max(loX,dx));dy=Math.min(hiY,Math.max(loY,dy));
     return positions.map(p=>({...p,x:p.x+dx,y:p.y+dy}));
+}
+
+// Collapse is a projection of the exact physical graph. A boundary proxy
+// represents one original endpoint, never an invented hydraulic node.
+export function collapsedProjection(layout,graph){
+    const owners=new Map(),groups=new Map(),internalEdges=new Set();
+    for(const g of layout.groups.filter(g=>g.collapsed)){
+        const members=new Set(g.members);
+        const nodes=graph.nodes.filter(n=>members.has(n.id));
+        const entry={id:g.id,name:g.name,members:g.members,owner:"@"+g.id,
+            x:Math.min(...nodes.map(n=>n.x)),y:Math.min(...nodes.map(n=>n.y)),ports:new Map()};
+        groups.set(g.id,entry);
+        for(const id of members)owners.set(id,entry);
+    }
+    const key=p=>JSON.stringify([p.node,p.port]);
+    for(const [i,e] of graph.edges.entries()){
+        const a=owners.get(e.a.node),b=owners.get(e.b.node);
+        if(a&&a===b){internalEdges.add(i);continue;}
+        if(a)a.ports.set(key(e.a),{...e.a});
+        if(b)b.ports.set(key(e.b),{...e.b});
+    }
+    for(const g of groups.values())g.ports=[...g.ports.values()].sort((a,b)=>key(a).localeCompare(key(b)));
+    return {owners,groups,internalEdges};
+}
+export function setGroupCollapsed(layout,graph,id,collapsed){
+    require(layout.groups.some(g=>g.id===id)&&typeof collapsed==="boolean","无效分组折叠操作");
+    return validateLayout({...layout,groups:layout.groups.map(g=>g.id===id?{...g,collapsed}:g)},graph);
 }

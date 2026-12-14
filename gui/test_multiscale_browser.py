@@ -252,7 +252,17 @@ class MixedBrowser(unittest.TestCase):
                         self.assertEqual(wave["mode"],"periodic")
                         self.assertFalse(wave["converged"])
                         self.assertGreaterEqual(len(wave["samples"]),3)
+                        expect(page.locator("#flow-overlay")).to_be_visible()
+                        page.locator("#flow-overlay summary").click()
+                        expect(page.locator("#flow-overlay-status")).to_contain_text("未收敛末拍")
+                        expect(page.locator("#flow-overlay-enable")).to_be_enabled()
+                        page.locator("#flow-overlay-enable").check()
+                        page.locator("#flow-overlay-frame").evaluate("el=>{el.value=el.max;el.dispatchEvent(new Event('input'))}")
+                        expect(page.locator("#flow-overlay-status")).to_contain_text("相位区间")
+                        self.assertGreater(page.locator("#flow-overlay-table tr").count(),0)
                         page.locator("#new").click()
+                        expect(page.locator("#flow-overlay")).to_be_hidden()
+                        expect(page.locator(".native-flow-arrow")).to_have_count(0)
                         expect(page.locator("#wave-workbench")).to_be_hidden()
                         expect(page.locator("#periodic-controls")).to_be_hidden()
                     self.assertFalse(errors,errors);browser.close()
@@ -275,6 +285,51 @@ class MixedBrowser(unittest.TestCase):
                     if os.environ.get("EON_MULTISCALE_EXE"):
                         page.locator("#run").click()
                         expect(page.locator("#probe-workbench")).to_be_visible(timeout=180000)
+                        expect(page.locator("#flow-overlay")).to_be_visible()
+                        page.locator("#flow-overlay summary").click()
+                        expect(page.locator("#flow-overlay-table tr")).to_have_count(2)
+                        page.locator("#flow-overlay-enable").check()
+                        # Check signs against the exact raw exchange rows, not guessed wire direction.
+                        flow_data=page.evaluate("""async () => {
+                            const links=[...document.querySelectorAll('#links a')];
+                            const get=async n=>await (await fetch(links.find(a=>a.download===n).href)).text();
+                            return {manifest:JSON.parse(await get('manifest.json')),exchanges:await get('exchanges.csv')};
+                        }""")
+                        expected={}
+                        for j in flow_data["manifest"]["junctions"]:
+                            for p in j["ports"]:
+                                d=flow_data["manifest"]["domains"][p["model"]]
+                                if d["dimension"]!="1d":continue
+                                node=d["ports"][p["port"]]
+                                for v in d["config"]["network"]:
+                                    if v.get("sn")==node and v.get("inlet")=="external":
+                                        expected[(j["name"],str(p["model"]),str(p["port"]))]=v["label"]+":in"
+                                    if v.get("tn")==node and v.get("outletType")=="external":
+                                        expected[(j["name"],str(p["model"]),str(p["port"]))]=v["label"]+":out"
+                        raw=list(csv.DictReader(io.StringIO(flow_data["exchanges"])))
+                        t0=min(float(r["t0_s"]) for r in raw)
+                        signs={expected[(r["junction"],r["domain"],r["port"])]:("in" if float(r["inward_volume_m3"])>0 else "out")
+                               for r in raw if (r["junction"],r["domain"],r["port"]) in expected
+                               and float(r["t0_s"])==t0 and float(r["inward_volume_m3"])!=0}
+                        self.assertEqual(page.locator(".native-flow-arrow").evaluate_all(
+                            "els=>Object.fromEntries(els.map(e=>[e.dataset.flowEndpoint,e.dataset.flowSign]))"),signs)
+                        # Collapse a mixed subsystem without invalidating completed native evidence.
+                        page.locator("#layout-workbench summary").click()
+                        page.locator("#group-name").fill("入口子系统")
+                        page.locator("#group-members").select_option(["inR","artery"])
+                        page.locator("#group-create").click()
+                        page.locator("#group-collapse").click()
+                        expect(page.locator(".subsystem-proxy")).to_have_count(1)
+                        expect(page.locator("#flow-overlay-table tr")).to_have_count(2)
+                        self.assertEqual(page.locator(".native-flow-arrow").evaluate_all(
+                            "els=>Object.fromEntries(els.map(e=>[e.dataset.flowEndpoint,e.dataset.flowSign]))"),
+                            {k:v for k,v in signs.items() if k=="artery:out"})
+                        page.locator(".proxy-expand").click()
+                        expect(page.locator(".node")).to_have_count(5)
+                        page.locator("#flow-overlay-enable").uncheck()
+                        expect(page.locator(".native-flow-arrow")).to_have_count(0)
+                        page.locator("#layout-group").select_option("group_1")
+                        page.locator("#group-delete").click()
                         page.locator("#probe-workbench summary").click()
                         groups=page.locator("#probe-group option")
                         vessel=groups.filter(has_text="1D · artery").first
@@ -418,6 +473,29 @@ class MixedBrowser(unittest.TestCase):
                     if os.environ.get("EON_MULTISCALE_COMPILER"):
                         page.locator("#check").click()
                         expect(page.locator("#status")).to_contain_text("拓扑编译通过")
+                    page.locator("#layout-group").select_option("group_1")
+                    page.locator("#group-collapse").click()
+                    expect(page.locator(".subsystem-proxy")).to_have_count(1)
+                    expect(page.locator(".node")).to_have_count(4)
+                    expect(page.locator(".edge")).to_have_count(3)
+                    expect(page.locator(".proxy-port")).to_have_count(2)
+                    expect(page.locator('.proxy-port[data-node="inR"][data-port="in"]')).to_have_count(1)
+                    expect(page.locator('.proxy-port[data-node="artery"][data-port="out"]')).to_have_count(1)
+                    with page.expect_download() as plain_folded:page.locator("#save").click()
+                    self.assertEqual(json.loads(Path(plain_folded.value.path()).read_text(encoding="utf-8")),original)
+                    with page.expect_download() as folded:page.locator("#save-workspace").click()
+                    folded_doc=json.loads(Path(folded.value.path()).read_text(encoding="utf-8"))
+                    self.assertTrue(folded_doc["layout"]["groups"][0]["collapsed"])
+                    page.locator("#undo").click()
+                    expect(page.locator(".node")).to_have_count(5)
+                    page.locator("#redo").click()
+                    expect(page.locator(".node")).to_have_count(4)
+                    page.locator("#new").click()
+                    page.locator("#file").set_input_files(folded.value.path())
+                    expect(page.locator(".subsystem-proxy")).to_have_count(1)
+                    page.locator(".proxy-expand").click()
+                    expect(page.locator(".node")).to_have_count(5)
+                    expect(page.locator(".edge")).to_have_count(4)
                     page.locator("#layout-group").select_option("group_1")
                     page.locator("#group-delete").click()
                     expect(page.locator(".layout-frame")).to_have_count(0)
