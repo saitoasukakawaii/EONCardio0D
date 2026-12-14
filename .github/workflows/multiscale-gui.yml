@@ -24,6 +24,9 @@ jobs:
       - run: python3 gui/test_multiscale_bridge.py
       - run: node gui/test_multiscale_model.mjs
       - run: node gui/test_native_controls.mjs
+      - run: node gui/test_probe_workbench.mjs
+      - run: node --check gui/static/flat_symbols.js
+      - run: node --check gui/static/probe_workbench.js
       - run: node --check gui/static/native_controls.js
       - run: EON_MULTISCALE_COMPILER="$PWD/coupling/tools/multiscale_graph.py" node gui/test_network_editor.mjs
       - run: node --check gui/static/network_editor.js
