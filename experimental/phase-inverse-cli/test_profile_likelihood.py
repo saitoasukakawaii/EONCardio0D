@@ -8,6 +8,7 @@ import tempfile
 
 import numpy as np
 from test_cli import analytic_job
+from review_profile import review
 from test_backends import capabilities
 from test_inverse_dynamic import manufactured, independent_objective, verify_model, TRUTH
 
@@ -116,6 +117,11 @@ def quadratic(exe, backend):
     assert abs(report["points"][0]["full_coordinates"][1] + 0.2) < 1e-10
     assert report["points"][1]["minus_two_log_likelihood_ratio"] < 1e-10
     assert report["points"][0]["minus_two_log_likelihood_ratio"] > 0
+    offline = review(job, report, .10)
+    run, = offline["compatible_sample_runs"]
+    assert run["sample_indices"] == [1] and run["left"]["crossing_bracket"] == GRID[:2]
+    assert run["right"]["crossing_bracket"] == GRID[1:]
+    assert not offline["confidence_interval_certified"]
     print(f"{backend}: analytic quadratic profile, active nuisance bound, exact coordinate elimination passed")
 
     if backend == "native_adjoint":
@@ -135,6 +141,24 @@ def quadratic(exe, backend):
         stopped = invoke(exe, limited, 0, SIGMA, GRID, 2)
         assert stopped["status"] == "baseline_nonconverged" and not stopped["complete"]
         assert stopped["points"] == [] and stopped["baseline_fit"]["evaluations"] == 1
+        assert review(limited, stopped)["status"] == "withheld_incomplete_profile"
+        # One new small sensitivity diagnostic at the actual fitted point;
+        # no additional optimization or profile grid execution.
+        fitted_job = copy.deepcopy(job)
+        for v, z in zip(fitted_job["variables"], report["baseline_fit"]["coordinates"]):
+            v["initial"] = z
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "fitted.json"
+            path.write_text(json.dumps(fitted_job), encoding="utf-8")
+            proc = subprocess.run([exe, "--sensitivity", str(path)], capture_output=True, timeout=60)
+        assert proc.returncode == 0, proc.stderr
+        sensitivity = json.loads(proc.stdout)
+        local = review(job, report, sensitivity=sensitivity)["local_covariance"]
+        expected = SIGMA**2 * np.linalg.inv(A.T @ (W[:, None]*A))
+        np.testing.assert_allclose(local["covariance_z"], expected, rtol=2e-7, atol=1e-10)
+        sd = np.sqrt(np.diag(expected))
+        np.testing.assert_allclose(local["correlation_z"], expected/np.outer(sd, sd), atol=2e-7)
+        print("native fitted-coordinate sensitivity and offline correlation verified")
 
 
 def local_reference(job, index, fixed):
@@ -172,6 +196,8 @@ def dynamic(exe, scheme, backend, index):
         loss, gradient, _ = independent_objective(job, z)
         check_point(report, point, fixed, expected, loss, gradient, backend)
         verify_model(job, z, point["nuisance_fit"]["fitted_model"])
+    offline = review(job, report)
+    assert offline["status"] == "sampled_threshold_review" and not offline["confidence_interval_certified"]
     print(f"{scheme} {backend}: dynamic fixed coordinate {index}, independent conditional recovery passed")
 
 

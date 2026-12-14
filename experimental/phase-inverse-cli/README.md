@@ -225,3 +225,45 @@ solution and validates all three differentiable backends. Two dynamic
 conditional fixtures validate resistance/compliance elimination against
 the independent scalar-map reference on the two trust backends. CI performs
 both builds on Linux and Windows. No prior large literature case is rerun.
+
+## Offline profile threshold and fitted-point correlation review (DYN-04)
+
+    python review_profile.py original-job.json profile.json --level 0.95
+    python review_profile.py original-job.json profile.json --sensitivity fitted-sensitivity.json --level 0.95
+
+Use the original JSON-form job (YAML syntax is not accepted by this offline
+reader), and retain the native profile report. The reader checks the original
+coordinate transforms and full model structure, observation IDs/roles/weights
+and targets, training loss reconstructed from reported predictions, projected
+stationarity, the exact fixed/nuisance coordinates, and the native loss
+differences and likelihood ratios. It hashes the actual supplied bytes.
+It does not independently recompute the native trajectory or authenticate
+which executable generated the report.
+
+The nominal chi-square-one threshold is the squared two-sided standard normal
+quantile. The result lists separate runs of compatible *sampled* grid points,
+threshold-crossing brackets and explicitly heuristic linear crossing estimates.
+Grid-edge and parameter-bound censoring are distinguished; disconnected
+sampled runs stay separate. There is no extrapolation or certified confidence
+interval, including when no grid point qualifies. Stationary local fits and
+finite grids do not establish global minima, continuity of the accepted set,
+or asymptotic likelihood regularity. Incomplete/inconsistent profiles
+withhold all threshold and covariance summaries (exit 2); malformed or
+mismatched inputs fail with exit 1; a completed offline review exits 0.
+
+Optionally copy the original job, replace only initial coordinates with the
+baseline fit coordinates, and obtain a separate native --sensitivity report
+at that exact point. The offline reviewer matches coordinate metadata,
+training identities and predictions before using the existing independent
+SVD verifier with the profile's explicit noise scale. Local covariance,
+correlation and Wald intervals are available only for full-rank interior
+unregularized coordinates. They remain linearized diagnostics, not nonlinear
+profile intervals. Matching fields and file hashes do not authenticate source
+identity. Rank-deficient and bound-active cases retain null covariance and
+correlation. No noise scale is estimated from residuals.
+
+CI checks synthetic disconnected, censored, incomplete and mutated receipts
+without numerical solves, and applies the review to the existing DYN-03
+actual reports with no additional profile optimization. One small native
+sensitivity diagnostic at the fitted quadratic point checks the correlation
+against the analytic information matrix on both platforms.
