@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {createCampaignStore,validateCampaign,nativeCaseStatus} from "./static/case_campaign.js";
-import {caseGraphDigest,caseGraphJson,makeCaseReceipt,validateRecoveryJournal,executeRecoverableCase,persistRecovery,RECOVERY_KEY} from "./static/case_recovery.js";
+import {caseGraphDigest,caseGraphJson,makeCaseReceipt,validateRecoveryJournal,executeRecoverableCase,persistRecovery,RECOVERY_KEY,campaignJsonRequest} from "./static/case_recovery.js";
 const clone=x=>JSON.parse(JSON.stringify(x));
 const normalize=w=>{if(w?.graph?.version!==2||!Array.isArray(w.graph.nodes)||!Array.isArray(w.graph.edges))throw Error("invalid workspace");return clone(w);};
 const workspace={format:"eon-multiscale-workspace",schema_version:1,graph:{version:2,settings:{hr:75},nodes:[{id:"r",type:"R",params:{R:.1},x:20,y:30}],edges:[]},layout:{routing:"orthogonal",groups:[]}};
@@ -67,4 +67,38 @@ const periodic=clone(workspace);periodic.graph.settings.periodic={};
 const pReceipt=await makeCaseReceipt(periodic.graph,service,{random:()=>jobId,digest:digestFn});
 const last=await executeRecoverableCase({...common,graph:periodic.graph,receipt:pReceipt,submitNow:false,get:async()=>({id:jobId,status:"completed",campaign_receipt:pReceipt,summary:{...summary,mode:"periodic",converged:false,provenance:{...summary.provenance,source_graph_sha256:pReceipt.graph_sha256}}})});
 assert.equal(last.state,"completed");assert.equal(last.converged,false);
-console.log("case definitions, durable pre-POST receipts, original-ID recovery, stale service, eviction and tamper guards passed");
+// Deterministically drive timers; exercise hangs in headers and body without
+// waiting for the production deadline or launching any native computation.
+function transportFixture(fetchImpl){
+    let timeout=null,aborts=0,clears=0,requests=0;
+    const signal={aborted:false};
+    const options={timeoutMs:50,createAbort:()=>({signal,abort(){signal.aborted=true;aborts++;}}),
+        schedule(fn,ms){assert.equal(ms,50);timeout=fn;return 1;},unschedule(id){assert.equal(id,1);clears++;},
+        fetchImpl:(url,opts)=>{requests++;assert.equal(opts.signal,signal);assert.equal(opts.cache,"no-store");return fetchImpl(url,opts);}};
+    return {options,fire:()=>timeout(),stats:()=>({aborts,clears,requests})};
+}
+const headersHang=transportFixture(()=>new Promise(()=>{}));
+const hungPost=campaignJsonRequest("/api/multiscale/campaign-jobs",{method:"POST"},headersHang.options);
+headersHang.fire();
+await assert.rejects(()=>hungPost,/请求超时/);
+assert.deepEqual(headersHang.stats(),{aborts:1,clears:1,requests:1});
+const bodyHang=transportFixture(async()=>({ok:true,json:()=>new Promise(()=>{})}));
+const hungGet=campaignJsonRequest("/api/multiscale/campaign-jobs/"+service+"/"+jobId,{},bodyHang.options);
+await Promise.resolve();bodyHang.fire();
+await assert.rejects(()=>hungGet,/请求超时/);
+assert.deepEqual(bodyHang.stats(),{aborts:1,clears:1,requests:1});
+const success=transportFixture(async()=>({ok:true,json:async()=>({id:jobId})}));
+assert.deepEqual(await campaignJsonRequest("/status",{},success.options),{id:jobId});
+assert.deepEqual(success.stats(),{aborts:0,clears:1,requests:1});
+const rejected=transportFixture(async()=>({ok:false,status:409,json:async()=>({error:"busy"})}));
+await assert.rejects(()=>campaignJsonRequest("/submit",{method:"POST"},rejected.options),/busy/);
+assert.deepEqual(rejected.stats(),{aborts:0,clears:1,requests:1});
+let timeoutPosts=0,timeoutGets=0;
+const timeoutRecovery=await executeRecoverableCase({...common,submitNow:true,submit:async()=>{
+    timeoutPosts++;const f=transportFixture(()=>new Promise(()=>{}));
+    const p=campaignJsonRequest("/submit",{method:"POST"},f.options);f.fire();return p;
+},get:async()=>{timeoutGets++;return fixture("completed",{summary});}});
+assert.equal(timeoutRecovery.state,"submission_unknown");assert.equal(timeoutPosts,1);assert.equal(timeoutGets,0);
+const resumedAfterTimeout=await executeRecoverableCase({...common,submitNow:false,submit:async()=>{timeoutPosts++;throw Error("must not submit");},get:async()=>{timeoutGets++;return fixture("completed",{summary});}});
+assert.equal(resumedAfterTimeout.state,"completed");assert.equal(timeoutPosts,1);assert.equal(timeoutGets,1);
+console.log("HTTP deadlines, case definitions, durable pre-POST receipts, original-ID recovery, stale service, eviction and tamper guards passed");

@@ -45,6 +45,31 @@ export function persistRecovery(storage,journal){
     const text=JSON.stringify(journal);require(bytes(text).byteLength<=MAX_RECOVERY_BYTES,"工况恢复记录超过容量限制");
     storage.setItem(RECOVERY_KEY,text);
 }
+// A timeout bounds both HTTP headers and the response body. Abort the local
+// request only: a timed-out POST may already have started a native job.
+// Never retry here; the recovery state machine owns GET-only reconnection.
+export async function campaignJsonRequest(url,options={},{
+    timeoutMs=15000,fetchImpl=(...args)=>fetch(...args),
+    createAbort=()=>new AbortController(),schedule=(fn,ms)=>setTimeout(fn,ms),unschedule=id=>clearTimeout(id)
+}={}){
+    require(Number.isInteger(timeoutMs)&&timeoutMs>0&&timeoutMs<=60000,"无效工况 HTTP 超时");
+    const controller=createAbort();
+    let timer;
+    const deadline=new Promise((_,reject)=>{
+        timer=schedule(()=>{
+            reject(Error("工况 HTTP 请求超时；原生作业可能仍在运行"));
+            controller.abort();
+        },timeoutMs);
+    });
+    const request=async()=>{
+        const response=await fetchImpl(url,{...options,signal:controller.signal,cache:"no-store"});
+        const result=await response.json();
+        if(!response.ok)throw Error(result?.error||"工况 HTTP "+response.status);
+        return result;
+    };
+    try{return await Promise.race([request(),deadline]);}
+    finally{unschedule(timer);}
+}
 // Native state is accepted only when echoed server identity and exact submitted
 // graph digest match. Missing/expired receipts are not permission to rerun.
 export async function executeRecoverableCase({graph,receipt,submitNow,submit,get,update,parseNative,wait=ms=>new Promise(r=>setTimeout(r,ms)),maxPolls=1800,digest}){

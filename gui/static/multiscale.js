@@ -1,4 +1,5 @@
 import {createCaseCampaign} from "./case_campaign.js";
+import {campaignJsonRequest} from "./case_recovery.js";
 import {createParameterPlanEditor} from "./parameter_plan.js";
 import {createBatchEditor} from "./batch_editor.js";
 import {takeProject} from "./home_router.js";
@@ -789,8 +790,9 @@ const parameterPlanEditor=createParameterPlanEditor({...parameterEditOptions,sav
 const caseCampaign=createCaseCampaign({getWorkspace:()=>workspaceDocument(graph,layout),
     normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},
     isLocked:editingLocked,available:()=>available,serviceId:()=>campaignServiceId,withLock:withProjectLoad,
-    submit:request=>post("/api/multiscale/campaign-jobs",request),
-    get:r=>fetchJson("/api/multiscale/campaign-jobs/"+r.service_id+"/"+r.job_id),cancel:r=>post("/api/multiscale/campaign-cancel",r),
+    submit:request=>campaignJsonRequest("/api/multiscale/campaign-jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)}),
+    get:r=>campaignJsonRequest("/api/multiscale/campaign-jobs/"+r.service_id+"/"+r.job_id),
+    cancel:r=>campaignJsonRequest("/api/multiscale/campaign-cancel",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(r)}),
     restore,download:saveDocument});
 createRevisionLibrary({getWorkspace:()=>workspaceDocument(graph,layout),normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},restore,download:(d,n)=>saveDocument(d,n,false),isLocked:editingLocked});
 const canvasNavigation=createCanvasNavigation({getRectangles:()=>nodeRectangles($("stage").getBoundingClientRect()),isDragging:()=>dragging,onChange:wires});
