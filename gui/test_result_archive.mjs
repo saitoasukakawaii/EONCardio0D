@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {buildRunReport,captureRun,compareRuns} from "./static/result_archive.js";
+import {buildRunReport,captureRun,compareRuns,selectComparisonCases} from "./static/result_archive.js";
 import {createProbeDataset} from "./static/probe_workbench.js";
 const h=c=>c.repeat(64);
 const manifest={version:1,domains:[{dimension:"1d"}],junctions:[]};
@@ -33,3 +33,20 @@ assert.equal(pr.converged,false);
 assert.throws(()=>buildRunReport(pi,manifest,{status:"completed",mode:"periodic",converged:true},{periodic:{converged:false,cycles:2}}));
 assert.equal(compareRuns([{...ca,mode:"periodic",converged:false},{...cb,mode:"periodic",converged:true}]).unconverged_periodic,true);
 console.log("native provenance, completed run capture, exact-grid comparison and unweighted SI metrics passed");
+
+const cc={...cb,job_id:"C",name:"excluded",quantity:"flow_m3_s"};
+const original=[ca,cb,cc];
+const selected=selectComparisonCases(original,["A","B"],"B");
+assert.deepEqual(selected.map(x=>x.job_id),["B","A"]);
+assert.deepEqual(original.map(x=>x.job_id),["A","B","C"]);
+const reversed=compareRuns(selected);
+assert.equal(reversed.baseline_job_id,"B");
+assert.equal(reversed.metrics[0].job_id,"A");
+assert.ok(Math.abs(reversed.metrics[0].bias_si+result.metrics[0].bias_si)<1e-10);
+assert.equal(reversed.metrics[0].rmse_si,result.metrics[0].rmse_si);
+assert.deepEqual(selectComparisonCases(original,["C","B","A"],"C").map(x=>x.job_id),["C","A","B"]);
+for(const [ids,base] of [[["A"],"A"],[["A","A"],"A"],[["A","unknown"],"A"],[["A","B"],"C"]]){
+    assert.throws(()=>selectComparisonCases(original,ids,base));
+}
+assert.throws(()=>selectComparisonCases([ca,ca,cb],["A","B"],"A"));
+console.log("comparison subset, baseline reversal, archive order and invalid identity guards passed");
