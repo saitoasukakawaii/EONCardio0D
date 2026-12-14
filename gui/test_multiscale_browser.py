@@ -71,6 +71,18 @@ class MixedBrowser(unittest.TestCase):
                         self.assertGreater(page.locator("#plot polyline").count(),0)
                         page.locator("#show-lumped").click()
                         expect(page.locator("#plot polyline").first).to_be_visible()
+                        # Reconstruct native interface and domain volume balances.
+                        expect(page.locator("#coupling-audit")).to_be_visible(timeout=15000)
+                        page.locator("#coupling-audit summary").click()
+                        expect(page.locator("#audit-junctions tr").first).to_be_visible()
+                        expect(page.locator("#audit-domains tr").first).to_be_visible()
+                        expect(page.locator("#audit-ports tr").first).to_be_visible()
+                        with page.expect_download() as audit_download:page.locator("#coupling-audit-export").click()
+                        audit=json.loads(Path(audit_download.value.path()).read_text(encoding="utf-8"))
+                        self.assertGreater(audit["accepted_steps"],0)
+                        self.assertLess(max(j["max_abs_residual"] for j in audit["junctions"]),1e-11)
+                        self.assertLess(max(d["max_abs_residual"] for d in audit["domains"]),1e-11)
+                        self.assertLess(audit["max_reported_discrepancy_m3"],1e-16)
                         # Real native finite differences through the graphical study controls.
                         expect(page.locator("#study-workbench")).to_be_visible()
                         page.locator("#study-workbench summary").click()
