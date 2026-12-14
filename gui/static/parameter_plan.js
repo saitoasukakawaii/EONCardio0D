@@ -102,7 +102,7 @@ export async function previewParameterCsv(graph,catalog,text,digest){
     return {...prepareParameterChanges(graph,catalog,parsed.changes),baseline_sha256:parsed.baseline};
 }
 
-export function createParameterPlanEditor({getGraph,getLayout,catalog,isLocked,canCompile,compile,applyGraph}){
+export function createParameterPlanEditor({getGraph,getLayout,catalog,isLocked,canCompile,compile,applyGraph,saveCase}){
     const $=id=>document.getElementById(id),dialog=$("parameter-plan-dialog"),type=$("plan-type"),key=$("plan-key"),scope=$("plan-scope"),query=$("plan-query");
     let preview=null,baseline=null,pending=false,compileState="none";
     const locked=()=>pending||isLocked();
@@ -118,6 +118,7 @@ export function createParameterPlanEditor({getGraph,getLayout,catalog,isLocked,c
         $("plan-key").disabled=locked()||!type.value;
         $("plan-native-check").disabled=locked()||!preview?.changed||!current()||!canCompile();
         $("plan-apply").disabled=locked()||!preview?.changed||!current()||compileState==="failed";
+        $("plan-case-name").disabled=locked();$("plan-save-case").disabled=$("plan-apply").disabled||!$("plan-case-name").value.trim();
     }
     function keys(){
         key.replaceChildren(new Option("所有支持参数",""));
@@ -130,7 +131,7 @@ export function createParameterPlanEditor({getGraph,getLayout,catalog,isLocked,c
         for(const k of batchKinds(catalog))type.append(new Option(k,k));
         scope.replaceChildren(new Option("全部物理模块",""));
         for(const g of getLayout().groups)scope.append(new Option(g.name+" ("+g.members.length+")",g.id));
-        query.value="";$("plan-file").value="";keys();dialog.showModal();
+        query.value="";$("plan-case-name").value="";$("plan-file").value="";keys();dialog.showModal();
     };
     type.onchange=keys;
     $("plan-close").onclick=()=>{if(!pending){clear();dialog.close();}};
@@ -176,6 +177,12 @@ export function createParameterPlanEditor({getGraph,getLayout,catalog,isLocked,c
         try{await compile(preview.candidate);require(current(),"工程已变化，请重新导入");compileState="passed";msg("候选原生编译通过；尚未进行数值求解。");}
         catch(e){compileState="failed";msg("原生预编译失败："+e.message+"；拒绝应用此预览。");}
         finally{pending=false;controls();}
+    };
+    $("plan-case-name").oninput=controls;
+    $("plan-save-case").onclick=()=>{
+        if($("plan-save-case").disabled)return;
+        try{saveCase($("plan-case-name").value,preview.candidate);msg("候选已保存到工况库；当前物理工程及结果未修改。");$("plan-case-name").value="";controls();}
+        catch(e){msg(e.message);}
     };
     $("plan-apply").onclick=()=>{
         if(locked()||!preview?.changed||!current()||compileState==="failed")return;

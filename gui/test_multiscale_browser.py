@@ -15,6 +15,117 @@ from playwright.sync_api import sync_playwright, expect
 from server import ModelServer
 
 class MixedBrowser(unittest.TestCase):
+    def test_case_campaign_submission_and_reconnect_ui(self):
+        """Synthetic HTTP receipt fixture; tests wiring, not native numerical execution."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    ident="a"*32;submitted=[];polls=[]
+                    page.route("**/api/multiscale",lambda route:route.fulfill(json={"available":True,"compiler_available":True,"inverse_available":False,"global_available":False}))
+                    def submit(route):
+                        submitted.append(route.request.post_data_json["graph"])
+                        route.fulfill(json={"id":ident,"status":"queued","progress":"queued","error":""})
+                    def receipt(route):
+                        polls.append(ident)
+                        if len(polls)<=3:
+                            route.fulfill(status=503,json={"error":"synthetic lost status"})
+                        else:
+                            route.fulfill(json={"id":ident,"status":"completed","progress":"completed","error":"",
+                                "summary":{"mode":"transient","native_file_inventory":{"manifest.json":{"bytes":1,"sha256":"b"*64}},
+                                           "provenance":{"manifest_sha256":"b"*64}}})
+                    page.route("**/api/multiscale/jobs",submit)
+                    page.route("**/api/multiscale/jobs/"+ident,receipt)
+                    page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                    expect(page.locator("#campaign-open")).to_be_enabled()
+                    def project():
+                        with page.expect_download() as f:page.locator("#save").click()
+                        return json.loads(Path(f.value.path()).read_text(encoding="utf-8"))
+                    original=project()
+                    page.locator("#campaign-open").click()
+                    page.locator("#campaign-name").fill("baseline")
+                    page.locator("#campaign-add").click()
+                    page.locator("#campaign-run").click()
+                    expect(page.locator("#campaign-rows")).to_contain_text("连接中断",timeout=20000)
+                    expect(page.locator("#campaign-run")).to_be_disabled()
+                    expect(page.locator("#campaign-reconnect")).to_be_enabled()
+                    self.assertEqual(submitted,[original])
+                    page.locator("#campaign-reconnect").click()
+                    expect(page.locator("#campaign-rows")).to_contain_text("完成",timeout=20000)
+                    expect(page.locator("#campaign-run")).to_be_disabled()
+                    expect(page.locator("#campaign-reconnect")).to_be_disabled()
+                    expect(page.locator("#campaign-rows a")).to_have_attribute("href","/api/multiscale/jobs/"+ident+"/evidence.zip")
+                    self.assertEqual(submitted,[original])
+                    page.locator("#campaign-close").click()
+                    self.assertEqual(project(),original)
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
+    def test_case_campaign_definition_and_candidate_capture(self):
+        """Capture distinct physical cases and restore/archive without running a solver."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                    expect(page.locator("#campaign-open")).to_be_enabled()
+                    def project():
+                        with page.expect_download() as f:page.locator("#save").click()
+                        return json.loads(Path(f.value.path()).read_text(encoding="utf-8"))
+                    original=project()
+                    page.locator("#campaign-open").click()
+                    page.locator("#campaign-name").fill("baseline")
+                    page.locator("#campaign-add").click()
+                    expect(page.locator("#campaign-rows tr")).to_have_count(1)
+                    page.locator("#campaign-name").fill("duplicate")
+                    page.locator("#campaign-add").click()
+                    expect(page.locator("#campaign-status")).to_contain_text("相同物理工况")
+                    page.locator("#campaign-close").click()
+                    page.locator("#plan-open").click()
+                    page.locator("#plan-type").select_option("R")
+                    with page.expect_download() as template:page.locator("#plan-template").click()
+                    import csv
+                    import io
+                    rows=list(csv.DictReader(io.StringIO(Path(template.value.path()).read_text(encoding="utf-8-sig"))))
+                    for row in rows:
+                        if row["node"]=="inR":row["value"]="0.15"
+                    out=io.StringIO();writer=csv.DictWriter(out,fieldnames=list(rows[0]));writer.writeheader();writer.writerows(rows)
+                    page.locator("#plan-file").set_input_files({"name":"plan.csv","mimeType":"text/csv","buffer":out.getvalue().encode()})
+                    expect(page.locator("#plan-summary")).to_contain_text("1/2")
+                    page.locator("#plan-case-name").fill("variant")
+                    page.locator("#plan-save-case").click()
+                    expect(page.locator("#plan-status")).to_contain_text("候选已保存到工况库")
+                    page.locator("#plan-close").click()
+                    self.assertEqual(project(),original)
+                    page.locator("#campaign-open").click()
+                    expect(page.locator("#campaign-rows tr")).to_have_count(2)
+                    with page.expect_download() as archive:page.locator("#campaign-export").click()
+                    data=json.loads(Path(archive.value.path()).read_text(encoding="utf-8"))
+                    self.assertEqual(data["format"],"eon-native-case-campaign")
+                    self.assertEqual([c["name"] for c in data["cases"]],["baseline","variant"])
+                    self.assertTrue(all(set(c)=={"name","workspace"} for c in data["cases"]))
+                    page.locator("#campaign-select").select_option("variant")
+                    page.locator("#campaign-restore").click()
+                    changed=project()
+                    self.assertEqual(next(n for n in changed["nodes"] if n["id"]=="inR")["params"]["R"],.15)
+                    self.assertEqual(changed["edges"],original["edges"])
+                    page.locator("#undo").click();self.assertEqual(project(),original)
+                    page.locator("#campaign-open").click()
+                    page.once("dialog",lambda d:d.accept())
+                    page.locator("#campaign-file").set_input_files(archive.value.path())
+                    expect(page.locator("#campaign-status")).to_contain_text("工况定义已导入")
+                    expect(page.locator("#campaign-rows tr")).to_have_count(2)
+                    expect(page.locator("#campaign-rows")).not_to_contain_text("完成")
+                    page.locator("#campaign-close").click()
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
     def test_parameter_plan_csv_roundtrip_and_atomic_apply(self):
         """Real browser CSV handoff; native compile only, no new solve."""
         import csv
