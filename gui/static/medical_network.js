@@ -33,7 +33,7 @@ export function buildMedicalGraph(network,options){
     require(exact(options,["inlet_pressure_pa","inlet_R_pa_s_m3","terminal_loads","reference_pressure_pa","target_cell_length_m","settings"]),"明确提供入口、各出口、参考压力、目标单元长度及求解设置");
     require(finite(options.inlet_pressure_pa)&&positive(options.inlet_R_pa_s_m3)&&finite(options.reference_pressure_pa)&&positive(options.target_cell_length_m)&&obj(options.terminal_loads),"无效显式边界条件");
     const settings=options.settings,keys=["hr","duration_s","macro_dt_s","max_0d_dt_s","cfl","initial_pressure_pa","field_stride"];
-    require(exact(settings,keys)&&keys.filter(k=>k!=="initial_pressure_pa").every(k=>positive(settings[k]))&&finite(settings.initial_pressure_pa)&&Number.isInteger(settings.field_stride)&&settings.cfl<=1&&settings.max_0d_dt_s<=settings.macro_dt_s&&settings.macro_dt_s<=settings.duration_s,"无效显式瞬态设置");
+    require(exact(settings,keys)&&keys.filter(k=>k!=="initial_pressure_pa").every(k=>positive(settings[k]))&&finite(settings.initial_pressure_pa)&&Number.isInteger(settings.field_stride)&&settings.cfl<=1&&settings.max_0d_dt_s<=settings.macro_dt_s&&settings.macro_dt_s<=settings.duration_s&&settings.duration_s/settings.macro_dt_s<=100000,"无效显式瞬态设置或宏步预算");
     const branches=network.branches;
     require(Array.isArray(branches)&&branches.length>=1&&branches.length<=64,"支持1–64条明确树分支");
     const map=new Map(),children=new Map(),leaves=new Set();
