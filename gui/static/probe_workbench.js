@@ -107,7 +107,7 @@ export function createProbeWorkbench({plot,stop}){
         if([...select.options].some(o=>o.value===preferred))select.value=preferred;
     }
     function clearReport(){
-        lastReport=null;$("probe-export").disabled=true;$("pwv-calculate").disabled=true;text("pwv-status","");
+        lastReport=null;$("probe-plot").replaceChildren();$("probe-export").disabled=true;$("pwv-calculate").disabled=true;text("pwv-status","");
     }
     function groupOptions(){
         const q=quantity.value,prev=group.value;
@@ -137,7 +137,7 @@ export function createProbeWorkbench({plot,stop}){
         clearReport();stop();
         try{
             const report=compareProbes(data,selected,quantity.value);
-            plot(report.series.map((s,i)=>({name:String(i+1)+" · "+s.name,rows:s.rows})),"t","value",report.title+" ("+report.unit+") · 同步原生波形");
+            plot(report.series.map((s,i)=>({name:"探针 "+String(i+1),rows:s.rows})),"t","value",report.title+" ("+report.unit+") · 同步原生波形");
             lastReport=report;$("probe-export").disabled=false;
             const times=report.series[0].rows;
             msg.textContent=report.series.length+" 个探针 · "+times.length+" 个原生同步样本 · "+(report.mode==="periodic"?(report.converged?"收敛末拍":"未收敛末拍，仅诊断"):"固定时长原生时间轴")+"；未做插值或自动移相。";
@@ -171,6 +171,7 @@ export function createProbeWorkbench({plot,stop}){
         const url=URL.createObjectURL(new Blob([JSON.stringify(lastReport,null,2)],{type:"application/json"}));
         const a=make("a");a.href=url;a.download="native-probe-comparison.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     };
+    for(const id of ["pwv-start","pwv-end"])$(id).oninput=()=>text("pwv-status","");
     $("pwv-calculate").onclick=()=>{
         try{
             if(!lastReport)throw Error("先比较压力波形");
