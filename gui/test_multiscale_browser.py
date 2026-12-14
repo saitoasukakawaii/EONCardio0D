@@ -1727,8 +1727,15 @@ class MixedBrowser(unittest.TestCase):
                     self.assertEqual(aligned["alignment"],"piecewise_linear_common_window")
                     self.assertEqual(aligned["cases"],comparison["cases"])
                     self.assertGreater(aligned["metrics"][0]["rmse_si"],0)
-                    with page.expect_download() as printable:page.locator("#run-comparison-html").click()
-                    html=Path(printable.value.path()).read_text(encoding="utf-8")
+                    expect(page.locator("#run-comparison-html")).to_be_enabled()
+                    try:
+                        with page.expect_download() as printable:
+                            page.locator("#run-comparison-html").click()
+                        html=Path(printable.value.path()).read_text(encoding="utf-8")
+                    except Exception as exc:
+                        self.fail("Aligned HTML download failed: "
+                                  +page.locator("#run-archive-status").inner_text()
+                                  +"; page errors="+repr(errors)+"; "+str(exc))
                     self.assertIn("共同窗口时间加权比较",html)
                     self.assertIn("原生采样覆盖",html)
                     self.assertNotIn("<script",html)
