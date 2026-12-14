@@ -74,17 +74,17 @@ export function arrowDirection(q,side){
 }
 export function createNativeFlowOverlay({redraw,onEnable}){
     const $=id=>document.getElementById(id);
-    let ports=[],frames=[],mode="",converged=null,timer=null;
+    let ports=[],frames=[],mode="",converged=null,timer=null,jobId=null,synchronized=false;
     const enabled=()=>frames.length>0&&$("flow-overlay-enable").checked;
     function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("flow-overlay-play").textContent="播放端口流向";}
-    function clear(){stop();ports=[];frames=[];mode="";converged=null;$("flow-overlay").hidden=true;$("flow-overlay-enable").checked=false;$("flow-overlay-table").replaceChildren();$("flow-overlay-status").textContent="";}
+    function clear(){releaseSync();stop();ports=[];frames=[];mode="";converged=null;jobId=null;$("flow-overlay").hidden=true;$("flow-overlay-enable").checked=false;$("flow-overlay-table").replaceChildren();$("flow-overlay-status").textContent="";}
     function unavailable(message){clear();$("flow-overlay").hidden=false;$("flow-overlay-enable").disabled=true;$("flow-overlay-frame").disabled=true;$("flow-overlay-play").disabled=true;$("flow-overlay-status").textContent=message;redraw();}
-    function configure(graph,catalog,manifest,{rows,periodic,audit}){
+    function configure(graph,catalog,manifest,{rows,periodic,audit,id}){
         clear();
         try{
             ports=nativeTerminalPorts(graph,catalog,manifest);
             frames=periodic?periodicPortFrames(ports,periodic):transientPortFrames(ports,rows??[],audit);
-            mode=periodic?"periodic":"transient";converged=periodic?.converged??null;
+            mode=periodic?"periodic":"transient";converged=periodic?.converged??null;jobId=id??periodic?.id??null;
             $("flow-overlay").hidden=false;$("flow-overlay-enable").disabled=false;$("flow-overlay-frame").disabled=false;
             $("flow-overlay-frame").max=frames.length-1;$("flow-overlay-frame").value=0;
             $("flow-overlay-play").disabled=frames.length<2;update();
@@ -109,5 +109,15 @@ export function createNativeFlowOverlay({redraw,onEnable}){
         $("flow-overlay-enable").checked=true;onEnable?.();update();$("flow-overlay-play").textContent="暂停";
         timer=setInterval(()=>{$("flow-overlay-frame").value=(Number($("flow-overlay-frame").value)+1)%frames.length;update();},200);
     };
-    return {configure,clear,unavailable,values,stop};
+    function showSync(index){
+        if(!Number.isInteger(index)||index<0||index>=frames.length)throw Error("无效同步端口帧");
+        stop();synchronized=true;$("flow-overlay-enable").checked=true;$("flow-overlay-enable").disabled=true;
+        $("flow-overlay-frame").disabled=true;$("flow-overlay-play").disabled=true;$("flow-overlay-frame").value=index;update();
+    }
+    function releaseSync(){
+        if(!synchronized)return;stop();synchronized=false;$("flow-overlay-enable").checked=false;
+        $("flow-overlay-enable").disabled=!frames.length;$("flow-overlay-frame").disabled=!frames.length;$("flow-overlay-play").disabled=frames.length<2;redraw();
+    }
+    function timeline(){return frames.length?{id:jobId,mode,converged,intervals:frames}:null;}
+    return {configure,clear,unavailable,values,stop,timeline,showSync,releaseSync};
 }
