@@ -100,7 +100,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, (STATIC / name).read_bytes(), STATIC_FILES[name])
                 return
             if path == "/api/session":
-                self.json(200, {"token": self.server.token, "max_jobs": 32, "single_active": True})
+                self.json(200, {"token": self.server.token, "workspace_id": self.server.store.workspace_id, "max_jobs": 32, "single_active": True})
                 return
             if not self.authorized():
                 self.json(403, {"error": "local session token required"})
