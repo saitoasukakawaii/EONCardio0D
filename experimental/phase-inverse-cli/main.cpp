@@ -1,4 +1,6 @@
 #include <eoncardio0d/experimental/phase_inverse.hpp>
+#include <eoncardio0d/experimental/phase_inverse_diagnostics.hpp>
+#include <cstdint>
 #ifdef EON_PHASE_CLI_EONOPT
 #include <eoncardio0d/experimental/phase_eonopt.hpp>
 #include <eoncardio0d/experimental/phase_eonopt_trust.hpp>
@@ -325,6 +327,7 @@ const char* trust_stop(eonopt::TrustStop stop){
     }
     throw std::logic_error("Unknown EONOpt trust stop");
 }
+#endif
 Json::Value rank_json(const RankReport& rank){
     Json::Value out(Json::objectValue);
     out["rank"]=integer_json(rank.rank);out["nullity"]=integer_json(rank.nullity);
@@ -335,7 +338,6 @@ Json::Value rank_json(const RankReport& rank){
     out["sweeps"]=rank.sweeps;
     return out;
 }
-#endif
 UnifiedFit fit_job(const Job& job){
     UnifiedFit out;
     const Network base(job.model);
@@ -529,15 +531,78 @@ Json::Value fitted_model(const Job& job,const Config& c){
     out["scheme"]=job.grid.scheme==Scheme::backward_euler?"backward_euler":"trapezoidal";
     return out;
 }
+// Explicit diagnostic mode. The evaluation point is the job's initial
+// coordinate vector, not a newly optimized fit. Priors and holdouts are
+// excluded from the data Jacobian; no dense work is hidden in matrix-free fit.
+Json::Value sensitivity_report(const Job& job){
+    const std::size_t m=job.data.terms.size(),n=job.variables.size();
+    if(m==0||m>64)fail("sensitivity","requires 1-64 training observations");
+    std::uint64_t samples=0;
+    for(const auto steps:job.grid.steps)samples+=static_cast<std::uint64_t>(steps)+1;
+    const auto width=job.model.nodes.size()+job.model.branches.size();
+    if(samples>20000||samples*2*width>2000000||
+       samples*n*m*width>50000000)
+        fail("sensitivity","aggregate adjoint work budget exceeded");
+    const PhaseInverseProblem problem(Network(job.model),job.inventory,job.grid,job.variables,job.data);
+    const auto z=problem.initial();
+    const Network at_point(problem.config_at(z));
+    std::vector<SensitivityCoordinate> coords;
+    std::vector<SensitivityObservation> terms;
+    Json::Value variables(Json::arrayValue),rows(Json::arrayValue),matrix(Json::arrayValue);
+    for(std::size_t i=0;i<n;++i){
+        const auto& v=job.variables[i];
+        coords.push_back({v.parameter,v.scale});
+        const auto& p=v.parameter;
+        const bool resistance=p.kind==ParameterKind::relative_resistance;
+        Json::Value item(Json::objectValue);
+        item["kind"]=resistance?"resistance":p.kind==ParameterKind::relative_compliance?"compliance":"reference_volume";
+        item["name"]=resistance?job.model.branches.at(p.index).name:job.model.nodes.at(p.index);
+        item["phase"]=p.phase_index==all_phases?"*":job.model.phases.at(p.phase_index).name;
+        item["scale"]=v.scale;item["z"]=z[i];item["lower"]=v.lower;item["upper"]=v.upper;
+        item["penalty"]=v.penalty;variables.append(item);
+    }
+    for(const auto& o:job.observations)if(o.training){
+        const auto& t=o.term;
+        terms.push_back({t.phase,t.step,t.kind,t.index,t.weight});
+    }
+    const auto result=inverse_diagnostics_detail::data_rank(at_point,job.inventory,job.grid,coords,terms,RankOptions{});
+    std::size_t i=0;
+    for(const auto& o:job.observations)if(o.training){
+        const auto& t=o.term;
+        Json::Value row(Json::objectValue);
+        row["id"]=o.id;row["phase"]=job.model.phases.at(t.phase).name;
+        row["step"]=t.step;row["weight"]=t.weight;row["target"]=t.target;
+        row["predicted"]=result.observations.at(i);
+        row["kind"]=t.kind==ObservableKind::pressure?"pressure":t.kind==ObservableKind::volume?"volume":
+                    t.kind==ObservableKind::flow?"flow":"transport";
+        row["name"]=(t.kind==ObservableKind::pressure||t.kind==ObservableKind::volume)?
+                    job.model.nodes.at(t.index):job.model.branches.at(t.index).name;
+        rows.append(row);matrix.append(vector_json(result.weighted_jacobian.at(i)));
+        ++i;
+    }
+    Json::Value out(Json::objectValue);
+    out["schema_version"]=1;out["format"]="eon-phase-data-sensitivity";
+    out["evaluation_point"]="job_initial_coordinates";
+    out["optimizer_executed"]=false;out["jacobian_convention"]="sqrt(weight)*d_prediction/d_z";
+    out["scheme"]=job.grid.scheme==Scheme::backward_euler?"backward_euler":"trapezoidal";
+    out["variables"]=variables;out["training_observations"]=rows;out["weighted_jacobian"]=matrix;
+    out["data_rank"]=rank_json(result.rank);out["relative_cutoff"]=RankOptions{}.relative_cutoff;
+    out["absolute_cutoff"]=RankOptions{}.absolute_cutoff;
+    out["adjoint_batches"]=integer_json((m+15)/16);
+    return out;
+}
+
 } // namespace
 
 int main(int argc,char** argv){
     try{
-        if(argc!=2)throw std::invalid_argument("Usage: eon-phase-inverse JOB.yaml | --capabilities");
-        if(std::string(argv[1])=="--capabilities"){print_json(capabilities());return 0;}
-        const auto docs=YAML::LoadAll(read_job(argv[1]));
+        const bool sensitivity=argc==3&&std::string(argv[1])=="--sensitivity";
+        if(argc!=2&&!sensitivity)throw std::invalid_argument("Usage: eon-phase-inverse JOB.yaml | --capabilities | --sensitivity JOB.yaml");
+        if(argc==2&&std::string(argv[1])=="--capabilities"){print_json(capabilities());return 0;}
+        const auto docs=YAML::LoadAll(read_job(argv[sensitivity?2:1]));
         if(docs.size()!=1)throw std::invalid_argument("Expected exactly one YAML document");
         const auto job=decode(docs.front());
+        if(sensitivity){print_json(sensitivity_report(job));return 0;}
         const auto fit=fit_job(job);
         Json::Value out(Json::objectValue);
         out["schema_version"]=1;
