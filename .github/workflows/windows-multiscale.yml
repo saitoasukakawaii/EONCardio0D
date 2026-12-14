@@ -2,6 +2,7 @@ name: Windows native mixed qualification
 on:
   pull_request:
     paths:
+      - 'tools/release/**'
       - '.github/workflows/windows-multiscale.yml'
       - 'tools/windows/stage_native_candidate.py'
       - 'tools/windows/test_pe_imports.py'
@@ -25,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: saitoasukakawaii/EONCardioCoupling
-          ref: 4939a2fa170addaf97d9bc0c73c735c7d6893346
+          ref: 037dcd3105e715445d6b9128f54950d2eefe4f8d
           path: coupling
       - uses: actions/checkout@v4
         with:
@@ -73,6 +74,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
+      - name: Verify frozen native source checkouts
+        run: python -B tools/release/verify_source_lock.py
       - name: Targeted PE import and payload manifest regressions
         run: python -B -m unittest discover -s tools/windows -p test_pe_imports.py -v
       - name: Candidate ZIP binding regressions (no native execution)
@@ -132,7 +135,7 @@ jobs:
           python tools/windows/stage_native_candidate.py --runner build-mixed-win/eon-multiscale.exe `
             --compiler coupling/tools/multiscale_graph.py --prefix-bin "$prefix" `
             --objdump "$prefix/objdump.exe" --package-receipt native-dependency-packages.txt `
-            --output mixed-payload --coupling-revision 4939a2fa170addaf97d9bc0c73c735c7d6893346 `
+            --output mixed-payload --coupling-revision 037dcd3105e715445d6b9128f54950d2eefe4f8d `
             --cardio0d-revision 01d285332ca03dda19558f3aeb7b230e3ce13f57 `
             --cardio1d-revision df4f7c765270efc3cefe40e0a614ce08832d5869
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -160,6 +163,8 @@ jobs:
           if ($receipt.schema_version -ne 2 -or $receipt.package.sha256 -ne $digest.Hash.ToLowerInvariant() -or $receipt.package.bytes -ne $size) {
             throw "The tested private ZIP snapshot no longer matches the candidate package"
           }
+          python -B tools/release/verify_source_lock.py --windows-package "$package" --receipt source-lock-receipt.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $digest | Format-List | Out-File mixed-package-sha256.txt
       - name: Retain qualification metadata (not distributable binaries)
         if: success()
@@ -172,4 +177,5 @@ jobs:
             mixed-payload/dependency-packages.txt
             mixed-package-sha256.txt
             mixed-windows-smoke.json
+            source-lock-receipt.json
           if-no-files-found: error

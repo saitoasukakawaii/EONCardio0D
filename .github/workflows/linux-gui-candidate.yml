@@ -2,6 +2,7 @@ name: Linux GUI candidate qualification
 on:
   pull_request:
     paths:
+      - 'tools/release/**'
       - 'tools/linux/**'
       - '.github/workflows/linux-gui-candidate.yml'
   workflow_dispatch:
@@ -18,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: saitoasukakawaii/EONCardioCoupling
-          ref: 4939a2fa170addaf97d9bc0c73c735c7d6893346
+          ref: 037dcd3105e715445d6b9128f54950d2eefe4f8d
           path: coupling
       - uses: actions/checkout@v4
         with:
@@ -33,6 +34,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Verify frozen native source checkouts
+        run: python -B tools/release/verify_source_lock.py
       - name: Install explicit build and host runtime dependencies
         run: |
           sudo apt-get update
@@ -79,6 +82,7 @@ jobs:
       - name: Relocated browser smoke and exact candidate binding
         run: |
           python tools/linux/smoke_candidate.py --archive eon-cardio-linux-candidate.zip --receipt linux-candidate-smoke.json
+          python -B tools/release/verify_source_lock.py --receipt source-lock-receipt.json
           python - <<'PY'
           import hashlib,json,pathlib
           p=pathlib.Path("eon-cardio-linux-candidate.zip")
@@ -86,6 +90,8 @@ jobs:
               h=hashlib.file_digest(stream,"sha256").hexdigest()
           r=json.loads(pathlib.Path("linux-candidate-smoke.json").read_text())
           assert r["package"]=={"sha256":h,"bytes":p.stat().st_size}
+          source=json.loads(pathlib.Path("source-lock-receipt.json").read_text())
+          assert r["source_revisions"]==source["source_revisions"]
           PY
       - name: Retain only qualification metadata (no redistributable archive)
         if: success()
@@ -94,5 +100,6 @@ jobs:
           name: linux-gui-candidate-qualification-receipts
           path: |
             linux-candidate-smoke.json
+            source-lock-receipt.json
             build-environment.txt
           if-no-files-found: error
