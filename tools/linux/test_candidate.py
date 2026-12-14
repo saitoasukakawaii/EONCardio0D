@@ -26,7 +26,8 @@ class CandidateTest(unittest.TestCase):
             inv[name]=identity(p)
         if wrong:inv["gui/server.py"]["sha256"]="0"*64
         m={"schema":"eon-linux-candidate.v1","platform":"linux-x86_64-ubuntu-24.04",
-           "redistribution":"not_reviewed_no_binary_publication","files":inv}
+           "redistribution":"not_reviewed_no_binary_publication","files":inv,
+           "source_revisions":{k:"a"*40 for k in ("gui_cardio0d","coupling","coupled_cardio0d","coupled_cardio1d")}}
         with zipfile.ZipFile(self.archive,"w") as z:
             for name,raw in files.items():
                 z.writestr(ROOT+"/"+name,raw)
