@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "qualification": "DOYLE-04G6F-A matrix-free directional and adjoint observation operators",
+  "scope": "Synthetic fixed-phase four-parameter 100-observation numerical equivalence, not production scalability or literature/clinical validation.",
+  "pr": 117,
+  "producing_head": "ef599fd816f05f06bf82b9c88ace91dfba965530",
+  "tested_merge_sha": "05f2bc6392b58b34c66c8ac7585dff230fa83932",
+  "accepted_main_merge_sha": "5066f15c7bc504394492b09a00c3405a60c62170",
+  "run_id": 49231734217,
+  "run_url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49231734217",
+  "dependency_git_blob_sha1": {
+    "include/eoncardio0d/phase_network.hpp": "a1d22abb91da57f1475a3d8023b0f830b2da3505",
+    "experimental/phase-tangent/include/eoncardio0d/experimental/phase_tangent.hpp": "c8a66e7fedb13354a6a969806c7bb913bf07a08b",
+    "experimental/phase-adjoint/include/eoncardio0d/experimental/phase_adjoint.hpp": "d3f0a3ff7e22b483601e0fb48be6c228fd03d883",
+    "experimental/phase-identifiability/include/eoncardio0d/experimental/phase_identifiability.hpp": "d0234d49d6cba9ccfb80d09cfc436894a82a49a5",
+    "experimental/phase-observation-operator/include/eoncardio0d/experimental/phase_observation_operator.hpp": "2830d0c27fc82685dc2bbd90ea28c6939397de7d",
+    "experimental/phase-observation-operator/CMakeLists.txt": "81732ab0450d1f60a30f4e83e191fca5dcbae007",
+    "experimental/phase-observation-operator/test_phase_observation_operator.cpp": "5ad640023c9093197e6538a39f84b08288cbebbb",
+    ".github/workflows/next-phase-observation-operator.yml": "b8ae9d7d633ecf1dbc51fc44dfb6e31085381f53"
+  },
+  "dependency_check": "All eight listed Git blob hashes retrieved at tested and accepted merges match.",
+  "platform": {
+    "ubuntu-24.04": {
+      "job_id": 151456991645,
+      "artifact_id": 16725369856,
+      "artifact_digest": "sha256:3552e558e0781c8262f7207d696c455c5f381d069994a04aad7a337c0369379c",
+      "compiler": "GNU 13.3.0",
+      "conclusion": "success",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "raw_test_output": "schemes=2 observations=100 parameters=4 max_forward_error=7.1054273576010019e-15 max_transpose_error=1.3322676295501878e-14 max_directional_fd_error=1.4890203736683816e-08 max_duality_error=1.0935696792557792e-14 max_gauss_newton_error=1.9895196601282805e-13"
+    },
+    "windows-2022": {
+      "job_id": 151456992024,
+      "artifact_id": 16727725787,
+      "artifact_digest": "sha256:05d608440decee49fad3b75946e46a3dff59ad9f73b45b6bccec5a41ffbec40b",
+      "compiler": "MSVC 19.44.35230.0",
+      "conclusion": "success",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "raw_test_output": "schemes=2 observations=100 parameters=4 max_forward_error=7.1054273576010019e-15 max_transpose_error=1.3322676295501878e-14 max_directional_fd_error=1.4890203736683816e-08 max_duality_error=1.0935696792557792e-14 max_gauss_newton_error=1.9895196601282805e-13"
+    }
+  },
+  "provenance": "Original completed job logs and Actions artifact metadata. Archive bytes not independently downloaded or hashed; no tests rerun.",
+  "limitations": [
+    "This accepted version uses one fresh primal trajectory per transpose action; the shared-cache enhancement is separately qualified.",
+    "Matrix-free in observation/parameter space; small state-space operators remain explicit.",
+    "4096-row API capacity is not a qualified full-inverse scalability result.",
+    "Synthetic four-coordinate case only, with no clinical or performance claims."
+  ]
+}
