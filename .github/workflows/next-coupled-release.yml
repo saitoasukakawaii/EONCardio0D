@@ -1,0 +1,29 @@
+name: NEXT coupled native lower-release tangent
+on:
+  pull_request:
+    paths:
+      - 'experimental/hybrid-be-tangent/**'
+      - 'experimental/hybrid/include/**'
+      - 'experimental/dae/include/**'
+      - 'include/eoncardio0d/experimental/**'
+      - '.github/workflows/next-coupled-release.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tangent:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - run: cmake -S experimental/hybrid-be-tangent -B build-coupled-release -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-coupled-release --config Release --target test_coupled_release --parallel 2
+      - run: ctest --test-dir build-coupled-release -C Release -R '^test_coupled_release$' --output-on-failure -V
