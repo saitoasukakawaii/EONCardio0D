@@ -106,9 +106,27 @@ def portable_runtime(root):
     runner=base/"eon-multiscale.exe"
     python=root/"runtime"/"python.exe"
     markers=[root/"runtime"/"python313._pth",base/"SHA256SUMS",base/"NOTICE.txt"]
-    if all(p.is_file() for p in [compiler,runner,python,*markers]):
+    if not all(p.is_file() and not p.is_symlink() for p in [compiler,runner,python,*markers]):
+        return None
+    try:
+        checksum=base/"SHA256SUMS"
+        if checksum.stat().st_size>65536:return None
+        entries={}
+        for line in checksum.read_text(encoding="ascii").splitlines():
+            m=re.fullmatch(r"([0-9a-fA-F]{64})[ \t]+([A-Za-z0-9][A-Za-z0-9_.-]*)",line)
+            if not m:return None
+            digest,name=m.groups()
+            if name.lower() in entries or not (name in ("eon-multiscale.exe","multiscale_graph.py") or name.lower().endswith((".dll",".txt",".md"))):
+                return None
+            path=base/name
+            if not path.is_file() or path.is_symlink() or study_api.sha(path)!=digest.lower():return None
+            entries[name.lower()]=digest.lower()
+        if not {"eon-multiscale.exe","multiscale_graph.py","notice.txt"}<=set(entries):return None
+        # Do not allow an undeclared DLL in the runner's search directory.
+        if any(p.suffix.lower()==".dll" and p.name.lower() not in entries for p in base.iterdir()):return None
         return compiler.resolve(),runner.resolve(),python.resolve()
-    return None
+    except (OSError,UnicodeError,ValueError):
+        return None
 
 class Jobs:
     def __init__(self,slot):
