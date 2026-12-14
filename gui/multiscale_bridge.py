@@ -299,12 +299,17 @@ class Jobs:
             summary=j.get("summary",{})
             inventory=summary.get("native_file_inventory")
             mode=summary.get("mode")
+            if mode not in ("transient","periodic"):return None
             expected=(PERIODIC_FILES|(PERIODIC_OPTIONAL if summary.get("cycles",0)>=2 else set())
                       if mode=="periodic" else FILES if mode=="transient" else set())|NATIVE_MANIFEST
             if not isinstance(inventory,dict) or set(inventory)!=expected or set(j["files"])!=expected:return None
             try:
                 total=sum(v["bytes"] for v in inventory.values())
                 if total>MAX_OUTPUT or any(type(v["bytes"]) is not int or v["bytes"]<0 for v in inventory.values()):return None
+                provenance=summary["provenance"]
+                for name,key in (("graph.json","source_graph_sha256"),("manifest.json","manifest_sha256"),("complete.json","completion_sha256")):
+                    if inventory[name]["sha256"]!=provenance.get(key):return None
+                if mode=="periodic" and inventory["periodic.json"]["sha256"]!=provenance.get("periodic_metadata_sha256"):return None
                 output=io.BytesIO()
                 metadata={}
                 with zipfile.ZipFile(output,"w",compression=zipfile.ZIP_STORED,allowZip64=False) as archive:
@@ -330,7 +335,7 @@ class Jobs:
                     report={"format":"eon-native-computation-report","schema_version":1,"job_id":ident,
                             "mode":mode,"converged":converged,
                             "scope":"raw native evidence only; browser diagnostics not included; no clinical or literature validation claim",
-                            "provenance":summary["provenance"],"manifest":manifest,"native_completion":receipt,
+                            "provenance":provenance,"manifest":manifest,"native_completion":receipt,
                             "periodic_metadata":periodic,"independent_transient_audit":None,"synchronization":None,
                             "retained_native_files":sorted(expected),"native_file_inventory":inventory}
                     encoded=json.dumps(report,ensure_ascii=False,allow_nan=False,separators=(",",":")).encode("utf-8")
