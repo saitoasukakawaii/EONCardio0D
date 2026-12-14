@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EONCardio · 本地原生反演任务</title><link rel="stylesheet" href="phase-inverse-job.css">
+<script type="module" src="phase-inverse-run.js"></script></head><body>
+<header><nav><a href="phase-inverse-job.html">编辑反演任务</a> · <a href="phase-inverse-result.html">原生结果诊断</a></nav>
+<h1>本地原生 0D 反演任务</h1><p>只连接当前本机服务，固定使用启动时选定的原生程序和工作目录。一次仅运行一个作业；不会自动重算或恢复中断的优化器。</p></header>
+<main><section class="panel"><h2>明确提交</h2><div class="toolbar"><label>原生 JSON 任务 <input type="file" id="job" accept=".json,application/json"></label>
+<button id="submit" type="button" disabled>检查并启动新作业</button><button id="reconnect" type="button" disabled>按原 ID 核对</button></div>
+<p>若提交响应丢失，先核对原 ID。仅当服务明确返回该 ID 不存在时，才允许使用同一文件和 ID 再提交；未知状态不会自动启动。</p>
+<p id="status" role="status">正在连接本机服务…</p><p id="current"></p></section>
+<section class="panel"><h2>持久化任务记录</h2><div class="toolbar"><button id="refresh" type="button" disabled>刷新</button></div>
+<div class="scroll"><table><thead><tr><th>原始作业 ID</th><th>后端</th><th>提交时间</th><th>状态</th><th>操作</th><th>已发布文件</th></tr></thead><tbody id="jobs"></tbody></table></div>
+<p>取消请求只针对当前服务实际持有的原生子进程。已完成作业不回滚。退出 2 为未收敛诊断，不是成功拟合。服务重启后的中断任务不会被自动重新提交。</p>
+<p>下载任务与结果后在原生结果诊断中核对。文件摘要是本地一致性证据，不代表临床验证。</p></section></main></body></html>
