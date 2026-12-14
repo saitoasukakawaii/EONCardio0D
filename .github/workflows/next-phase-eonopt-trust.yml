@@ -1,0 +1,44 @@
+name: DOYLE EONOpt Gauss-Newton trust inverse
+on:
+  pull_request:
+    paths:
+      - 'experimental/phase-eonopt-trust/**'
+      - 'experimental/phase-inverse/include/**'
+      - 'experimental/phase-identifiability/include/**'
+      - 'experimental/phase-adjoint/include/**'
+      - 'experimental/phase-tangent/include/**'
+      - 'include/eoncardio0d/phase_network.hpp'
+      - '.github/workflows/next-phase-eonopt-trust.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phase-eonopt-trust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: saitoasukakawaii/EONOpt
+          ref: 315722993c8b3865cdbdc69cbdb9a19514d5d5e7
+          path: upstream-eonopt
+          persist-credentials: false
+      - name: Record dependency revision
+        run: git -C upstream-eonopt rev-parse HEAD
+      - run: cmake -S experimental/phase-eonopt-trust -B build-phase-eonopt-trust -DCMAKE_BUILD_TYPE=Release -DEONOPT_SOURCE_DIR="${{ github.workspace }}/upstream-eonopt"
+      - run: cmake --build build-phase-eonopt-trust --config Release --target test_phase_eonopt_trust --parallel 2
+      - name: Targeted trust-region adapter qualification
+        run: ctest --test-dir build-phase-eonopt-trust -C Release -V --output-on-failure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-eonopt-trust-${{ matrix.os }}
+          path: build-phase-eonopt-trust/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
