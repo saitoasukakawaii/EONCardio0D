@@ -1,6 +1,9 @@
 """Process-management tests only: fixtures do not qualify numerical kernels."""
 import os
 import hashlib
+import io
+import json
+import zipfile
 from pathlib import Path
 import sys
 import tempfile
@@ -79,6 +82,47 @@ class BridgeTests(unittest.TestCase):
                     self.assertIsNone(j.file(b,"fields.csv"))
                     self.assertIsNone(j.file(b,"manifest.json"))
                 finally:j.close()
+    def test_native_evidence_zip_is_complete_or_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);(root/"result").mkdir()
+            manifest={"version":1,"domains":[],"junctions":[]}
+            completion={"status":"completed","accepted_steps":1}
+            raw={"graph.json":b'{"version":2}',"manifest.json":json.dumps(manifest).encode(),
+                 "complete.json":json.dumps(completion).encode()}
+            for name in ("interfaces.csv","fields.csv","lumped.csv","ledger.csv","exchanges.csv"):
+                raw[name]=b"fixture\\n"
+            for name,value in raw.items():
+                (root/name if name in ("graph.json","manifest.json") else root/"result"/name).write_bytes(value)
+            inventory={name:{"bytes":len(value),"sha256":hashlib.sha256(value).hexdigest()} for name,value in raw.items()}
+            provenance={"source_graph_sha256":inventory["graph.json"]["sha256"],"manifest_sha256":inventory["manifest.json"]["sha256"],
+                        "completion_sha256":inventory["complete.json"]["sha256"],"runtime":{"compiler_sha256":"a"*64,"runner_sha256":"b"*64,"python_sha256":"c"*64}}
+            j=Jobs(BoundedSemaphore(1));ident="1"*32
+            record={"id":ident,"status":"completed","root":root,"files":set(raw),"summary":{"mode":"transient","provenance":provenance,"native_file_inventory":inventory}}
+            try:
+                j.jobs[ident]=record
+                result=j.evidence_zip(ident)
+                self.assertIsNotNone(result)
+                with zipfile.ZipFile(io.BytesIO(result)) as z:
+                    self.assertEqual(set(z.namelist()),set(raw)|{"native-computation-report.json"})
+                    self.assertEqual(len(z.namelist()),len(raw)+1)
+                    for name,value in raw.items():self.assertEqual(z.read(name),value)
+                    report=json.loads(z.read("native-computation-report.json"))
+                    self.assertEqual(report["native_file_inventory"],inventory)
+                    self.assertEqual(report["manifest"],manifest)
+                    self.assertIsNone(report["independent_transient_audit"])
+                record["status"]="running"
+                self.assertIsNone(j.evidence_zip(ident))
+                record["status"]="completed"
+                record["study"]={}
+                self.assertIsNone(j.evidence_zip(ident))
+                del record["study"]
+                (root/"result"/"fields.csv").write_bytes(b"tampered")
+                self.assertIsNone(j.evidence_zip(ident))
+                self.assertIsNone(j.evidence_zip("missing"))
+            finally:
+                # The fixture is not a real threaded job.
+                j.jobs.clear();j.close()
+
     def test_native_diagnostic_protocol(self):
         d=native_diagnostic(b"eon_diag transient 2 3 3 1 0.002 0.001 10 4 8 0 1e-15")
         self.assertEqual(d["native_1d_substeps"],10)
