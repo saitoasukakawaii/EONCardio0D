@@ -774,7 +774,7 @@ function periodicSpace(){
 }
 createRevisionLibrary({getWorkspace:()=>workspaceDocument(graph,layout),normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},restore,download:(d,n)=>saveDocument(d,n,false),isLocked:editingLocked});
 const canvasNavigation=createCanvasNavigation({getRectangles:()=>nodeRectangles($("stage").getBoundingClientRect()),isDragging:()=>dragging,onChange:wires});
-const fieldOverlay=createFieldOverlay({redraw:paintFieldStrips,onEnable:()=>{$("flow-overlay-enable").checked=false;flowOverlay.stop();drawFlowArrows();}});
+const fieldOverlay=createFieldOverlay({download:saveDocument,redraw:paintFieldStrips,onEnable:()=>{$("flow-overlay-enable").checked=false;flowOverlay.stop();drawFlowArrows();}});
 const flowOverlay=createNativeFlowOverlay({redraw:drawFlowArrows,onEnable:()=>{$("field-overlay-enable").checked=false;fieldOverlay.stop();paintFieldStrips();}});
 function downloadHtml(html,name){const url=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 const resultArchive=createResultArchive({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","run-compare-plot"),download:saveDocument,downloadHtml,isLocked:editingLocked});
