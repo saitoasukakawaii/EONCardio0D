@@ -34,7 +34,7 @@ export function nativeTerminalPorts(graph,catalog,manifest){
     require(seen.size===native.size&&out.length>0,"原生端口映射不完整");
     return out.sort((a,b)=>a.key.localeCompare(b.key));
 }
-export function transientPortFrames(ports,rows){
+export function transientPortFrames(ports,rows,audit=null){
     const by=new Map(ports.map(p=>[p.nativeKey,p.key])),frames=new Map();
     for(const r of rows){
         const p=by.get(identity(r.junction,r.domain,r.port));if(!p)continue;
@@ -46,6 +46,7 @@ export function transientPortFrames(ports,rows){
     }
     const result=[...frames.values()].sort((a,b)=>a.t0-b.t0);
     require(result.length>0&&result.every((f,i)=>f.values.size===ports.length&&(!i||f.t0===result[i-1].t1)),"原生交换记录不完整或不连续");
+    if(audit)require(result.length===audit.accepted_steps&&result[0].t0===audit.t0_s&&result.at(-1).t1===audit.t1_s,"端口区间未覆盖全部接受宏步");
     return result;
 }
 export function periodicPortFrames(ports,periodic){
@@ -63,7 +64,9 @@ export function periodicPortFrames(ports,periodic){
         for(const [p,key] of channels){const q=num(r[key])*1e6;require(Number.isFinite(q),"无效周期端口流量");values.set(p,q);}
         const f={t0:prev,t1,values};prev=t1;return f;
     });
-    require(frames.length>0,"无周期末拍端口记录");return frames;
+    require(frames.length>0,"无周期末拍端口记录");
+    if(periodic.period_s!==undefined)require(Number.isFinite(periodic.period_s)&&Math.abs(prev-periodic.period_s)<=1e-12*Math.max(1,periodic.period_s),"周期末拍相位未覆盖完整心搏");
+    return frames;
 }
 export function arrowDirection(q,side){
     require(Number.isFinite(q)&&(side===1||side===-1),"无效流向");
@@ -76,11 +79,11 @@ export function createNativeFlowOverlay({redraw}){
     function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("flow-overlay-play").textContent="播放端口流向";}
     function clear(){stop();ports=[];frames=[];mode="";converged=null;$("flow-overlay").hidden=true;$("flow-overlay-enable").checked=false;$("flow-overlay-table").replaceChildren();$("flow-overlay-status").textContent="";}
     function unavailable(message){clear();$("flow-overlay").hidden=false;$("flow-overlay-enable").disabled=true;$("flow-overlay-frame").disabled=true;$("flow-overlay-play").disabled=true;$("flow-overlay-status").textContent=message;redraw();}
-    function configure(graph,catalog,manifest,{rows,periodic}){
+    function configure(graph,catalog,manifest,{rows,periodic,audit}){
         clear();
         try{
             ports=nativeTerminalPorts(graph,catalog,manifest);
-            frames=periodic?periodicPortFrames(ports,periodic):transientPortFrames(ports,rows??[]);
+            frames=periodic?periodicPortFrames(ports,periodic):transientPortFrames(ports,rows??[],audit);
             mode=periodic?"periodic":"transient";converged=periodic?.converged??null;
             $("flow-overlay").hidden=false;$("flow-overlay-enable").disabled=false;$("flow-overlay-frame").disabled=false;
             $("flow-overlay-frame").max=frames.length-1;$("flow-overlay-frame").value=0;
