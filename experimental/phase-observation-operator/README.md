@@ -1,4 +1,4 @@
-# DOYLE-04G6F-A: matrix-free observation sensitivity operator
+# DOYLE-04G6F-A/B: matrix-free observation operator and shared adjoint cache
 
 Opt-in header-only C++17 target `EON::PhaseObservationOperator`, using the
 accepted fixed-clock phase, tangent, adjoint and coordinate APIs. No existing
@@ -29,16 +29,27 @@ rows. Local transport, inventory and cycle closure are checked. No
 parameter-by-parameter forward solves are required. Scheduled switches
 preserve the volume/transport tangent and recompute pressure/flow tangents.
 
-The transpose reuses the existing adjoint without changing its implementation:
-one additional qualified primal orbit and two reverse sweeps per transpose
-action. This is matrix-free in observation/parameter space, not in the
-small state-space linear solves; neither the observation Jacobian nor its
-normal matrix is formed. The current implementation does not share the
-cached trajectory with the adjoint's reverse sweeps. No end-to-end speedup
-or memory benchmark is claimed. Priors are not used to infer data rank,
-and the operator itself does not report a complete singular spectrum.
-Integration with an iterative trust-region optimizer and independent
-scalability qualification are subsequent work.
+DOYLE-04G6F-B introduces CachedPeriodicAdjoint, which owns the immutable
+qualified trajectory, phase reverse operators and reduced closure matrix.
+Its evaluate(params, objectives) method reconstructs objective-specific
+covectors and contracts them in two reverse sweeps without invoking the
+primal periodic solver. The observation operator now shares this single
+trajectory and the same per-phase inverse theta operators across both
+actions, including repeated Gauss-Newton actions at one parameter point.
+A changed network, inventory or grid requires a newly constructed cache.
+No caller-supplied, unchecked trajectories are accepted. Each evaluation
+checks parameter/objective dimensions and the adjoint work budget; failures
+do not change the cached orbit.
+
+The existing periodic_adjoint interface and its accepted source remain
+unchanged. The experimental cache factors out the qualified reverse sweep
+structure for independent testing before a future consolidation. This
+implementation is matrix-free in observation/parameter space, not in the
+small state-space linear solves; neither J nor its normal matrix is formed.
+No end-to-end speedup or memory benchmark is claimed. Priors are not used
+to infer data rank, and the operator does not report a complete singular
+spectrum. Integration with an iterative trust-region optimizer and
+independent scalability qualification are subsequent work.
 
 ## Qualification
 
@@ -50,7 +61,11 @@ batches, independently generated central finite-difference directions,
 the transpose dot-product identity, and the symmetric positive semidefinite
 Gauss-Newton action and energy identity. Zero directions/weights, closed
 branches, invalid dimensions, overlapping coordinates and the observation
-cap are checked.
+cap are checked. Cache-specific regressions compare fresh and cached adjoints,
+change objective order and parameter subsets, alternate directional and
+transpose actions, and verify reuse after rejected inputs without modifying
+the cached trajectory. The test is a numerical equivalence gate rather than
+a timing benchmark.
 
     cmake -S experimental/phase-observation-operator -B build-phase-observation-operator -DCMAKE_BUILD_TYPE=Release
     cmake --build build-phase-observation-operator --config Release

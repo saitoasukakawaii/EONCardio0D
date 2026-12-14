@@ -1,6 +1,8 @@
 #pragma once
 #include <eoncardio0d/experimental/phase_identifiability.hpp>
+#include <eoncardio0d/experimental/phase_cached_adjoint.hpp>
 #include <cmath>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -25,10 +27,9 @@ class PhaseObservationOperator {
     std::vector<SensitivityObservation> observations_;
     std::vector<Parameter> parameters_;
     std::vector<PhaseStep> steps_;
-    std::vector<adjoint_detail::Sample> samples_;
+    std::optional<CachedPeriodicAdjoint> cache_;
     std::vector<std::vector<std::size_t>> observation_rows_;
     Vector values_,sqrt_weights_;
-    Periodic base_;
 
     Direction coefficients(const Vector& d) const {
         if(d.size()!=coordinates_.size()||!detail::ok(d))
@@ -128,49 +129,27 @@ public:
             sqrt_weights_.push_back(std::sqrt(o.weight));
             observation_rows_[offsets[o.phase]+o.step].push_back(i);
         }
-        const double th=detail::theta(grid_.scheme);
-        for(std::size_t k=0;k<c.phases.size();++k){
-            const double h=c.phases[k].duration_s/static_cast<double>(grid_.steps[k]);
-            const auto a=tangent_detail::jacobian(c,k),I=detail::eye(n);
-            auto inv=detail::solve(detail::add(I,a,-th*h),I);
-            auto advance=detail::mul(inv,detail::add(I,a,(1.-th)*h));
-            steps_.push_back({std::move(inv),std::move(advance),h});
+        // Both actions share the same qualified orbit and per-phase
+        // inverse theta factor. No second primal solve at construction.
+        cache_.emplace(network_,inventory_,grid_);
+        for(const auto& reverse:cache_->phase_operators()){
+            auto inverse=adjoint_detail::transpose(reverse.lhs_inverse_t);
+            auto rhs=adjoint_detail::transpose(reverse.rhs_t);
+            auto advance=detail::mul(inverse,rhs);
+            steps_.push_back({std::move(inverse),std::move(advance),reverse.h});
         }
-        samples_.reserve(count);
-        Vector transport(m);
-        base_=network_.periodic(inventory_,grid_,[&](std::size_t k,double t,const State& state){
-            unsigned step=0;
-            if(!samples_.empty()){
-                const auto& old=samples_.back();
-                if(k==old.phase){
-                    step=old.step+1;const double h=steps_[k].h;
-                    if(step>grid_.steps[k]||!(t>old.time)||
-                       std::abs(t-old.time-h)>2e-12*(1.+std::abs(t)))
-                        throw std::runtime_error("Unexpected operator sample clock");
-                    for(std::size_t j=0;j<m;++j)
-                        transport[j]+=h*((1.-th)*old.state.q[j]+th*state.q[j]);
-                }else if(k!=old.phase+1||old.step!=grid_.steps[old.phase]||
-                         t!=old.time||state.v!=old.state.v)
-                    throw std::runtime_error("Unexpected operator scheduled switch");
-            }else if(k!=0||t!=0.)throw std::runtime_error("Unexpected operator origin");
-            if(!detail::ok(transport))throw std::runtime_error("Nonfinite operator transport");
-            samples_.push_back({k,step,t,state,transport});
-        });
-        if(samples_.size()!=count||samples_.back().phase+1!=c.phases.size()||
-           samples_.back().step!=grid_.steps.back())
-            throw std::runtime_error("Incomplete operator trajectory");
-        for(std::size_t j=0;j<m;++j)
-            if(std::abs(transport[j]-base_.cycle.net_ml[j])>2e-10*(1.+std::abs(transport[j])))
-                throw std::runtime_error("Operator primal transport ledger mismatch");
+        const auto& samples=cache_->samples();
+        if(samples.size()!=count)throw std::logic_error("Cache/operator sample count mismatch");
         values_.resize(observations_.size());
         for(std::size_t i=0;i<observations_.size();++i){
             const auto& o=observations_[i];
             const ObjectiveTerm term{o.phase,o.step,o.kind,o.index,0.,1.,LossKind::linear};
-            values_[i]=adjoint_detail::observation(samples_.at(offsets[o.phase]+o.step),term);
+            values_[i]=adjoint_detail::observation(samples.at(offsets[o.phase]+o.step),term);
         }
         if(!detail::ok(values_))throw std::runtime_error("Nonfinite operator predictions");
     }
     const Vector& values() const noexcept{return values_;}
+    const CachedPeriodicAdjoint& cached_adjoint() const noexcept{return *cache_;}
     std::size_t observation_count() const noexcept{return observations_.size();}
     std::size_t parameter_count() const noexcept{return coordinates_.size();}
 
@@ -179,16 +158,18 @@ public:
     // Solve the fixed-inventory reduced closure, then recover all J d rows.
     Vector apply(const Vector& direction) const {
         const auto& c=network_.config();
+        const auto& samples=cache_->samples();
+        const auto& base=cache_->base();
         const auto n=c.nodes.size(),m=c.branches.size(),reduced=n-1;
         const double th=detail::theta(grid_.scheme);
         const auto d=coefficients(direction);
         const Vector zero_v(n),zero_q(m);
         std::vector<Vector> forcing;
-        forcing.reserve(samples_.size());
-        for(const auto& sample:samples_)
+        forcing.reserve(samples.size());
+        for(const auto& sample:samples)
             forcing.push_back(tangent_detail::incidence(c,observe_direction(sample,zero_v,zero_q,d).q));
         const auto advance=[&](const Vector& old,std::size_t i){
-            const auto& step=steps_[samples_[i].phase];
+            const auto& step=steps_[samples[i].phase];
             Vector rhs(n);
             for(std::size_t j=0;j<n;++j)
                 rhs[j]=step.h*((1.-th)*forcing[i-1][j]+th*forcing[i][j]);
@@ -197,23 +178,23 @@ public:
             return next;
         };
         Vector source(n);
-        for(std::size_t i=1;i<samples_.size();++i)
-            if(samples_[i].phase==samples_[i-1].phase)source=advance(source,i);
+        for(std::size_t i=1;i<samples.size();++i)
+            if(samples[i].phase==samples[i-1].phase)source=advance(source,i);
         auto a=detail::eye(reduced),rhs=detail::zeros(reduced,1);
         for(std::size_t i=0;i<reduced;++i){
             rhs[i][0]=source[i];
-            for(std::size_t j=0;j<reduced;++j)a[i][j]-=base_.reduced_monodromy[i][j];
+            for(std::size_t j=0;j<reduced;++j)a[i][j]-=base.reduced_monodromy[i][j];
         }
         const auto independent=detail::solve(a,rhs);
         Vector seed(n);
         for(std::size_t i=0;i<reduced;++i){seed[i]=independent[i][0];seed.back()-=seed[i];}
         Vector dv=seed,net(m),out(observations_.size());
-        auto old=observe_direction(samples_.front(),dv,net,d);
-        for(std::size_t i=0;i<samples_.size();++i){
-            if(i>0&&samples_[i].phase==samples_[i-1].phase){
-                const double h=steps_[samples_[i].phase].h;
+        auto old=observe_direction(samples.front(),dv,net,d);
+        for(std::size_t i=0;i<samples.size();++i){
+            if(i>0&&samples[i].phase==samples[i-1].phase){
+                const double h=steps_[samples[i].phase].h;
                 auto next=advance(dv,i);
-                auto current=observe_direction(samples_[i],next,net,d);
+                auto current=observe_direction(samples[i],next,net,d);
                 Vector dn(m);
                 for(std::size_t j=0;j<m;++j){
                     dn[j]=h*((1.-th)*old.q[j]+th*current.q[j]);
@@ -230,7 +211,7 @@ public:
             }else{
                 // Scheduled switches preserve both volume and accumulated
                 // transport but may change instantaneous pressure/flow.
-                old=observe_direction(samples_[i],dv,net,d);
+                old=observe_direction(samples[i],dv,net,d);
             }
             const double err=std::abs(detail::sum(dv));
             if(!detail::ok(err)||err>2e-8*(1.+detail::maxabs(dv))||!detail::ok(net))
@@ -250,8 +231,8 @@ public:
     }
 
     // One aggregate linear observation objective gives J^T w. Reuse the
-    // accepted adjoint implementation rather than duplicating its reverse
-    // sweep. It qualifies one new primal orbit per transpose action.
+    // same qualified trajectory and reverse operators as the tangent;
+    // objective-dependent covectors are reconstructed on each call.
     Vector apply_transpose(const Vector& w) const{
         if(w.size()!=observations_.size()||!detail::ok(w))
             throw std::invalid_argument("Invalid observation covector");
@@ -263,8 +244,8 @@ public:
             if(!detail::ok(coefficient))throw std::invalid_argument("Nonfinite observation covector weight");
             objective.terms.push_back({o.phase,o.step,o.kind,o.index,0.,coefficient,LossKind::linear});
         }
-        auto result=periodic_adjoint(network_,inventory_,grid_,parameters_,{objective});
-        auto out=std::move(result.objectives.at(0).gradient);
+        auto result=cache_->evaluate(parameters_,{objective});
+        auto out=std::move(result.at(0).gradient);
         for(std::size_t j=0;j<out.size();++j)out[j]*=coordinates_[j].scale;
         if(!detail::ok(out))throw std::runtime_error("Nonfinite observation transpose");
         return out;
