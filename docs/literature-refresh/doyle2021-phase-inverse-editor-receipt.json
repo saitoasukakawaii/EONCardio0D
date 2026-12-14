@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "qualification": "DOYLE-04G7A offline phase inverse job editor and real CLI export qualification",
+  "scope": "Synthetic browser-to-native interoperability; editor does not launch solver or certify clinical validity.",
+  "pr": 130,
+  "producing_head": "fe8cf5477365640093320d4b1d1067ff41ea663f",
+  "tested_merge_sha": "629fe758ba91905f55c4cc9c3daec669f0d571b2",
+  "accepted_main_merge_sha": "09b2c96783e3f5cca38fd1b95c2c52ba01ff8c6e",
+  "eonopt_revision": "315722993c8b3865cdbdc69cbdb9a19514d5d5e7",
+  "run_id": 49267749050,
+  "run_url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49267749050",
+  "selected_matching_git_blob_sha1": {
+    "gui/static/phase_inverse_job.js": "3fad52e7c154a71cb63156917d0bbe3e71337353",
+    "gui/static/phase-inverse-editor.js": "2b44a31e69294c9517490131d307d9f8c95f1b87",
+    "gui/static/phase-inverse-job.html": "0ab6ddb51ae60d207702e750d7af96905d2ee9d3",
+    "gui/test_phase_inverse_job.mjs": "a32882f3c9c9d9285cace1651dd29c11877af88a",
+    "gui/test_phase_inverse_editor.py": "6a41939f1dbd234fb81fe4b65f41d0bc80259ecb",
+    "experimental/phase-inverse-cli/main.cpp": "cfb70374535377b36c3e41e3b258272b96e21197",
+    ".github/workflows/next-phase-inverse-editor.yml": "845ec5e3d8b32d41ca049fec6f579c027e155200"
+  },
+  "platform": {
+    "ubuntu-24.04": {
+      "job_id": 151577793774,
+      "conclusion": "success",
+      "raw_test_output": "native editor exports: analytic native/matrix-free fits, holdout, atomic import, 4096-row pagination and real CLI capacity passed"
+    },
+    "windows-2022": {
+      "job_id": 151577793259,
+      "conclusion": "success",
+      "raw_test_output": "native editor exports: analytic native/matrix-free fits, holdout, atomic import, 4096-row pagination and real CLI capacity passed"
+    }
+  },
+  "other_successful_runs": [
+    49267749074,
+    49267749061,
+    49267749178
+  ],
+  "initial_failure": "Ubuntu runner optional vendor APT source returned HTTP 403. Fixed by restricting job APT to signed official Ubuntu DEB822 sources.",
+  "provenance": "Selected source/test/workflow blobs independently retrieved at tested and accepted merges. Original completed job logs; editor workflow did not publish a dedicated qualification artifact. No test replay.",
+  "limitations": [
+    "Offline editing/export only, not integrated native execution or full result visualization.",
+    "4096 rows exercised as pagination and single-evaluation capacity.",
+    "No clinical claim."
+  ]
+}
