@@ -29,7 +29,7 @@ export function computationHtml(report){
         '<h2>6. 原生配置概览</h2>'+pairs({domains:report.manifest.domains.length,junctions:report.manifest.junctions.length,...report.manifest.settings})+
         table(["域编号","维度","原生端口数"],report.manifest.domains.map((d,i)=>[i,d.dimension,Array.isArray(d.ports)?d.ports.length:"未提供"]))+
         '<h2>7. 原始文件字节摘要</h2>'+pairs(report.provenance)+'<p class="muted">摘要指向服务器记录的原始字节，不是本页重新序列化的 JSON 摘要；不是数字签名。</p>'+
-        '<h2>8. 已保留文件</h2>'+table(["文件名"],(report.retained_native_files??[]).map(x=>[x]))+
+        '<h2>8. 已保留文件与原始字节摘要</h2>'+table(["文件名","字节数","SHA-256"],(report.retained_native_files??[]).map(x=>[x,report.native_file_inventory?.[x]?.bytes??"未提供",report.native_file_inventory?.[x]?.sha256??"未提供"]))+
         '<h2>附录：完整原生 manifest</h2><pre>'+escape(JSON.stringify(report.manifest,null,2))+'</pre>';
     return page("原生混合计算报告",body);
 }
