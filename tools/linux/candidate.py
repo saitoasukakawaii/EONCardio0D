@@ -116,6 +116,12 @@ def stage(source, coupling, cardio0d, cardio1d, legacy, transient, runner, depen
             copy(p,name)
         copy(coupling/"tools/multiscale_graph.py","multiscale/multiscale_graph.py",coupling)
         (root/"START.sh").write_text(START,encoding="utf-8")
+        # ZIP records the staged Unix modes. copyfile/write_text otherwise
+        # leave the launcher and native binaries non-executable after unzip.
+        for path in root.rglob("*"):
+            if path.is_file():
+                relative=path.relative_to(root).as_posix()
+                path.chmod(0o755 if relative in EXECUTABLES else 0o644)
         inventory={p.relative_to(root).as_posix():identity(p) for p in sorted(root.rglob("*")) if p.is_file()}
         require(REQUIRED<=inventory.keys() and all(inventory[k]["bytes"]>0 for k in REQUIRED),"required candidate files missing or empty")
         require(len(inventory)<=FILES_LIMIT and sum(x["bytes"] for x in inventory.values())<=EXPANDED,"staging budget exceeded")
@@ -124,6 +130,7 @@ def stage(source, coupling, cardio0d, cardio1d, legacy, transient, runner, depen
                   "runtime":"host Python 3 + PyYAML and matching Linux shared libraries; not standalone",
                   "redistribution":"not_reviewed_no_binary_publication"}
         (root/"candidate-manifest.json").write_text(json.dumps(manifest,sort_keys=True,indent=2)+"\n",encoding="utf-8")
+        (root/"candidate-manifest.json").chmod(0o644)
         temporary=Path(work)/"candidate.zip"
         with zipfile.ZipFile(temporary,"w",zipfile.ZIP_DEFLATED) as z:
             for p in sorted(root.rglob("*")):
@@ -163,6 +170,9 @@ def reopen(archive,destination):
             mode=stat.S_IFMT(item.external_attr>>16)
             require(name not in names and not item.is_dir() and mode in (0,stat.S_IFREG) and not item.flag_bits&1 and
                     item.compress_type in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED),"duplicate or nonregular ZIP member")
+            expected_mode=stat.S_IFREG | (0o755 if name in EXECUTABLES else 0o644)
+            require(item.create_system==3 and item.external_attr>>16==expected_mode,
+                    "candidate Unix permissions mismatch: "+name)
             names[name]=item
         require(sum(x.file_size for x in members)<=EXPANDED,"expanded budget exceeded")
         entry=names.get("candidate-manifest.json")
@@ -201,7 +211,9 @@ def reopen(archive,destination):
             require(count==item.file_size,"member length mismatch")
             if name in inv:
                 require(identity(target)==inv[name],"candidate file identity mismatch: "+name)
-            target.chmod(0o755 if name in EXECUTABLES else 0o644)
+            # Reproduce validated archive metadata; never repair a malformed
+            # package into a runnable installation inside the smoke test.
+            target.chmod(stat.S_IMODE(item.external_attr>>16))
     return root,package,identity(root/"candidate-manifest.json"),manifest
 
 

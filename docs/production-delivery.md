@@ -10,8 +10,12 @@ set, so the Linux workflow tests the same ZIP in two different environments.
 1. `smoke_candidate.py` extracts a private verified snapshot and exercises the
    actual browser: home capability display, mixed calculation, original evidence
    download, and offline reopening without another job request.
-2. `smoke_clean_runtime.py` extracts the same bytes in a separate Ubuntu 24.04
-   container. Only runtime packages are installed. No checkout, build directory,
+2. `smoke_clean_runtime.py` validates the same private ZIP snapshot, then
+   installs it with ordinary `unzip` in a separate Ubuntu 24.04 container.
+   Every extracted file must retain its recorded bytes and Unix permissions;
+   the launcher and three native executables must already be executable.
+   The check never repairs installation permissions before running them.
+   Only runtime packages are installed. No checkout, build directory,
    compiler, Git, development headers, browser or hosted Python installation is
    mounted into the container. Only the candidate ZIP, the read-only verifier
    scripts and a fresh evidence output directory are available.
@@ -23,6 +27,11 @@ available to the verifier. The actual runtime package versions, base/image
 identity, native loader output and Python version are recorded. The package
 and candidate-manifest SHA-256 and all four source revisions must match the
 browser check; each calculation keeps its own job, Python and output identity.
+The clean-runtime receipt records `installation.method = "Info-ZIP unzip"`
+and `installation.permissions_repaired = false`. A historical ZIP whose four
+executable members have mode `0644` is rejected by the candidate reopener and
+does not qualify for the documented ordinary installation path, even if an
+older smoke repaired those permissions before execution.
 
 The runtime-only check verifies the loader for standalone 0D, transient and
 mixed executables. It actually runs the same two short standalone HTTP checks
@@ -88,10 +97,11 @@ must retain their actual host and package identities.
 ## Local source checks
 
 ```sh
+python3 -B tools/linux/test_candidate.py
 python3 -B tools/linux/test_clean_runtime.py
 python3 -B tools/release/test_candidate_ci_coverage.py
 ```
 
-The first command uses environment and malformed-field negative controls and
-does not launch a numerical solver. The actual clean-runtime result comes only
+These commands use synthetic archive, permission and environment negative
+controls and do not launch a numerical solver. The actual clean-runtime result comes only
 from the container workflow; passing these source checks is not a substitute.

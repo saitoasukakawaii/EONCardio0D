@@ -5,7 +5,7 @@ FROM ubuntu:24.04
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
        python3 python3-yaml libstdc++6 libgcc-s1 libgfortran5 libquadmath0 \
-       libfftw3-double3 libyaml-cpp0.8 libjsoncpp25 \
+       libfftw3-double3 libyaml-cpp0.8 libjsoncpp25 unzip \
     && rm -rf /var/lib/apt/lists/*
 
 USER 65534:65534

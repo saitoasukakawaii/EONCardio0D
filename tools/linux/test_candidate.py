@@ -1,12 +1,14 @@
 """Synthetic candidate reopen tests; never run archive executables."""
 import json
+import os
 from pathlib import Path
+import stat
 import tempfile
 import subprocess
 import unittest
 import zipfile
 
-from candidate import ROOT, REQUIRED, GUI_MODULES, identity, reopen, stage
+from candidate import ROOT, REQUIRED, GUI_MODULES, EXECUTABLES, identity, reopen, stage
 
 
 class CandidateTest(unittest.TestCase):
@@ -16,7 +18,7 @@ class CandidateTest(unittest.TestCase):
         self.root=Path(self.tmp.name)
         self.archive=self.root/"candidate.zip"
 
-    def make(self,extra=(),wrong=False,missing=None):
+    def make(self,extra=(),wrong=False,missing=None,mode_overrides=None,creator=3):
         files={name:b"fixture" for name in REQUIRED}
         files["gui/server.py"]=b"not executed"
         files["build-environment.txt"]=b"fixture dependency receipt"
@@ -31,9 +33,12 @@ class CandidateTest(unittest.TestCase):
            "redistribution":"not_reviewed_no_binary_publication","files":inv,
            "source_revisions":{k:"a"*40 for k in ("gui_cardio0d","coupling","coupled_cardio0d","coupled_cardio1d")}}
         with zipfile.ZipFile(self.archive,"w") as z:
-            for name,raw in files.items():
-                z.writestr(ROOT+"/"+name,raw)
-            z.writestr(ROOT+"/candidate-manifest.json",json.dumps(m))
+            for name,raw in {**files,"candidate-manifest.json":json.dumps(m)}.items():
+                item=zipfile.ZipInfo(ROOT+"/"+name)
+                item.create_system=creator
+                mode=(mode_overrides or {}).get(name,0o755 if name in EXECUTABLES else 0o644)
+                item.external_attr=(stat.S_IFREG|mode)<<16
+                z.writestr(item,raw)
             for name,data in extra:z.writestr(name,data)
 
     def test_exact_candidate_and_modes(self):
@@ -60,6 +65,21 @@ class CandidateTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"manifest identity"):
             reopen(self.archive,self.root/"missing")
 
+    def test_archive_permissions_are_required_not_repaired(self):
+        cases=[(name,0o644) for name in sorted(EXECUTABLES)]
+        cases.extend([("gui/server.py",0o755),("START.sh",0o4755),
+                      ("candidate-manifest.json",0o600)])
+        for index,(name,mode) in enumerate(cases):
+            with self.subTest(name=name,mode=oct(mode)):
+                self.make(mode_overrides={name:mode})
+                destination=self.root/("bad-mode-"+str(index))
+                with self.assertRaisesRegex(ValueError,"Unix permissions"):
+                    reopen(self.archive,destination)
+                self.assertFalse((destination/ROOT).exists())
+        self.make(creator=0)
+        with self.assertRaisesRegex(ValueError,"Unix permissions"):
+            reopen(self.archive,self.root/"non-unix")
+
     def test_stage_tracked_only_and_roundtrip(self):
         source=self.root/"source";coupling=self.root/"coupling"
         zero=self.root/"zero";one=self.root/"one"
@@ -85,6 +105,19 @@ class CandidateTest(unittest.TestCase):
         put(source,"gui/static/untracked.js",b"never package this either")
         bins=[put(self.root,n) for n in ("legacy","transient","runner","environment")]
         actual=stage(source,coupling,zero,one,*bins,self.archive)
+        # Exercise the documented ordinary installation path without the
+        # custom reopener or chmod. No fixture executable is ever launched.
+        installed=self.root/"ordinary unzip"
+        subprocess.run(["unzip","-q",str(self.archive),"-d",str(installed)],check=True,timeout=20)
+        with zipfile.ZipFile(self.archive) as z:
+            for item in z.infolist():
+                name=item.filename.removeprefix(ROOT+"/")
+                expected=0o755 if name in EXECUTABLES else 0o644
+                self.assertEqual(item.create_system,3)
+                self.assertEqual(item.external_attr>>16,stat.S_IFREG|expected)
+                path=installed/item.filename
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode),expected)
+                self.assertEqual(os.access(path,os.X_OK),name in EXECUTABLES)
         root,package,_,manifest=reopen(self.archive,self.root/"verified")
         self.assertEqual(actual,package)
         self.assertTrue(REQUIRED<=manifest["files"].keys())
