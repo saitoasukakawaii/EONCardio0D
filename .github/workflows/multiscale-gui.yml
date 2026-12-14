@@ -46,6 +46,8 @@ jobs:
       - run: node gui/test_portable_result_archive.mjs
       - run: node gui/test_home_router.mjs
       - run: node gui/test_native_evidence_verifier.mjs
+      - run: node gui/test_native_evidence_zip.mjs
+      - run: node --check gui/static/native_evidence_zip.js
       - run: node --check gui/static/home.js
       - run: node --check gui/static/evidence.js
       - run: node --check gui/static/portable_result_archive.js

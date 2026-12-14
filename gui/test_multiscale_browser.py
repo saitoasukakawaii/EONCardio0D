@@ -1088,6 +1088,21 @@ class MixedBrowser(unittest.TestCase):
                                     raw=archive.read(name)
                                     self.assertEqual(len(raw),entry["bytes"])
                                     self.assertEqual(hashlib.sha256(raw).hexdigest(),entry["sha256"])
+                            verify_page.locator("#evidence-zip").set_input_files(bundle.value.path())
+                            expect(verify_page.locator("#evidence-source")).to_contain_text("已识别原生 ZIP")
+                            expect(verify_page.locator("#evidence-table tr")).to_have_count(len(inventory))
+                            verify_page.locator("#evidence-verify").click()
+                            expect(verify_page.locator("#evidence-status")).to_contain_text("文件及完成元数据一致")
+                            with verify_page.expect_download() as zip_receipt:
+                                verify_page.locator("#evidence-export").click()
+                            zip_verified=json.loads(Path(zip_receipt.value.path()).read_text(encoding="utf-8"))
+                            self.assertEqual(zip_verified["input_kind"],"native_zip")
+                            self.assertEqual(zip_verified["zip_sha256"],hashlib.sha256(Path(bundle.value.path()).read_bytes()).hexdigest())
+                            self.assertEqual(zip_verified["matched_files"],len(inventory))
+                            # Switch to the legacy individual-file mode: no stale ZIP receipt.
+                            verify_page.locator("#evidence-report").set_input_files(report_file.value.path())
+                            expect(verify_page.locator("#evidence-export")).to_be_disabled()
+                            expect(verify_page.locator("#evidence-zip")).to_have_value("")
                             raw_files=[]
                             for name in inventory:
                                 link=page.locator('#links a[download="'+name+'"]')
