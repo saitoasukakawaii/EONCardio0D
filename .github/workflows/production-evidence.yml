@@ -1,0 +1,53 @@
+name: Archived production candidate evidence
+on:
+  pull_request:
+    paths:
+      - 'tools/production/**'
+      - 'docs/production-evidence.md'
+      - '.github/workflows/production-evidence.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check original run and artifact identities
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          from pathlib import Path
+          reg=json.loads(Path("tools/production/candidate.json").read_text())
+          repo=os.environ["GITHUB_REPOSITORY"]
+          def api(path):
+              return json.loads(subprocess.check_output(["gh","api","repos/"+repo+"/"+path]))
+          for sha in (reg["source_revisions"]["gui_cardio0d"],reg["merged_gui_commit"],reg["pr_head"]):
+              assert api("commits/"+sha)["commit"]["tree"]["sha"]==reg["gui_tree"]
+          for key,name in (("browser_run","Mixed workbench"),("windows","Windows native mixed qualification"),("linux","Linux GUI candidate qualification")):
+              run_id=reg[key] if key=="browser_run" else reg[key]["run_id"]
+              r=api("actions/runs/"+str(run_id))
+              assert r["name"]==name and r["conclusion"]=="success" and r["head_sha"]==reg["pr_head"]
+              if key!="browser_run":
+                  entry=reg[key]; a=api("actions/artifacts/"+str(entry["artifact_id"]))
+                  assert a["workflow_run"]["id"]==run_id and not a["expired"]
+                  assert a["size_in_bytes"]==entry["archive"]["bytes"] and a["digest"]=="sha256:"+entry["archive"]["sha256"]
+                  with open(key+".zip","wb") as stream:
+                      subprocess.run(["gh","api","repos/"+repo+"/actions/artifacts/"+str(entry["artifact_id"])+"/zip"],stdout=stream,check=True)
+          PY
+      - name: Recheck archived receipts and rejection controls (no solver)
+        run: |
+          python3 -B tools/production/test_review.py tools/production/candidate.json windows.zip linux.zip
+          python3 -B tools/production/review.py --registry tools/production/candidate.json --windows windows.zip --linux linux.zip --report replayed-receipt.json
+          cmp replayed-receipt.json tools/production/receipt.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: production-candidate-offline-review
+          path: replayed-receipt.json
+          if-no-files-found: error

@@ -1,0 +1,49 @@
+{
+  "limitations": [
+    "original candidate binary ZIPs and raw numerical fields not retained here",
+    "no full failure/recovery, clean-host installation or redistribution approval",
+    "no independent physiological or final release acceptance"
+  ],
+  "platforms": {
+    "linux": {
+      "archive": {
+        "bytes": 2751,
+        "sha256": "89f6470e50cc7be66c25d9be73c3d1972c8b54022f5ad1545a24f35b8f354ebb"
+      },
+      "artifact_id": 16759968294,
+      "native": {
+        "accepted_steps": 10,
+        "max_interface_residual_m3": 1.4914803048666567e-17
+      },
+      "package": {
+        "bytes": 1643775,
+        "sha256": "4e92ecfc5c78518f35ca52dec0ca693ed51a77f72ff4d5275b08af1b722b4eef"
+      }
+    },
+    "windows": {
+      "archive": {
+        "bytes": 4721,
+        "sha256": "6996a0f7a068090bd7b793342587c575099f67339f74799040e64b36e6ed0d1a"
+      },
+      "artifact_id": 16759803122,
+      "native": {
+        "accepted_steps": 10,
+        "max_interface_residual_m3": 1.4914803048666567e-17
+      },
+      "package": {
+        "bytes": 19099622,
+        "method": "extracted_from_hashed_private_snapshot",
+        "sha256": "878216dc70c6019bb935a5e00d70bd9c6347ccacf6948ca51697be6ba70af782"
+      }
+    }
+  },
+  "release_qualified": false,
+  "schema_version": 1,
+  "source_revisions": {
+    "coupled_cardio0d": "01d285332ca03dda19558f3aeb7b230e3ce13f57",
+    "coupled_cardio1d": "df4f7c765270efc3cefe40e0a614ce08832d5869",
+    "coupling": "037dcd3105e715445d6b9128f54950d2eefe4f8d",
+    "gui_cardio0d": "daa95e7c81336dd0cd0b79d3fc2210cef3c9c0fe"
+  },
+  "status": "short_smoke_metadata_pass"
+}
