@@ -196,6 +196,30 @@ modules:
     check(count==roots.size()&&leaf_events>=4,"Phase and valve events not exercised");
     near(n.stats().max_latch_pressure_jump,0,1e-7,"Beat pressure continuity");
     near(n.config().hr,60,0,"Nominal rate unchanged");
+    // Exercise exact physical phase sampling with nonaligned controller
+    // times in the same active leaflet fixture. The independent root
+    // list above was integrated only from the analytic sampled HR law.
+    auto phase_model=HybridFeedbackNetwork::with_effectors(cfg,{h},ctl);
+    double phase_error2=0.;std::size_t visited_ticks=0;
+    for(std::size_t i=0;i<roots.size();++i){
+        for(unsigned j=1;j<=12;++j){
+            const double goal=static_cast<double>(j)/12.;
+            for(;;){
+                const auto old=phase_model.stats().ticks;
+                const bool reached=phase_model.advance_phase_or_tick(goal);
+                visited_ticks+=phase_model.stats().ticks-old;
+                if(reached)break;
+            }
+            const double expected=j==12?0.:goal;
+            phase_error2=std::max(phase_error2,std::abs(phase_model.cardiac_phase()-expected));
+            near(phase_model.cardiac_phase(),expected,1e-10,"Exact phase target");
+        }
+        near(phase_model.time_s(),roots[i],1e-10,"Phase sampler actual beat timestamp");
+    }
+    check(visited_ticks==phase_model.stats().ticks&&phase_model.beat_count()==roots.size(),"Phase sampler clock");
+    near(phase_model.inventory_ml(),150,1e-7,"Phase sampler inventory");
+    std::cout<<std::setprecision(17)<<"EON_HYBRID_PHASE_SAMPLER phase_error "<<phase_error2
+             <<" controller_ticks "<<visited_ticks<<" mass "<<phase_model.stats().mass_error<<'\n';
     auto invalid=cfg;for(auto& a:invalid.nodes)if(a.name=="LV")a.activation=Activation::ventricle;
     bool bad=false;try{(void)HybridFeedbackNetwork::with_effectors(invalid,{h},ctl);}catch(const std::invalid_argument&){bad=true;}
     check(bad,"Unqualified activation accepted for rate warp");

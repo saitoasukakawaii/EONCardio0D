@@ -26,6 +26,7 @@ protected:
     void require_usable()const{
         if(faulted_)throw std::logic_error("Session faulted after failed advancement; discard it");
     }
+    void mark_faulted()noexcept{faulted_=true;}
     virtual void advance_impl(double t)=0;
     virtual void validate_target(double)const{}
 public:
@@ -254,6 +255,16 @@ public:
     double period_s()const{return 60./solver_.config().hr;}
     double control_interval_s()const{return solver_.control_interval_s();}
     bool variable_rate()const{return solver_.variable_rate();}
+    double variable_period_upper_bound_s()const{return solver_.variable_period_upper_bound_s();}
+    // Used only by event-phase periodic analysis. Expose intermediate
+    // accepted control-tick states to the orbit comparison as well.
+    bool advance_phase_or_tick(double phase){
+        require_usable();
+        try{
+            const bool reached=solver_.advance_phase_or_tick(phase);
+            append_new_events();return reached;
+        }catch(...){mark_faulted();throw;}
+    }
     double feedback_history_warmup_s()const{return solver_.feedback_history_warmup_s();}
     std::size_t controller_ticks()const{require_usable();return solver_.stats().ticks;}
     HybridFeedbackNetwork::PeriodicHistory periodic_history()const{
@@ -282,12 +293,14 @@ private:
     void validate_target(double t)const override{
         if(t>120)throw std::invalid_argument("Hybrid feedback time exceeds 120 seconds");
     }
-    void advance_impl(double t)override{
-        solver_.advance(t);
+    void append_new_events(){
         const auto& ev=solver_.events();
         for(;next_event_<ev.size();++next_event_){
             const auto& e=ev[next_event_];events_.push_back({e.t,e.branch,e.kind});
         }
+    }
+    void advance_impl(double t)override{
+        solver_.advance(t);append_new_events();
     }
 public:
     Statistics statistics()const override{
