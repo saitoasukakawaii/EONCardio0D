@@ -221,7 +221,7 @@ int main(int argc,char** argv){
             throw std::runtime_error("Invalid clock measurement");
 
         std::cout.precision(17);
-        std::cout<<"{\"schema_version\":1,\"mode\":\""<<mode<<"\",\"scheme\":\""<<scheme_name
+        std::cout<<"{\"schema_version\":2,\"mode\":\""<<mode<<"\",\"scheme\":\""<<scheme_name
                  <<"\",\"rows\":"<<rows_n<<",\"parameters\":"<<params.size()<<",\"actions\":"<<actions
                  <<",\"nodes\":"<<config.nodes.size()<<",\"setup_ms\":"<<setup<<",\"assembly_ms\":"<<assembly
                  <<",\"action_total_ms\":"<<action_time<<",\"jacobian_payload_bytes\":"<<jacobian_bytes
