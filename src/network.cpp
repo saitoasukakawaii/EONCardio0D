@@ -129,6 +129,19 @@ Network::Network(Config config) : cfg_(std::move(config)) {
                     "Mynard chambers need RK4, valid onset and nonnegative Ks and muAV: " + u.name);
             hill_norm_[i] = detail::peak_hill(T, u);
         }
+        if (u.activation == Activation::cosine_exp) {
+            const double period = 60/cfg_.hr;
+            require(cfg_.rk4 && u.s == 0 && u.slope == 0 &&
+                    finite(u.start) && u.start >= 0 && u.start < period &&
+                    finite(u.rise) && u.rise > 0 && finite(u.transition) &&
+                    u.transition >= u.rise && u.transition <= 2*u.rise &&
+                    u.transition < period && finite(u.relaxation) && u.relaxation > 0 &&
+                    finite(u.passive_amplitude) && u.passive_amplitude > 0 &&
+                    finite(u.passive_exponent) && u.passive_exponent > 0 &&
+                    finite(u.ea) && u.ea > 0 &&
+                    u.ep == u.passive_amplitude*u.passive_exponent,
+                    "Invalid cosine_exp chamber (requires RK4): " + u.name);
+        }
         if (u.activation == Activation::cosine) {
             const double period = 60/cfg_.hr;
             require(u.start >= 0 && u.start < period && u.rise > 0 && u.fall > 0 &&
@@ -206,6 +219,8 @@ Network::Network(Config config) : cfg_(std::move(config)) {
                 index.count(d.atrium) && index.count(d.ventricle) &&
                 cfg_.nodes[index.at(d.atrium)].activation != Activation::pressure &&
                 cfg_.nodes[index.at(d.ventricle)].activation != Activation::pressure &&
+                cfg_.nodes[index.at(d.atrium)].activation != Activation::cosine_exp &&
+                cfg_.nodes[index.at(d.ventricle)].activation != Activation::cosine_exp &&
                 paired.insert(d.atrium).second && paired.insert(d.ventricle).second,
                 "Invalid diaphragm pair or integrator: " + d.name);
         for (double x : {d.mass, d.area, d.ke, d.kf, d.ksta, d.kstv})
@@ -265,6 +280,15 @@ std::vector<double> Network::elastance(double t) const {
             if (age < 0) age += T;
             if (T-age <= 1e-12*T || age <= 1e-12*T) age = 0;
             activation = detail::hill(age, u)/hill_norm_[result.size()];
+        } else if (u.activation == Activation::cosine_exp) {
+            double age = std::fmod(t-u.start,T);
+            if (age < 0) age += T;
+            if (T-age <= 1e-12*T) age = 0;
+            if (age <= u.transition)
+                activation = 0.5*(1-std::cos(pi*age/u.rise));
+            else
+                activation = 0.5*(1-std::cos(pi*u.transition/u.rise))*
+                             std::exp(-(age-u.transition)/u.relaxation);
         } else if (u.activation == Activation::cosine) {
             // Korakianitis & Shi (2006), Eqs. 2-6. Pulses can straddle t=T.
             const double a = x < u.start ? x + (T-u.start) : x-u.start;

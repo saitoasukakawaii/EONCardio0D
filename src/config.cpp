@@ -148,7 +148,16 @@ void expand(Config& cfg, const Object& m) {
         n.pext = m.optional("Pext");
         if (type == "Chamber") {
             const auto activation = m.text("activation");
-            if (activation == "two_hill") {
+            if (activation == "cosine_exp") {
+                m.fields({"type","name","activation","Ees","A","B","Pext","V0","Vinit",
+                          "start","Tmax","transition","tau"});
+                n.start = m.number("start");
+                n.rise = m.number("Tmax");
+                n.transition = m.number("transition");
+                n.relaxation = m.number("tau");
+                n.passive_amplitude = m.number("A");
+                n.passive_exponent = m.number("B");
+            } else if (activation == "two_hill") {
                 m.fields({"type","name","Ep","Ea","activation","Pext","V0","Vinit","S","Slope",
                           "start","tau1","tau2","m1","m2"});
                 n.start = m.number("start");
@@ -182,9 +191,15 @@ void expand(Config& cfg, const Object& m) {
             else if (activation == "two_hill") n.activation = Activation::two_hill;
             else if (activation == "mynard") n.activation = Activation::mynard;
             else if (activation == "cosine") n.activation = Activation::cosine;
+            else if (activation == "cosine_exp") n.activation = Activation::cosine_exp;
             else m.fail("unknown activation '" + activation + "'");
-            n.ep = m.number("Ep");
-            n.ea = m.number("Ea");
+            if (n.activation == Activation::cosine_exp) {
+                n.ep = n.passive_amplitude*n.passive_exponent;
+                n.ea = m.number("Ees");
+            } else {
+                n.ep = m.number("Ep");
+                n.ea = m.number("Ea");
+            }
             n.s = m.optional("S");
             n.slope = m.optional("Slope");
         } else {

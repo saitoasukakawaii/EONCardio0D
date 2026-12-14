@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "candidates": [
+    {
+      "id": "NAGHAVI-2024",
+      "doi": "10.1016/j.artmed.2024.102995",
+      "paper": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11560619/",
+      "code": "https://github.com/ehsanngh/lpm_pinn",
+      "commit": "249c27a294bfcbeb1f2f58e95807d95b7ed783bd",
+      "license": "MIT",
+      "source_blobs": {
+        "plpm/constants/BaselineCase.py": "477340656650034ecfce530e9ac588d363907c93",
+        "plpm/classes/NumericalMethod.py": "8e925612ebdd2a4876750a387c45b3fb56f438f1",
+        "plpm/classes/processing.py": "source pinned by commit"
+      },
+      "status": "IMPLEMENTED_PENDING_EXECUTION",
+      "scope": "exact_max numerical branch; no clinical claim"
+    },
+    {
+      "id": "CABG-2024",
+      "doi": "10.1007/s13239-024-00765-8",
+      "paper": "https://link.springer.com/article/10.1007/s13239-024-00765-8",
+      "status": "SOURCE_SCREENED",
+      "scope": "Appendix C coronary graft lumped model; source parameters/reference still to audit"
+    },
+    {
+      "id": "ECLIPSE-2025",
+      "paper": "https://www.sciencedirect.com/science/article/pii/S0010482525017251",
+      "code": "https://github.com/nikithiel/ECLIPSE",
+      "status": "SOURCE_ACCESS_BLOCKED",
+      "scope": "Basic model only; public repository tree request returned 404; fluid bolus not supplied"
+    },
+    {
+      "id": "MODULARCIRC",
+      "code": "https://github.com/alan-turing-institute/ModularCirc",
+      "commit": "2d9799e2533bbc2e7cc2a1afd6aa842dd563a867",
+      "license": "MIT",
+      "status": "SOURCE_SCREENED",
+      "scope": "Independent software fixtures; Naghavi adaptation uses different cycle and wiring, not original-paper truth"
+    }
+  ]
+}
