@@ -1,4 +1,5 @@
 // Mirror the supported native compiler subset; the compiler remains authoritative.
+import {requireConservativeJunctions,historicalJunctionsReadOnly,restoreHistoricalGraph} from "./multiscale_model.js";
 export function requireValid(ok,message){if(!ok)throw Error(message);}
 
 export function validName(s){return typeof s==="string"&&/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(s)&&!s.startsWith("EON_");}
@@ -20,12 +21,13 @@ export function validateVesselParams(kind,params,catalog){
     return params;
 }
 
-export function inspectNetwork(node,settings,catalog){
+function inspectNetworkWithJunctionPolicy(node,settings,catalog,junctionPolicy){
     requireValid(node?.type==="Network1D"&&validName(node.id)&&fieldsOnly(node.params,["config"]),"无效封装血管树");
     const c=node.params.config;
     requireValid(fieldsOnly(c,["project_name","blood","solver","network"]),"不支持的原生网络字段");
     const blood=Object.hasOwn(c,"blood")?c.blood:{},solver=Object.hasOwn(c,"solver")?c.solver:{};
-    requireValid(fieldsOnly(blood,["rho","mu","sigma"])&&fieldsOnly(solver,["Period","Ccfl"]),"不支持的全局血液/求解字段");
+    requireValid(fieldsOnly(blood,["rho","mu","sigma"])&&fieldsOnly(solver,["Period","Ccfl","couplingConservativeJunctions"]),"不支持的全局血液/求解字段");
+    junctionPolicy(c);
     const read=(o,k,d)=>Object.hasOwn(o,k)?o[k]:d;
     for(const k of ["rho","mu"])requireValid(near(read(blood,k,settings[k]),settings[k])&&settings[k]>0,"血管树 "+k+" 与全局设置不一致");
     requireValid(read(blood,"sigma",.5)===.5&&settings.hr>0&&settings.cfl>0&&near(read(solver,"Period",60/settings.hr),60/settings.hr)&&near(read(solver,"Ccfl",settings.cfl),settings.cfl),"血管树泊松比、周期或 CFL 与当前原生合同不一致");
@@ -61,6 +63,20 @@ export function inspectNetwork(node,settings,catalog){
     requireValid(terminals.size>=1&&terminals.size<=64,"原生外部端口数量不支持");
     for(const v of c.network)for(const [k,j] of [["inlet",v.sn],["outletType",v.tn]])requireValid(terminals.has("n"+j)?v[k]==="external":!Object.hasOwn(v,k),"血管 "+v.label+" 的原生边界标记不匹配");
     return {vessels,terminals,internal,nodeIds:ids};
+}
+export function inspectNetwork(node,settings,catalog){
+    return inspectNetworkWithJunctionPolicy(node,settings,catalog,requireConservativeJunctions);
+}
+// Explicit read-only evidence normalization, never used by editable imports.
+// Validate every supported field, vessel and topology while preserving the
+// original legacy junction choice. Byte/hash checks are performed by its caller.
+export function restoreEvidenceGraph(doc,catalog){
+    const graph=restoreHistoricalGraph(doc,catalog),legacyNetworks=[];
+    for(const node of graph.nodes)if(node.type==="Network1D"){
+        inspectNetworkWithJunctionPolicy(node,graph.settings,catalog,historicalJunctionsReadOnly);
+        if(historicalJunctionsReadOnly(node.params.config))legacyNetworks.push(node.id);
+    }
+    return {graph,readOnly:legacyNetworks.length>0,legacyNetworks};
 }
 
 export function updateNetworkVessel(node,label,params,settings,catalog){
@@ -133,12 +149,13 @@ export function treeLayout(info){
     return {positions,width:Math.max(260,...[...positions.values()].map(p=>p.x+75)),height:Math.max(120,...[...positions.values()].map(p=>p.y+38))};
 }
 
-export function renderNetworkEditor(container,node,settings,catalog,{selectedLabel,onSelect,onApply,onExpand,disabled=false}){
+export function renderNetworkEditor(container,node,settings,catalog,{selectedLabel,onSelect,onApply,onExpand,disabled=false,legacyView=false}){
+    if(legacyView)disabled=true;
     const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
     const ns="http://www.w3.org/2000/svg",svg=(tag,attrs)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;};
     const intro=el("p","封装血管树 · 原生端口编号与参考方向；箭头不代表计算流向。");container.append(intro);
     let info;
-    try{info=inspectNetwork(node,settings,catalog);}catch(e){const p=el("p","内部编辑不可用："+e.message+"。原始配置保留，请修复全局设置或重新导入。");p.setAttribute("role","alert");container.append(p);return;}
+    try{info=legacyView?inspectNetworkWithJunctionPolicy(node,settings,catalog,historicalJunctionsReadOnly):inspectNetwork(node,settings,catalog);}catch(e){const p=el("p","内部编辑不可用："+e.message+"。原始配置保留，请修复全局设置或重新导入。");p.setAttribute("role","alert");container.append(p);return;}
     const chosen=info.vessels.find(v=>v.label===selectedLabel)??info.vessels[0];
     const layout=treeLayout(info),viewport=el("div");viewport.className="tree-preview";
     const diagram=svg("svg",{width:layout.width,height:layout.height,viewBox:"0 0 "+layout.width+" "+layout.height,role:"img","aria-label":"血管树参考拓扑"});
@@ -151,7 +168,7 @@ export function renderNetworkEditor(container,node,settings,catalog,{selectedLab
     }
     for(const j of info.nodeIds){const p=layout.positions.get(j),terminal=info.terminals.has("n"+j);diagram.append(svg("circle",{cx:p.x,cy:p.y,r:8,fill:terminal?"#fff1eb":"#e3efff",stroke:terminal?"#a75c38":"#557b9b","stroke-width":terminal?2:1}));const text=svg("text",{x:p.x,y:p.y+23,"text-anchor":"middle","font-size":11,fill:"#273b50"});text.textContent="n"+j;diagram.append(text);}
     viewport.append(diagram);container.append(viewport);
-    const label=el("label","内部血管"),select=el("select");select.id="tree-vessel";select.disabled=disabled;
+    const label=el("label","内部血管"),select=el("select");select.id="tree-vessel";select.disabled=disabled&&!legacyView;
     for(const v of info.vessels){const o=el("option",v.label+" · n"+v.sn+" → n"+v.tn);o.value=v.label;select.append(o);}select.value=chosen.label;select.onchange=()=>onSelect(select.value);label.append(select);container.append(label);
     const heading=el("p",geometrySummary(chosen.kind,chosen.params));heading.id="tree-geometry";container.append(heading);
     const form=el("form");form.id="tree-parameters";

@@ -4,6 +4,19 @@ export const defaultPeriodic={phases:40,max_cycles:60,consecutive:2,relative:1e-
 const object=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 const validId=x=>typeof x==="string"&&/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(x)&&!x.startsWith("EON_");
 const require=(ok,msg)=>{if(!ok)throw Error(msg);};
+export function requireConservativeJunctions(config){
+    const solver=config?.solver;
+    require(object(solver)&&Object.hasOwn(solver,"couplingConservativeJunctions")&&solver.couplingConservativeJunctions===true,
+        "原生血管树必须显式设置 solver.couplingConservativeJunctions=true；请先审查旧分叉求解设置并迁移，程序不会自动改写。");
+}
+// Only the verified historical-evidence path may use this policy. Preserve the
+// absence/false state exactly; malformed legacy flags remain invalid.
+export function historicalJunctionsReadOnly(config){
+    require(object(config)&&(!Object.hasOwn(config,"solver")||object(config.solver)),"无效历史血管树求解设置");
+    if(!Object.hasOwn(config,"solver")||!Object.hasOwn(config.solver,"couplingConservativeJunctions"))return true;
+    require(typeof config.solver.couplingConservativeJunctions==="boolean","历史 couplingConservativeJunctions 必须为布尔值或未设置");
+    return config.solver.couplingConservativeJunctions===false;
+}
 export function portsFor(n,catalog){
     if(n.type!=="Network1D")return catalog[n.type].ports;
     const c=n.params?.config;
@@ -86,7 +99,7 @@ function v1(doc,catalog){
     for(const k of ["hr","integrator"])if(g.settings&&Object.hasOwn(g.settings,k))settings[k]=g.settings[k];
     return {version:2,nodes,edges,settings};
 }
-export function restoreGraph(doc,catalog){
+function restoreGraphWithJunctionPolicy(doc,catalog,junctionPolicy){
     require(object(doc),"无效工程");
     if(doc.version===1)doc=v1(doc,catalog);
     require(doc.version===2&&Array.isArray(doc.nodes)&&Array.isArray(doc.edges)&&doc.nodes.length<=256&&doc.edges.length<=1024,"无效 v2 工程");
@@ -96,7 +109,8 @@ export function restoreGraph(doc,catalog){
         ids.add(n.id);const params=n.type==="Network1D"?structuredClone(n.params):{...catalog[n.type].defaults,...n.params};
         require(n.params===undefined||object(n.params),"无效参数");
         if(n.type==="Network1D"){
-            require(object(params)&&Object.keys(params).length===1&&object(params.config),"无效血管树参数");portsFor({type:n.type,params},catalog);
+            require(object(params)&&Object.keys(params).length===1&&object(params.config),"无效血管树参数");
+            junctionPolicy(params.config);portsFor({type:n.type,params},catalog);
         }else{
             require(Object.keys(params).every(k=>Object.hasOwn(catalog[n.type].defaults,k)),"未知参数");
             require(Object.entries(params).every(([k,v])=>k==="activation"?["liang_ventricle","liang_atrium"].includes(v):Number.isFinite(v)),"无效参数值");
@@ -126,4 +140,10 @@ export function restoreGraph(doc,catalog){
     }
     if(Object.hasOwn(settings,"coupling"))settings.coupling=validateCoupling(settings.coupling);
     return {version:2,nodes,edges,settings};
+}
+export function restoreGraph(doc,catalog){
+    return restoreGraphWithJunctionPolicy(doc,catalog,requireConservativeJunctions);
+}
+export function restoreHistoricalGraph(doc,catalog){
+    return restoreGraphWithJunctionPolicy(doc,catalog,historicalJunctionsReadOnly);
 }

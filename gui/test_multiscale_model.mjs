@@ -14,9 +14,18 @@ for(const mutate of [
   x=>x.edges.push(x.edges[0]),
   x=>x.edges[0].a.port="unknown",
 ]){const x=structuredClone(demo);mutate(x);assert.throws(()=>restoreGraph(x,catalog));}
-const wrapped={id:"tree",type:"Network1D",params:{config:{network:[{sn:1,tn:2},{sn:2,tn:3}]}},x:10,y:10};
+const wrapped={id:"tree",type:"Network1D",params:{config:{solver:{couplingConservativeJunctions:true},network:[{sn:1,tn:2},{sn:2,tn:3}]}},x:10,y:10};
 const imported=restoreGraph({version:2,nodes:[wrapped],edges:[]},catalog);
 assert.deepEqual(portsFor(imported.nodes[0],catalog),["n1","n3"]);
+assert.equal(imported.nodes[0].params.config.solver.couplingConservativeJunctions,true);
+for(const value of [undefined,false,null,0,1,"true",{},[]]){
+    const legacy=structuredClone(wrapped);
+    if(value===undefined)delete legacy.params.config.solver.couplingConservativeJunctions;
+    else legacy.params.config.solver.couplingConservativeJunctions=value;
+    const original=JSON.stringify(legacy);
+    assert.throws(()=>restoreGraph({version:2,nodes:[legacy],edges:[]},catalog),/couplingConservativeJunctions=true/);
+    assert.equal(JSON.stringify(legacy),original,"rejected import must not rewrite legacy physics");
+}
 console.log("mixed project roundtrip and supported v1 migration PASS");
 
 

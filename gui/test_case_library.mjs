@@ -8,6 +8,7 @@ import {physicalIdentity} from "./static/graph_history.js";
 import {restoreGraph} from "./static/multiscale_model.js";
 const read=name=>JSON.parse(fs.readFileSync(new URL("static/"+name,import.meta.url),"utf8"));
 const catalog=read("multiscale-catalog.json");
+const couplingRevision=JSON.parse(fs.readFileSync(new URL("../tools/release/native-source-lock.json",import.meta.url),"utf8")).source_revisions.coupling;
 assert.equal(new Set(caseLibrary.map(c=>c.id)).size,caseLibrary.length);
 assert.equal(filterCases("","synthetic").length,7);
 assert.equal(filterCases("","literature_pending").length,1);
@@ -19,7 +20,7 @@ assert.equal(pending.file,undefined);
 assert.match(pending.dataset,/^https:\/\/doi\.org\//);
 for(const c of filterCases("","synthetic")){
     assert.match(c.file,/^multiscale-[a-z_]+\.json$/);
-    assert.match(c.source,/4939a2fa170addaf97d9bc0c73c735c7d6893346/);
+    assert.equal(c.source,"https://github.com/saitoasukakawaii/EONCardioCoupling/blob/"+couplingRevision+"/examples/multiscale/"+c.native+".eon");
     const g=restoreGraph(read(c.file),catalog);
     assert.equal(g.nodes.length,c.nodes);
     assert.equal(g.edges.length,c.edges);

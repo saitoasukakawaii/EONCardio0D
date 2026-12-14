@@ -22,6 +22,16 @@ const updated=updateNetworkVessel(tree,"root",{...info.vessels[0].params,E:50000
 assert.equal(updated.params.config.network[0].E,500000);
 assert.equal(updated.params.config.network[0].inlet,"external");
 assert.equal(updated.params.config.network[1].E,700000);
+assert.equal(updated.params.config.solver.couplingConservativeJunctions,true);
+for(const value of [undefined,false,null,0,1,"true"]){
+    const old=structuredClone(tree);
+    if(value===undefined)delete old.params.config.solver.couplingConservativeJunctions;
+    else old.params.config.solver.couplingConservativeJunctions=value;
+    const original=JSON.stringify(old);
+    assert.throws(()=>inspect(old),/couplingConservativeJunctions=true/);
+    assert.throws(()=>expandNetwork({...graph,nodes:graph.nodes.map(n=>n.id===old.id?old:n)},old.id,catalog),/couplingConservativeJunctions=true/);
+    assert.equal(JSON.stringify(old),original);
+}
 assert.throws(()=>updateNetworkVessel(tree,"root",{...info.vessels[0].params,M:1.5},graph.settings,catalog));
 assert.throws(()=>updateNetworkVessel(tree,"root",{...info.vessels[0].params,R0:0},graph.settings,catalog));
 assert.throws(()=>inspectNetwork(tree,{...graph.settings,hr:90},catalog));
@@ -62,7 +72,9 @@ if(process.env.EON_MULTISCALE_COMPILER){
             const p=spawnSync(process.env.EON_MULTISCALE_PYTHON||"python3",["-I",process.env.EON_MULTISCALE_COMPILER,input,"--out",output],{encoding:"utf8"});
             assert.equal(p.status,0,p.stderr||p.stdout);return JSON.parse(fs.readFileSync(output,"utf8"));
         }
-        assert.deepEqual(compile(graph),compile(expanded));
+        const compiled=compile(graph);
+        assert.ok(compiled.domains.filter(d=>d.dimension==="1d").every(d=>d.config.solver.couplingConservativeJunctions===true));
+        assert.deepEqual(compiled,compile(expanded));
         const edited={...graph,nodes:graph.nodes.map(n=>n.id==="tree"?updated:n)};
         assert.deepEqual(compile(edited),compile(expandNetwork(edited,"tree",catalog)));
         assert.ok(compile(explicit).domains.some(d=>d.dimension==="storage"));

@@ -25,7 +25,7 @@ import {createStudyWorkbench} from "./parameter_study.js";
 import {createReferenceWorkbench} from "./waveform_workbench.js";
 import {auditCoupling,createCouplingAudit} from "./coupling_audit.js";
 import {mixedGroups,nativeGroupMapping,exchangeSeries,vesselKey,vesselProfile,endpointKey} from "./coupling_visualization.js";
-import {renderNetworkEditor,expandNetwork,updateNetworkVessel,validateVesselParams,geometrySummary,parameterLabels,storageAssessment} from "./network_editor.js";
+import {renderNetworkEditor,restoreEvidenceGraph,expandNetwork,updateNetworkVessel,validateVesselParams,geometrySummary,parameterLabels,storageAssessment} from "./network_editor.js";
 const couplingAudit=createCouplingAudit();
 const treeSelection=new Map();
 const $=id=>document.getElementById(id), ns="http://www.w3.org/2000/svg";
@@ -37,8 +37,9 @@ let graph={version:2,nodes:[],edges:[],settings:{...defaultSettings}},selected=n
 let interfaceGroups=[],groupMapping=new Map(),mappingSource="",mappingError="",exchangeRows=[],failureNodes=new Set(),failureGroup=null;
 const graphHistory=createGraphHistory();
 let layout=defaultLayout(),selectedLayoutGroup=null;
-let projectLoading=false,dragging=false;
-const editingLocked=()=>!!job||checking||projectLoading||dragging;
+let projectLoading=false,dragging=false,legacyReadOnly=false;
+const operationLocked=()=>!!job||checking||projectLoading||dragging;
+const editingLocked=()=>legacyReadOnly||operationLocked();
 const status=s=>{$("status").textContent=s;};
 const lookup=id=>graph.nodes.find(n=>n.id===id);
 const same=(a,b)=>a.node===b.node&&a.port===b.port;
@@ -263,8 +264,9 @@ function render(){
         if(n.type==="Network1D"){e.classList.add("network");e.style.minHeight=Math.max(65,40+ports.length*22)+"px";}
         const b=document.createElement("b"),s=document.createElement("small");b.textContent=n.id;s.textContent=n.type;e.append(moduleGlyph(n.type),b,s);
         e.addEventListener("pointerdown",ev=>{
-            if(ev.target.closest("button")||editingLocked())return;
+            if(ev.target.closest("button")||operationLocked())return;
             selected=n.id;selectedEdge=null;wires();document.querySelectorAll(".node").forEach(el=>el.classList.toggle("selected",el===e));inspector();
+            if(legacyReadOnly)return;
             const a=ev.clientX,b=ev.clientY,pointer=ev.pointerId;
             const g=layout.groups.find(g=>g.id===selectedLayoutGroup&&g.members.includes(n.id));
             const targets=g&&$("group-move").checked?graph.nodes.filter(v=>g.members.includes(v.id)):[n];
@@ -347,7 +349,7 @@ function field(container,k,v,change,display=k){
 function inspector(){
     const n=lookup(selected);$("params").replaceChildren();
     if(n?.type==="Network1D"){
-        renderNetworkEditor($("params"),n,graph.settings,catalog,{selectedLabel:treeSelection.get(n.id),disabled:editingLocked(),
+        renderNetworkEditor($("params"),n,graph.settings,catalog,{selectedLabel:treeSelection.get(n.id),disabled:editingLocked(),legacyView:legacyReadOnly,
             onSelect:label=>{treeSelection.set(n.id,label);inspector();},
             onApply:(label,params)=>{
                 if(editingLocked()||lookup(n.id)!==n)throw Error("工程状态已变化，请重新选择血管");
@@ -487,13 +489,21 @@ for(const [t,d] of Object.entries(catalog)){
 }
 $("stage").addEventListener("dragover",e=>e.preventDefault());
 $("stage").addEventListener("drop",e=>{e.preventDefault();const t=e.dataTransfer.getData("application/x-eon-module"),p=canvasNavigation.point(e.clientX,e.clientY);if(t)add(t,p.x,p.y);});
+function applyRestoredWorkspace(restored,label,readOnly=false){
+    // A legacy evidence view never shares editable undo/redo history. Leaving
+    // it requires a separately validated fresh document, not a mode toggle.
+    const resetHistory=legacyReadOnly||readOnly;legacyReadOnly=readOnly;
+    graph=restored.graph;layout=restored.layout;selectedLayoutGroup=null;treeSelection.clear();selected=null;selectedEdge=null;first=null;
+    if(resetHistory)graphHistory.reset(workspaceDocument(graph,layout),label);
+    invalidate(label,!resetHistory);render();
+}
 function restore(d,label="载入工程"){
     const migrated=d.version===1;
-    const restored=restoreWorkspace(d,g=>restoreGraph(g,catalog));graph=restored.graph;layout=restored.layout;selectedLayoutGroup=null;treeSelection.clear();selected=null;selectedEdge=null;first=null;invalidate(label);render();
+    const restored=restoreWorkspace(d,g=>restoreGraph(g,catalog));applyRestoredWorkspace(restored,label);
     if(migrated)status("已将支持的 v1 拓扑迁移为 v2 草稿。旧周期收敛设置不适用于混合时间域；请检查新时间设置后加入 1D 血管。");
 }
 async function withProjectLoad(action){
-    if(editingLocked())throw Error("原生任务或编辑操作进行中");
+    if(operationLocked())throw Error("原生任务或编辑操作进行中");
     projectLoading=true;busy(false);
     try{return await action();}finally{projectLoading=false;busy(false);}
 }
@@ -506,14 +516,15 @@ async function loadCase(entry){
         status("已载入数值回归模板："+entry.title+"；不是文献复现，修改后需重新验证。");
     });
 }
-createCaseLibrary({load:loadCase,isLocked:editingLocked});
-$("new").onclick=()=>{if(!editingLocked())restore({version:2,nodes:[],edges:[]},"新建工程");};
+createCaseLibrary({load:loadCase,isLocked:operationLocked});
+$("new").onclick=()=>{if(!operationLocked()){restore({version:2,nodes:[],edges:[]},"新建工程");busy(false);}};
 $("example").onclick=async()=>{try{await loadCase(caseById($("preset").value));}catch(e){status(e.message);}};
-$("open").onclick=()=>{if(!editingLocked())$("file").click();};
+$("open").onclick=()=>{if(!operationLocked())$("file").click();};
 $("file").onchange=async()=>{try{const f=$("file").files[0];if(!f)return;if(f.size>1048576)throw Error("工程文件超过 1 MiB");await withProjectLoad(async()=>restore(JSON.parse(await f.text()),"打开工程"));}catch(e){status(e.message);}finally{$("file").value="";}};
 $("import-network").onclick=()=>{if(!editingLocked())$("network-file").click();};
 $("network-file").onchange=async()=>{
     try{
+        if(editingLocked())return;
         const f=$("network-file").files[0];if(!f)return;
         if(f.size>800000)throw Error("原生网络文件过大");
         await withProjectLoad(async()=>{
@@ -544,8 +555,8 @@ function downloadBlob(raw,type,name){
     finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 }
 function saveDocument(doc,name,pretty=true){downloadBlob(JSON.stringify(doc,null,pretty?2:0),"application/json",name);}
-$("save").onclick=()=>{if(!editingLocked())saveDocument(graph,"multiscale.eon");};
-$("save-workspace").onclick=()=>{if(!editingLocked())saveDocument(workspaceDocument(graph,layout),"multiscale-workspace.json");};
+$("save").onclick=()=>{if(!operationLocked())saveDocument(graph,legacyReadOnly?"historical-multiscale.eon":"multiscale.eon");};
+$("save-workspace").onclick=()=>{if(!operationLocked())saveDocument(workspaceDocument(graph,layout),legacyReadOnly?"historical-multiscale-workspace.json":"multiscale-workspace.json");};
 $("remove").onclick=()=>{if(editingLocked()||!selected)return;const id=selected;graph.nodes=graph.nodes.filter(n=>n.id!==id);graph.edges=graph.edges.filter(e=>e.a.node!==id&&e.b.node!==id);first=null;selected=null;selectedEdge=null;invalidate("删除 "+id);render();};
 $("remove-edge").onclick=deleteEdge;
 window.addEventListener("keydown",e=>{
@@ -557,10 +568,11 @@ window.addEventListener("keydown",e=>{
     if(e.key==="Delete"&&selectedEdge&&!e.target?.closest?.("button")){e.preventDefault();deleteEdge();}
 });
 function busy(v){
-    const locked=v||editingLocked();
-    renderStorageInfo(interfaceGroups.find(g=>g.key===$("mixed-group").value));studyWorkbench.setBusy(locked);syncPlayback.setBusy(locked);resultArchive.setBusy(locked);
+    const blocked=v||operationLocked(),locked=blocked||legacyReadOnly;
+    renderStorageInfo(interfaceGroups.find(g=>g.key===$("mixed-group").value));studyWorkbench.setBusy(locked);syncPlayback.setBusy(blocked);resultArchive.setBusy(blocked);
     $("run").disabled=locked||!available;$("check").disabled=locked||!compilerAvailable;$("manifest").disabled=locked||!compiled;$("cancel").disabled=!v;
-    for(const id of ["new","example","open","preset","import-network","case-library-open","save","save-workspace","version-open","batch-open","plan-open","campaign-open","offline-evidence-open"])$(id).disabled=locked;
+    for(const id of ["new","example","open","preset","case-library-open","save","save-workspace","offline-evidence-open"])$(id).disabled=blocked;
+    for(const id of ["import-network","version-open","batch-open","plan-open","campaign-open"])$(id).disabled=locked;
     for(const b of $("nodes").querySelectorAll(".proxy-expand"))b.disabled=locked;
     updateHistoryButtons();groupControls();inspector();batchEditor.refresh();parameterPlanEditor.refresh();caseCampaign.refresh();
 }
@@ -794,7 +806,7 @@ function periodicSpace(){
     plotSeries(series,"x","y",cs[0].object+" · "+q+" ("+unit+") · phase "+(periodicData.last[phase]?.phase_s||"")+" s","m");
 }
 const parameterEditOptions={getGraph:()=>graph,getLayout:()=>layout,catalog,isLocked:editingLocked,canCompile:()=>compilerAvailable,
-    compile:async candidate=>{const r=await post("/api/multiscale/compile",{graph:candidate});if(r.manifest?.version!==1)throw Error("未收到原生 manifest");},
+    compile:async candidate=>{if(legacyReadOnly)throw Error("历史证据只读，不能编译在线候选");const r=await post("/api/multiscale/compile",{graph:candidate});if(r.manifest?.version!==1)throw Error("未收到原生 manifest");},
     applyGraph:(candidate,label,compileState)=>{
         if(editingLocked())throw Error("工程正在运行");
         graph=candidate;invalidate(label);render();
@@ -805,7 +817,7 @@ const parameterPlanEditor=createParameterPlanEditor({...parameterEditOptions,sav
 const caseCampaign=createCaseCampaign({getWorkspace:()=>workspaceDocument(graph,layout),catalog,
     normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},
     isLocked:editingLocked,available:()=>available,serviceId:()=>campaignServiceId,withLock:withProjectLoad,
-    submit:request=>campaignJsonRequest("/api/multiscale/campaign-jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)}),
+    submit:request=>{if(legacyReadOnly)throw Error("历史证据只读，不能提交在线工况");return campaignJsonRequest("/api/multiscale/campaign-jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)});},
     get:r=>campaignJsonRequest("/api/multiscale/campaign-jobs/"+r.service_id+"/"+r.job_id),
     cancel:r=>campaignJsonRequest("/api/multiscale/campaign-cancel",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(r)}),
     seal:r=>campaignJsonRequest("/api/multiscale/campaign-seal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(r)}),
@@ -816,7 +828,7 @@ const fieldOverlay=createFieldOverlay({download:saveDocument,redraw:paintFieldSt
 const flowOverlay=createNativeFlowOverlay({redraw:drawFlowArrows,onEnable:()=>{$("field-overlay-enable").checked=false;fieldOverlay.stop();paintFieldStrips();}});
 function downloadHtml(html,name){downloadBlob(html,"text/html;charset=utf-8",name);}
 function downloadCsv(csv,name){downloadBlob(csv,"text/csv;charset=utf-8",name);}
-const resultArchive=createResultArchive({plot:(series,x,y,title,target="run-compare-plot",xunit="s",discrete=false)=>plotSeries(series,x,y,title,xunit,target,discrete),download:saveDocument,downloadHtml,downloadCsv,isLocked:editingLocked});
+const resultArchive=createResultArchive({plot:(series,x,y,title,target="run-compare-plot",xunit="s",discrete=false)=>plotSeries(series,x,y,title,xunit,target,discrete),download:saveDocument,downloadHtml,downloadCsv,isLocked:operationLocked});
 const syncPlayback=createSynchronizedPlayback({field:fieldOverlay,flow:flowOverlay,stopOther:()=>{stop();fieldOverlay.stop();flowOverlay.stop();}});
 const probeWorkbench=createProbeWorkbench({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","probe-plot"),stop});
 const waveWorkbench=createWaveWorkbench({plot:(series,x,y,title,target)=>plotSeries(series,x,y,title,"s",target),stop});
@@ -875,7 +887,9 @@ async function getResults(info,loaded=null){
     if(info.summary?.mode==="study"){studyWorkbench.render(info,await fetchJson(info.files["study_report.json"]));return;}
     $("links").replaceChildren();
     if(info.offline){
-        const note=document.createElement("p");note.id="offline-evidence-notice";note.textContent="离线原生证据：已核对本地 ZIP 文件摘要及元数据，不是当前服务作业；原始文件仍在您打开的 ZIP 中。在线参数研究不可用。";$("links").append(note);
+        const note=document.createElement("p");note.id="offline-evidence-notice";note.textContent=info.legacy_read_only?
+            "历史血管树只读视图：保留原有未设置/false 的结点选项及原始文件摘要，不改变原计算。可查看、导出和比较波形；不能编辑、编译、运行或作为在线参数研究基线。新建或打开独立工程可退出只读视图。":
+            "离线原生证据：已核对本地 ZIP 文件摘要及元数据，不是当前服务作业；原始文件仍在您打开的 ZIP 中。在线参数研究不可用。";$("links").append(note);
     }else for(const [name,url] of Object.entries(info.files)){
         const link=document.createElement("a");link.href=url;link.download=name;link.textContent=name;$("links").append(link);
     }
@@ -927,22 +941,22 @@ async function reopenCampaignResult(workspace,receipt,info,name){
         throw Error("工程已恢复，旧结果已清除；无法显示本次原生结果："+e.message);
     }
 }
-$("offline-evidence-open").onclick=()=>{if(!editingLocked())$("offline-evidence-file").click();};
+$("offline-evidence-open").onclick=()=>{if(!operationLocked())$("offline-evidence-file").click();};
 $("offline-evidence-file").onchange=async()=>{
     const input=$("offline-evidence-file"),file=input.files[0];input.value="";
-    if(!file||editingLocked())return;
+    if(!file||operationLocked())return;
     if(!window.confirm("打开离线原生证据 ZIP？核对成功后将替换当前画布和当前结果，保留历史观测档案；不会运行求解器。ZIP 不含视觉分组布局。"))return;
     try{
         await withProjectLoad(async()=>{
             if(file.size>MAX_EVIDENCE_ZIP_BYTES)throw Error("原生证据 ZIP 超过容量限制");
             status("正在核对离线原生证据，尚未替换当前工程…");
-            const loaded=await prepareOfflineCase({raw:await file.arrayBuffer(),normalize:g=>restoreGraph(g,catalog)});
-            restore(loaded.graph,"打开离线原生证据");
+            const loaded=await prepareOfflineCase({raw:await file.arrayBuffer(),restoreView:g=>restoreEvidenceGraph(g,catalog)});
+            applyRestoredWorkspace({graph:loaded.graph,layout:defaultLayout()},"打开离线原生证据",loaded.info.legacy_read_only);
             try{
                 await getResults(loaded.info,loaded);
                 $("run-name").value="离线-"+loaded.info.id.slice(0,8);
                 $("run-name").dispatchEvent(new Event("input"));
-                status("已打开离线原生证据 "+loaded.info.id+"；未执行求解，仅为历史数值诊断"+(loaded.info.summary.mode==="periodic"&&!loaded.info.summary.converged?"；原周期未收敛。":"。"));
+                status("已打开"+(loaded.info.legacy_read_only?"历史只读":"离线原生")+"证据 "+loaded.info.id+"；未执行求解，仅为历史数值诊断"+(loaded.info.summary.mode==="periodic"&&!loaded.info.summary.converged?"；原周期未收敛。":"。"));
             }catch(e){
                 invalidate("",false);render();
                 throw Error("工程已恢复，但离线结果显示失败；已清除部分结果："+e.message);

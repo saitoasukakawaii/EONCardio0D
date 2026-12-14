@@ -15,14 +15,27 @@ from playwright.sync_api import sync_playwright, expect
 from candidate import reopen, require
 from native_download import verify_native_download, verify_offline_report
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "release"))
+from native_evidence import candidate_snapshot, read, retain
+import standalone_smoke
 
-def smoke(archive, receipt_path):
+
+def smoke(archive, receipt_path, evidence_dir=None, source_lock_receipt=None):
     require(sys.platform=="linux" and not receipt_path.exists(),"Linux only; new receipt required")
+    require((evidence_dir is None)==(source_lock_receipt is None),
+            "--evidence-dir and --source-lock-receipt must be supplied together")
+    if evidence_dir is not None:
+        require(not evidence_dir.exists() and not evidence_dir.is_symlink(),"new evidence directory required")
+        standalone_evidence_dir=evidence_dir.with_name(evidence_dir.name+"-standalone")
+        require(not standalone_evidence_dir.exists() and not standalone_evidence_dir.is_symlink(),
+                "new standalone evidence directory required")
     with tempfile.TemporaryDirectory(prefix="EON relocated candidate ") as d:
         work=Path(d)
         root,package,manifest_id,manifest=reopen(archive,work/"private snapshot")
         env={k:v for k,v in os.environ.items() if not k.startswith(("EON_","PYTHON"))}
         env.update(EON_GUI_PYTHON=str(Path(sys.executable).resolve()),PATH="/usr/bin:/bin")
+        captured = (candidate_snapshot(root, source_lock_receipt, manifest["platform"], Path(sys.executable).resolve())
+                    if evidence_dir is not None else None)
         # Keep HTTP request/error logs off a pipe that nobody drains while
         # Chromium is running. A full stderr pipe can stall the server.
         server_log=(work/"server-stderr.log").open("w+b")
@@ -39,6 +52,8 @@ def smoke(archive, receipt_path):
             match=re.search(r"http://127\.0\.0\.1:[0-9]+/",line)
             require(match,"candidate failed to start loopback GUI")
             base=match.group()
+            standalone_capture=work/"standalone-http"
+            standalone=standalone_smoke.run_http_smoke(base,standalone_capture)
             with sync_playwright() as pw:
                 browser=pw.chromium.launch()
                 page=browser.new_page(viewport={"width":1440,"height":1000})
@@ -62,7 +77,8 @@ def smoke(archive, receipt_path):
                 expect(page.locator("#run-report-export")).to_be_enabled(timeout=180000)
                 with page.expect_download() as downloaded:
                     page.locator("#run-report-export").click()
-                report=json.loads(Path(downloaded.value.path()).read_text(encoding="utf-8"))
+                report_raw=read(downloaded.value.path())
+                report=json.loads(report_raw)
                 require(report["format"]=="eon-native-computation-report" and report["mode"]=="transient" and
                         report["native_completion"]["status"]=="completed","native completion receipt missing")
                 audit=report["independent_transient_audit"]
@@ -95,20 +111,29 @@ def smoke(archive, receipt_path):
                 expect(offline.locator("#run-report-export")).to_be_enabled()
                 with offline.expect_download() as reopened:
                     offline.locator("#run-report-export").click()
-                offline_report=json.loads(Path(reopened.value.path()).read_text(encoding="utf-8"))
+                offline_raw=read(reopened.value.path())
+                offline_report=json.loads(offline_raw)
                 verify_offline_report(report,offline_report)
                 require(not offline_requests,"offline reopen accessed live job routes")
                 require(not errors,"browser page errors: "+str(errors[:3]))
+                if evidence_dir is not None:
+                    retained=retain(evidence_dir, native_path, captured, package, report_raw, offline_raw)
+                    standalone_retained=standalone_smoke.retain(
+                        standalone_evidence_dir,standalone_capture,captured["inventory"],package)
                 browser.close()
             result={"format":"eon-linux-gui-candidate-smoke","schema_version":1,
                     "platform":"linux-x86_64-ubuntu-24.04","package":package,"candidate_manifest":manifest_id,
                     "source_revisions":manifest["source_revisions"],"dependency_receipt":manifest["files"]["build-environment.txt"],
                     "browser_scope":"relocated home, opt-in suite defaults, mixed short native transient, original ZIP readback",
+                    "standalone":standalone,
                     "native":{"job_id":report["job_id"],"accepted_steps":audit["accepted_steps"],
                               "max_interface_residual_m3":residual,"provenance":report["provenance"],
                               "offline_reopen":"original_identity_and_independent_audit_matched_no_live_job_request"},
                     "redistribution":"not_reviewed_no_binary_publication",
                     "scope":"host-dependent Linux short browser qualification; not full GUI, all-platform, external-suite or release acceptance"}
+            if evidence_dir is not None:
+                result["native_evidence"]=retained
+                result["standalone_evidence"]=standalone_retained
         except Exception:
             server_log.seek(0,os.SEEK_END)
             server_log.seek(max(0,server_log.tell()-8192))
@@ -134,4 +159,6 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--archive",type=Path,required=True)
     p.add_argument("--receipt",type=Path,required=True)
-    a=p.parse_args();smoke(a.archive,a.receipt)
+    p.add_argument("--evidence-dir",type=Path,help="New directory for original native evidence; no executable package retained")
+    p.add_argument("--source-lock-receipt",type=Path,help="Full checkout receipt bound to the tested package")
+    a=p.parse_args();smoke(a.archive,a.receipt,a.evidence_dir,a.source_lock_receipt)

@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
+import {readFileSync} from "node:fs";
 import {readNativeEvidenceZip,crc32} from "./static/native_evidence_zip.js";
 import {verifyEvidence} from "./static/native_evidence_verifier.js";
 import {caseGraphJson} from "./static/case_recovery.js";
 import {prepareRetainedCase,prepareOfflineCase,readBoundedCaseZipResponse} from "./static/case_result_reopen.js";
+import {restoreGraph,defaultPeriodic} from "./static/multiscale_model.js";
+import {restoreEvidenceGraph} from "./static/network_editor.js";
+import {buildRunReport} from "./static/result_archive.js";
 const encoder=new TextEncoder(),enc=s=>encoder.encode(s),digest=async raw=>createHash("sha256").update(new Uint8Array(raw)).digest("hex"),h="a".repeat(64);
 assert.equal(crc32(enc("123456789")),0xcbf43926);
 // A deterministic ZIP_STORED fixture written with the documented ZIP32 headers.
@@ -101,6 +105,71 @@ for(const periodic of [false,true]){
     await assert.rejects(()=>prepareOfflineCase({...options,raw:zip(wrong.members)}),/求解模式/);
 }
 console.log("offline verified native evidence: transient/periodic restoration, no live links, no silent defaults and corruption guards passed");
+
+// Historical native trees remain evidence, not editable input to the current
+// compiler. These are synthetic byte-identity fixtures, not numerical tests.
+const readStatic=name=>JSON.parse(readFileSync(new URL("static/"+name,import.meta.url),"utf8"));
+const catalog=readStatic("multiscale-catalog.json"),currentGraph=restoreGraph(readStatic("multiscale-imported_tree.json"),catalog);
+const treeConfig=graph=>graph.nodes.find(n=>n.type==="Network1D").params.config;
+const evidenceOptions=raw=>({raw,restoreView:g=>restoreEvidenceGraph(g,catalog),verify:(r,f)=>verifyEvidence(r,f,{digest})});
+for(const periodic of [false,true])for(const setting of ["missing",false,"no-solver",true]){
+    const graph=structuredClone(currentGraph),config=treeConfig(graph);
+    if(periodic)graph.settings.periodic={...defaultPeriodic};
+    if(setting==="missing")delete config.solver.couplingConservativeJunctions;
+    else if(setting==="no-solver")delete config.solver;
+    else config.solver.couplingConservativeJunctions=setting;
+    const original=caseGraphJson(graph),{members,report}=await fixture(periodic,graph);
+    const options=evidenceOptions(zip(members)),loaded=await prepareOfflineCase(options);
+    assert.equal(loaded.info.legacy_read_only,setting!==true);
+    assert.equal(loaded.info.offline,true);
+    assert.equal(loaded.csv("graph.json"),original);
+    assert.equal(caseGraphJson(loaded.graph),original);
+    assert.equal(caseGraphJson(graph),original);
+    assert.deepEqual(loaded.info.summary.provenance,report.provenance);
+    assert.deepEqual(loaded.info.summary.native_file_inventory,report.native_file_inventory);
+    if(setting!==true){
+        assert.throws(()=>restoreGraph(loaded.graph,catalog),/couplingConservativeJunctions=true/);
+        // A future accidental normalizer must not rewrite historical physics,
+        // even if it mutates the argument it received.
+        await assert.rejects(()=>prepareOfflineCase({...options,restoreView:g=>{
+            treeConfig(g).solver={...treeConfig(g).solver,couplingConservativeJunctions:true};
+            return {graph:g,readOnly:true};
+        }}),/物理参数/);
+        const run=buildRunReport(loaded.info,report.manifest,report.native_completion,{periodic:report.periodic_metadata});
+        assert.match(run.scope,/read-only historical network evidence/);
+        assert.match(run.scope,/not an online computation or calibration baseline/);
+        assert.deepEqual(run.provenance,report.provenance);
+    }else assert.deepEqual(restoreGraph(loaded.graph,catalog),loaded.graph);
+    let restores=0;
+    const corrupted=members.map(([name,b])=>[name,name==="graph.json"?enc(original.replace('"version":2','"version":3')):b]);
+    await assert.rejects(()=>prepareOfflineCase({...options,raw:zip(corrupted),restoreView:g=>{
+        restores++;return restoreEvidenceGraph(g,catalog);
+    }}),/SHA-256/);
+    assert.equal(restores,0,"all evidence hashes must be checked before historical normalization");
+    await assert.rejects(()=>prepareOfflineCase({...options,normalize:g=>g}),/明确选择/);
+}
+for(const invalid of [null,0,1,"true","false",{},[]]){
+    const graph=structuredClone(currentGraph);treeConfig(graph).solver.couplingConservativeJunctions=invalid;
+    const original=caseGraphJson(graph),{members}=await fixture(false,graph);
+    await assert.rejects(()=>prepareOfflineCase(evidenceOptions(zip(members))),/必须为布尔值/);
+    assert.equal(caseGraphJson(graph),original);
+}
+for(const mutate of [
+    g=>{treeConfig(g).solver.unrecognizedPolicy=true;},
+    g=>{treeConfig(g).network[0].sn=2;},
+    g=>{treeConfig(g).network[0].E=-1;},
+    g=>{delete treeConfig(g).network[0].inlet;},
+    g=>{treeConfig(g).network[1].label=treeConfig(g).network[0].label;},
+    g=>{g.edges[0].b.port="missing";},
+    g=>{g.nodes[0].id=g.nodes[1].id;},
+    g=>{g.settings.unrecognizedSetting=1;}
+]){
+    const graph=structuredClone(currentGraph);delete treeConfig(graph).solver.couplingConservativeJunctions;mutate(graph);
+    const original=caseGraphJson(graph),{members}=await fixture(false,graph);
+    await assert.rejects(()=>prepareOfflineCase(evidenceOptions(zip(members))));
+    assert.equal(caseGraphJson(graph),original);
+}
+console.log("historical native ZIP: explicit read-only policy, original hashes, strict editable rejection, flag types and topology guards passed");
 
 
 /* A retained-result transfer must reject oversized or truncated responses

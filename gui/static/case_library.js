@@ -1,6 +1,6 @@
 // Curated, read-only template metadata. A model is never promoted to a
 // literature reproduction merely because it compiles or passes conservation.
-const revision="4939a2fa170addaf97d9bc0c73c735c7d6893346";
+const revision="be54ad768ef8e9fbf027c253bf4fe74c5f212427";
 const root="https://github.com/saitoasukakawaii/EONCardioCoupling/blob/"+revision+"/";
 const fixture=(id,native,title,description,tags,mode,nodes,edges)=>({
     id,native,kind:"synthetic",title,description,tags,mode,nodes,edges,

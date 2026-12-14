@@ -2,10 +2,13 @@
 
 This is a qualification baseline, not a release. The GUI/standalone 0D
 checkout is recorded at execution; the three embedded native sources are
-pinned in tools/release/native-source-lock.json. The two native upstream
-pins are intentionally retained from the existing GUI and VAL-10b evidence,
-rather than silently switching to their independent main branches. Coupling
-advances from 4939a2fa170addaf97d9bc0c73c735c7d6893346 to 037dcd3105e715445d6b9128f54950d2eefe4f8d to include VAL-09h7 and merged VAL-10c2.
+pinned in tools/release/native-source-lock.json. The embedded 0D and 1D pins
+remain at the established GUI/VAL-10b baseline. Coupling advances from
+037dcd3105e715445d6b9128f54950d2eefe4f8d to
+be54ad768ef8e9fbf027c253bf4fe74c5f212427 to explicitly compile conservative
+internal 1D junctions. This uses the existing frozen 1D implementation;
+the corresponding compiler migration and short raw-field audit are recorded
+in [Coupling PR #88](https://github.com/saitoasukakawaii/EONCardioCoupling/pull/88).
 New package/browser runs are required; the earlier GUI ZIP receipts cannot
 qualify this candidate.
 
@@ -20,9 +23,13 @@ outputs are not treated as tracked source changes.
 ## Candidate release gates (open until actual evidence)
 
 - PROD-01: merged, version-locked candidate and matching browser/Windows/Linux CI.
-- PROD-02: targeted Boileau B3 recovery (Coupling #74), review original B4
-  evidence; retain B2 and independently reviewed VAL-10b archives without
-  rerunning unchanged accepted cases. Distinguish synthetic and literature results.
+- PROD-02: original B3 recovery and B4 raw archives have independent numerical
+  reviews, recorded in [Coupling PR #86](https://github.com/saitoasukakawaii/EONCardioCoupling/pull/86)
+  and a separate [CI archive review](https://github.com/saitoasukakawaii/EONCardioCoupling/commit/c1dac9c0fce8ab10ef0ee2d855ff63eb929c8118).
+  Retain B2 and VAL-10b archives without repeating unchanged accepted solves.
+  Their actual driver/source/configuration scope stays separate from the new
+  GUI candidate. The targeted compiler-path test does not turn component
+  evidence into an exact literature reproduction by the GUI.
 - PROD-03: exact-candidate native browser tests, short relocated package smokes,
   result export/reopen, periodic and cancellation/invalid-input behavior.
 - PROD-04: bounded resource, failure/recovery and supported model scope review.
@@ -62,6 +69,27 @@ See the versioned [user and failure-recovery guide](production-user-guide.md)
 for supported workflows, durable result export and remaining release gates.
 This work does not change the historical `release_qualified=false` receipt
 or declare all PROD-01–06 gates complete.
+
+## Further candidate delivery checks
+
+PR #167 merged the bounded runtime and tracked staging after all six affected
+workflows passed at head `302454bc701fb1ec73897ed74fa3e1c1305934e2`.
+That evidence predates the conservative compiler migration and is not the
+acceptance of the new candidate.
+
+The new Linux gate also extracts the same ZIP inside a separate Ubuntu 24.04
+runtime-only container, with no source tree, compiler or inherited development
+loader/Python environment. It runs without root privileges or external network,
+checks all three native executables' actual shared libraries, and performs a
+short native HTTP calculation. It preserves the original native ZIP, package
+manifest, runtime package inventory, image identity and a source/package-bound
+receipt. This is a container installation check; desktop/browser behavior is
+covered by the separate browser gate, and physical target-host acceptance
+remains distinct. Actual success is required before marking this gate passed.
+
+The precise evidence-retention and installation boundaries are documented in
+[candidate delivery verification](production-delivery.md). The new pipeline
+does not publish an executable archive or change the project's license.
 
 Run the lightweight checks with:
 ```sh
