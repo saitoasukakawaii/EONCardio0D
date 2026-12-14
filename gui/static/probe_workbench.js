@@ -80,7 +80,7 @@ export function localPwv(report,start,end,fraction=.2){
         require(start>=raw[0].t&&end<=raw.at(-1).t,"时间窗口超出原生记录");
         const r=raw.filter(p=>p.t>=start&&p.t<=end);
         require(r.length>=4,"每个探针至少需要 4 个窗口内原生样本");
-        const min=Math.min(...r.map(p=>p.value_si)),max=Math.max(...r.map(p=>p.value_si));
+        let min=Infinity,max=-Infinity;for(const p of r){min=Math.min(min,p.value_si);max=Math.max(max,p.value_si);}
         require(max-min>1e-6&&r[0].value_si<min+fraction*(max-min),"窗口须从阈值以下开始且存在有效上升波");
         const threshold=min+fraction*(max-min),hits=[];
         for(let i=1;i<r.length;i++)if(r[i-1].value_si<threshold&&r[i].value_si>=threshold){
@@ -94,4 +94,89 @@ export function localPwv(report,start,end,fraction=.2){
     require(delay>Math.max(upstream.bracket_s,downstream.bracket_s),"延迟不大于原生采样间隔，不能可靠分辨");
     const speed=distance/delay;require(Number.isFinite(speed),"PWV 非有限");
     return {method:"local_20_percent_upcrossing",distance_m:distance,delay_s:delay,pwv_m_s:speed,upstream,downstream,window_s:[start,end],diagnostic_only:true};
+}
+
+export function createProbeWorkbench({plot,stop}){
+    const $=id=>document.getElementById(id),panel=$("probe-workbench");
+    let data=null,selected=[],lastReport=null;
+    const group=$("probe-group"),cell=$("probe-cell"),quantity=$("probe-quantity"),msg=$("probe-status");
+    const text=(id,s)=>{$(id).textContent=s;};
+    const make=(tag,s)=>{const e=document.createElement(tag);if(s!==undefined)e.textContent=s;return e;};
+    function options(select,values,preferred){
+        select.replaceChildren();for(const [value,label] of values){const o=make("option",label);o.value=value;select.append(o);}
+        if([...select.options].some(o=>o.value===preferred))select.value=preferred;
+    }
+    function clearReport(){
+        lastReport=null;$("probe-export").disabled=true;$("pwv-calculate").disabled=true;text("pwv-status","");
+    }
+    function groupOptions(){
+        const q=quantity.value,prev=group.value;
+        options(group,[...data.groups.values()].filter(g=>[...g.locations.values()].some(l=>l.channels.has(q))).map(g=>[g.id,(g.source==="1d"?"1D · ":"0D · ")+g.name+" [域 "+g.domain+"]"]),prev);
+        cellOptions();
+    }
+    function cellOptions(){
+        const g=data?.groups.get(group.value),q=quantity.value,prev=cell.value;
+        const locations=g?[...g.locations.values()].filter(l=>l.channels.has(q)):[];
+        locations.sort((a,b)=>Number(a.cell)-Number(b.cell));
+        options(cell,locations.map(l=>[l.cell,g.source==="1d"?"cell "+l.cell+" · x="+l.x.toPrecision(5)+" m":"原生节点 / 支路"]),prev);
+        $("probe-add").disabled=!locations.length||selected.length>=4;
+    }
+    function render(){
+        const root=$("probe-selected");root.replaceChildren();
+        for(const [i,p] of selected.entries()){
+            const g=data.groups.get(p.group),l=g.locations.get(p.cell);
+            const row=make("div");row.className="probe-row";
+            const label=make("span",g.name+" [域 "+g.domain+"]"+(g.source==="1d"?" · cell "+l.cell+" · x="+l.x.toPrecision(5)+" m":""));
+            const b=make("button","移除");b.type="button";b.setAttribute("aria-label","移除探针 "+(i+1));b.onclick=()=>{selected.splice(i,1);clearReport();render();};
+            const swatch=make("span",String(i+1));swatch.className="probe-index probe-index-"+i;row.append(swatch,label,b);root.append(row);
+        }
+        $("probe-compare").disabled=!selected.length;
+        $("probe-add").disabled=selected.length>=4||!cell.options.length;
+    }
+    function draw(){
+        clearReport();stop();
+        try{
+            const report=compareProbes(data,selected,quantity.value);
+            plot(report.series.map((s,i)=>({name:String(i+1)+" · "+s.name,rows:s.rows})),"t","value",report.title+" ("+report.unit+") · 同步原生波形");
+            lastReport=report;$("probe-export").disabled=false;
+            const times=report.series[0].rows;
+            msg.textContent=report.series.length+" 个探针 · "+times.length+" 个原生同步样本 · "+(report.mode==="periodic"?(report.converged?"收敛末拍":"未收敛末拍，仅诊断"):"固定时长原生时间轴")+"；未做插值或自动移相。";
+            const s=report.series;
+            $("pwv-calculate").disabled=report.quantity!=="pressure_pa"||s.length!==2||s.some(x=>x.source!=="1d")||s[0].domain!==s[1].domain||s[0].object!==s[1].object;
+            $("pwv-start").value=times[0].t;$("pwv-end").value=times.at(-1).t;
+        }catch(e){msg.textContent=e.message;}
+    }
+    function invalidate(){
+        data=null;selected=[];clearReport();panel.hidden=true;$("probe-selected").replaceChildren();msg.textContent="";
+    }
+    function configure(source){
+        invalidate();
+        try{
+            data=createProbeDataset(source);
+            if(!data.groups.size)return;
+            panel.hidden=false;groupOptions();render();
+            msg.textContent=data.mode==="periodic"?"末拍原生相位；未收敛结果只作诊断。":"选择最多四个原生探针。";
+        }catch(e){panel.hidden=false;msg.textContent=e.message;}
+    }
+    quantity.onchange=()=>{if(!data)return;selected=[];clearReport();groupOptions();render();msg.textContent="请选择相同物理量的原生探针。";};
+    group.onchange=cellOptions;
+    $("probe-add").onclick=()=>{
+        if(!data||!cell.options.length||selected.length>=4)return;
+        if(selected.some(p=>p.group===group.value&&p.cell===cell.value)){msg.textContent="该探针已选中。";return;}
+        selected.push({group:group.value,cell:cell.value});clearReport();render();msg.textContent="已选择 "+selected.length+" 个探针。";
+    };
+    $("probe-compare").onclick=draw;
+    $("probe-export").onclick=()=>{
+        if(!lastReport)return;
+        const url=URL.createObjectURL(new Blob([JSON.stringify(lastReport,null,2)],{type:"application/json"}));
+        const a=make("a");a.href=url;a.download="native-probe-comparison.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+    $("pwv-calculate").onclick=()=>{
+        try{
+            if(!lastReport)throw Error("先比较压力波形");
+            const r=localPwv(lastReport,$("pwv-start").valueAsNumber,$("pwv-end").valueAsNumber);
+            text("pwv-status","局部诊断 PWV "+r.pwv_m_s.toPrecision(5)+" m/s · Δx="+r.distance_m.toPrecision(5)+" m · Δt="+r.delay_s.toPrecision(5)+" s；仅 20% 上升阈值法，未完成文献/临床验收。");
+        }catch(e){text("pwv-status",e.message);}
+    };
+    return {invalidate,configure};
 }
