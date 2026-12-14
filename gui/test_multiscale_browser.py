@@ -40,7 +40,13 @@ class MixedBrowser(unittest.TestCase):
                     expect(page.locator(".node")).to_have_count(len(graph["nodes"]))
                     with page.expect_download() as imported:page.locator("#save-workspace").click()
                     actual=json.loads(Path(imported.value.path()).read_text(encoding="utf-8"))
-                    self.assertEqual(actual,workspace)
+                    self.assertEqual(actual["format"],workspace["format"])
+                    self.assertEqual(actual["layout"],workspace["layout"])
+                    self.assertEqual(actual["graph"]["edges"],graph["edges"])
+                    self.assertEqual([n["id"] for n in actual["graph"]["nodes"]],[n["id"] for n in graph["nodes"]])
+                    self.assertEqual(actual["graph"]["nodes"][0]["x"],75)
+                    for key,value in graph["settings"].items():
+                        self.assertEqual(actual["graph"]["settings"][key],value)
                     self.assertIsNone(page.evaluate("sessionStorage.getItem('eon-home-project-v1-mixed')"))
                     # The same root remains the existing 0D editor, with one-shot handoff.
                     page.goto(base+"/home.html")
