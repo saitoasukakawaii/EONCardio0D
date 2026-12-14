@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {readNativeEvidenceZip,crc32} from "./static/native_evidence_zip.js";
 import {verifyEvidence} from "./static/native_evidence_verifier.js";
+import {caseGraphJson} from "./static/case_recovery.js";
+import {prepareRetainedCase} from "./static/case_result_reopen.js";
 const encoder=new TextEncoder(),enc=s=>encoder.encode(s),digest=async raw=>createHash("sha256").update(new Uint8Array(raw)).digest("hex"),h="a".repeat(64);
 assert.equal(crc32(enc("123456789")),0xcbf43926);
 // A deterministic ZIP_STORED fixture written with the documented ZIP32 headers.
@@ -21,9 +23,9 @@ function zip(members){
     const e=new DataView(out.buffer,cursor,22);e.setUint32(0,0x06054b50,true);e.setUint16(8,members.length,true);e.setUint16(10,members.length,true);
     e.setUint32(12,cdSize,true);e.setUint32(16,offset,true);return out.buffer;
 }
-async function fixture(periodic){
-    const manifest={version:1,domains:[],junctions:[]},receipt={status:"completed",mode:periodic?"periodic":"transient",...(periodic?{converged:false}:{})},meta=periodic?{converged:false}:null;
-    const members=[["graph.json",enc('{"version":2}')],["manifest.json",enc(JSON.stringify(manifest))],["complete.json",enc(JSON.stringify(receipt))]];
+async function fixture(periodic,graph=null){
+    const manifest={version:1,domains:[],junctions:[]},receipt={status:"completed",mode:periodic?"periodic":"transient",...(periodic?{converged:false}:{})},meta=periodic?{converged:false,cycles:2}:null;
+    const members=[["graph.json",enc(graph?caseGraphJson(graph):'{"version":2}')],["manifest.json",enc(JSON.stringify(manifest))],["complete.json",enc(JSON.stringify(receipt))]];
     if(periodic){members.push(["periodic.json",enc(JSON.stringify(meta))]);for(const n of ["periodic_last.csv","periodic_channels.csv","periodic_labels.csv","periodic_history.csv","periodic_previous.csv"])members.push([n,enc("fixture\n")]);}
     else for(const n of ["interfaces.csv","fields.csv","lumped.csv","ledger.csv","exchanges.csv"])members.push([n,enc("fixture\n")]);
     const inventory={};for(const [n,b] of members)inventory[n]={bytes:b.length,sha256:await digest(b)};
@@ -51,3 +53,28 @@ for(const periodic of [false,true]){
     const trailing=new Uint8Array(raw.byteLength+1);trailing.set(new Uint8Array(raw));assert.throws(()=>readNativeEvidenceZip(trailing.buffer));
 }
 console.log("strict native ZIP32 reader, transient/periodic evidence, CRC, SHA-256 and malformed archive rejection passed");
+
+// Retained result restoration binds every loaded file to the same completed
+// service job and exact submitted graph; both transient and periodic modes.
+for(const periodic of [false,true]){
+    const graph={version:2,settings:periodic?{periodic:{}}:{},nodes:[],edges:[]},workspace={graph};
+    const {members,report}=await fixture(periodic,graph),raw=zip(members),job_id=report.job_id;
+    const receipt={service_id:"2".repeat(32),job_id,graph_sha256:report.provenance.source_graph_sha256};
+    const info={id:job_id,status:"completed",campaign_receipt:receipt,files:Object.fromEntries(report.retained_native_files.map(name=>[name,"/api/multiscale/jobs/"+job_id+"/"+name])),summary:{mode:report.mode,converged:report.converged,cycles:periodic?2:undefined,manifest_sha256:report.provenance.manifest_sha256,provenance:report.provenance,native_file_inventory:report.native_file_inventory}};
+    let fetches=0;
+    const options={workspace,receipt,info,readZip:async id=>{assert.equal(id,job_id);fetches++;return raw;},verify:(r,f)=>verifyEvidence(r,f,{digest})};
+    const loaded=await prepareRetainedCase(options);
+    assert.equal(fetches,1);assert.deepEqual(loaded.json("graph.json"),JSON.parse(caseGraphJson(graph)));
+    assert.deepEqual(loaded.json("complete.json"),report.native_completion);
+    assert.equal(loaded.csv(periodic?"periodic_last.csv":"fields.csv"),"fixture\n");
+    assert.throws(()=>loaded.json("absent.json"));assert.equal(fetches,1);
+    await assert.rejects(()=>prepareRetainedCase({...options,info:{...info,status:"running"}}),/提交身份/);
+    await assert.rejects(()=>prepareRetainedCase({...options,info:{...info,files:{...info.files,"graph.json":"/other"}}}),/文件链接/);
+    assert.equal(fetches,1);
+    await assert.rejects(()=>prepareRetainedCase({...options,workspace:{graph:{...graph,nodes:[{id:"other"}]}}}),/提交图/);
+    const corrupted=members.map(([name,b])=>[name,name===(periodic?"periodic_last.csv":"fields.csv")?enc("fixturE\n"):b]);
+    await assert.rejects(()=>prepareRetainedCase({...options,readZip:async()=>zip(corrupted)}),/SHA-256/);
+    const wrongReceipt={...receipt,graph_sha256:"0".repeat(64)};
+    await assert.rejects(()=>prepareRetainedCase({...options,receipt:wrongReceipt}),/提交身份/);
+}
+console.log("verified retained case restoration, exact original graph, cached raw files and corruption rejection passed");

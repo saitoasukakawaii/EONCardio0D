@@ -1341,7 +1341,27 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#file")).to_have_value("")
                         expect(page.locator("#study-workbench")).to_be_hidden()
                         expect(page.locator("#run")).to_be_enabled()
-                        page.locator("#run").click()
+                        if pressure==80:
+                            # Use the existing baseline solve through the campaign
+                            # API, then reopen its result; do not add a solve.
+                            page.locator("#campaign-open").click()
+                            page.locator("#campaign-name").fill("retained-80")
+                            page.locator("#campaign-add").click()
+                            expect(page.locator("#campaign-run")).to_be_enabled()
+                            page.locator("#campaign-run").click()
+                            expect(page.locator("#campaign-rows")).to_contain_text("完成",timeout=180000)
+                            expect(page.locator("#campaign-reopen")).to_be_enabled()
+                            journal=page.evaluate("JSON.parse(sessionStorage.getItem('eon-native-case-recovery-v1'))")
+                            original_id=journal["receipts"][0]["receipt"]["job_id"]
+                            self.assertEqual(server.mixed_jobs.get(original_id)["status"],"completed")
+                            before_jobs=set(server.mixed_jobs.jobs)
+                            page.once("dialog",lambda d:d.accept())
+                            page.locator("#campaign-reopen").click()
+                            expect(page.locator("#campaign-dialog")).to_be_hidden(timeout=60000)
+                            self.assertEqual(set(server.mixed_jobs.jobs),before_jobs)
+                            expect(page.locator("#run-current")).to_contain_text(original_id)
+                        else:
+                            page.locator("#run").click()
                         expect(page.locator("#study-workbench")).to_be_visible(timeout=180000)
                         expect(page.locator("#run")).to_be_enabled()
                         if page.locator("#study-workbench").get_attribute("open") is None:
