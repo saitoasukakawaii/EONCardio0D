@@ -1,0 +1,97 @@
+{
+  "scope": "Zenker table parameters + Curcio signed volume balance; synthetic fixtures only",
+  "columns": [
+    "ES",
+    "ED",
+    "Va",
+    "Vv",
+    "S",
+    "external",
+    "refill",
+    "Pa",
+    "Pv",
+    "HR",
+    "CO",
+    "cap",
+    "refill_flow"
+  ],
+  "limits": [
+    0.0002,
+    0.0002,
+    0.0002,
+    0.0002,
+    0.000002,
+    0.0002,
+    0.0002,
+    0.00005,
+    0.00005,
+    0.0002,
+    0.00002,
+    0.0002,
+    0.0002
+  ],
+  "coarse": {
+    "max_error": [
+      0.0000023988645470041092,
+      0.0000023368852914984473,
+      0.000004381058261060389,
+      0.0000043810591705550905,
+      4.6433765721332065e-9,
+      5.806555236631539e-11,
+      5.788081125501776e-11,
+      0.0000010952645652650972,
+      4.7029836025558325e-8,
+      6.500727209868273e-7,
+      1.4051821484173388e-7,
+      9.670192966382274e-7,
+      9.089262675843202e-11
+    ],
+    "inventory_max_ml": 2.3646862246096134e-11,
+    "external_ledger_max_ml": 5.115907697472721e-13,
+    "passed": true
+  },
+  "fine": {
+    "max_error": [
+      1.4427367744929143e-7,
+      1.4042717211282252e-7,
+      2.683312914086855e-7,
+      2.683314050955232e-7,
+      2.863210779580072e-10,
+      3.382183422218077e-12,
+      3.822719918389339e-12,
+      6.708282285217138e-8,
+      2.889141370587822e-9,
+      4.008495579910232e-8,
+      8.454624111919884e-9,
+      5.936523450600362e-8,
+      5.704769989733904e-12
+    ],
+    "inventory_max_ml": 8.003553375601768e-11,
+    "external_ledger_max_ml": 1.1937117960769683e-12,
+    "passed": true
+  },
+  "sign_audit": {
+    "rate_physical": -0.4854901762118258,
+    "rate_literal_zenker": 0.4854901762118258,
+    "scope": "fixed passive RC limit, no pump"
+  },
+  "final_refill_ml": 220.43517017154693,
+  "passed": true,
+  "environment": {
+    "compiler": "GCC 14.2.0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "samples_per_resolution": 1204,
+  "source_blobs": {
+    "model.hpp": "2eb0e8f36a773fbd57fe4c233a7a389ccac4bc2b",
+    "replay.cpp": "f4f718c0aa9fb313ef7de9896ebf767006490925",
+    "verify.py": "b18df0f9dd51ca4c856d9939c17b2bdbd075b1fc"
+  },
+  "raw_sha256": {
+    "coarse.csv": "e8a8e4fe2df58d5c3e37143993ad8652adbb05aae8e48a88321f228c58376b19",
+    "fine.csv": "07c8b9c4ba665dfe08ace78d170fef9ae251118c92044d084d6ab537987b1598",
+    "reference.csv": "d5a2589d032f66392b1e185ef22314b0b2736bbca3ad210d26e722578733ccfb",
+    "receipt.json": "da6a73396cd58a9dbc943fccc6a2b5363e9bd1a63a433d49b5a3ff3a42d6a5d8"
+  }
+}
