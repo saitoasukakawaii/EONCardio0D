@@ -67,7 +67,7 @@ def compare(reference, candidate):
         raise ValueError("Action layout mismatch")
     maximum = 0.0
     for av, bv in zip(a, b):
-        if len(av) != len(b):
+        if len(av) != len(bv):
             raise ValueError("Action vector shape mismatch")
         for x, y in zip(av, bv):
             error = abs(x-y)
