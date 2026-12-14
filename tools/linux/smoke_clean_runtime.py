@@ -13,6 +13,7 @@ import queue
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -21,7 +22,7 @@ import time
 import urllib.request
 import zipfile
 
-from candidate import identity, reopen, require
+from candidate import ROOT, EXECUTABLES, identity, reopen, require
 from native_download import JSON_LIMIT, RAW_LIMIT, REPORT, parse, verify_native_download
 from runtime_evidence import audit_native_zip
 
@@ -82,7 +83,24 @@ def smoke(archive, output):
     env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "TMPDIR": "/tmp"}
     with tempfile.TemporaryDirectory(prefix="EON clean runtime ") as tmp:
         work = Path(tmp)
-        root, package, manifest_id, manifest = reopen(archive, work / "private candidate")
+        checked, package, manifest_id, manifest = reopen(archive, work / "private candidate")
+        # Validate the private snapshot before passing it to the user's normal
+        # installer. Run only the ordinary unzip result, without chmod repair.
+        installation = work / "ordinary installation"
+        subprocess.run(["/usr/bin/unzip", "-q", str(checked.parent / "candidate.zip"),
+                        "-d", str(installation)], env=env, check=True, timeout=30,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        root = installation / ROOT
+        expected = {**manifest["files"], "candidate-manifest.json": manifest_id}
+        require({path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()}
+                == set(expected), "ordinary installation inventory differs from candidate")
+        for relative, file_identity in expected.items():
+            path = root / relative
+            mode = 0o755 if relative in EXECUTABLES else 0o644
+            require(not path.is_symlink() and identity(path) == file_identity and
+                    stat.S_IMODE(path.stat().st_mode) == mode and
+                    os.access(path, os.X_OK) == (relative in EXECUTABLES),
+                    "ordinary installation bytes or permissions differ: " + relative)
         loaders = {}
         for relative in ("bin/eon-cardio0d", "bin/eon-transient", "multiscale/eon-multiscale"):
             check = subprocess.run(["ldd", str(root / relative)], env=env, text=True,
@@ -166,6 +184,9 @@ def smoke(archive, output):
                 result = {"format": "eon-linux-clean-runtime-smoke", "schema_version": 1,
                           "package": package, "candidate_manifest": manifest_id,
                           "source_revisions": manifest["source_revisions"],
+                          "installation": {"method": "Info-ZIP unzip", "permissions_repaired": False,
+                                           "checked_files": len(expected),
+                                           "executable_members": sorted(EXECUTABLES)},
                           "runtime": inventory, "loader_inventory": loaders,
                           "standalone": standalone,
                           "standalone_evidence": standalone_binding,

@@ -10,8 +10,12 @@ set, so the Linux workflow tests the same ZIP in two different environments.
 1. `smoke_candidate.py` extracts a private verified snapshot and exercises the
    actual browser: home capability display, mixed calculation, original evidence
    download, and offline reopening without another job request.
-2. `smoke_clean_runtime.py` extracts the same bytes in a separate Ubuntu 24.04
-   container. Only runtime packages are installed. No checkout, build directory,
+2. `smoke_clean_runtime.py` validates the same private ZIP snapshot, then
+   installs it with ordinary `unzip` in a separate Ubuntu 24.04 container.
+   Every extracted file must retain its recorded bytes and Unix permissions;
+   the launcher and three native executables must already be executable.
+   The check never repairs installation permissions before running them.
+   Only runtime packages are installed. No checkout, build directory,
    compiler, Git, development headers, browser or hosted Python installation is
    mounted into the container. Only the candidate ZIP, the read-only verifier
    scripts and a fresh evidence output directory are available.
@@ -23,6 +27,11 @@ available to the verifier. The actual runtime package versions, base/image
 identity, native loader output and Python version are recorded. The package
 and candidate-manifest SHA-256 and all four source revisions must match the
 browser check; each calculation keeps its own job, Python and output identity.
+The clean-runtime receipt records `installation.method = "Info-ZIP unzip"`
+and `installation.permissions_repaired = false`. A historical ZIP whose four
+executable members have mode `0644` is rejected by the candidate reopener and
+does not qualify for the documented ordinary installation path, even if an
+older smoke repaired those permissions before execution.
 
 The runtime-only check verifies the loader for standalone 0D, transient and
 mixed executables. It actually runs the same two short standalone HTTP checks
@@ -56,12 +65,15 @@ overwritten. The original raw ZIP is copied byte-for-byte, not reconstructed
 from a report or re-serialized browser state.
 
 These evidence artifacts have a 90-day CI retention request. They are not a
-permanent release archive. The candidate executable ZIP itself remains
-temporary on the runner and is not added to these artifacts. Consequently a
-later reviewer can inspect and replay the saved raw evidence, but cannot claim
-to reinstall that exact lost binary from metadata alone. A durable retained
-binary, its corresponding sources and a completed redistribution decision are
-still required before a downloadable stable release is signed off.
+permanent release archive. The ordinary qualification artifact does not
+contain the candidate executable ZIP. Historical runs that retained only
+these receipts cannot establish a later reinstall of their lost binaries.
+Internal delivery branches can now retain the complete qualified ZIP in a
+separate authenticated encrypted artifact, with the decryption key kept
+outside GitHub Actions. After private retrieval the original complete ZIP
+and evidence must be preserved durably. See [internal delivery](internal-delivery.md).
+A successful encrypted upload alone is not proof that the private recipient
+has retrieved and retained it.
 
 ## Distribution and host boundaries
 
@@ -70,7 +82,9 @@ not establish distribution rights for every native dependency. Existing
 JsonCpp, yaml-cpp, Drawflow, Python and PyYAML notices and the project's own
 license decision must be considered together with the actual FFTW/GNU runtime
 dependencies. No new license or copyright permission is asserted by these
-checks. The repository has a separate historical standalone Windows packaging
+checks. The owner's initial target is internal research use, with no public
+plaintext binary publication. Public redistribution approval remains a
+separate future gate. The repository has a separate historical standalone Windows packaging
 workflow; its artifact availability is not approval of the mixed candidate.
 
 Windows qualification relocates the exact ZIP into a path containing spaces
@@ -83,10 +97,11 @@ must retain their actual host and package identities.
 ## Local source checks
 
 ```sh
+python3 -B tools/linux/test_candidate.py
 python3 -B tools/linux/test_clean_runtime.py
 python3 -B tools/release/test_candidate_ci_coverage.py
 ```
 
-The first command uses environment and malformed-field negative controls and
-does not launch a numerical solver. The actual clean-runtime result comes only
+These commands use synthetic archive, permission and environment negative
+controls and do not launch a numerical solver. The actual clean-runtime result comes only
 from the container workflow; passing these source checks is not a substitute.

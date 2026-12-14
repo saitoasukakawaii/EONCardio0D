@@ -44,7 +44,8 @@ on:
   workflow_dispatch:
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -58,8 +59,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python3 -m pip install pyyaml playwright
+      - run: python3 -m pip install pyyaml==6.0.3 playwright==1.56.0
       - run: python3 -m playwright install --with-deps chromium
+        timeout-minutes: 10
       - run: python3 gui/test_multiscale_bridge.py
       - run: python3 gui/test_suite_inverse.py
       - run: python3 gui/test_suite_medical.py
@@ -141,6 +143,7 @@ jobs:
           python3 gui/test_multiscale_browser.py
   eonopt-study:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -155,6 +158,7 @@ jobs:
       - run: EON_OPT_CALIBRATION="$PWD/eonopt/tools/calibration.py" EON_OPT_DESIGN_CLI="$PWD/build-eonopt/eonopt_cli" python3 gui/test_parameter_study.py
   native-browser:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -183,8 +187,9 @@ jobs:
       - run: cmake --build build-mixed --target eon-multiscale --parallel 2
       - run: cmake -S eonopt -B build-eonopt -DCMAKE_BUILD_TYPE=Release -DEONOPT_BUILD_EXAMPLES=OFF
       - run: cmake --build build-eonopt --target eonopt_cli --parallel 2
-      - run: python3 -m pip install pyyaml playwright
+      - run: python3 -m pip install pyyaml==6.0.3 playwright==1.56.0
       - run: python3 -m playwright install --with-deps chromium
+        timeout-minutes: 10
       - run: |
           export EON_MULTISCALE_COMPILER="$PWD/coupling/tools/multiscale_graph.py"
           export EON_MULTISCALE_EXE="$PWD/build-mixed/eon-multiscale"
