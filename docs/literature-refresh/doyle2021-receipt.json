@@ -1,0 +1,216 @@
+{
+  "schema_version": 1,
+  "doi": "10.1093/imammb/dqab012",
+  "source_pdf_sha256": "aa6f4018100cc1dcd58f3215de3fc4a46f0806b2e2cc0f102f097b9ed905b3df",
+  "pr": 91,
+  "producing_head": "14847a1b6f4a6b65f8145dd6dc0f8097f6df9a1c",
+  "run_id": 49216709971,
+  "job_id": 151408715782,
+  "artifact_id": 16718553002,
+  "artifact_sha256": "d8487a8d30a6025bbdbfdfab31c92c3b614dfb4514ba3c89feb19c91eaca387a",
+  "dependency_git_blob_sha1": {
+    "validation/literature-refresh/doyle2021/doyle2021.py": "f1e009abdf85ca2330be43bd0f792294d857f622",
+    "validation/literature-refresh/doyle2021/native.cpp": "97e28c346dd18626274ebf15296d54bab85dd131",
+    "validation/literature-refresh/doyle2021/verify.py": "a987c7a9a36011100308e49152c9b7f2bf8ed6ee",
+    ".github/workflows/replay-doyle2021.yml": "a5e9771c4c01feb0c288cbf3820ce83955cc66d6"
+  },
+  "provenance": "Parsed from completed GitHub Actions job stdout; artifact digest as reported by upload-artifact, not independently downloaded. Preserve numerical qualification separately from paper acceptance. Historical thresholds unchanged; reuse only when source, dependency hashes, model scope and protocol agree.",
+  "receipt": {
+    "numerical_passed": true,
+    "paper_all_passed": false,
+    "paper_pass_5pct": 26,
+    "paper_count": 27,
+    "limits": {
+      "volume_L": 1e-8,
+      "pressure_mmHg": 0.00001,
+      "flow_L_min": 0.00001,
+      "inventory_L": 1e-8
+    },
+    "native": {
+      "biv": {
+        "native": {
+          "volume_L": 2.473576898864849e-13,
+          "pressure_mmHg": 1.2138912097725552e-10,
+          "flow_L_min": 4.320099833421409e-11,
+          "inventory_L": 4.689582056016661e-13
+        },
+        "fine": {
+          "volume_L": 2.9964919434632975e-13,
+          "pressure_mmHg": 8.536460427421844e-11,
+          "flow_L_min": 1.2207124200358521e-11,
+          "inventory_L": 7.354117315117037e-13
+        }
+      },
+      "healthy": {
+        "native": {
+          "volume_L": 1.5194789870776049e-13,
+          "pressure_mmHg": 8.141398666339228e-11,
+          "flow_L_min": 2.6702196009864565e-11,
+          "inventory_L": 4.263256414560601e-14
+        },
+        "fine": {
+          "volume_L": 1.7536319618649543e-13,
+          "pressure_mmHg": 8.807887752482202e-11,
+          "flow_L_min": 3.68771679859492e-11,
+          "inventory_L": 1.9984014443252818e-13
+        }
+      },
+      "failing": {
+        "native": {
+          "volume_L": 1.4876988529977098e-13,
+          "pressure_mmHg": 8.265033102361485e-11,
+          "flow_L_min": 1.3159251466277055e-11,
+          "inventory_L": 1.234568003383174e-13
+        },
+        "fine": {
+          "volume_L": 1.4699352846037073e-13,
+          "pressure_mmHg": 8.165557119355071e-11,
+          "flow_L_min": 1.0246026249660645e-11,
+          "inventory_L": 9.059419880941277e-14
+        }
+      }
+    },
+    "paper": {
+      "biv": {
+        "computed": {
+          "PAs": 124.9673073296075,
+          "PAd": 70.74042843840746,
+          "PAmean": 87.00849210576746,
+          "Ppa": 16.439500413348565,
+          "Pp": 13.377808967636556,
+          "COl": 5.102818171824464,
+          "SVl": 0.08504696953040773,
+          "LVEDV": 0.12483653664803754,
+          "COr": 5.102818171824614,
+          "SVr": 0.08504696953041023,
+          "RVEDV": 0.1329344915477143
+        },
+        "paper": {
+          "PAs": 125,
+          "PAd": 71,
+          "PAmean": 87,
+          "Ppa": 16,
+          "Pp": 13,
+          "COl": 5.15,
+          "SVl": 0.0851,
+          "LVEDV": 0.125,
+          "COr": 5.13,
+          "SVr": 0.0851,
+          "RVEDV": 0.133
+        },
+        "relative_error": {
+          "PAs": 0.0002615413631400543,
+          "PAd": 0.0036559374872188327,
+          "PAmean": 0.00009761041112022045,
+          "Ppa": 0.02746877583428531,
+          "Pp": 0.029062228279735054,
+          "COl": 0.009161520034084715,
+          "SVl": 0.000623154754315669,
+          "LVEDV": 0.001307706815699694,
+          "COr": 0.005298601983505989,
+          "SVr": 0.0006231547542863153,
+          "RVEDV": 0.0004925447540278255
+        },
+        "pass_5pct": 11,
+        "count": 11,
+        "diagnostics": {
+          "spectral_radius": 0.5396305517516172,
+          "initial_100beat_error_L": 7.02105040772949e-13,
+          "independent_trajectory_max_error_L": 2.779998453661392e-13,
+          "volume_drift_L": 4.3431924723336124e-13,
+          "cycle_residual_L": 2.4424906541753444e-15,
+          "minimum_flow_L_min": 0
+        },
+        "paper_misses": []
+      },
+      "healthy": {
+        "computed": {
+          "PAs": 117.72344717168205,
+          "PAd": 70.62251133748809,
+          "PAmean": 84.75279208774629,
+          "Ppa": 13.079190083180857,
+          "Pp": 10.419482243125637,
+          "COl": 4.4328465064155935,
+          "SVl": 0.07388077510692656,
+          "LVEDV": 0.08861723585841028
+        },
+        "paper": {
+          "PAs": 118,
+          "PAd": 71,
+          "PAmean": 85,
+          "Ppa": 13,
+          "Pp": 10,
+          "COl": 4.47,
+          "SVl": 0.0739,
+          "LVEDV": 0.089
+        },
+        "relative_error": {
+          "PAs": 0.002343668036592766,
+          "PAd": 0.0053167417255198315,
+          "PAmean": 0.002908328379455457,
+          "Ppa": 0.006091544860065886,
+          "Pp": 0.04194822431256373,
+          "COl": 0.008311743531187075,
+          "SVl": 0.0002601474028881312,
+          "LVEDV": 0.004300720692019324
+        },
+        "pass_5pct": 8,
+        "count": 8,
+        "diagnostics": {
+          "spectral_radius": 0.5564467080376606,
+          "initial_100beat_error_L": 6.311617894994015e-13,
+          "independent_trajectory_max_error_L": 1.9984014443252818e-13,
+          "volume_drift_L": 1.9539925233402755e-13,
+          "cycle_residual_L": 1.2212453270876722e-15,
+          "minimum_flow_L_min": 0
+        },
+        "paper_misses": []
+      },
+      "failing": {
+        "computed": {
+          "PAs": 98.30555086578252,
+          "PAd": 74.60514593525271,
+          "PAmean": 81.71526741441164,
+          "Ppa": 15.52581284058538,
+          "Pp": 11.169610560032025,
+          "COl": 2.9041349252360695,
+          "SVl": 0.03775375402806891,
+          "LVEDV": 0.18813885606047764
+        },
+        "paper": {
+          "PAs": 98,
+          "PAd": 75,
+          "PAmean": 82,
+          "Ppa": 16,
+          "Pp": 13,
+          "COl": 2.92,
+          "SVl": 0.0378,
+          "LVEDV": 0.188
+        },
+        "relative_error": {
+          "PAs": 0.0031178659773726677,
+          "PAd": 0.005264720863297233,
+          "PAmean": 0.003472348604736076,
+          "Ppa": 0.029636697463413797,
+          "Pp": 0.14079918768984426,
+          "COl": 0.005433244782167944,
+          "SVl": 0.001223438410875436,
+          "LVEDV": 0.0007385960663704438
+        },
+        "pass_5pct": 7,
+        "count": 8,
+        "diagnostics": {
+          "spectral_radius": 0.7559803668318369,
+          "initial_100beat_error_L": 1.1404210908949608e-12,
+          "independent_trajectory_max_error_L": 3.810285420513537e-13,
+          "volume_drift_L": 2.851052727237402e-13,
+          "cycle_residual_L": 4.440892098500626e-16,
+          "minimum_flow_L_min": 0
+        },
+        "paper_misses": [
+          "Pp"
+        ]
+      }
+    }
+  }
+}
