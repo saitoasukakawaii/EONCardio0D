@@ -26,6 +26,10 @@ jobs:
       - run: node gui/test_native_controls.mjs
       - run: node gui/test_probe_workbench.mjs
       - run: node gui/test_wave_analysis.mjs
+      - run: node gui/test_graph_history.mjs
+      - run: EON_MULTISCALE_COMPILER="$PWD/coupling/tools/multiscale_graph.py" node gui/test_case_library.mjs
+      - run: node --check gui/static/graph_history.js
+      - run: node --check gui/static/case_library.js
       - run: node --check gui/static/wave_analysis.js
       - run: node --check gui/static/flat_symbols.js
       - run: node --check gui/static/probe_workbench.js
