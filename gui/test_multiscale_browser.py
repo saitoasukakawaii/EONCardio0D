@@ -1556,6 +1556,28 @@ class MixedBrowser(unittest.TestCase):
                     self.assertEqual(spatial_report["probes"][0]["metrics"],comparison["metrics"])
                     self.assertEqual(spatial_report["probes"][0]["cases"],comparison["cases"])
                     self.assertEqual(spatial_report["displayed_metric"],"rmse_si")
+                    # Research downloads reuse the same completed archives.
+                    for prefix,expected_metrics,expected_samples in [
+                        ("run-comparison",1,2*len(comparison["cases"][0]["rows"])),
+                        ("run-multi",3,6*len(comparison["cases"][0]["rows"])),
+                        ("run-spatial",2,4*len(comparison["cases"][0]["rows"]))
+                    ]:
+                        with page.expect_download() as metrics_file:
+                            page.locator("#"+prefix+"-metrics-csv").click()
+                        metric_rows=list(csv.DictReader(io.StringIO(Path(metrics_file.value.path()).read_text(encoding="utf-8"))))
+                        self.assertEqual(len(metric_rows),expected_metrics)
+                        self.assertTrue(all(row["baseline_job_id"]==comparison["baseline_job_id"] for row in metric_rows))
+                        with page.expect_download() as sample_file:
+                            page.locator("#"+prefix+"-samples-csv").click()
+                        sample_rows=list(csv.DictReader(io.StringIO(Path(sample_file.value.path()).read_text(encoding="utf-8"))))
+                        self.assertEqual(len(sample_rows),expected_samples)
+                        self.assertTrue(all(row["sample_kind"]=="original_native_observation" for row in sample_rows))
+                    for prefix,label in [("run-multi","选择的原生采样帧"),("run-spatial","不代表全血管误差")]:
+                        with page.expect_download() as research_html:
+                            page.locator("#"+prefix+"-html").click()
+                        report_text=Path(research_html.value.path()).read_text(encoding="utf-8")
+                        self.assertIn(label,report_text)
+                        self.assertNotIn("<script",report_text)
                     page.locator("#run-spatial-metric").select_option("bias_si")
                     expect(page.locator("#run-spatial-plot")).to_contain_text("Bias")
                     expect(page.locator("#run-spatial-plot .native-spatial-point")).to_have_count(2)
@@ -1567,6 +1589,8 @@ class MixedBrowser(unittest.TestCase):
                     expect(page.locator("#run-multi-export")).to_be_disabled()
                     expect(page.locator("#run-multi-plots svg")).to_have_count(0)
                     expect(page.locator("#run-spatial-export")).to_be_disabled()
+                    expect(page.locator("#run-spatial-metrics-csv")).to_be_disabled()
+                    expect(page.locator("#run-multi-samples-csv")).to_be_disabled()
                     expect(page.locator("#run-spatial-plot .native-spatial-point")).to_have_count(0)
                     expect(page.locator("#run-cases tr")).to_have_count(6)
                     expect(page.locator("#run-compare")).to_be_disabled()
