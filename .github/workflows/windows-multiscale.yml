@@ -89,7 +89,7 @@ jobs:
         shell: pwsh
         run: |
           Expand-Archive build-mixed-portable/portable/Release/EONCardio0D-windows-x64.zip -DestinationPath unpacked-mixed
-          python tools/windows/smoke_multiscale.py --bundle unpacked-mixed/EONCardio0D
+          python tools/windows/smoke_multiscale.py --bundle unpacked-mixed/EONCardio0D --receipt mixed-windows-smoke.json
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-FileHash build-mixed-portable/portable/Release/EONCardio0D-windows-x64.zip -Algorithm SHA256 | Format-List | Out-File mixed-package-sha256.txt
       - name: Retain qualification metadata (not distributable binaries)
@@ -102,4 +102,5 @@ jobs:
             mixed-payload/NOTICE.txt
             mixed-payload/dependency-packages.txt
             mixed-package-sha256.txt
+            mixed-windows-smoke.json
           if-no-files-found: error
