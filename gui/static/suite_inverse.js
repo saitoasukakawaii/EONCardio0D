@@ -1,7 +1,7 @@
 // Only approved registry IDs can reach the loopback inverse controller.
 // Polling reads status; it never replays a mutation after a lost response.
 const $=id=>document.getElementById(id);
-const select=$("inverse-task-select"),message=$("inverse-native-status"),summary=$("inverse-native-summary"),result=$("inverse-native-view");
+const select=$("inverse-task-select"),message=$("inverse-native-message"),summary=$("inverse-native-summary"),result=$("inverse-native-result");
 const actions=["status","prepare","run","retry","recover-audit","verify","view"];
 let server=null,pending=false,timer=null,uncertain=false;
 const selected=()=>server?.tasks.find(t=>t.id===select.value);
