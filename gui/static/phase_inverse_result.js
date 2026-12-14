@@ -6,10 +6,10 @@ const require=(ok,message)=>{if(!ok)throw Error(message);};
 const num=x=>typeof x==="number"&&Number.isFinite(x);
 const close=(a,b)=>num(a)&&num(b)&&Math.abs(a-b)<=2e-9*(1+Math.max(Math.abs(a),Math.abs(b)));
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-function checkRank(rank,n){
+function checkRank(rank,n,m){
     if(rank==null)return null;
     require(Number.isInteger(rank.rank)&&rank.rank>=0&&rank.rank<=n&&rank.nullity===n-rank.rank&&
-        Array.isArray(rank.singular_values)&&rank.singular_values.length===n&&rank.singular_values.every(x=>num(x)&&x>=0)&&
+        Array.isArray(rank.singular_values)&&rank.singular_values.length===Math.min(n,m)&&rank.singular_values.every(x=>num(x)&&x>=0)&&
         num(rank.cutoff)&&rank.cutoff>=0&&rank.singular_values.filter(x=>x>rank.cutoff).length===rank.rank,
         "无效原生秩诊断");
     require(rank.full_column_condition===null||(num(rank.full_column_condition)&&rank.full_column_condition>=1),
@@ -93,7 +93,7 @@ export function inspectResult(job,report){
         require([g.bias,g.mae,g.rmse,g.max_abs,g.weighted_half_loss].every(num),"分组指标溢出");
     }
     fittedModel(job,report);
-    const rank=checkRank(report.optimizer?.training_data_rank,n);
+    const rank=checkRank(report.optimizer?.training_data_rank,n,job.observations.filter(o=>o.role==="training").length);
     require(backend!=="eonopt_matrix_free_trust"||rank===null,"矩阵自由报告不得虚构秩");
     return {status:report.status,converged:report.converged,stationary:report.stationary,
         backend,evaluations:report.evaluations,projected_gradient_inf:report.projected_gradient_inf,
