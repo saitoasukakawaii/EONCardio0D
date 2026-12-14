@@ -5,6 +5,8 @@ import json
 import os
 import re
 import time
+import zipfile
+import hashlib
 from pathlib import Path
 import tempfile
 import threading
@@ -1072,6 +1074,20 @@ class MixedBrowser(unittest.TestCase):
                             verify_page.locator("#evidence-report").set_input_files(report_file.value.path())
                             inventory=native_report["native_file_inventory"]
                             expect(verify_page.locator("#evidence-table tr")).to_have_count(len(inventory))
+                            # One ZIP download retains the exact original bytes even when
+                            # the native job will later be evicted from the service.
+                            with page.expect_download() as bundle:
+                                page.get_by_role("link",name="下载完整原始证据 ZIP").click()
+                            with zipfile.ZipFile(bundle.value.path()) as archive:
+                                self.assertEqual(set(archive.namelist()),set(inventory)|{"native-computation-report.json"})
+                                minimal=json.loads(archive.read("native-computation-report.json"))
+                                self.assertEqual(minimal["job_id"],native_report["job_id"])
+                                self.assertEqual(minimal["native_file_inventory"],inventory)
+                                self.assertIsNone(minimal["independent_transient_audit"])
+                                for name,entry in inventory.items():
+                                    raw=archive.read(name)
+                                    self.assertEqual(len(raw),entry["bytes"])
+                                    self.assertEqual(hashlib.sha256(raw).hexdigest(),entry["sha256"])
                             raw_files=[]
                             for name in inventory:
                                 link=page.locator('#links a[download="'+name+'"]')
