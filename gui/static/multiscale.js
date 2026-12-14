@@ -220,7 +220,7 @@ function compileSummary(m){
 }
 $("check").onclick=async()=>{
     if(job||checking)return;
-    const snapshot=physicalSnapshot();checking=true;busy(false);compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;
+    const snapshot=physicalSnapshot();checking=true;busy(false);compiled=null;compiledSnapshot=null;groupMapping=new Map();mappingSource="";mappingError="";refreshMixedGroups();wires();$("manifest").disabled=true;$("compile-details").hidden=true;
     try{
         const r=await post("/api/multiscale/compile",{graph});
         if(snapshot!==physicalSnapshot()){status("拓扑已修改，请重新检查");return;}
