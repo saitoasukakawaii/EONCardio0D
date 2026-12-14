@@ -56,6 +56,6 @@ export function comparisonHtml(report){
         '<h2>2. 波形</h2>'+chart(report.series,report.unit)+
         '<h2>3. SI 误差指标</h2>'+table(["工况","Bias","MAE","RMSE","最大绝对差"],report.metrics.map(m=>[m.name,...[m.bias_si,m.mae_si,m.rmse_si,m.max_abs_si].map(fmt)]))+
         (aligned?'<h2>4. 原生采样覆盖</h2>'+table(["作业","原生点数","相交原生区间","最大原生间隔 (s)"],report.coverage.map(c=>[c.job_id,c.native_samples,c.intersecting_native_intervals,fmt(c.max_native_gap_s)]))+'<p>积分对分段线性重建精确；不代表真实连续解的误差。不外推、不自动移相。</p>':'')+
-        '<h2>来源收据</h2>'+table(["工况","作业 ID","原生 manifest SHA-256","周期收敛"],report.cases.map(c=>[c.name,c.job_id,c.provenance.manifest_sha256,c.converged===null?"不适用":String(c.converged)]));
+        '<h2>来源收据</h2>'+table(["工况","作业 ID","原生 manifest SHA-256","周期收敛","来源状态"],report.cases.map(c=>[c.name,c.job_id,c.provenance.manifest_sha256,c.converged===null?"不适用":String(c.converged),report.archive_sources?.find(s=>s.job_id===c.job_id)?.source??"未提供"]));
     return page("多工况原生观测比较报告",body);
 }
