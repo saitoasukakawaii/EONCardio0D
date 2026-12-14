@@ -1,0 +1,29 @@
+name: NEXT coupled discrete impact tangent
+on:
+  pull_request:
+    paths:
+      - 'experimental/hybrid-be-tangent/**'
+      - 'experimental/hybrid/include/**'
+      - 'experimental/dae/include/**'
+      - 'include/eoncardio0d/experimental/**'
+      - '.github/workflows/next-coupled-impact.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tangent:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - run: cmake -S experimental/hybrid-be-tangent -B build-coupled-impact -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-coupled-impact --config Release --target test_coupled_impact --parallel 2
+      - run: ctest --test-dir build-coupled-impact -C Release -R '^test_coupled_impact$' --output-on-failure -V

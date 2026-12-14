@@ -157,6 +157,18 @@ public:
         out.accepted=std::move(accepted);
         return out;
     }
+    struct CoupledImpact {
+        HybridNetwork::Advance accepted;
+        std::vector<std::string> coordinates;
+        std::vector<bool> differential;
+        Vector time_state,time_parameter;
+        Matrix state,parameter,net_state,net_parameter;
+        double guard_duration_rate=0.,root_defect=0.;
+    };
+    static CoupledImpact coupled_impact(const HybridNetwork& net,
+        const HybridNetwork::State& previous,double end,
+        const std::vector<BEParameter>& parameters={},double root_tol=1e-11,
+        const NewtonOptions& options={});
 private:
     static void validate_topology(const HybridNetwork& net,std::size_t m){
         if(net.names_.size()>128||m>128||
