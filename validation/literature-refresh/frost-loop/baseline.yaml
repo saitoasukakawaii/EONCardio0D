@@ -1,0 +1,30 @@
+# ModularCirc pinned dev default constitutive parameters, synthetic positive initial condition.
+# Not a published Frost patient, paper-era pipeline configuration or author initial state.
+title: ModularCirc source-derived four-chamber 0D loop
+hr: 60
+integrator: rk4
+steps_per_cycle: 100000
+min_cycles: 2
+max_cycles: 2
+tol: 0.0001
+modules:
+  - {type: Chamber, name: LV, activation: mixed_cosine, Ees: 2.5, A: 1.7, B: 0.01, V0: 5, Vinit: 80, start: 0, rise: 0.3, fall: 0.15}
+  - {type: C, name: SAS, C: 0.08, Vinit: 8}
+  - {type: C, name: SAT, C: 1.6, Vinit: 160}
+  - {type: C, name: SVN, C: 20.5, Vinit: 145}
+  - {type: Chamber, name: RA, activation: mixed_cosine, Ees: 0.25, A: 0.5, B: 0.01, V0: 4, Vinit: 55, start: 0.92, rise: 0.045, fall: 0.045}
+  - {type: Chamber, name: RV, activation: mixed_cosine, Ees: 1.15, A: 0.67, B: 0.01, V0: 10, Vinit: 65, start: 0, rise: 0.3, fall: 0.15}
+  - {type: C, name: PAS, C: 0.18, Vinit: 5}
+  - {type: C, name: PAT, C: 3.8, Vinit: 110}
+  - {type: C, name: PVN, C: 20.5, Vinit: 50}
+  - {type: Chamber, name: LA, activation: mixed_cosine, Ees: 0.25, A: 0.5, B: 0.01, V0: 4, Vinit: 122, start: 0.92, rise: 0.045, fall: 0.045}
+  - {type: Orifice, name: AO, from: LV, to: SAS, CQ: 350}
+  - {type: RL, name: SAS_OUT, from: SAS, to: SAT, R: 0.003, L: 0.000062, Qinit: 80}
+  - {type: RL, name: SAT_OUT, from: SAT, to: SVN, R: 1.07, L: 0.0017, Qinit: 80}
+  - {type: R, name: SVN_OUT, from: SVN, to: RA, R: 0.075}
+  - {type: Orifice, name: TI, from: RA, to: RV, CQ: 400}
+  - {type: Orifice, name: PO, from: RV, to: PAS, CQ: 350}
+  - {type: RL, name: PAS_OUT, from: PAS, to: PAT, R: 0.002, L: 0.000052, Qinit: 80}
+  - {type: RL, name: PAT_OUT, from: PAT, to: PVN, R: 0.31, L: 0.0017, Qinit: 80}
+  - {type: R, name: PVN_OUT, from: PVN, to: LA, R: 0.006}
+  - {type: Orifice, name: MI, from: LA, to: LV, CQ: 400}
