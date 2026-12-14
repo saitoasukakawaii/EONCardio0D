@@ -1,0 +1,40 @@
+{
+  "status": "NUMERICALLY_VERIFIED_ONLY",
+  "scope": "isolated corrected filling law; six synthetic boundary fixtures; no full paper claim",
+  "environment": {
+    "compiler": "GCC 14.2.0",
+    "python": "3.13.5",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "samples": 1206,
+  "limit_ml": 1e-8,
+  "max_error_ml": 7.993605777301127e-13,
+  "case_errors_ml": [
+    1.0658141036401503e-14,
+    1.0658141036401503e-14,
+    7.993605777301127e-13,
+    3.552713678800501e-15,
+    0,
+    0
+  ],
+  "all_monotonic": true,
+  "all_bounded": true,
+  "closed_cases": [
+    4,
+    5
+  ],
+  "semigroup_and_negative_duration_tests": true,
+  "passed": true,
+  "source_sha256": {
+    "filling.hpp": "96296bc0cb90f5a7c5ed23989206c1335b4296ca0f598978503f709eef2b7f93",
+    "replay.cpp": "fb1fa1b8d159170eaa4689556812eacb5d679cb10885439e026712f9886a7afa",
+    "verify.py": "98428b34d6341d907b92c0e777132ab6737ef59143e48881cdd636fff6ca3958"
+  },
+  "raw_sha256": {
+    "native.csv": "0e10cfa06560642adf38e7b5ac7dc7913f22c9078648b200c2939d455b242248",
+    "comparison.csv": "563bccf96ab683e9bc5b836da80a6b06e1d91aa86f8e8bc3e0a951041895d93d",
+    "receipt.json": "5d11b0cb00ad85e00c4f9a594ddfe8e5fc62970f4d5be7f89cc828c4962fc51c"
+  },
+  "provenance": "Locally executed with independently transcribed Python ODE; raw files reproduced and retained in CI artifacts on execution."
+}

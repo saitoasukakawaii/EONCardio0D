@@ -1,0 +1,35 @@
+name: Zenker 2007 corrected passive filling
+on:
+  pull_request:
+    paths:
+      - 'experimental/zenker-filling/**'
+      - '.github/workflows/zenker-filling.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  independent-equation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy
+      - name: Compile and run isolated 0D filling kernel
+        run: |
+          mkdir -p results/zenker-filling
+          c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror experimental/zenker-filling/replay.cpp -o results/zenker-filling/replay
+          results/zenker-filling/replay > results/zenker-filling/native.csv
+          python experimental/zenker-filling/verify.py results/zenker-filling/native.csv results/zenker-filling
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zenker-filling-evidence
+          path: |
+            results/zenker-filling/*.csv
+            results/zenker-filling/*.json
+          if-no-files-found: warn
