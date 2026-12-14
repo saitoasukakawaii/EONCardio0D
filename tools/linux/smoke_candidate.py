@@ -1,7 +1,5 @@
 """Actual relocated Linux candidate browser smoke; short synthetic mixed job only."""
 import argparse
-import hashlib
-import io
 import json
 import math
 import os
@@ -12,10 +10,10 @@ import subprocess
 import sys
 import tempfile
 import threading
-import zipfile
 
 from playwright.sync_api import sync_playwright, expect
 from candidate import reopen, require
+from native_download import verify_native_download, verify_offline_report
 
 
 def smoke(archive, receipt_path):
@@ -25,8 +23,15 @@ def smoke(archive, receipt_path):
         root,package,manifest_id,manifest=reopen(archive,work/"private snapshot")
         env={k:v for k,v in os.environ.items() if not k.startswith(("EON_","PYTHON"))}
         env.update(EON_GUI_PYTHON=str(Path(sys.executable).resolve()),PATH="/usr/bin:/bin")
-        process=subprocess.Popen([str(root/"START.sh"),"--no-browser","--port","0"],cwd=work,env=env,
-                                 stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+        # Keep HTTP request/error logs off a pipe that nobody drains while
+        # Chromium is running. A full stderr pipe can stall the server.
+        server_log=(work/"server-stderr.log").open("w+b")
+        try:
+            process=subprocess.Popen([str(root/"START.sh"),"--no-browser","--port","0"],cwd=work,env=env,
+                                     stdout=subprocess.PIPE,stderr=server_log)
+        except Exception:
+            server_log.close()
+            raise
         try:
             first=queue.Queue()
             threading.Thread(target=lambda:first.put(process.stdout.readline()),daemon=True).start()
@@ -65,15 +70,34 @@ def smoke(archive, receipt_path):
                         "native independent accepted-step audit missing")
                 residual=max(j["max_abs_residual"] for j in audit["junctions"])
                 require(math.isfinite(residual) and residual<1e-11,"native interface residual exceeds smoke gate")
+                page.wait_for_timeout(150)
                 with page.expect_download() as native:
                     page.get_by_role("link",name="下载完整原始证据 ZIP").click()
-                with zipfile.ZipFile(native.value.path()) as z:
-                    inventory=report["native_file_inventory"]
-                    require(set(z.namelist())==set(inventory)|{"native-computation-report.json"},"native ZIP inventory mismatch")
-                    for name,entry in inventory.items():
-                        raw=z.read(name)
-                        require(len(raw)==entry["bytes"] and hashlib.sha256(raw).hexdigest()==entry["sha256"],
-                                "original native file digest mismatch")
+                native_path=native.value.path()
+                verify_native_download(native_path,report)
+                # A fresh context must reopen the exact original evidence
+                # without consulting live jobs or dispatching a new solve.
+                offline=browser.new_page(viewport={"width":1440,"height":1000})
+                offline.on("pageerror",lambda e:errors.append(str(e)))
+                offline_requests=[]
+                offline.on("request",lambda req:offline_requests.append(req.url) if any(
+                    route in req.url for route in ("/api/multiscale/jobs","/api/multiscale/campaign-jobs",
+                                                   "/api/multiscale/studies")) else None)
+                offline.goto(base+"multiscale.html")
+                expect(offline.locator("#offline-evidence-open")).to_be_enabled()
+                offline.once("dialog",lambda dialog:dialog.accept())
+                offline.locator("#offline-evidence-file").set_input_files(native_path)
+                expect(offline.locator("#offline-evidence-notice")).to_be_visible(timeout=60000)
+                expect(offline.locator("#run-current")).to_contain_text(report["job_id"])
+                expect(offline.locator("#run-current")).to_contain_text("离线原生证据")
+                expect(offline.locator("#run-archive-open")).to_be_enabled()
+                offline.locator("#run-archive-open").click()
+                expect(offline.locator("#run-report-export")).to_be_enabled()
+                with offline.expect_download() as reopened:
+                    offline.locator("#run-report-export").click()
+                offline_report=json.loads(Path(reopened.value.path()).read_text(encoding="utf-8"))
+                verify_offline_report(report,offline_report)
+                require(not offline_requests,"offline reopen accessed live job routes")
                 require(not errors,"browser page errors: "+str(errors[:3]))
                 browser.close()
             result={"format":"eon-linux-gui-candidate-smoke","schema_version":1,
@@ -81,14 +105,26 @@ def smoke(archive, receipt_path):
                     "source_revisions":manifest["source_revisions"],"dependency_receipt":manifest["files"]["build-environment.txt"],
                     "browser_scope":"relocated home, opt-in suite defaults, mixed short native transient, original ZIP readback",
                     "native":{"job_id":report["job_id"],"accepted_steps":audit["accepted_steps"],
-                              "max_interface_residual_m3":residual,"provenance":report["provenance"]},
+                              "max_interface_residual_m3":residual,"provenance":report["provenance"],
+                              "offline_reopen":"original_identity_and_independent_audit_matched_no_live_job_request"},
                     "redistribution":"not_reviewed_no_binary_publication",
                     "scope":"host-dependent Linux short browser qualification; not full GUI, all-platform, external-suite or release acceptance"}
+        except Exception:
+            server_log.seek(0,os.SEEK_END)
+            server_log.seek(max(0,server_log.tell()-8192))
+            print(server_log.read().decode("utf-8",errors="replace"),file=sys.stderr)
+            raise
         finally:
-            process.terminate()
-            process.wait(timeout=30)
-            process.stdout.close()
-            process.stderr.close()
+            try:
+                process.terminate()
+                try:
+                    process.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=10)
+            finally:
+                process.stdout.close()
+                server_log.close()
     with receipt_path.open("x",encoding="utf-8") as stream:
         json.dump(result,stream,indent=2)
         stream.write("\n")
