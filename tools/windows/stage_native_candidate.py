@@ -22,7 +22,10 @@ def imports(binary, objdump):
     result = subprocess.run([str(objdump), "-p", str(binary)], check=True,
                             capture_output=True, text=True, encoding="utf-8", errors="replace")
     require("pei-x86-64" in result.stdout, "Not a Windows x64 PE image: " + str(binary))
-    return re.findall(r"^\s*DLL Name:\s*([^\r\n]+?)\s*$", result.stdout, re.MULTILINE)
+    # Only horizontal whitespace belongs to an import line. Preserve an
+    # empty name so malformed output fails the same name validation.
+    return re.findall(r"^[ \t]*DLL Name:[ \t]*([^\r\n]*?)[ \t]*\r?$",
+                      result.stdout, re.MULTILINE)
 
 
 def dependency_closure(runner, prefix, system, objdump):
@@ -34,7 +37,12 @@ def dependency_closure(runner, prefix, system, objdump):
     for binary in binaries:
         for name in imports(binary, objdump):
             lower = name.lower()
-            require(re.fullmatch(r"[A-Za-z0-9_.-]+\.dll", name, re.IGNORECASE), "Invalid PE import name")
+            # UCRT64's libstdc++-6.dll is a legal basename. Keep the
+            # alphabet narrow, with no directory separators, colons, or
+            # whitespace, consistent with CMake and portable discovery.
+            require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.+-]*\.dll", name,
+                                 re.IGNORECASE | re.ASCII),
+                    f"Invalid PE import name {name!r} in {binary.name}")
             if lower in system_names or lower.startswith(("api-ms-win-", "ext-ms-win-")):
                 system_imports.add(lower)
             elif lower not in found:
