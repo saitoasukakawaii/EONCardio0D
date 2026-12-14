@@ -1,5 +1,6 @@
 """Bounded asynchronous bridge; only operator-configured native executables."""
 import json
+import math
 import importlib.util
 import os
 from pathlib import Path
@@ -25,6 +26,73 @@ TIMEOUT=600
 STUDY_TIMEOUT=1800
 MAX_RETAINED_JOBS=6
 STUDY_FILES={"study_report.json","calibrated_graph.json","calibrated_cases.json"}
+
+def native_diagnostic(line):
+    """Strict bounded protocol; never interpret free-form solver logs as counters."""
+    if len(line)>256:return None
+    try:
+        a=line.decode("ascii").strip().split()
+        if len(a)<2 or a[0]!="eon_diag":return None
+        mode=a[1]
+        if mode not in ("transient","periodic") or len(a)!=(13 if mode=="transient" else 7):return None
+        def integer(s):
+            if not re.fullmatch(r"[0-9]{1,15}",s):raise ValueError("counter")
+            return int(s)
+        def real(s):
+            x=float(s)
+            if not math.isfinite(x) or x<0:raise ValueError("real")
+            return x
+        k,total,accepted,rejected=map(integer,a[2:6]);t=real(a[6])
+        if not 1<=k<=total or accepted<k or t<=0:return None
+        out=dict(mode=mode,current=k,total=total,accepted_steps=accepted,rejected_steps=rejected,time_s=t)
+        if mode=="transient":
+            dt=real(a[7]);substeps,newton,linear,junction=map(integer,a[8:12]);residual=real(a[12])
+            if not 0<dt<=t or junction>=512:return None
+            out.update(last_dt_s=dt,native_1d_substeps=substeps,max_newton_iterations=newton,
+                       linear_iterations=linear,worst_junction_index=junction,last_residual_m3=residual)
+        return out
+    except (ValueError,UnicodeError,OverflowError):return None
+
+def diagnostic_topology(manifest):
+    """Only native labels, port indices and connectivity; not a failed-run result file."""
+    try:
+        ds=manifest["domains"];js=manifest["junctions"]
+        if not isinstance(ds,list) or not isinstance(js,list) or not 1<=len(ds)<=256 or not 1<=len(js)<=512:return None
+        domains=[]
+        for d in ds:
+            cfg=d["config"];kind=d["dimension"]
+            if kind=="0d":cfg={"modules":[{"name":m["name"]} for m in cfg["modules"]]}
+            elif kind=="1d":cfg={"network":[{k:v[k] for k in ("label","sn","tn","inlet","outletType") if k in v} for v in cfg["network"]]}
+            elif kind=="storage":cfg={"name":cfg["name"]}
+            else:return None
+            domains.append({"dimension":kind,"ports":d["ports"],"config":cfg})
+        topology={"domains":domains,"junctions":[{"name":j["name"],"ports":j["ports"]} for j in js]}
+        if len(json.dumps(topology,allow_nan=False))>256*1024:return None
+        return topology
+    except (KeyError,TypeError,ValueError):return None
+
+def failure_location(message,topology):
+    if not topology:return {}
+    result={}
+    models=re.findall(r"(?:failed at model|failed at model trial|Native trial failed at model) ([0-9]+)(?: port ([0-9]+))?",message)
+    for i,p in models:
+        i=int(i)
+        if i>=len(topology["domains"]):continue
+        result["domain"]=i
+        if p and int(p)<len(topology["domains"][i]["ports"]):result["port"]=int(p)
+        break
+    m=re.search(r"worst residual junction (EON_J[0-9]+)",message)
+    if m and any(j["name"]==m.group(1) for j in topology["junctions"]):
+        result["worst_residual_junction"]=m.group(1)
+    return result
+
+def check_control_manifest(graph,manifest):
+    raw=graph.get("settings",{})
+    actual=manifest.get("settings",{})
+    if "coupling" in raw and ("coupling" not in actual or raw["coupling"]!=actual["coupling"]):
+        raise RuntimeError("Native compiler did not preserve requested coupling controls")
+    if "coupling" not in raw and "coupling" in actual:
+        raise RuntimeError("Native compiler introduced unrequested coupling controls")
 
 def configured(name):
     p=os.environ.get(name)
@@ -148,6 +216,9 @@ class Jobs:
 
     def snapshot(self,j):
         d={k:j[k] for k in ("id","status","progress","error")}
+        for k in ("diagnostic","stage","failure_location"):
+            if k in j:d[k]=j[k]
+        if j["status"]=="failed" and "diagnostic_topology" in j:d["diagnostic_topology"]=j["diagnostic_topology"]
         if j["status"]=="completed":
             d["files"]={f:"/api/multiscale/jobs/"+j["id"]+"/"+f for f in sorted(j["files"])}
             if "summary" in j:d["summary"]=j["summary"]
@@ -178,7 +249,7 @@ class Jobs:
     def change(self,j,**kw):
         with self.lock:j.update(kw)
 
-    def process(self,j,argv,deadline,full_output=False):
+    def process(self,j,argv,deadline,full_output=False,native_diagnostics=False):
         root=j["root"]
         def budget():
             if sum(x.stat().st_size for x in root.rglob("*") if x.is_file())>MAX_OUTPUT:
@@ -203,11 +274,21 @@ class Jobs:
                         capture["full"].extend(chunk)
                     data=pending+chunk
                     lines=data.split(b"\n");pending=lines.pop()[-256:]
-                    last=None
+                    last=None;diag=None
                     for line in lines:
                         match=re.fullmatch(rb"progress [0-9]+/[0-9]+\r?",line)
                         if match:last=match.group().decode("ascii").strip()
-                    if last:self.change(j,progress=last)
+                        if native_diagnostics:
+                            parsed=native_diagnostic(line)
+                            if parsed is not None:diag=parsed
+                    if last or diag:
+                        update={}
+                        if last:update["progress"]=last
+                        if diag:
+                            idx=diag.get("worst_junction_index");topology=j.get("diagnostic_topology")
+                            if idx is not None and topology and idx<len(topology["junctions"]):diag["worst_junction"]=topology["junctions"][idx]["name"]
+                            update["diagnostic"]=diag
+                        self.change(j,**update)
             except Exception as e:capture["error"]=str(e)
         reader=threading.Thread(target=drain,daemon=True);reader.start()
         try:
@@ -251,25 +332,44 @@ class Jobs:
         if not all((root/f).is_file() for f in files):raise RuntimeError("Missing native result file")
         return files,summary
 
+    def negotiate_controls(self,j,graph,manifest,deadline):
+        check_control_manifest(graph,manifest)
+        if "coupling" in graph.get("settings",{}):
+            try:answer=self.process(j,[self.runner,"--coupling-options-version"],min(deadline,time.monotonic()+5),full_output=True)
+            except InterruptedError:raise
+            except Exception as e:raise RuntimeError("Native runner does not support explicit coupling controls") from e
+            if answer.strip()!=b"EON_MULTISCALE_CONTROLS_1":raise RuntimeError("Native runner does not support explicit coupling controls")
+
     def work(self,j):
         root=j["root"];state="failed";error=""
         try:
-            self.change(j,status="running",progress="compiling")
+            self.change(j,status="running",progress="compiling",stage="compiler")
             if "study" in j:
                 self.work_study(j);state="completed";return
             j["identity"]=self.runtime_identity()
             deadline=time.monotonic()+TIMEOUT
             self.process(j,[self.python,"-I",self.compiler,root/"graph.json","--out",root/"manifest.json"],deadline)
             manifest_digest=study_api.sha(root/"manifest.json")
-            self.change(j,progress="native solver")
-            self.process(j,[self.runner,root/"manifest.json",root/"result"],deadline)
+            graph=json.loads((root/"graph.json").read_text(encoding="utf-8"))
+            manifest=json.loads((root/"manifest.json").read_text(encoding="utf-8"))
+            self.change(j,stage="negotiating")
+            self.negotiate_controls(j,graph,manifest,deadline)
+            topology=diagnostic_topology(manifest)
+            if topology:self.change(j,diagnostic_topology=topology)
+            self.change(j,progress="native solver",stage="native")
+            self.process(j,[self.runner,root/"manifest.json",root/"result"],deadline,native_diagnostics=True)
+            self.change(j,stage="receipt")
             if manifest_digest!=study_api.sha(root/"manifest.json"):raise RuntimeError("Native manifest changed during solve")
             files,summary=self.completed_files(root/"result",j["periodic"])
             if j["identity"]!=self.runtime_identity():raise RuntimeError("Native runtime changed during solve")
             self.change(j,files=files|NATIVE_MANIFEST,summary={**summary,"manifest_sha256":manifest_digest})
             state="completed"
         except InterruptedError:state="cancelled"
-        except Exception as e:error=str(e)[:2000]
+        except Exception as e:
+            error=str(e)[:2000]
+            if j.get("stage")=="native" and "study" not in j:
+                where=failure_location(error,j.get("diagnostic_topology"))
+                if where:self.change(j,failure_location=where)
         finally:
             with self.lock:
                 if j["cancel"].is_set():state="cancelled"
@@ -290,17 +390,21 @@ class Jobs:
         def cancel():
             if j["cancel"].is_set():raise InterruptedError("cancelled")
             if time.monotonic()>deadline:raise RuntimeError("Parameter study timed out")
-        calls=0;receipts=[]
+        calls=0;receipts=[];controls_checked=False
         def forward(candidate,series=None,periodic=None,case="current"):
             if series is None:series=problem["series"]
             if periodic is None:periodic=j["periodic"]
-            nonlocal calls
+            nonlocal calls,controls_checked
             cancel();calls+=1
             self.change(j,progress="native evaluation "+str(calls))
             with tempfile.TemporaryDirectory(prefix="candidate-",dir=root) as folder:
                 d=Path(folder);task={**j,"root":d}
                 (d/"graph.json").write_text(self.encode_graph(candidate),encoding="utf-8")
                 self.process(task,[self.python,"-I",self.compiler,d/"graph.json","--out",d/"manifest.json"],deadline)
+                manifest=json.loads((d/"manifest.json").read_text(encoding="utf-8"))
+                check_control_manifest(candidate,manifest)
+                if not controls_checked and "coupling" in candidate.get("settings",{}):
+                    self.negotiate_controls(task,candidate,manifest,deadline);controls_checked=True
                 self.process(task,[self.runner,d/"manifest.json",d/"result"],deadline)
                 _,summary=self.completed_files(d/"result",periodic)
                 y=study_api.observations(d/"result",series,periodic)
