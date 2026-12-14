@@ -155,7 +155,7 @@ function wires(){
     const focus=interfaceGroups.find(g=>g.key===$("mixed-group").value),mixed=new Set(interfaceGroups.flatMap(g=>g.edges)),focused=new Set(focus?.edges??[]),ports=new Set((focus?.endpoints??[]).map(endpointKey));
     for(const b of document.querySelectorAll(".port"))b.classList.toggle("interface-focus",ports.has(endpointKey({node:b.dataset.node,port:b.dataset.port})));
     for(const n of document.querySelectorAll(".node")){
-        const proxy=projection.groups.get(n.dataset.nodeId.slice(1));
+        const proxy=n.dataset.nodeId.startsWith("@")?projection.groups.get(n.dataset.nodeId.slice(1)):null;
         n.classList.toggle("native-failure",failureNodes.has(n.dataset.nodeId)||!!proxy?.members.some(id=>failureNodes.has(id)));
     }
     graph.edges.forEach((e,i)=>{
@@ -381,7 +381,7 @@ $("native-locate").onclick=()=>{
     if(failureGroup){
         $("mixed-group").value=failureGroup;updateMixedInfo();wires();$("locate-mixed").click();
     }else{
-        const node=[...document.querySelectorAll(".node")].find(n=>failureNodes.has(n.dataset.nodeId));
+        const node=[...document.querySelectorAll(".node")].find(n=>n.classList.contains("native-failure"));
         node?.scrollIntoView({block:"nearest",inline:"nearest"});
     }
 };
