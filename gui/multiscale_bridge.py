@@ -151,6 +151,7 @@ class Jobs:
                 manifest=json.loads(f.read_text(encoding="utf-8"))
                 if not isinstance(manifest,dict) or manifest.get("version")!=1 or not isinstance(manifest.get("domains"),list) or not isinstance(manifest.get("junctions"),list):
                     raise ValueError("Invalid compiled manifest shape")
+                check_control_manifest(graph,manifest)
                 return manifest
         finally:self.slot.release()
 
