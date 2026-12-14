@@ -301,7 +301,7 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
         }
         $("study-local-results").hidden=false;
         const reason=d.calibration?.reason;
-        $("study-result-summary").textContent=(d.mode==="inverse"?"反演算法："+(d.algorithm||"gauss_newton")+" · 停止原因："+reason+" · 训练数据目标函数 "+fmt(d.objective_initial)+" → "+fmt(d.objective_final):"局部敏感性分析完成")+" · 新原生求解 "+d.native_evaluations+" 次 · 基线复用";
+        $("study-result-summary").textContent=(d.mode==="inverse"?"反演停止原因："+reason+" · 算法 "+(d.algorithm||"gauss_newton")+" · 训练数据目标函数 "+fmt(d.objective_initial)+" → "+fmt(d.objective_final):"局部敏感性分析完成")+" · 新原生求解 "+d.native_evaluations+" 次 · 基线复用";
         for(const [i,p] of d.parameters.entries())row($("study-rows"),[parameterName(p),fmt(d.initial_parameters[i]),fmt(d.final_parameters[i]),fmt(p.lower),fmt(p.upper)]);
         const rank=d.local_rank;$("study-rank").textContent="局部数值秩 "+rank.rank+"/"+rank.parameters+(rank.rank<rank.parameters?" · 参数可能不可区分，建议增添独立观测或重新选择参数。":" · 当前局部矩阵满秩，不代表全局唯一。");
         const cols=d.sensitivity_columns.slice().sort((a,b)=>b.rms_normalized-a.rms_normalized),max=Math.max(...cols.map(c=>c.rms_normalized),1e-30);

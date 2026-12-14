@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from parameter_study import prepare,run_study,observations,optimizer,local_rank,changed_graph,run_global,channel_means
+from parameter_study import prepare,run_study,observations,optimizer,local_rank,changed_graph,run_global,channel_means,prepare_campaign,run_campaign,calibration_module
 import os
 
 class Study(unittest.TestCase):
@@ -105,6 +105,67 @@ class Study(unittest.TestCase):
         self.assertEqual(report["cached_rows"],10)
         self.assertEqual(report["statistics"][0]["status"],"undefined_zero_variance")
         self.assertEqual(report["statistics"][0]["first"],[None])
+    def campaign_fixture(self, held_target=4.):
+        sources={}
+        for sid,factor in (("a",1.),("b",3.),("c",5.)):
+            g=json.loads(json.dumps(self.graph));g["settings"]={"factor":factor}
+            d=self.root/sid;d.mkdir(exist_ok=True)
+            d.joinpath("lumped.csv").write_text("time_s,domain,name,quantity,value_si\n0,0,A,pressure_pa,"+str(2*factor)+"\n1,0,A,pressure_pa,"+str(4*factor)+"\n")
+            sources[sid]=(g,d,False,"manifest-"+sid)
+        def series(f,target):return [{"channel":self.channel,"samples":[[0,f*target,1],[1,2*f*target,1]]}]
+        req={"mode":"inverse","parameters":[{"node":"R1","key":"R","lower":1,"upper":4}],
+             "series":series(1,3),"budget":30,"iterations":12,"fd_step":.01,"data_id":"data-a",
+             "inverse_options":{"algorithm":"gauss_newton","priors":[None]},
+             "cases":[{"name":"second","role":"train","source_job":"b","data_id":"data-b","series":series(3,3)},
+                      {"name":"validation","role":"holdout","source_job":"c","data_id":"data-c","series":series(5,held_target)}]}
+        return sources,req
+    def test_campaign_contract(self):
+        sources,req=self.campaign_fixture()
+        p=prepare_campaign(req,"a",sources.__getitem__)
+        self.assertEqual(p["baseline"],[2,4,6,12]);self.assertEqual(p["targets"],[3,6,9,18])
+        self.assertEqual(p["campaign"]["native_limit"],65)
+        for kind in ("duplicate_data","duplicate_material","inconsistent_parameter","over_budget"):
+            ss,rr=self.campaign_fixture()
+            if kind=="duplicate_data":rr["cases"][0]["data_id"]="data-a"
+            elif kind=="duplicate_material":ss["b"]=(*ss["b"][:3],"manifest-a")
+            elif kind=="inconsistent_parameter":ss["b"][0]["nodes"][0]["params"]["R"]=2.1
+            else:rr["budget"]=96
+            with self.assertRaises(ValueError):prepare_campaign(rr,"a",ss.__getitem__)
+    @unittest.skipUnless(os.environ.get("EON_OPT_CALIBRATION"),"EONOpt source not configured")
+    def test_campaign_holdout_not_fit(self):
+        mod=calibration_module(Path(os.environ["EON_OPT_CALIBRATION"]))
+        for held_target in (4.,1.25):
+            sources,req=self.campaign_fixture(held_target)
+            p=prepare_campaign(req,"a",sources.__getitem__)
+            order=[]
+            def forward(g,series,periodic,case):
+                order.append(case);f=g["settings"]["factor"];r=g["nodes"][0]["params"]["R"]
+                return [f*r,2*f*r]
+            report,graph=run_campaign(sources["a"][0],p,forward,mod.calibrate,lambda:None,mod.inverse_diagnostics)
+            self.assertAlmostEqual(report["final_parameters"][0],3.,places=6)
+            self.assertEqual(order[-1],"validation");self.assertEqual(order.count("validation"),1)
+            self.assertEqual(len(order),report["native_evaluations"])
+            self.assertEqual(len(report["calibration"]["residual"]),4)
+            self.assertEqual(report["case_reports"][2]["role"],"holdout")
+            self.assertAlmostEqual(report["case_reports"][2]["objective_final"],62.5*(3-held_target)**2,places=5)
+            self.assertEqual(report["inverse_diagnostics"]["data_rank"],1)
+            self.assertAlmostEqual(report["inverse_diagnostics"]["posterior"]["standard_deviation"][0],1/(50**.5),places=6)
+    @unittest.skipUnless(os.environ.get("EON_OPT_CALIBRATION"),"EONOpt source not configured")
+    def test_prior_and_pattern(self):
+        mod=calibration_module(Path(os.environ["EON_OPT_CALIBRATION"]))
+        self.study.update(mode="inverse",budget=96,iterations=24)
+        self.study["parameters"]=self.study["parameters"][:1]
+        self.study["series"][0]["samples"]=[[0,13,1],[.5,19.5,1],[1,26,1]]
+        self.study["inverse_options"]={"algorithm":"pattern_search","priors":[[2.,1.]]}
+        p=prepare(self.graph,self.study,self.root,False)
+        def forward(g):
+            y=g["nodes"][0]["params"]["R"]+10
+            return [y,1.5*y,2*y]
+        report,_=run_study(self.graph,p,forward,mod.calibrate_pattern,diagnostics=mod.inverse_diagnostics)
+        self.assertAlmostEqual(report["final_parameters"][0],(7.25*3+2)/8.25,places=4)
+        self.assertEqual(report["algorithm"],"pattern_search")
+        self.assertAlmostEqual(report["inverse_diagnostics"]["posterior"]["standard_deviation"][0],1/(8.25**.5),places=6)
+        self.assertGreater(report["prior_objective_final"],0)
     def test_periodic_gate(self):
         self.root.joinpath("periodic.json").write_text('{"converged":false}')
         with self.assertRaisesRegex(ValueError,"converged"):
