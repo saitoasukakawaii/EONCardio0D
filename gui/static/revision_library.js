@@ -29,9 +29,10 @@ export function createRevisionStore(normalize){
             require(r&&Object.keys(r).length===4&&typeof r.id==="string"&&/^revision_[1-9][0-9]{0,5}$/.test(r.id)&&!ids.has(r.id),"无效或重复版本编号");
             require(typeof r.name==="string"&&r.name.trim()&&r.name.length<=80,"版本名称须为 1–80 字符");
             require(typeof r.created_at==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(r.created_at)&&Number.isFinite(Date.parse(r.created_at))&&new Date(r.created_at).toISOString()===r.created_at,"无效版本时间");
+            require(r.workspace?.format==="eon-multiscale-workspace"&&r.workspace.schema_version===1,"版本缺少原始工作台工程");
             ids.add(r.id);return {id:r.id,name:r.name.trim(),created_at:r.created_at,workspace:normalize(r.workspace)};
         });
-        require(bytes(result)<=MAX_BYTES,"规范化版本归档超过 8 MiB");return result;
+        require(bytes({format:"eon-multiscale-revisions",schema_version:1,revisions:result})<=MAX_BYTES,"规范化版本归档超过 8 MiB");return result;
     };
     const envelope=items=>({format:"eon-multiscale-revisions",schema_version:1,revisions:items});
     function add(name,workspace,created_at=new Date().toISOString()){
