@@ -1,3 +1,4 @@
+import {createCanvasNavigation} from "./canvas_navigation.js";
 import {createStudyCanvas} from "./study_canvas.js";
 import {createNativeFlowOverlay,arrowDirection} from "./native_flow_overlay.js";
 import {defaultLayout,validateLayout,pruneLayout,workspaceDocument,restoreWorkspace,addLayoutGroup,replaceGroupMember,translatedPositions,collapsedProjection,setGroupCollapsed,groupHierarchy} from "./workspace_layout.js";
@@ -78,7 +79,7 @@ function deleteEdge(){
 function nodeRectangles(box){
     return [...$("nodes").querySelectorAll(".node")].map(n=>{
         const a=n.getBoundingClientRect();
-        return {id:n.dataset.nodeId,left:a.left-box.left,right:a.right-box.left,top:a.top-box.top,bottom:a.bottom-box.top};
+        const z=canvasNavigation.zoom();return {id:n.dataset.nodeId,left:(a.left-box.left)/z,right:(a.right-box.left)/z,top:(a.top-box.top)/z,bottom:(a.bottom-box.top)/z};
     });
 }
 function refreshGroupFrames(rects,projection=collapsedProjection(layout,graph)){
@@ -166,7 +167,7 @@ function wires(){
     graph.edges.forEach((e,i)=>{
         if(projection.internalEdges.has(i))return;
         const a=portByKey.get(endpointKey(e.a)),b=portByKey.get(endpointKey(e.b));if(!a||!b)return;
-        const point=(p,ep)=>{const r=p.getBoundingClientRect(),owner=projection.owners.get(ep.node)?.owner??ep.node,node=nodeById.get(owner),x=r.left+r.width/2-box.left,y=r.top+r.height/2-box.top;return {x,y,node:owner,side:node&&x<(node.left+node.right)/2?-1:1};};
+        const point=(p,ep)=>{const r=p.getBoundingClientRect(),owner=projection.owners.get(ep.node)?.owner??ep.node,node=nodeById.get(owner),x=(r.left+r.width/2-box.left)/canvasNavigation.zoom(),y=(r.top+r.height/2-box.top)/canvasNavigation.zoom();return {x,y,node:owner,side:node&&x<(node.left+node.right)/2?-1:1};};
         const pa=point(a,e.a),pb=point(b,e.b);
         const routed=layout.routing==="orthogonal"&&!preview?routeOrthogonal(pa,pb,rects):{points:[pa,pb],safe:true};
         if(!routed.safe)fallbacks++;
@@ -174,7 +175,7 @@ function wires(){
         const hit=svg("path",{...geometry,class:"edge-hit","data-edge":key,fill:"none"});
         hit.addEventListener("click",()=>chooseEdge(e));layer.append(line,hit);
     });
-    drawFlowArrows();paintStudyMarks(projection);
+    drawFlowArrows();paintStudyMarks(projection);canvasNavigation.refresh();
     $("routing-status").textContent=layout.routing==="straight"?"直线参考布线。":preview?"大型网络拖动时使用直线预览，松开后重算。":fallbacks?fallbacks+" 条连线未找到安全正交路径，使用虚线直连提示；物理连接不变。":"正交布线完成；未发现模块遮挡。";
 }
 function paintStudyMarks(projection=collapsedProjection(layout,graph)){
@@ -210,7 +211,7 @@ function drawFlowArrows(){
         const p=portByKey.get(key);if(!p||q===0)continue;
         const r=p.getBoundingClientRect(),owner=p.closest(".node")?.dataset.nodeId,node=nodeById.get(owner);
         if(!node)continue;
-        const x=r.left+r.width/2-box.left,y=r.top+r.height/2-box.top,side=x<(node.left+node.right)/2?-1:1,dir=arrowDirection(q,side);
+        const x=(r.left+r.width/2-box.left)/canvasNavigation.zoom(),y=(r.top+r.height/2-box.top)/canvasNavigation.zoom(),side=x<(node.left+node.right)/2?-1:1,dir=arrowDirection(q,side);
         const x0=x+side*12,x1=x+side*30,from=dir===side?x0:x1,to=dir===side?x1:x0;
         const arrow=svg("path",{d:"M"+from+" "+(y-8)+" H"+to+" M"+(to-dir*5)+" "+(y-12)+" L"+to+" "+(y-8)+" L"+(to-dir*5)+" "+(y-4),class:"native-flow-arrow "+(q>0?"inward":"outward"),"data-flow-endpoint":key,"data-flow-sign":q>0?"in":"out"});
         layer.append(arrow);
@@ -223,8 +224,7 @@ function syncVisiblePositions(els){
 }
 function render(){
     $("nodes").replaceChildren();const projection=collapsedProjection(layout,graph);
-    $("stage").style.minWidth=Math.max(1050,...graph.nodes.map(n=>n.x+190),...[...projection.groups.values()].map(g=>g.x+260))+"px";
-    $("stage").style.minHeight=Math.max(620,...graph.nodes.map(n=>n.y+Math.max(100,40+portsFor(n,catalog).length*22)),...[...projection.groups.values()].map(g=>g.y+100+g.ports.length*23))+"px";
+    canvasNavigation.size(Math.max(1050,...graph.nodes.map(n=>n.x+220),...[...projection.groups.values()].map(g=>g.x+260)),Math.max(620,...graph.nodes.map(n=>n.y+Math.max(100,40+portsFor(n,catalog).length*22)),...[...projection.groups.values()].map(g=>g.y+100+g.ports.length*23)));
     for(const n of graph.nodes){
         if(projection.owners.has(n.id))continue;
         const e=document.createElement("div");e.dataset.nodeId=n.id;e.className="node "+style(n.type)+(selected===n.id?" selected":"");e.style.left=n.x+"px";e.style.top=n.y+"px";
@@ -241,7 +241,7 @@ function render(){
             let finished=false;dragging=true;updateHistoryButtons();
             e.setPointerCapture(pointer);
             function apply(points){for(const p of points){const v=lookup(p.id);v.x=p.x;v.y=p.y;}syncVisiblePositions(els);}
-            e.onpointermove=m=>{if(m.pointerId!==pointer||finished)return;apply(translatedPositions(positions,m.clientX-a,m.clientY-b));wires();};
+            e.onpointermove=m=>{if(m.pointerId!==pointer||finished)return;apply(translatedPositions(positions,(m.clientX-a)/canvasNavigation.zoom(),(m.clientY-b)/canvasNavigation.zoom()));wires();};
             const finish=(m,cancel)=>{
                 if(m.pointerId!==pointer||finished)return;finished=true;dragging=false;e.onpointermove=null;
                 if(cancel)apply(positions);else if(positions.some(p=>{const v=lookup(p.id);return v.x!==p.x||v.y!==p.y;}))recordHistory(targets.length>1?"移动分组 "+g.name:"移动 "+n.id);
@@ -285,7 +285,7 @@ function render(){
             const a=ev.clientX,b=ev.clientY,pointer=ev.pointerId,positions=graph.nodes.filter(v=>target.members.includes(v.id)).map(v=>({id:v.id,x:v.x,y:v.y})),els=new Map([...$("nodes").querySelectorAll(".node")].map(v=>[v.dataset.nodeId,v]));
             let finished=false;dragging=true;updateHistoryButtons();e.setPointerCapture(pointer);
             const apply=points=>{for(const p of points){const v=lookup(p.id);v.x=p.x;v.y=p.y;}syncVisiblePositions(els);};
-            e.onpointermove=m=>{if(m.pointerId!==pointer||finished)return;apply(translatedPositions(positions,m.clientX-a,m.clientY-b));wires();};
+            e.onpointermove=m=>{if(m.pointerId!==pointer||finished)return;apply(translatedPositions(positions,(m.clientX-a)/canvasNavigation.zoom(),(m.clientY-b)/canvasNavigation.zoom()));wires();};
             const finish=(m,cancel)=>{if(m.pointerId!==pointer||finished)return;finished=true;dragging=false;e.onpointermove=null;if(cancel)apply(positions);else if(positions.some(p=>lookup(p.id).x!==p.x||lookup(p.id).y!==p.y))recordHistory("移动折叠子系统 "+g.name);render();updateHistoryButtons();};
             e.onpointerup=m=>finish(m,false);e.onpointercancel=m=>finish(m,true);e.onlostpointercapture=m=>finish(m,true);
         };
@@ -455,7 +455,7 @@ for(const [t,d] of Object.entries(catalog)){
     e.addEventListener("click",()=>add(t,35+graph.nodes.length%5*170,35+Math.floor(graph.nodes.length/5)*100));$("palette").append(e);
 }
 $("stage").addEventListener("dragover",e=>e.preventDefault());
-$("stage").addEventListener("drop",e=>{e.preventDefault();const t=e.dataTransfer.getData("application/x-eon-module"),b=$("stage").getBoundingClientRect();if(t)add(t,e.clientX-b.left,e.clientY-b.top);});
+$("stage").addEventListener("drop",e=>{e.preventDefault();const t=e.dataTransfer.getData("application/x-eon-module"),p=canvasNavigation.point(e.clientX,e.clientY);if(t)add(t,p.x,p.y);});
 function restore(d,label="载入工程"){
     const migrated=d.version===1;
     const restored=restoreWorkspace(d,g=>restoreGraph(g,catalog));graph=restored.graph;layout=restored.layout;selectedLayoutGroup=null;treeSelection.clear();selected=null;selectedEdge=null;first=null;invalidate(label);render();
@@ -749,6 +749,7 @@ function periodicSpace(){
     const series=periodicBeats().map(([name,rows])=>({name,rows:cs.map(c=>({x:c.x_m,y:Number(rows[phase]?.[c.channel])*scale}))}));
     plotSeries(series,"x","y",cs[0].object+" · "+q+" ("+unit+") · phase "+(periodicData.last[phase]?.phase_s||"")+" s","m");
 }
+const canvasNavigation=createCanvasNavigation({getRectangles:()=>nodeRectangles($("stage").getBoundingClientRect()),isDragging:()=>dragging,onChange:wires});
 const flowOverlay=createNativeFlowOverlay({redraw:drawFlowArrows});
 const probeWorkbench=createProbeWorkbench({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","probe-plot"),stop});
 const waveWorkbench=createWaveWorkbench({plot:(series,x,y,title,target)=>plotSeries(series,x,y,title,"s",target),stop});
