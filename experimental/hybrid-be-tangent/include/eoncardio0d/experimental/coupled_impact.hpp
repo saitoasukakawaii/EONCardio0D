@@ -6,7 +6,7 @@ namespace eon::cardio::experimental {
 // Native discrete one-impact derivative. Autonomous supported topology,
 // exactly one free leaflet, one isolated upper/lower impact, no retry or
 // release. Other coupled storage, resistive/inertial flow and junction
-// coordinates are retained in the native residual. Fixed stop parameters.
+// coordinates are retained in the native residual. Named moving bounds are opt-in.
 inline HybridBETangent::CoupledImpact HybridBETangent::coupled_impact(
         const HybridNetwork& net,const HybridNetwork::State& previous,double end,
         const std::vector<BEParameter>& parameters,double root_tol,const NewtonOptions& options){
@@ -23,15 +23,23 @@ inline HybridBETangent::CoupledImpact HybridBETangent::coupled_impact(
     implicit_detail::state_dimensions(before_sys,previous.value);
     interior(net,previous);
     const auto& leaf=net.leaves_.front();
-    for(const auto& p:parameters)
-        if(p.kind==BEParameterKind::leaflet_upper_stop&&p.name!=leaf.e.name)
-            throw std::invalid_argument("Upper-stop tangent parameter must name the active leaflet");
+    for(const auto& p:parameters){
+        const bool upper_parameter=p.kind==BEParameterKind::leaflet_upper_stop;
+        const bool lower_parameter=p.kind==BEParameterKind::leaflet_lower_stop;
+        if((upper_parameter||lower_parameter)&&p.name!=leaf.e.name)
+            throw std::invalid_argument("Stop tangent parameter must name the active leaflet");
+        if(lower_parameter&&!(leaf.e.min_angle>1e-8))
+            throw std::invalid_argument("Moving lower stop requires strictly positive interior bound");
+    }
     auto accepted=net.advance(previous,end,root_tol,0,options);
     if(accepted.substeps!=2||accepted.events.size()!=1||accepted.events.front().branch!=leaf.e.name)
         throw SolveFailure("Expected exactly two native substeps and one isolated impact");
     const auto& event=accepted.events.front();
     const bool upper=event.kind=="upper_impact";
     if(!upper&&event.kind!="lower_impact")throw SolveFailure("Release is not an impact");
+    for(const auto& p:parameters)
+        if(upper&&p.kind==BEParameterKind::leaflet_lower_stop)
+            throw std::invalid_argument("Moving lower stop requires a lower impact");
     const auto mode=upper?HybridNetwork::Mode::upper:HybridNetwork::Mode::lower;
     const double bound=upper?leaf.e.stop:leaf.e.min_angle;
     const double h=event.t-previous.value.time_s,k=end-event.t;
@@ -84,12 +92,19 @@ inline HybridBETangent::CoupledImpact HybridBETangent::coupled_impact(
         // Bisection returns the crossed side of the bracket. At an impact
         // use the derivative on the admissible FREE side of the exact stop,
         // not the derivative of the exterior clamp or bisection rounding.
-        if(!seated)v.x[leaf.theta]=bound;
+        // The seated angle is exactly the same moving bound. Select its
+        // admissible-side derivative rather than a rounding-dependent clamp.
+        v.x[leaf.theta]=bound;
         const auto fx=sys.jacobian(v.time_s,v.x,v.xdot,0.);
         const auto mass=rate_mass(net,sys);
         Matrix J=fx,fp(n,Vector(m));
         for(std::size_t j=0;j<m;++j){
-            parameter_column(net,parameters[j],v,fp,j);
+            // At fixed angle, the free-side residual has no explicit bound
+            // partial. Its geometry derivative is carried by theta through
+            // the guard and contact history. Do not expose this zero partial
+            // to unsupported release or event-free APIs.
+            if(parameters[j].kind!=BEParameterKind::leaflet_lower_stop)
+                parameter_column(net,parameters[j],v,fp,j);
             if(seated&&parameters[j].kind==BEParameterKind::leaflet_kp)fp[leaf.w][j]=0.;
         }
         for(std::size_t i=0;i<n;++i){
@@ -122,23 +137,25 @@ inline HybridBETangent::CoupledImpact HybridBETangent::coupled_impact(
     const double g=a.duration[leaf.theta];
     if(!std::isfinite(g)||(upper?g<=1e-7:g>=-1e-7))
         throw SolveFailure("Grazing or ill-conditioned discrete duration guard");
-    const auto moving_upper_stop=[&](std::size_t c){
-        return upper&&c>=n&&parameters[c-n].kind==BEParameterKind::leaflet_upper_stop&&
-            parameters[c-n].name==leaf.e.name;
+    const auto moving_active_stop=[&](std::size_t c){
+        if(c<n)return false;
+        const auto& p=parameters[c-n];
+        return p.name==leaf.e.name&&
+            p.kind==(upper?BEParameterKind::leaflet_upper_stop:BEParameterKind::leaflet_lower_stop);
     };
     Vector time(cols);
     for(std::size_t c=0;c<cols;++c){
-        // Guard is theta-stop for an upper impact. The stop parameter enters
+        // Guard is theta-bound for either impact. The stop parameter enters
         // the guard directly with derivative -1.
-        time[c]=-(a.x[leaf.theta][c]-(moving_upper_stop(c)?1.:0.))/g;
+        time[c]=-(a.x[leaf.theta][c]-(moving_active_stop(c)?1.:0.))/g;
         for(std::size_t i=0;i<n;++i)a.x[i][c]+=a.duration[i]*time[c];
     }
     // Impact reset fixes theta to the active bound and omega to zero.
-    // A moving upper stop therefore contributes d(theta_reset)/d(stop)=1.
+    // A moving active stop therefore contributes d(theta_reset)/d(stop)=1.
     Matrix remap=a.x;
     std::fill(remap[leaf.theta].begin(),remap[leaf.theta].end(),0.);
     std::fill(remap[leaf.w].begin(),remap[leaf.w].end(),0.);
-    for(std::size_t c=0;c<cols;++c)if(moving_upper_stop(c))remap[leaf.theta][c]=1.;
+    for(std::size_t c=0;c<cols;++c)if(moving_active_stop(c))remap[leaf.theta][c]=1.;
     auto b=local(after_sys,post,k,remap,true);
     for(std::size_t i=0;i<n;++i)for(std::size_t c=0;c<cols;++c)
         b.x[i][c]-=b.duration[i]*time[c]; // dk=-d tau
