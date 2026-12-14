@@ -13,6 +13,14 @@ const natural=x=>Number.isSafeInteger(x)&&x>=0;
 const index=x=>typeof x==="string"&&/^(0|[1-9][0-9]{0,8})$/.test(x);
 const bytes=x=>new TextEncoder().encode(JSON.stringify(x));
 export const ARCHIVE_MAX_BYTES=16*1024*1024;
+export const ARCHIVE_MAX_JOBS=4,ARCHIVE_MAX_OBSERVATIONS_PER_JOB=4;
+// A native channel has a stable identity independent of its display name.
+// Cell is the native location identity; changing x_m cannot create a second
+// copy of the same channel within the same completed job.
+export function observationKey(c){
+    const l=c.location;
+    return JSON.stringify([c.job_id,l.source,l.domain,l.object,l.cell,c.quantity]);
+}
 const allowedFiles=new Set(["graph.json","manifest.json","complete.json","interfaces.csv","fields.csv","lumped.csv","ledger.csv","exchanges.csv","periodic.json","periodic_last.csv","periodic_previous.csv","periodic_channels.csv","periodic_labels.csv","periodic_history.csv"]);
 function checkProvenance(p,mode){
     require(plain(p)&&["source_graph_sha256","manifest_sha256","completion_sha256"].every(k=>hash(p[k]))&&["compiler_sha256","runner_sha256","python_sha256"].every(k=>hash(p.runtime?.[k])),"来源摘要不完整");
@@ -47,16 +55,18 @@ function validateReport(r,c){
         require(d?.dimension==="1d"&&matches.length===1&&Number.isInteger(matches[0].M)&&Number(c.location.cell)<matches[0].M&&finite(matches[0].L)&&c.location.x_m<=matches[0].L,"原生血管/单元与历史 manifest 不一致");
     }else require(["0d","storage"].includes(r.manifest.domains[Number(c.location.domain)]?.dimension),"集总域身份不一致");
 }
-export function validateArchivePayload(payload){
-    require(keys(payload,["entries"])&&Array.isArray(payload.entries)&&payload.entries.length<=4,"无效结果档案结构");
+export function validateArchivePayload(payload,{schemaVersion=1}={}){
+    require(schemaVersion===1||schemaVersion===2,"不支持的结果档案版本");
+    const maxEntries=schemaVersion===1?ARCHIVE_MAX_JOBS:ARCHIVE_MAX_JOBS*ARCHIVE_MAX_OBSERVATIONS_PER_JOB;
+    require(keys(payload,["entries"])&&Array.isArray(payload.entries)&&payload.entries.length<=maxEntries,"无效结果档案结构");
     require(bytes(payload).byteLength<=ARCHIVE_MAX_BYTES,"结果档案超过16 MiB");
     require(bytes(payload.entries.map(e=>e?.snapshot)).byteLength<=8*1024*1024,"档案观测快照超过8 MiB");
-    const names=new Set(),jobs=new Set();
+    const names=new Set(),jobs=new Map(),observations=new Set();
     for(const entry of payload.entries){
         require(keys(entry,["snapshot","report"]),"结果档案必须含快照和原生报告");
         const c=entry.snapshot;
-        require(keys(c,["name","job_id","mode","converged","provenance","quantity","unit","location","rows"])&&text(c.name,64)&&c.name===c.name.trim()&&id(c.job_id)&&!names.has(c.name)&&!jobs.has(c.job_id),"无效或重复工况身份");
-        names.add(c.name);jobs.add(c.job_id);
+        require(keys(c,["name","job_id","mode","converged","provenance","quantity","unit","location","rows"])&&text(c.name,64)&&c.name===c.name.trim()&&id(c.job_id)&&!names.has(c.name),"无效或重复工况身份");
+        names.add(c.name);
         require(c.mode==="transient"?c.converged===null:c.mode==="periodic"&&typeof c.converged==="boolean","无效收敛状态");
         require(Object.hasOwn(probeQuantities,c.quantity)&&c.unit===probeQuantities[c.quantity][1],"物理量或单位不一致");
         checkProvenance(c.provenance,c.mode);
@@ -66,6 +76,14 @@ export function validateArchivePayload(payload){
         require(l.source==="1d"?["pressure_pa","flow_m3_s","area_m2"].includes(c.quantity):c.quantity!=="area_m2","观测物理量与域不一致");
         require(Array.isArray(c.rows)&&c.rows.length>=2&&c.rows.length<=20000&&c.rows.every((r,i)=>keys(r,["t","value_si"])&&finite(r.t)&&r.t>=0&&finite(r.value_si)&&finite(r.value_si*probeQuantities[c.quantity][0])&&(!i||r.t>c.rows[i-1].t)),"无效、重复或缺失原生采样");
         validateReport(entry.report,c);
+        const observation=observationKey(c),previous=jobs.get(c.job_id);
+        require(!observations.has(observation),"重复原生观测通道");observations.add(observation);
+        if(previous){
+            require(schemaVersion===2&&previous.count<ARCHIVE_MAX_OBSERVATIONS_PER_JOB,"单个作业观测数超过限制");
+            require(JSON.stringify(previous.report)===JSON.stringify(entry.report),"同一原生作业的报告不一致");previous.count++;
+        }else{
+            require(jobs.size<ARCHIVE_MAX_JOBS,"原生作业数超过限制");jobs.set(c.job_id,{count:1,report:entry.report});
+        }
     }
     return clone(payload);
 }
@@ -74,13 +92,15 @@ export async function archiveSha(payload,digest=async raw=>new Uint8Array(await 
     return [...result].map(v=>v.toString(16).padStart(2,"0")).join("");
 }
 export async function makeResultArchive(payload,digest){
-    const safe=validateArchivePayload(payload),envelope={format:"eon-native-result-archive",schema_version:1,payload:safe,sha256:await archiveSha(safe,digest)};
+    const entries=payload?.entries;
+    const schemaVersion=Array.isArray(entries)&&new Set(entries.map(e=>e?.snapshot?.job_id)).size<entries.length?2:1;
+    const safe=validateArchivePayload(payload,{schemaVersion}),envelope={format:"eon-native-result-archive",schema_version:schemaVersion,payload:safe,sha256:await archiveSha(safe,digest)};
     require(bytes(envelope).byteLength<=ARCHIVE_MAX_BYTES,"结果档案超过16 MiB");
     return envelope;
 }
 export async function readResultArchive(envelope,digest){
-    require(keys(envelope,["format","schema_version","payload","sha256"])&&envelope.format==="eon-native-result-archive"&&envelope.schema_version===1&&hash(envelope.sha256),"不支持的结果档案");
+    require(keys(envelope,["format","schema_version","payload","sha256"])&&envelope.format==="eon-native-result-archive"&&(envelope.schema_version===1||envelope.schema_version===2)&&hash(envelope.sha256),"不支持的结果档案");
     require(bytes(envelope).byteLength<=ARCHIVE_MAX_BYTES,"结果档案超过16 MiB");
     require(await archiveSha(envelope.payload,digest)===envelope.sha256,"档案 SHA-256 校验失败");
-    return validateArchivePayload(envelope.payload);
+    return validateArchivePayload(envelope.payload,{schemaVersion:envelope.schema_version});
 }
