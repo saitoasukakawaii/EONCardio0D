@@ -1,26 +1,36 @@
-# DOYLE-04G6F-D: paired phase-operator performance benchmark
+# DOYLE-04G6F-D: three-way phase-operator performance benchmark
 
 Optional benchmark only; no default build changes, CTest registration or
 automatic workflow. Requires the shared trajectory cache from #120 and
 does not depend on the optional EONOpt optimizers.
 
-Compare two legitimate Gauss-Newton paths for the same two-phase network,
-same four scaled parameters, identical weighted observations and the same
-direction sequence:
+Compare three Gauss-Newton implementations at identical model, observation,
+coordinate and direction settings within each scenario:
 
-- explicit: construct one shared primal cache, assemble weighted Jacobian
-  rows in batches of sixteen objectives on that cache, then compute
-  J^T(Jd)+penalty*d directly from those stored rows.
-- matrix_free: construct the same shared primal cache, then apply Jd and
-  J^T w without assembling the observation Jacobian.
+- explicit_adjoint: assemble weighted Jacobian rows from one cached primal
+  orbit in batches of sixteen reverse objectives.
+- explicit_forward: assemble weighted Jacobian columns by applying the
+  cached directional operator to each coordinate basis vector. This is
+  an essential comparator when the number of observations exceeds the
+  number of parameters.
+- matrix_free: use Jd and J^T w directly on the same cached primal orbit
+  without assembling the observation Jacobian.
 
-Neither path forms a normal matrix. Both paths use one qualified cached
-primal orbit. The explicit comparator is not artificially penalized with
-a fresh primal solve per observation. An explicit forward-column or
-optimized dense/BLAS comparator is not included; conclusions are limited
-to these actual implementations. Repeated synthetic rows are not
-independent physiological information. The weight normalization prevents
-the test objective from growing simply because row count increases.
+Both explicit paths use the same stored-row J^T(Jd)+penalty*d routine.
+None forms a normal matrix. No explicit path is artificially penalized
+by a fresh primal solve per row or column. A tuned BLAS implementation is
+not included, so the comparison is specific to these implementations.
+Repeated synthetic rows are not independent physiological information.
+Weights are normalized by row count.
+
+The 4- and 15-parameter cases use the same three-node, two-phase network;
+the latter includes all global resistance and phase-local compliance and
+reference-volume coordinates. The 64-parameter case uses a separate
+13-node connected ring with two scheduled phases and 64 disjoint
+coordinates. Observations sample the available nodes, branches, phases and
+times. Changing from 15 to 64 also changes state dimension, so it is not
+an isolated parameter-count experiment. These are synthetic benchmarks,
+not physiological calibration models.
 
 ## Build and use
 
@@ -28,35 +38,47 @@ the test objective from growing simply because row count increases.
     cmake --build build-phase-operator-benchmark --config Release --target phase-operator-benchmark
 
 Use the built executable (append .exe and Release/ as appropriate on
-Windows). Start with a small numerical smoke case:
+Windows). Start with a numerical smoke case:
 
     python experimental/phase-operator-benchmark/run_benchmark.py build-phase-operator-benchmark/phase-operator-benchmark --rows 100 --actions 4 --replicates 1
 
-For the full bounded campaign:
+Default-size campaign (four parameters):
 
     python experimental/phase-operator-benchmark/run_benchmark.py build-phase-operator-benchmark/phase-operator-benchmark --rows 100 256 1024 4096 --actions 20 --replicates 3 > operator_benchmark.json
 
-The driver uses separate fresh processes for each implementation, both BE
-and trapezoidal, alternating execution order for repeated pairs. Every
-warm-up and timed action vector must agree within a scale-aware numerical
-tolerance. Failure produces no successful report. It records the exact
-binary SHA-256, host OS/architecture, per-replicate times and medians.
-Run on an otherwise idle host and preserve compiler/build flags and source
-revisions with the report. No absolute timing threshold is used in CI.
+Optional parameter and state-dimension campaign; this is deliberately
+not the default, because repeated 4096-row adjoint assembly can be costly:
 
-Timing separates common cache construction, explicit row assembly and
-repeated actions, excluding the warm-up and JSON output. The total ratio
-is for the declared number of actions, not an optimization speedup claim.
-The per-process peak RSS is Linux ru_maxrss converted from KiB, or Windows
-PeakWorkingSetSize in bytes. This includes runtime, cache, temporary
-workspace and result vectors; it is not an isolated heap allocation
-measurement or directly comparable across operating systems. Unsupported
-platforms report null. Explicit Jacobian payload is only rows*parameters*
-sizeof(double); it excludes row-container overhead and other buffers.
-The matrix-free observation Jacobian payload is zero, not total memory.
+    python experimental/phase-operator-benchmark/run_benchmark.py build-phase-operator-benchmark/phase-operator-benchmark --rows 100 1024 4096 --parameters 4 15 64 --actions 20 --replicates 3 --timeout 900 > operator_scaling.json
 
-This fixture exercises 100-4096 rows and four parameters; it is a
-controlled operator microbenchmark, not a complete 4096-row inverse,
-64-parameter scaling result or clinical qualification. Benchmark source
-and driver must be built and executed before reporting measured speed or
-memory results. No historical literature simulation is required.
+The driver runs each mode in a fresh process for BE and trapezoidal,
+rotating the order across replicates. Every pair of warm-up and timed
+action vectors must agree within a scale-aware numerical tolerance;
+repeat runs must also agree. Failure produces no successful report.
+Schema 2 reports exact binary SHA-256, host OS/architecture, dimensions,
+per-replicate times and medians. Preserve source revisions and compiler
+flags alongside the output; use an otherwise idle host.
+
+## Interpretation
+
+Timing separates cache construction, explicit row/column assembly and
+repeated action cost, excluding warm-up and JSON output. The total
+cost ratio refers to the declared number of actions at one fixed point,
+not end-to-end optimization speedup. The driver also reports a simple
+linear fixed-plus-per-action cost crossing estimate, where positive and
+finite, with both cost components. This is an estimate, not a measured
+crossover or a guarantee for another action count.
+
+Per-process peak RSS is Linux ru_maxrss converted from KiB, or Windows
+PeakWorkingSetSize in bytes. It includes runtime, cache, temporary
+workspace and result vectors, not an isolated heap allocation, and
+cannot be compared directly across operating systems. Unsupported
+platforms report null. The explicit Jacobian payload is only
+rows*parameters*sizeof(double), excluding row-container overhead and
+other buffers. Matrix-free Jacobian payload is zero, not total memory.
+
+The campaign covers up to 4096 observations and 64 coordinates. It is a
+fixed-point operator microbenchmark, not a full 4096-row inverse or a
+clinical qualification. There is no absolute timing gate, and no
+measured speed or memory result until the source is built and executed.
+No historical literature simulation is required.
