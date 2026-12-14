@@ -517,6 +517,8 @@ def main():
     parser.add_argument("--transient-profile", type=Path, help="Optional local CVSim-21 JSON profile")
     parser.add_argument("--port", type=int, help="Listen port (default 8765 if free, 0 for any free port)")
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--workbench", choices=("home","0d","mixed","transient"), default="home",
+                        help="Browser startup page (root API/editor remains unchanged)")
     args = parser.parse_args()
     with bind_server(args.port, args.eon, args.transient, args.transient_profile) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
@@ -524,7 +526,8 @@ def main():
         if not server.available:
             print("Solver unavailable. Build eon-cardio0d or supply --eon PATH.", flush=True)
         if not args.no_browser:
-            open_browser(url)
+            page={"home":"home.html","0d":"","mixed":"multiscale.html","transient":"transient.html"}[args.workbench]
+            open_browser(url+page)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
