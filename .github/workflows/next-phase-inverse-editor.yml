@@ -4,6 +4,7 @@ on:
     paths:
       - 'gui/static/phase-inverse-*'
       - 'gui/static/phase_inverse_job.js'
+      - 'gui/static/phase_inverse_result.js'
       - 'gui/static/home*'
       - 'gui/test_phase_inverse_*'
       - 'gui/test_home_router.mjs'
@@ -33,6 +34,8 @@ jobs:
       - name: New editor schema, syntax and routing checks
         run: |
           node gui/test_phase_inverse_job.mjs
+          node gui/test_phase_inverse_result.mjs
+          node --check gui/static/phase-inverse-result-view.js
           node gui/test_home_router.mjs
           node --check gui/static/phase-inverse-editor.js
       - uses: actions/checkout@v6
@@ -76,4 +79,6 @@ jobs:
           & $exe --capabilities
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B gui/test_phase_inverse_editor.py $exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B gui/test_phase_inverse_qualification.py $exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
