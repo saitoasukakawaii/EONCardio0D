@@ -1,4 +1,5 @@
 import {restoreGraph,defaultSettings,defaultPeriodic,portsFor} from "./multiscale_model.js";
+import {createStudyWorkbench} from "./parameter_study.js";
 import {createReferenceWorkbench} from "./waveform_workbench.js";
 const $=id=>document.getElementById(id), ns="http://www.w3.org/2000/svg";
 const fetchJson=async(url,options)=>{const r=await fetch(url,options);const j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j;};
@@ -12,7 +13,7 @@ const portEl=p=>[...document.querySelectorAll(".port")].find(b=>b.dataset.node==
 const style=t=>({"0d":"zero","1d":"one",topology:"topology"})[catalog[t].dimension];
 const svg=(tag,attrs)=>{const e=document.createElementNS(ns,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e;};
 function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="播放空间传播";}
-function invalidate(){if(job)return;stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
+function invalidate(){if(job)return;stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
 function edge(a,b){
     if(!a||!b||a.node===b.node||!lookup(a.node)||!lookup(b.node))return;
     if(!portsFor(lookup(a.node),catalog).includes(a.port)||!portsFor(lookup(b.node),catalog).includes(b.port))return;
@@ -166,7 +167,7 @@ $("save").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(gr
 $("remove").onclick=()=>{if(job||!selected)return;graph.nodes=graph.nodes.filter(n=>n.id!==selected);graph.edges=graph.edges.filter(e=>e.a.node!==selected&&e.b.node!==selected);first=null;selected=null;selectedEdge=null;invalidate();render();};
 $("remove-edge").onclick=deleteEdge;
 window.addEventListener("keydown",e=>{if(e.key==="Delete"&&selectedEdge&&!e.target.closest("input,textarea,select,button,[contenteditable]")){e.preventDefault();deleteEdge();}});
-function busy(v){$("run").disabled=v||!available||checking;$("check").disabled=v||!compilerAvailable||checking;$("manifest").disabled=v||!compiled;$("cancel").disabled=!v;for(const id of ["new","example","open","preset","import-network"])$(id).disabled=v;inspector();}
+function busy(v){studyWorkbench.setBusy(v);$("run").disabled=v||!available||checking;$("check").disabled=v||!compilerAvailable||checking;$("manifest").disabled=v||!compiled;$("cancel").disabled=!v;for(const id of ["new","example","open","preset","import-network"])$(id).disabled=v;inspector();}
 function physicalSnapshot(){
     return JSON.stringify({version:graph.version,settings:graph.settings,nodes:graph.nodes.map(({id,type,params})=>({id,type,params})),edges:graph.edges});
 }
@@ -303,6 +304,13 @@ function periodicSpace(){
     const series=periodicBeats().map(([name,rows])=>({name,rows:cs.map(c=>({x:c.x_m,y:Number(rows[phase]?.[c.channel])*scale}))}));
     plotSeries(series,"x","y",cs[0].object+" · "+q+" ("+unit+") · phase "+(periodicData.last[phase]?.phase_s||"")+" s","m");
 }
+const studyWorkbench=createStudyWorkbench({submit:submitStudy,plot:plotSeries,applyGraph:d=>{if(!job&&!checking)restore(d);},fetchJson});
+async function submitStudy(source_job,study){
+    if(job||checking)throw Error("已有原生任务");
+    job="submitting";busy(true);$("cancel").disabled=true;
+    try{const d=await post("/api/multiscale/studies",{source_job,study});job=d.id;busy(true);poll(job);}
+    catch(e){job=null;busy(false);throw e;}
+}
 const referenceWorkbench=createReferenceWorkbench({getRun:()=>periodicData,getChannel:()=>periodicData?.channels.find(r=>r.channel===$("periodic-channel").value),plot:plotSeries,resetPlot:periodicTrace});
 $("periodic-trace").onclick=periodicTrace;$("periodic-channel").onchange=()=>{referenceWorkbench.channelChanged();periodicTrace();};
 $("periodic-pv").onclick=periodicPV;$("periodic-space").onclick=periodicSpace;
@@ -337,8 +345,10 @@ async function getPeriodicResults(info,csv){
     $("periodic-error").disabled=periodicData.history.length<2;
     $("periodic-frame").max=Math.max(0,periodicData.last.length-1);$("periodic-frame").value=0;
     referenceWorkbench.channelChanged();periodicTrace();
+    studyWorkbench.configure(info,graph,{periodic:periodicData});
 }
 async function getResults(info){
+    if(info.summary?.mode==="study"){studyWorkbench.render(info,await fetchJson(info.files["study_report.json"]));return;}
     $("links").replaceChildren();
     for(const [name,url] of Object.entries(info.files)){
         const link=document.createElement("a");link.href=url;link.download=name;link.textContent=name;$("links").append(link);
@@ -347,6 +357,7 @@ async function getResults(info){
     const csv=async name=>{const r=await fetch(info.files[name]);if(!r.ok)throw Error("结果已过期");const raw=await r.text();if(raw.length>8*1024*1024)throw Error("结果过大，请下载 CSV 后处理");return raw;};
     if(info.summary?.mode==="periodic"){await getPeriodicResults(info,csv);return;}
     fieldRows=parseCSV(await csv("fields.csv"));interfaceRows=parseCSV(await csv("interfaces.csv"));lumpedRows=parseCSV(await csv("lumped.csv"));configureLumped();options("vessel",fieldRows.map(r=>r.vessel));options("junction",interfaceRows.map(r=>r.junction));$("plot-controls").hidden=false;configureFrames();fieldPlot();
+    studyWorkbench.configure(info,graph,{fields:fieldRows,lumped:lumpedRows,interfaces:interfaceRows});
 }
 async function poll(id){
     if(job!==id)return;
@@ -362,7 +373,7 @@ async function poll(id){
 $("run").onclick=async()=>{if(job||checking)return;invalidate();job="submitting";busy(true);$("cancel").disabled=true;try{const d=await post("/api/multiscale/jobs",{graph});job=d.id;busy(true);poll(job);}catch(e){status(e.message);job=null;busy(false);}};
 $("cancel").onclick=async()=>{if(!job||job==="submitting")return;try{await post("/api/multiscale/jobs/"+job+"/cancel",{});}catch(e){status(e.message);}};
 window.addEventListener("resize",wires);
-try{const d=await fetchJson("/api/multiscale");available=d.available;compilerAvailable=d.compiler_available;status(available?"原生混合求解器已配置":"可编辑工程；原生求解器尚未配置（见 GUI README）");}catch(e){status(e.message);}
+try{const d=await fetchJson("/api/multiscale");available=d.available;compilerAvailable=d.compiler_available;studyWorkbench.setInverse(d.inverse_available===true);status(available?"原生混合求解器已配置":"可编辑工程；原生求解器尚未配置（见 GUI README）");}catch(e){status(e.message);}
 let handoff=null;
 try{
     handoff=sessionStorage.getItem("eon-multiscale-handoff-v1");

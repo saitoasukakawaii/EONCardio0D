@@ -22,6 +22,8 @@ jobs:
       - run: python3 -m playwright install --with-deps chromium
       - run: python3 gui/test_multiscale_bridge.py
       - run: node gui/test_multiscale_model.mjs
+      - run: node gui/test_parameter_study.mjs
+      - run: python3 gui/test_parameter_study.py
       - run: node gui/test_waveform_compare.mjs
       - run: node --check gui/static/waveform_workbench.js
       - run: node --check gui/static/multiscale.js
@@ -31,6 +33,16 @@ jobs:
       - run: |
           export EON_MULTISCALE_COMPILER="$PWD/coupling/tools/multiscale_graph.py"
           python3 gui/test_multiscale_browser.py
+  eonopt-study:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONOpt
+          ref: c9d262f32149b38206d12cc52f93973ed44081b8
+          path: eonopt
+      - run: EON_OPT_CALIBRATION="$PWD/eonopt/tools/calibration.py" python3 gui/test_parameter_study.py
   native-browser:
     runs-on: ubuntu-24.04
     steps:
