@@ -34,6 +34,11 @@ if _mixed_spec is None or _mixed_spec.loader is None:
     raise RuntimeError("Cannot load bundled multiscale bridge")
 multiscale_bridge=importlib.util.module_from_spec(_mixed_spec)
 _mixed_spec.loader.exec_module(multiscale_bridge)
+_suite_spec=importlib.util.spec_from_file_location("eon_suite_inverse",Path(__file__).resolve().with_name("suite_inverse.py"))
+if _suite_spec is None or _suite_spec.loader is None:
+    raise RuntimeError("Cannot load bundled suite inverse bridge")
+suite_inverse=importlib.util.module_from_spec(_suite_spec)
+_suite_spec.loader.exec_module(suite_inverse)
 
 
 def locate_solver(root, launcher, windows):
@@ -283,8 +288,11 @@ class ModelServer(ThreadingHTTPServer):
         self.lock = Lock()
         self.slot = BoundedSemaphore(1)
         self.mixed_jobs=multiscale_bridge.Jobs(self.slot)
+        self.suite_inverse=suite_inverse.InverseController(self.slot,os.environ.get("EON_SUITE_INVERSE_REGISTRY"))
 
     def server_close(self):
+        if hasattr(self,"suite_inverse"):
+            self.suite_inverse.close()
         if hasattr(self,"mixed_jobs"):
             self.mixed_jobs.close()
         super().server_close()
@@ -388,6 +396,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local():
             return self.reply({"error": "仅允许本机同源访问"}, 403)
         path = urlsplit(self.path).path
+        if path == "/api/suite/inverse":
+            return self.reply(self.server.suite_inverse.snapshot())
         if path == "/api/multiscale":
             return self.reply({"available":self.server.mixed_jobs.available,"compiler_available":self.server.mixed_jobs.compiler_available,"inverse_available":self.server.mixed_jobs.inverse_available,"global_available":self.server.mixed_jobs.global_available,"campaign_service_id":self.server.mixed_jobs.service_id})
         campaign=re.fullmatch(r"/api/multiscale/campaign-jobs/([a-f0-9]{32})/([a-f0-9]{32})",path)
@@ -451,6 +461,8 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length), object_pairs_hook=unique)
             if not isinstance(body, dict):
                 raise ValueError("请求格式错误")
+            if self.path == "/api/suite/inverse":
+                return self.reply(self.server.suite_inverse.start(body),202)
             if self.path == "/api/multiscale/parse-network":
                 if set(body)!={"text"} or not isinstance(body["text"],str):raise ValueError("Native network requires text")
                 cfg=yaml.load(body["text"],Loader=InputLoader)
