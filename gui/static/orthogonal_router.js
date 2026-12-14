@@ -31,6 +31,16 @@ export function routeOrthogonal(a,b,rects){
     const point=(x,y)=>({x,y}),candidates=[];
     const add=ps=>{const p=simplify(ps);if(p.every((v,i)=>!i||axis(p[i-1],v)))candidates.push(p);};
     add([A,B]);add([A,point(B.x,A.y),B]);add([A,point(A.x,B.y),B]);
+    const score=p=>p.slice(1).reduce((s,v,i)=>s+length(p[i],v),0)+8*Math.max(0,p.length-2);
+    function choose(){
+        candidates.sort((p,q)=>score(p)-score(q));
+        for(const p of candidates){
+            if(p.slice(1).some((v,i)=>boxes.some(r=>intersects(p[i],v,r))))continue;
+            return {points:simplify([{x:a.x,y:a.y},...p,{x:b.x,y:b.y}]),safe:true};
+        }
+        return null;
+    }
+    const direct=choose();if(direct)return direct;candidates.length=0;
     const nearest=(values,center)=>[...new Set(values)].sort((x,y)=>Math.abs(x-center)-Math.abs(y-center)||x-y).slice(0,24);
     const xs=nearest([(A.x+B.x)/2,A.x,B.x,...boxes.flatMap(r=>[r.left-2,r.right+2])],(A.x+B.x)/2);
     const ys=nearest([(A.y+B.y)/2,A.y,B.y,...boxes.flatMap(r=>[r.top-2,r.bottom+2])],(A.y+B.y)/2);
@@ -41,13 +51,6 @@ export function routeOrthogonal(a,b,rects){
         add([A,point(x,A.y),point(x,y),point(B.x,y),B]);
         add([A,point(A.x,y),point(x,y),point(x,B.y),B]);
     }
-    const score=p=>p.slice(1).reduce((s,v,i)=>s+length(p[i],v),0)+8*Math.max(0,p.length-2);
-    candidates.sort((p,q)=>score(p)-score(q));
-    for(const p of candidates){
-        if(p.slice(1).some((v,i)=>boxes.some(r=>intersects(p[i],v,r))))continue;
-        const result=simplify([{x:a.x,y:a.y},...p,{x:b.x,y:b.y}]);
-        return {points:result,safe:true};
-    }
-    return fallback;
+    return choose()??fallback;
 }
 export const pathData=points=>points.map((p,i)=>(i?"L":"M")+p.x+" "+p.y).join(" ");
