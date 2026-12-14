@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "qualification": "DOYLE-04G6C / 04H1A joint inverse and local data-rank diagnostics",
+  "scope": "Synthetic deterministic noisy and sparse equilibrium tests only; not literature inverse reproduction or a clinical validation.",
+  "pr": 109,
+  "producing_head": "b32c75b24e4b32d8a64bae7e0318cb8c9ea15919",
+  "tested_merge_sha": "d0230b7e9b98169db473d48040d8b8a7f37e7bce",
+  "accepted_main_merge_sha": "81fb758df08fc702a9778140945942e5ee24d626",
+  "run_id": 49227765762,
+  "run_url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49227765762",
+  "dependency_git_blob_sha1": {
+    "include/eoncardio0d/phase_network.hpp": "a1d22abb91da57f1475a3d8023b0f830b2da3505",
+    "experimental/phase-tangent/include/eoncardio0d/experimental/phase_tangent.hpp": "c8a66e7fedb13354a6a969806c7bb913bf07a08b",
+    "experimental/phase-adjoint/include/eoncardio0d/experimental/phase_adjoint.hpp": "d3f0a3ff7e22b483601e0fb48be6c228fd03d883",
+    "experimental/phase-inverse/include/eoncardio0d/experimental/phase_inverse.hpp": "81f3dd1e9ad424f7baf7cef1bfd9eec48363d8aa",
+    "experimental/phase-identifiability/include/eoncardio0d/experimental/phase_identifiability.hpp": "d0234d49d6cba9ccfb80d09cfc436894a82a49a5",
+    "experimental/phase-inverse-diagnostics/include/eoncardio0d/experimental/phase_inverse_diagnostics.hpp": "54cdb42fefe19c295e4de81a78eb158d2bdcd1e4",
+    "experimental/phase-inverse-diagnostics/CMakeLists.txt": "92e6877b706cf91377a9da435d96979a2d928f97",
+    "experimental/phase-inverse-diagnostics/test_phase_inverse_diagnostics.cpp": "1ad646c11ff90e06d0fe4ed932c88ffdf3909169",
+    ".github/workflows/next-phase-inverse-diagnostics.yml": "8f81d383bc4a77c2c0b3ae9a2ebc79f7d3b62e83"
+  },
+  "dependency_check": "All nine listed Git blob hashes were retrieved at both tested and accepted merge commits and matched.",
+  "platform": {
+    "ubuntu-24.04": {
+      "job_id": 151444141538,
+      "artifact_id": 16723744167,
+      "artifact_digest": "sha256:d11632fb13cda682a67f0d2141d71c5d2cc1c079f1ad164bcc3456d1ca5408fa",
+      "compiler": "GNU 13.3.0",
+      "conclusion": "success",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "raw_test_output": "schemes=2 training_rows=19 noisy_full_rank=2 sparse_rank=1 max_coordinate_error=6.24268e-08 max_irreducible_loss_error=2.22973e-14"
+    },
+    "windows-2022": {
+      "job_id": 151444141929,
+      "artifact_id": 16723823931,
+      "artifact_digest": "sha256:e63232921c67820a3f37dcb987af5644f7b3e7a2c032fb6554a33b678b4e4e4c",
+      "compiler": "MSVC 19.44.35230.0",
+      "conclusion": "success",
+      "ctest_passed": 1,
+      "ctest_failed": 0,
+      "raw_test_output": "schemes=2 training_rows=19 noisy_full_rank=2 sparse_rank=1 max_coordinate_error=6.24268e-08 max_irreducible_loss_error=2.22973e-14"
+    }
+  },
+  "provenance": "Metrics transcribed from original completed job logs; artifact digest from upload logs and Actions metadata. Archive bytes were not independently downloaded or hashed. No additional test executions.",
+  "limitations": [
+    "Synthetic fixed-clock equilibrium, not real physiological inverse reproduction.",
+    "Numerical local rank is not global identifiability; regularization does not create training data rank.",
+    "Selected dependency blobs were compared, not a complete main-tree execution."
+  ]
+}
