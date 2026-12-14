@@ -20,6 +20,11 @@ PARAMETERS = {
     "TaperedVessel1D": ("E", "Rp", "Rd", "h0"),
     "Vein1D": ("E", "R0", "h0"),
 }
+MAX_PARAMETERS=8
+MAX_CHANNELS=8
+MAX_OBSERVATIONS=512
+MAX_DESIGN_ROWS=192
+GLOBAL_MODES={"morris","sobol"}
 KINDS = {"pressure_pa", "flow_m3_s", "volume_m3", "area_m2",
          "interface_pressure_pa", "interface_inward_flow_m3_s"}
 
@@ -106,26 +111,65 @@ def observations(root, series, periodic):
                 out.append(number((1-w)*x+w*y))
     return out
 
-def prepare(graph, study, source_root, periodic):
-    require(isinstance(study,dict) and set(study)=={"mode","parameters","series","budget","fd_step","iterations"}, "Invalid study request")
+def parameter_container(node, key, vessel=None):
+    """Resolve only explicit, supported physical values by stable imported label."""
+    params=node.get("params")
+    require(isinstance(params,dict),"Parameter container missing")
+    if vessel is None:
+        require(key in PARAMETERS.get(node.get("type"),()),"Unsupported module parameter")
+        target=params
+    else:
+        require(node.get("type")=="Network1D" and isinstance(vessel,str) and 0<len(vessel)<=64,"Invalid imported vessel selector")
+        config=params.get("config")
+        require(isinstance(config,dict) and isinstance(config.get("network"),list),"Invalid imported network")
+        matches=[v for v in config["network"] if isinstance(v,dict) and v.get("label")==vessel]
+        require(len(matches)==1,"Imported vessel label missing or ambiguous")
+        target=matches[0]
+        kind="Vein1D" if target.get("vesselType")=="vein" else "TaperedVessel1D" if ("Rp" in target or "Rd" in target) else "Vessel1D"
+        require(key in PARAMETERS[kind],"Unsupported imported vessel parameter")
+    require(key in target,"Selected parameter absent from source graph")
+    require(number(target[key])>0,"Parameter must be positive")
+    return target
+
+def parameter_name(p):
+    return p["node"]+("/"+p["vessel"] if "vessel" in p else "")+"."+p["key"]
+
+def design_options(study, d):
     mode=study["mode"]
-    require(mode in ("sensitivity","inverse"), "Invalid study mode")
+    design=study.get("design")
+    require(isinstance(design,dict) and set(design)=={"samples","seed","levels"},"Invalid global design options")
+    n,seed,levels=(design[k] for k in ("samples","seed","levels"))
+    require(type(n) is int and (2 if mode=="morris" else 4)<=n<=64,"Invalid design sample count")
+    require(type(seed) is int and 0<=seed<=2**32-1,"Invalid random seed")
+    require(type(levels) is int and 4<=levels<=16 and levels%2==0,"Invalid Morris levels")
+    count=n*(d+(1 if mode=="morris" else 2))
+    require(count<=min(study["budget"],MAX_DESIGN_ROWS),"Design exceeds native evaluation budget")
+    return {**design,"rows":count}
+
+def prepare(graph, study, source_root, periodic):
+    require(isinstance(study,dict),"Invalid study request")
+    mode=study.get("mode")
+    require(isinstance(mode,str) and mode in {"sensitivity","inverse"}|GLOBAL_MODES,"Invalid study mode")
+    fields={"mode","parameters","series","budget","fd_step","iterations"}
+    require(set(study)==fields|({"design"} if mode in GLOBAL_MODES else set()),"Invalid study request")
     budget, iterations=study["budget"],study["iterations"]
-    require(type(budget) is int and 3<=budget<=48 and type(iterations) is int and 1<=iterations<=12, "Evaluation/iteration limit")
+    require(type(budget) is int and 3<=budget<=(MAX_DESIGN_ROWS if mode in GLOBAL_MODES else 96) and type(iterations) is int and 1<=iterations<=24, "Evaluation/iteration limit")
     step=number(study["fd_step"]); require(1e-5<=step<=.1, "FD step outside [1e-5,0.1]")
     nodes={n["id"]:n for n in graph["nodes"]}
-    require(isinstance(study["parameters"],list) and 1<=len(study["parameters"])<=4, "Select 1–4 parameters")
+    require(isinstance(study["parameters"],list) and 1<=len(study["parameters"])<=MAX_PARAMETERS, "Select 1–8 parameters")
     params=[];seen=set()
     for p in study["parameters"]:
-        require(isinstance(p,dict) and set(p)=={"node","key","lower","upper"} and
-                isinstance(p["node"],str) and isinstance(p["key"],str), "Invalid parameter")
-        n=nodes.get(p["node"],{}); key=p["key"]
-        require(key in PARAMETERS.get(n.get("type"),()) and (p["node"],key) not in seen, "Unsupported or duplicate parameter")
-        require(isinstance(n.get("params"),dict) and key in n["params"],"Selected parameter absent from source graph")
-        x=number(n["params"][key]);lo=number(p["lower"]);hi=number(p["upper"])
+        require(isinstance(p,dict) and set(p) in ({"node","key","lower","upper"},{"node","key","lower","upper","vessel"}) and
+                isinstance(p["node"],str) and isinstance(p["key"],str) and ("vessel" not in p or isinstance(p["vessel"],str)), "Invalid parameter")
+        n=nodes.get(p["node"],{});key=p["key"];vessel=p.get("vessel")
+        ident=(p["node"],vessel,key)
+        require(ident not in seen,"Duplicate parameter")
+        container=parameter_container(n,key,vessel)
+        x=number(container[key]);lo=number(p["lower"]);hi=number(p["upper"])
         require(0<lo<=x<=hi and lo<hi and math.isfinite(hi-lo), "Bounds must be positive and contain baseline")
-        seen.add((p["node"],key));params.append({**p,"lower":lo,"upper":hi,"initial":x})
-    require(isinstance(study["series"],list) and 1<=len(study["series"])<=4, "Select 1–4 observation channels")
+        seen.add(ident);params.append({**p,"lower":lo,"upper":hi,"initial":x})
+    design=design_options(study,len(params)) if mode in GLOBAL_MODES else None
+    require(isinstance(study["series"],list) and 1<=len(study["series"])<=MAX_CHANNELS, "Select 1–8 observation channels")
     series=[];count=0;seen=set()
     for s in study["series"]:
         require(isinstance(s,dict) and set(s)=={"channel","samples"} and isinstance(s["samples"],list)
@@ -140,7 +184,7 @@ def prepare(graph, study, source_root, periodic):
             require(mode!="inverse" or row[2]>0,"Observation sigma must be positive")
             samples.append(row)
         count+=len(samples);series.append({"channel":c,"samples":samples})
-    require(count<=256 and (mode!="inverse" or count>=len(params)), "Invalid total observation count")
+    require(count<=MAX_OBSERVATIONS and (mode!="inverse" or count>=len(params)), "Invalid total observation count")
     baseline=observations(source_root,series,periodic)
     scales=[];targets=[];i=0
     for s in series:
@@ -152,13 +196,14 @@ def prepare(graph, study, source_root, periodic):
             require(scale>0,"Sensitivity normalization undefined for all-zero baseline channel")
             scales.extend([scale]*n)
     return {"mode":mode,"parameters":params,"series":series,"budget":budget,
-            "fd_step":step,"iterations":iterations,"baseline":baseline,"scales":scales,"targets":targets}
+            "fd_step":step,"iterations":iterations,"baseline":baseline,"scales":scales,"targets":targets,"design":design}
 
 def changed_graph(graph, params, values):
     result=copy.deepcopy(graph);nodes={n["id"]:n for n in result["nodes"]}
+    require(len(params)==len(values),"Candidate dimension mismatch")
     for p,x in zip(params,values):
         require(p["lower"]<=number(x)<=p["upper"],"Candidate outside bounds")
-        nodes[p["node"]]["params"][p["key"]]=x
+        parameter_container(nodes[p["node"]],p["key"],p.get("vessel"))[p["key"]]=x
     return result
 
 def optimizer(path):
@@ -201,6 +246,7 @@ def local_rank(columns, relative=1e-8):
 
 def run_study(graph, problem, forward, calibrate=None, cancel=lambda:None):
     """Forward returns real native observations. Reuse source baseline and exact candidates."""
+    require(problem["mode"] in ("sensitivity","inverse"),"Expected local study")
     p=problem["parameters"];x0=[v["initial"] for v in p]
     lo=[v["lower"] for v in p];hi=[v["upper"] for v in p];scale=problem["scales"]
     n=len(scale);cache={tuple(x0):problem["baseline"]};records=[]
@@ -229,7 +275,7 @@ def run_study(graph, problem, forward, calibrate=None, cancel=lambda:None):
         ya=evaluate(a);yb=evaluate(b)
         physical=[number((u-w)/(b[j]-a[j])) for u,w in zip(yb,ya)]
         normalized=[number(d*(hi[j]-lo[j])/s) for d,s in zip(physical,scale)]
-        columns.append({"parameter":v["node"]+"."+v["key"],"minus":a[j],"plus":b[j],
+        columns.append({"parameter":parameter_name(v),"minus":a[j],"plus":b[j],
                         "physical":physical,"normalized":normalized,
                         "rms_normalized":math.hypot(*normalized)/math.sqrt(n)})
     report={"schema":1,"mode":problem["mode"],"parameters":p,"series":problem["series"],
@@ -251,3 +297,75 @@ def run_study(graph, problem, forward, calibrate=None, cancel=lambda:None):
             k=len(s["samples"]);values=c["normalized"][i:i+k];i+=k
             c["channel_rms"].append(math.hypot(*values)/math.sqrt(k))
     return report,changed_graph(graph,p,x)
+
+def channel_means(values, problem):
+    """Trapezoidal time mean in SI, divided by baseline peak magnitude."""
+    result=[];i=0
+    require(len(values)==len(problem["scales"]),"Response shape changed")
+    for s in problem["series"]:
+        times=[p[0] for p in s["samples"]];k=len(times)
+        span=times[-1]-times[0]
+        require(math.isfinite(span) and span>0,"Invalid observation span")
+        scale=problem["scales"][i]
+        y=[number(v/scale) for v in values[i:i+k]]
+        result.append(number(math.fsum(((b-a)/span)*(.5*u+.5*v)
+                      for a,b,u,v in zip(times,times[1:],y,y[1:]))))
+        i+=k
+    return result
+
+def run_global(graph,problem,forward,design_cli,cancel=lambda:None):
+    """EONOpt CLI supplies the design and computes statistics; native solver supplies every row."""
+    mode=problem["mode"];require(mode in GLOBAL_MODES,"Invalid global mode")
+    p=problem["parameters"];cfg=problem["design"];d=len(p);expected=cfg["rows"]
+    # Safe internal parameter IDs, never executable or user-provided path tokens.
+    space="".join("p"+str(i)+" "+repr(v["lower"])+" "+repr(v["upper"])+" linear\n" for i,v in enumerate(p))
+    args=[str(cfg["samples"]),str(cfg["seed"])]
+    if mode=="morris":args.append(str(cfg["levels"]))
+    points=design_cli(mode+"-design",space,args)
+    require(isinstance(points,list) and len(points)==expected,"EONOpt design row count mismatch")
+    checked=[]
+    for row in points:
+        require(isinstance(row,list) and len(row)==d,"EONOpt design dimension mismatch")
+        x=[number(v) for v in row]
+        require(all(v["lower"]<=a<=v["upper"] for v,a in zip(p,x)),"EONOpt design outside bounds")
+        checked.append(x)
+    x0=[v["initial"] for v in p];base=problem["baseline"];n=len(base)
+    cache={tuple(x0):base};records=[];scalar_rows=[]
+    for x in checked:
+        cancel();key=tuple(x)
+        if key not in cache:
+            require(len(records)<expected,"Native budget exceeded")
+            y=[number(v) for v in forward(changed_graph(graph,p,x))]
+            require(len(y)==n,"Native response shape changed")
+            cache[key]=y;records.append({"parameters":x,"values_si":y})
+        scalar_rows.append(channel_means(cache[key],problem))
+    statistics=[]
+    keys=("mean","mean_absolute","standard_deviation") if mode=="morris" else ("first","total")
+    for i,s in enumerate(problem["series"]):
+        cancel();values=[r[i] for r in scalar_rows]
+        if mode=="sobol" and all(v==values[0] for v in values):
+            stats={"status":"undefined_zero_variance","first":[None]*d,"total":[None]*d,"variance":0.}
+        else:
+            stats=design_cli(mode+"-index",space,args,values)
+            require(isinstance(stats,dict) and set(stats)==set(keys)|({"variance"} if mode=="sobol" else set()),"Invalid EONOpt statistic layout")
+            for k in keys:
+                require(isinstance(stats[k],list) and len(stats[k])==d,"Invalid EONOpt statistic dimension")
+                stats[k]=[number(v) for v in stats[k]]
+            if mode=="sobol":
+                stats["variance"]=number(stats["variance"]);require(stats["variance"]>0,"Invalid Sobol variance")
+            else:
+                require(all(v>=0 for k in ("mean_absolute","standard_deviation") for v in stats[k]),"Invalid Morris statistic")
+            stats["status"]="computed"
+        statistics.append({"channel":s["channel"],**stats})
+    report={"schema":1,"mode":mode,"parameters":p,"series":problem["series"],"design":cfg,
+            "parameter_names":[parameter_name(v) for v in p],"initial_parameters":x0,
+            "initial_values_si":base,"scales_si":problem["scales"],
+            "scalar_functional":"trapezoidal time mean of each SI channel divided by its baseline peak magnitude",
+            "distribution":"independent uniform physical parameters within declared bounds",
+            "method":"EONOpt native Morris elementary effects" if mode=="morris" else "EONOpt native Sobol/Jansen first and total effects",
+            "statistics":statistics,"design_points":checked,"design_scalar_responses":scalar_rows,
+            "native_evaluations":len(records),"native_evaluation_limit":expected,
+            "design_rows":expected,"cached_rows":expected-len(records),"evaluations":records,
+            "baseline_reused":tuple(x0) in {tuple(x) for x in checked},
+            "scope":"bounded exploratory global sensitivity; finite sample estimates, no convergence or clinical claim"}
+    return report,None

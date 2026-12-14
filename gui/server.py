@@ -385,7 +385,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"error": "仅允许本机同源访问"}, 403)
         path = urlsplit(self.path).path
         if path == "/api/multiscale":
-            return self.reply({"available":self.server.mixed_jobs.available,"compiler_available":self.server.mixed_jobs.compiler_available,"inverse_available":self.server.mixed_jobs.inverse_available})
+            return self.reply({"available":self.server.mixed_jobs.available,"compiler_available":self.server.mixed_jobs.compiler_available,"inverse_available":self.server.mixed_jobs.inverse_available,"global_available":self.server.mixed_jobs.global_available})
         mixed=re.fullmatch(r"/api/multiscale/jobs/([a-f0-9]{32})(?:/([a-z_.]+))?",path)
         if mixed:
             ident,name=mixed.groups()

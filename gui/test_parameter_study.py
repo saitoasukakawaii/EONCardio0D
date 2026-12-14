@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from parameter_study import prepare,run_study,observations,optimizer,local_rank
+from parameter_study import prepare,run_study,observations,optimizer,local_rank,changed_graph,run_global,channel_means
 import os
 
 class Study(unittest.TestCase):
@@ -44,6 +44,52 @@ class Study(unittest.TestCase):
             elif mod=="bad_parameter":study["parameters"][0]["key"]="command"
             else:study["parameters"].append(study["parameters"][0])
             with self.assertRaises(ValueError):prepare(self.graph,study,self.root,False)
+    def test_imported_network_parameter(self):
+        self.graph["nodes"].append({"id":"tree","type":"Network1D","params":{"config":{"network":[
+            {"label":"a","E":10,"R0":.01,"h0":.001},{"label":"b","E":20,"R0":.02,"h0":.002}]}}})
+        self.study["parameters"]=[{"node":"tree","vessel":"b","key":"E","lower":10,"upper":30}]
+        p=prepare(self.graph,self.study,self.root,False)
+        g=changed_graph(self.graph,p["parameters"],[25])
+        vessels=g["nodes"][-1]["params"]["config"]["network"]
+        self.assertEqual([v["E"] for v in vessels],[10,25])
+        self.assertEqual(self.graph["nodes"][-1]["params"]["config"]["network"][1]["E"],20)
+        for k,v in (("vessel","missing"),("key","sn"),("key","vesselType")):
+            bad=json.loads(json.dumps(self.study));bad["parameters"][0][k]=v
+            with self.assertRaises(ValueError):prepare(self.graph,bad,self.root,False)
+    def test_global_budget(self):
+        self.study.update(mode="morris",design={"samples":10,"seed":42,"levels":4})
+        with self.assertRaisesRegex(ValueError,"budget"):prepare(self.graph,self.study,self.root,False)
+        self.study["design"]["samples"]=3
+        p=prepare(self.graph,self.study,self.root,False)
+        self.assertEqual(p["design"]["rows"],9)
+        self.assertEqual(channel_means([12,18,24],p),[.75])
+        with self.assertRaises(ValueError):run_global(self.graph,p,lambda g:[],lambda *a:[[2,10]])
+    @unittest.skipUnless(os.environ.get("EON_OPT_DESIGN_CLI"),"EONOpt CLI not configured")
+    def test_native_global_statistics(self):
+        import subprocess
+        for mode,n in (("morris",4),("sobol",32)):
+            self.study.update(mode=mode,budget=192,design={"samples":n,"seed":42,"levels":4})
+            p=prepare(self.graph,self.study,self.root,False)
+            def cli(mode,space,args,values=None):
+                f=self.root/"space.txt";f.write_text(space)
+                argv=[os.environ["EON_OPT_DESIGN_CLI"],mode,str(f),*args]
+                if values is not None:
+                    y=self.root/"values.txt";y.write_text("\n".join(map(repr,values)));argv.append(str(y))
+                return json.loads(subprocess.check_output(argv,text=True,timeout=20))
+            def forward(g):
+                r,e=[g["nodes"][j]["params"][k] for j,k in ((0,"R"),(1,"E"))]
+                return [r+e,1.5*(r+e),2*(r+e)]
+            report,candidate=run_global(self.graph,p,forward,cli)
+            self.assertIsNone(candidate)
+            self.assertEqual(len(report["design_points"]),p["design"]["rows"])
+            stats=report["statistics"][0]
+            if mode=="morris":
+                self.assertAlmostEqual(stats["mean_absolute"][0],3/16)
+                self.assertAlmostEqual(stats["mean_absolute"][1],15/16)
+                self.assertLess(max(stats["standard_deviation"]),1e-12)
+            else:
+                self.assertGreater(stats["total"][1],stats["total"][0])
+            self.assertLessEqual(report["native_evaluations"],p["design"]["rows"])
     def test_periodic_gate(self):
         self.root.joinpath("periodic.json").write_text('{"converged":false}')
         with self.assertRaisesRegex(ValueError,"converged"):
