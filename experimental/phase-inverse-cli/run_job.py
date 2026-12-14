@@ -71,7 +71,48 @@ def write_atomic(path, raw):
     os.replace(temp, path)
 
 
-def run_job(exe, source, output, timeout):
+class NativeCancelled(Exception):
+    """The caller explicitly requested cancellation before result publication."""
+
+
+def check_cancel(cancel):
+    if cancel is not None and cancel.is_set():
+        raise NativeCancelled("native job cancelled by user")
+
+
+def controlled_process(command, cwd, stdout_path, stderr_path, timeout, cancel=None,
+                       stdout_limit=REPORT_LIMIT, stderr_limit=REPORT_LIMIT):
+    """Own and reap the direct native child; never signal a saved PID."""
+    check_cancel(cancel)
+    deadline = time.monotonic() + timeout
+    with stdout_path.open("xb") as stdout, stderr_path.open("xb") as stderr:
+        with subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL,
+                              stdout=stdout, stderr=stderr, shell=False) as proc:
+            try:
+                while True:
+                    check_cancel(cancel)
+                    require(stdout_path.stat().st_size <= stdout_limit
+                            and stderr_path.stat().st_size <= stderr_limit,
+                            "native output exceeds byte budget")
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise subprocess.TimeoutExpired(command, timeout)
+                    try:
+                        code = proc.wait(timeout=min(0.1, remaining))
+                        check_cancel(cancel)
+                        require(stdout_path.stat().st_size <= stdout_limit
+                                and stderr_path.stat().st_size <= stderr_limit,
+                                "native output exceeds byte budget")
+                        return code
+                    except subprocess.TimeoutExpired:
+                        continue
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait()
+
+
+def run_job(exe, source, output, timeout, cancel=None):
     exe = exe.resolve(strict=True)
     require(exe.is_file(), "native executable must be a file")
     require(1 <= timeout <= 3600, "timeout must be 1–3600 seconds")
@@ -90,32 +131,38 @@ def run_job(exe, source, output, timeout):
     try:
         receipt["executable_sha256"] = file_digest(exe)
         write_atomic(output / "job.json", raw)
-        cap = subprocess.run([str(exe), "--capabilities"], cwd=output, stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE, timeout=min(timeout, 30), check=False)
-        require(cap.returncode == 0 and len(cap.stdout) <= 65536, "native capability probe failed")
-        caps = decode(cap.stdout)
+        cap_path = output / "capabilities.stdout"
+        cap_code = controlled_process([str(exe), "--capabilities"], output, cap_path,
+                                      output / "capabilities.stderr.log", min(timeout, 30),
+                                      cancel, stdout_limit=65536)
+        require(cap_code == 0, "native capability probe failed")
+        caps = decode(bounded_read(cap_path, 65536))
         require(isinstance(caps, dict) and caps.get("schema_version") == 1
                 and isinstance(caps.get("backends"), dict)
                 and caps["backends"].get(backend) is True, "requested backend is not available")
         receipt["capabilities"] = caps
-        with (output / "native.stdout.tmp").open("xb") as stdout, (output / "native.stderr.log").open("xb") as stderr:
-            process = subprocess.run([str(exe), str(output / "job.json")], cwd=output,
-                                     stdout=stdout, stderr=stderr, timeout=timeout, check=False)
-        receipt["exit_code"] = process.returncode
-        require(process.returncode in (0, 2), "native execution failed")
+        code = controlled_process([str(exe), str(output / "job.json")], output,
+                                  output / "native.stdout.tmp", output / "native.stderr.log",
+                                  timeout, cancel)
+        receipt["exit_code"] = code
+        require(code in (0, 2), "native execution failed")
         data = bounded_read(output / "native.stdout.tmp", REPORT_LIMIT)
         result = decode(data)
         require(isinstance(result, dict) and result.get("schema_version") == 1
                 and result.get("backend") == backend and type(result.get("converged")) is bool
-                and result["converged"] == (process.returncode == 0)
+                and result["converged"] == (code == 0)
                 and (result.get("status") == "converged") == result["converged"],
                 "native exit/report mismatch")
         require(file_digest(exe) == receipt["executable_sha256"]
                 and digest(bounded_read(output / "job.json", JOB_LIMIT)) == receipt["job_sha256"],
                 "executable or staged input changed during execution")
+        check_cancel(cancel)
         write_atomic(output / "result.json", data)
         receipt["result_sha256"] = digest(data)
-        receipt["status"] = "converged" if process.returncode == 0 else "unconverged"
+        receipt["status"] = "converged" if code == 0 else "unconverged"
+    except NativeCancelled as exc:
+        receipt["status"] = "cancelled"
+        receipt["error"] = str(exc)
     except (OSError, ValueError, TypeError, subprocess.SubprocessError) as exc:
         receipt["error"] = str(exc)
     finally:
