@@ -1,0 +1,41 @@
+name: Frost 2026 source-derived RLC component
+on:
+  pull_request:
+    paths:
+      - 'validation/literature-refresh/frost2026/**'
+      - '.github/workflows/frost-rlc.yml'
+      - 'src/**'
+      - 'include/**'
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  component:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install Linux C++ dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - run: python -m pip install numpy==2.2.6 scipy==1.15.3
+      - run: cmake -S validation/literature-refresh/frost2026 -B build-frost -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-frost --config Release --target frost_rlc --parallel 2
+      - run: python validation/literature-refresh/frost2026/verify.py --build build-frost --out results/frost-rlc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frost-rlc-${{ runner.os }}
+          path: results/frost-rlc
+          if-no-files-found: warn
