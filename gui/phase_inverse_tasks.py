@@ -71,7 +71,15 @@ class TaskStore:
         path = self._path(job_id)
         if not path.exists():
             raise FileNotFoundError("unknown original task ID")
-        meta = self._metadata(path)
+        try:
+            meta = self._metadata(path)
+            require(isinstance(meta.get("job_sha256"), str)
+                    and re.fullmatch(r"[0-9a-f]{64}", meta["job_sha256"])
+                    and meta.get("backend") in BACKENDS
+                    and isinstance(meta.get("submitted_at"), (float, int)),
+                    "invalid task metadata fields")
+        except (OSError, ValueError, TypeError, KeyError):
+            return {"job_id": job_id, "state": "invalid_receipt", "files": []}
         base = {**meta, "state": "interrupted", "files": []}
         run = path / "run"
         if run.is_symlink():
