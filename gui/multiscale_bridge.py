@@ -1,6 +1,8 @@
 """Bounded asynchronous bridge; only operator-configured native executables."""
 import json
 import hashlib
+import io
+import zipfile
 import math
 import importlib.util
 import os
@@ -283,6 +285,67 @@ class Jobs:
             entry=j.get("summary",{}).get("native_file_inventory",{}).get(name)
             if entry and (len(raw)!=entry["bytes"] or hashlib.sha256(raw).hexdigest()!=entry["sha256"]):return None
             return raw
+
+    def evidence_zip(self,ident):
+        """Return a bounded, all-or-nothing ZIP of original completed native files.
+
+        No study output or pending job can masquerade as a native completion.
+        ZIP_STORED preserves the bytes and bounds packaging CPU and output size.
+        The minimal report intentionally omits browser-only diagnostics.
+        """
+        with self.lock:
+            j=self.jobs.get(ident)
+            if not j or j["status"]!="completed" or "study" in j:return None
+            summary=j.get("summary",{})
+            inventory=summary.get("native_file_inventory")
+            mode=summary.get("mode")
+            if mode not in ("transient","periodic"):return None
+            expected=(PERIODIC_FILES|(PERIODIC_OPTIONAL if summary.get("cycles",0)>=2 else set())
+                      if mode=="periodic" else FILES if mode=="transient" else set())|NATIVE_MANIFEST
+            if not isinstance(inventory,dict) or set(inventory)!=expected or set(j["files"])!=expected:return None
+            try:
+                total=sum(v["bytes"] for v in inventory.values())
+                if total>MAX_OUTPUT or any(type(v["bytes"]) is not int or v["bytes"]<0 for v in inventory.values()):return None
+                provenance=summary["provenance"]
+                for name,key in (("graph.json","source_graph_sha256"),("manifest.json","manifest_sha256"),("complete.json","completion_sha256")):
+                    if inventory[name]["sha256"]!=provenance.get(key):return None
+                if mode=="periodic" and inventory["periodic.json"]["sha256"]!=provenance.get("periodic_metadata_sha256"):return None
+                output=io.BytesIO()
+                metadata={}
+                with zipfile.ZipFile(output,"w",compression=zipfile.ZIP_STORED,allowZip64=False) as archive:
+                    for name in sorted(expected):
+                        path=j["root"]/name if name in NATIVE_MANIFEST else j["root"]/"result"/name
+                        item=inventory[name]
+                        if not path.is_file() or path.is_symlink() or path.stat().st_size!=item["bytes"]:return None
+                        with path.open("rb") as raw_file:
+                            raw=raw_file.read(item["bytes"]+1)
+                        if len(raw)!=item["bytes"] or hashlib.sha256(raw).hexdigest()!=item["sha256"]:return None
+                        archive.writestr(name,raw)
+                        if name in ("manifest.json","complete.json","periodic.json"):
+                            if len(raw)>16*1024*1024:return None
+                            metadata[name]=json.loads(raw.decode("utf-8"))
+                    manifest=metadata["manifest.json"]
+                    receipt=metadata["complete.json"]
+                    periodic=metadata.get("periodic.json")
+                    if manifest.get("version")!=1 or not isinstance(manifest.get("domains"),list) or not isinstance(manifest.get("junctions"),list) or receipt.get("status")!="completed":return None
+                    converged=summary.get("converged") if mode=="periodic" else None
+                    if mode=="periodic":
+                        if receipt.get("mode")!="periodic" or type(converged) is not bool or receipt.get("converged") is not converged or periodic.get("converged") is not converged:return None
+                    elif receipt.get("mode")=="periodic":return None
+                    report={"format":"eon-native-computation-report","schema_version":1,"job_id":ident,
+                            "mode":mode,"converged":converged,
+                            "scope":"raw native evidence only; browser diagnostics not included; no clinical or literature validation claim",
+                            "provenance":provenance,"manifest":manifest,"native_completion":receipt,
+                            "periodic_metadata":periodic,"independent_transient_audit":None,"synchronization":None,
+                            "retained_native_files":sorted(expected),"native_file_inventory":inventory}
+                    encoded=json.dumps(report,ensure_ascii=False,allow_nan=False,separators=(",",":")).encode("utf-8")
+                    if len(encoded)>16*1024*1024:return None
+                    archive.writestr("native-computation-report.json",encoded)
+                # At most 64 MiB of raw files, 16 MiB of metadata and ZIP headers.
+                if output.tell()>MAX_OUTPUT+16*1024*1024+65536:return None
+                return output.getvalue()
+            except (OSError,ValueError,KeyError,TypeError,AttributeError,OverflowError,zipfile.LargeZipFile):
+                return None
 
     def change(self,j,**kw):
         with self.lock:j.update(kw)

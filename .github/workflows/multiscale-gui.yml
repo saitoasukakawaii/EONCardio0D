@@ -44,6 +44,12 @@ jobs:
       - run: node gui/test_result_archive.mjs
       - run: node gui/test_aligned_comparison.mjs
       - run: node gui/test_portable_result_archive.mjs
+      - run: node gui/test_home_router.mjs
+      - run: node gui/test_native_evidence_verifier.mjs
+      - run: node gui/test_native_evidence_zip.mjs
+      - run: node --check gui/static/native_evidence_zip.js
+      - run: node --check gui/static/home.js
+      - run: node --check gui/static/evidence.js
       - run: node --check gui/static/portable_result_archive.js
       - run: python3 tools/test_verify_native_evidence.py
       - run: node --check gui/static/aligned_comparison.js

@@ -357,7 +357,7 @@ class ModelServer(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     timeout = 15
 
-    def reply(self, data, status=200, kind="application/json; charset=utf-8"):
+    def reply(self, data, status=200, kind="application/json; charset=utf-8", filename=None):
         if isinstance(data, dict):
             data = json.dumps(data, allow_nan=False, separators=(",", ":")).encode()
         self.send_response(status)
@@ -368,7 +368,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; "
                          "img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
-        if kind.startswith("text/csv"):
+        if filename is not None:
+            if not re.fullmatch(r"[a-z_.]+",filename):
+                raise ValueError("Invalid native download filename")
+            self.send_header("Content-Disposition",f'attachment; filename="{filename}"')
+        elif kind.startswith("text/csv"):
             self.send_header("Content-Disposition", 'attachment; filename="eon-waveforms.csv"')
         self.end_headers()
         self.wfile.write(data)
@@ -389,9 +393,13 @@ class Handler(BaseHTTPRequestHandler):
         mixed=re.fullmatch(r"/api/multiscale/jobs/([a-f0-9]{32})(?:/([a-z_.]+))?",path)
         if mixed:
             ident,name=mixed.groups()
+            if name=="evidence.zip":
+                raw=self.server.mixed_jobs.evidence_zip(ident)
+                if raw is not None:return self.reply(raw,kind="application/zip",filename="native_evidence.zip")
+                return self.reply({"error":"Native evidence missing, modified or not completed"},404)
             if name:
                 raw=self.server.mixed_jobs.file(ident,name)
-                if raw is not None:return self.reply(raw,kind="application/json" if name.endswith(".json") else "text/csv; charset=utf-8")
+                if raw is not None:return self.reply(raw,kind="application/json" if name.endswith(".json") else "text/csv; charset=utf-8",filename=name)
             else:
                 data=self.server.mixed_jobs.get(ident)
                 if data is not None:return self.reply(data)
@@ -517,6 +525,8 @@ def main():
     parser.add_argument("--transient-profile", type=Path, help="Optional local CVSim-21 JSON profile")
     parser.add_argument("--port", type=int, help="Listen port (default 8765 if free, 0 for any free port)")
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--workbench", choices=("home","0d","mixed","transient"), default="home",
+                        help="Browser startup page (root API/editor remains unchanged)")
     args = parser.parse_args()
     with bind_server(args.port, args.eon, args.transient, args.transient_profile) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
@@ -524,7 +534,8 @@ def main():
         if not server.available:
             print("Solver unavailable. Build eon-cardio0d or supply --eon PATH.", flush=True)
         if not args.no_browser:
-            open_browser(url)
+            page={"home":"home.html","0d":"","mixed":"multiscale.html","transient":"transient.html"}[args.workbench]
+            open_browser(url+page)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

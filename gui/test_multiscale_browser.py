@@ -5,6 +5,8 @@ import json
 import os
 import re
 import time
+import zipfile
+import hashlib
 from pathlib import Path
 import tempfile
 import threading
@@ -13,6 +15,66 @@ from playwright.sync_api import sync_playwright, expect
 from server import ModelServer
 
 class MixedBrowser(unittest.TestCase):
+    def test_unified_home_and_project_handoff(self):
+        """Check real capability endpoint values and both native editor entry paths."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1280,"height":900})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    base=f"http://127.0.0.1:{server.server_port}"
+                    page.goto(base+"/home.html")
+                    expect(page.locator("#capability-rows tr")).to_have_count(6)
+                    expect(page.locator("#capability-status")).to_contain_text("完成")
+                    expected="已配置" if server.mixed_jobs.available else "未配置"
+                    expect(page.locator('[data-capability="mixed"] td').last).to_have_text(expected)
+                    graph=json.loads((Path(__file__).resolve().parent/"static/multiscale-example.json").read_text(encoding="utf-8"))
+                    graph["nodes"][0]["x"]=75
+                    workspace={"format":"eon-multiscale-workspace","schema_version":1,"graph":graph,
+                               "layout":{"routing":"straight","groups":[]}}
+                    page.locator("#home-file").set_input_files({"name":"mixed.eon","mimeType":"application/json",
+                        "buffer":json.dumps(workspace).encode("utf-8")})
+                    expect(page.locator("#file-status")).to_contain_text("结构检查通过")
+                    page.locator("#file-open").click()
+                    expect(page).to_have_url(base+"/multiscale.html")
+                    expect(page.locator(".node")).to_have_count(len(graph["nodes"]))
+                    with page.expect_download() as imported:page.locator("#save-workspace").click()
+                    actual=json.loads(Path(imported.value.path()).read_text(encoding="utf-8"))
+                    self.assertEqual(actual["format"],workspace["format"])
+                    self.assertEqual(actual["layout"],workspace["layout"])
+                    self.assertEqual(actual["graph"]["edges"],graph["edges"])
+                    self.assertEqual([n["id"] for n in actual["graph"]["nodes"]],[n["id"] for n in graph["nodes"]])
+                    self.assertEqual(actual["graph"]["nodes"][0]["x"],75)
+                    for key,value in graph["settings"].items():
+                        self.assertEqual(actual["graph"]["settings"][key],value)
+                    self.assertIsNone(page.evaluate("sessionStorage.getItem('eon-home-project-v1-mixed')"))
+                    # The same root remains the existing 0D editor, with one-shot handoff.
+                    page.goto(base+"/home.html")
+                    old={"version":1,"graph":{"settings":{"title":"old draft","hr":75,"steps_per_cycle":800,"max_cycles":80,"tol":1e-5},"nodes":[],"edges":[]}}
+                    incoming={"version":1,"graph":{"settings":{**old["graph"]["settings"],"title":"new draft"},"nodes":[],"edges":[]}}
+                    page.evaluate("(d)=>localStorage.setItem('eon-cardio0d-project-v1',JSON.stringify(d))",old)
+                    page.locator("#home-file").set_input_files({"name":"zero.eon","mimeType":"application/json",
+                        "buffer":json.dumps(incoming).encode("utf-8")})
+                    expect(page.locator("#file-status")).to_contain_text("结构检查通过")
+                    page.once("dialog",lambda dialog:dialog.accept())
+                    page.locator("#file-open").click()
+                    expect(page).to_have_url(base+"/")
+                    expect(page.locator("#title")).to_have_text("new draft")
+                    expect(page.locator("#undo")).to_be_enabled()
+                    page.locator("#undo").click()
+                    expect(page.locator("#title")).to_have_text("old draft")
+                    page.goto(base+"/home.html")
+                    page.locator("#home-file").set_input_files({"name":"unknown.json","mimeType":"application/json","buffer":b'{"version":99}'})
+                    expect(page.locator("#file-open")).to_be_disabled()
+                    expect(page.locator("#file-status")).to_contain_text("无法识别")
+                    page.get_by_role("link",name="打开证据复核").click()
+                    expect(page).to_have_url(base+"/evidence.html")
+                    expect(page.locator("#evidence-verify")).to_be_disabled()
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
     def test_workbench(self):
         with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
             worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
@@ -1005,6 +1067,62 @@ class MixedBrowser(unittest.TestCase):
                         self.assertEqual(len(native_report["provenance"]["runtime"]["runner_sha256"]),64)
                         self.assertEqual(set(native_report["native_file_inventory"]),set(native_report["retained_native_files"]))
                         self.assertEqual(native_report["native_file_inventory"]["graph.json"]["sha256"],native_report["provenance"]["source_graph_sha256"])
+                        if pressure==80:
+                            # Reuse this completed run; do not launch another solver.
+                            verify_page=browser.new_page(viewport={"width":1200,"height":900})
+                            verify_page.goto(f"http://127.0.0.1:{server.server_port}/evidence.html")
+                            verify_page.locator("#evidence-report").set_input_files(report_file.value.path())
+                            inventory=native_report["native_file_inventory"]
+                            expect(verify_page.locator("#evidence-table tr")).to_have_count(len(inventory))
+                            # One ZIP download retains the exact original bytes even when
+                            # the native job will later be evicted from the service.
+                            with page.expect_download() as bundle:
+                                page.get_by_role("link",name="下载完整原始证据 ZIP").click()
+                            with zipfile.ZipFile(bundle.value.path()) as archive:
+                                self.assertEqual(set(archive.namelist()),set(inventory)|{"native-computation-report.json"})
+                                minimal=json.loads(archive.read("native-computation-report.json"))
+                                self.assertEqual(minimal["job_id"],native_report["job_id"])
+                                self.assertEqual(minimal["native_file_inventory"],inventory)
+                                self.assertIsNone(minimal["independent_transient_audit"])
+                                for name,entry in inventory.items():
+                                    raw=archive.read(name)
+                                    self.assertEqual(len(raw),entry["bytes"])
+                                    self.assertEqual(hashlib.sha256(raw).hexdigest(),entry["sha256"])
+                            verify_page.locator("#evidence-zip").set_input_files(bundle.value.path())
+                            expect(verify_page.locator("#evidence-source")).to_contain_text("已识别原生 ZIP")
+                            expect(verify_page.locator("#evidence-table tr")).to_have_count(len(inventory))
+                            verify_page.locator("#evidence-verify").click()
+                            expect(verify_page.locator("#evidence-status")).to_contain_text("文件及完成元数据一致")
+                            with verify_page.expect_download() as zip_receipt:
+                                verify_page.locator("#evidence-export").click()
+                            zip_verified=json.loads(Path(zip_receipt.value.path()).read_text(encoding="utf-8"))
+                            self.assertEqual(zip_verified["input_kind"],"native_zip")
+                            self.assertEqual(zip_verified["zip_sha256"],hashlib.sha256(Path(bundle.value.path()).read_bytes()).hexdigest())
+                            self.assertEqual(zip_verified["matched_files"],len(inventory))
+                            # Switch to the legacy individual-file mode: no stale ZIP receipt.
+                            verify_page.locator("#evidence-report").set_input_files(report_file.value.path())
+                            expect(verify_page.locator("#evidence-export")).to_be_disabled()
+                            expect(verify_page.locator("#evidence-zip")).to_have_value("")
+                            raw_files=[]
+                            for name in inventory:
+                                link=page.locator('#links a[download="'+name+'"]')
+                                response=page.request.get(link.evaluate("a=>a.href"))
+                                self.assertTrue(response.ok)
+                                self.assertIn('filename="'+name+'"',response.headers.get("content-disposition",""))
+                                raw_files.append({"name":name,"mimeType":"application/json" if name.endswith(".json") else "text/csv","buffer":response.body()})
+                            verify_page.locator("#evidence-files").set_input_files(raw_files)
+                            verify_page.locator("#evidence-verify").click()
+                            expect(verify_page.locator("#evidence-status")).to_contain_text("文件及完成元数据一致")
+                            with verify_page.expect_download() as receipt:verify_page.locator("#evidence-export").click()
+                            verified=json.loads(Path(receipt.value.path()).read_text(encoding="utf-8"))
+                            self.assertEqual(verified["matched_files"],len(inventory))
+                            self.assertEqual(verified["job_id"],native_report["job_id"])
+                            self.assertEqual(verified["matched_bytes"],sum(x["bytes"] for x in inventory.values()))
+                            verify_page.locator("#evidence-files").set_input_files(raw_files[:-1])
+                            verify_page.locator("#evidence-verify").click()
+                            expect(verify_page.locator("#evidence-status")).to_contain_text("缺少文件")
+                            expect(verify_page.locator("#evidence-export")).to_be_disabled()
+                            verify_page.close()
                         with page.expect_download() as html_file:page.locator("#run-report-html").click()
                         html=Path(html_file.value.path()).read_text(encoding="utf-8")
                         self.assertIn("原生混合计算报告",html)

@@ -1,3 +1,4 @@
+import {takeProject} from "./home_router.js";
 import {groups,labels,badge,icon,esc,card} from './icons.js';
 import {fromConfig,toConfig,issues,updateNode} from './model.js';
 import {layout} from './layout.js';
@@ -443,17 +444,27 @@ async function start() {
     button.onclick = () => example(stem).catch(e=>toast(e.message));
     $('presets').append(button);
   }
+  let incoming=null,importError=null;
+  try{
+    const doc=takeProject(sessionStorage,"zero");
+    if(doc)incoming=restore(JSON.stringify(doc));
+  }catch(e){importError=e.message;}
   try {
     const saved = localStorage.getItem(cache);
     if (saved) {
       const restored = restore(saved);
       if (restored.settings.title?.startsWith('Sharma et al. (2026) - supplementary equations,'))
         titles.set(restored.settings.title,exampleNames.sharma);
-      return replace(restored,false);
+      replace(restored,false);
+      if(incoming){replace(incoming);toast("已打开首页工程；撤销可恢复原暂存模型。");}
+      else if(importError)toast("首页工程未载入："+importError);
+      return;
     }
   } catch {toast('暂存工程无法读取，已加载示例');}
+  if(incoming){replace(incoming,false);toast('已打开首页工程。');return;}
   if (examples.includes('sharma')) await example('sharma',false);
   else replace(empty(),false);
+  if(importError)toast('首页工程未载入：'+importError);
 }
 start().catch(error => {
   toast(error.message);

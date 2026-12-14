@@ -123,7 +123,12 @@ class BrowserTests(unittest.TestCase):
         expect(page.locator("#plot")).to_contain_text("integration_bdf2_steps")
         page.locator('#bindings [data-field="gain"]').first.fill("0.06")
         self.assertTrue(page.is_hidden("#output"))
-        page.locator('header a').click();page.wait_for_url(self.url)
+        # The home entry opens a separate tab and must not be mistaken
+        # for the link restoring the original modular editor.
+        expect(page.locator('header a[href="/home.html"]')).to_have_attribute("target","_blank")
+        back=page.locator('header a[href="/"]')
+        expect(back).to_have_count(1)
+        back.click();page.wait_for_url(self.url)
         # The editor restores its original model title, not the transient
         # menu's localized display alias. Verify the actual graph export.
         expect(page.locator("#title")).to_have_text(expected["title"],timeout=20000)
