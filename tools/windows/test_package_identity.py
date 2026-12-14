@@ -22,7 +22,16 @@ class PackageIdentityTest(unittest.TestCase):
         with zipfile.ZipFile(self.archive, "w", compression=zipfile.ZIP_DEFLATED) as z:
             z.writestr("EONCardio0D/EONCardio0D-GUI.exe", b"fixture")
             for name, raw in extra:
-                z.writestr(name, raw)
+                if isinstance(name, str) and "\\" in name:
+                    # ZipInfo normalizes os.sep on Windows during construction.
+                    # Preserve the malicious on-wire name rather than testing a
+                    # harmless slash-normalized path on that platform.
+                    info = zipfile.ZipInfo(name)
+                    info.filename = name
+                    info.compress_type = zipfile.ZIP_DEFLATED
+                    z.writestr(info, raw)
+                else:
+                    z.writestr(name, raw)
 
     def test_bound_private_snapshot_and_receipt(self):
         self.make([("EONCardio0D/gui/static/suite.html", b"gui")])
@@ -51,6 +60,8 @@ class PackageIdentityTest(unittest.TestCase):
                      "EONCardio0D/a//b", "EONCardio0D/eoncardio0d-gui.exe"):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as d:
                 self.make([(name, b"bad")])
+                with zipfile.ZipFile(self.archive) as z:
+                    self.assertEqual(z.infolist()[-1].orig_filename, name)
                 with self.assertRaises(ValueError):
                     extract_snapshot(self.archive, Path(d) / "out")
 
