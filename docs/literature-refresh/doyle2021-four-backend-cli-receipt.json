@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "qualification": "DOYLE-04G6G four-backend inverse CLI",
+  "scope": "Synthetic native JSON/YAML dispatch, analytic recovery and capacity.",
+  "pr": 129,
+  "producing_head": "4410e5b856489559fa33915030b54df95c9fc85c",
+  "tested_merge_sha": "23d19ea35df97c030ee8ced16b9962df3c2ded1a",
+  "accepted_main_merge_sha": "0431c365ddff03cd958211cfcd0dcf36b1832710",
+  "eonopt_revision": "315722993c8b3865cdbdc69cbdb9a19514d5d5e7",
+  "run_id": 49258165295,
+  "run_url": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49258165295",
+  "selected_matching_git_blob_sha1": {
+    "experimental/phase-inverse-cli/main.cpp": "cfb70374535377b36c3e41e3b258272b96e21197",
+    "experimental/phase-inverse-cli/test_backends.py": "0581b448ad20b10f2c64739e024b69722353f08a",
+    "experimental/phase-inverse-cli/test_cli.py": "719b5309f1b9d8558f9712ad73f389a94e889b4d",
+    "experimental/phase-inverse-cli/CMakeLists.txt": "d43d44a52bf4f3bbc354cef7fc0dc6d42689337b",
+    ".github/workflows/next-phase-inverse-cli.yml": "e6a132448485e8d5d305da4f074e61299e5cfbb5",
+    "experimental/phase-matrix-free-trust/include/eoncardio0d/experimental/phase_matrix_free_trust.hpp": "7b59d4636953c2e43156a2b8d0ca15b0102a3f97",
+    "experimental/phase-observation-operator/include/eoncardio0d/experimental/phase_cached_adjoint.hpp": "666727b5436edd71de541dd2b680059627b80362"
+  },
+  "platform": {
+    "ubuntu-24.04": {
+      "job_id": 151545053790,
+      "matrix_free_test_output": "matrix_free: 100-row recovery both schemes, holdout isolation, action budget, 4096-row report capacity and strict limits passed",
+      "native": {
+        "ctest_passed": 2,
+        "ctest_failed": 0,
+        "artifact_id": 16735688199,
+        "artifact_digest": "sha256:c84ebf3b4d0d69548d9ed7859cef26b65e7694819db487f797240059efe75808"
+      },
+      "eonopt": {
+        "ctest_passed": 2,
+        "ctest_failed": 0,
+        "artifact_id": 16737036170,
+        "artifact_digest": "sha256:4bbfd1f3ed646b6292e1892dd865aaa555cce48776277823e199222d9a76f48a"
+      }
+    },
+    "windows-2022": {
+      "job_id": 151545052918,
+      "matrix_free_test_output": "matrix_free: 100-row recovery both schemes, holdout isolation, action budget, 4096-row report capacity and strict limits passed",
+      "native": {
+        "ctest_passed": 2,
+        "ctest_failed": 0,
+        "artifact_id": 16737135913,
+        "artifact_digest": "sha256:7553f251e9c75d55f1973d1c370695213f9dfe0e2434e833039e739025707027"
+      },
+      "eonopt": {
+        "ctest_passed": 2,
+        "ctest_failed": 0,
+        "artifact_id": 16737216333,
+        "artifact_digest": "sha256:4362e1dfb786c8dc629d4faf0b5bb7c80a6ec5c288ea7a39aca501c9f82c9302"
+      }
+    }
+  },
+  "provenance": "Selected source/build/test/workflow blobs independently retrieved and matched at tested and accepted merges. Original completed job logs and Actions artifact digests; no independent archive rehash or test replay.",
+  "limitations": [
+    "100-row recovery in both schemes; 4096 total-row single evaluation reporting, not complete large-scale optimization.",
+    "Matrix-free rank diagnostic deliberately null.",
+    "Not clinical validation or a full-main-tree rerun."
+  ]
+}

@@ -1,0 +1,79 @@
+import {parseJob,LIMIT} from "./phase_inverse_job.js";
+import {inspectResult,parseReport,REPORT_LIMIT} from "./phase_inverse_result.js";
+const $=id=>document.getElementById(id);
+const fmt=v=>typeof v==="number"?v.toPrecision(6):String(v);
+let result=null,page=0,generation=0;
+function clear(){
+    generation++;result=null;$("results").hidden=true;$("status").textContent="等待核对当前文件。";
+    for(const id of ["variables","groups","rows","plot","group"])$(id).replaceChildren();
+}
+for(const id of ["job","report"])$(id).onchange=clear;
+function row(root,values){
+    const tr=document.createElement("tr");
+    for(const value of values){const td=document.createElement("td");td.textContent=fmt(value);tr.append(td);}
+    root.append(tr);
+}
+function svg(tag,attrs){
+    const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
+    for(const [key,value] of Object.entries(attrs))node.setAttribute(key,String(value));
+    return node;
+}
+function chosen(){
+    const g=result.groups[Number($("group").value)];
+    return result.rows.filter(r=>r.role===g.role&&r.kind===g.kind&&r.name===g.name);
+}
+function renderPlot(){
+    const root=$("plot"),data=chosen();
+    root.replaceChildren();
+    const tmax=Math.max(...data.map(r=>r.time_s)),tmin=Math.min(...data.map(r=>r.time_s));
+    const values=data.flatMap(r=>[r.target,r.predicted]);
+    const lo=Math.min(...values),hi=Math.max(...values),scale=Math.max(1,Math.abs(lo),Math.abs(hi));
+    const x=t=>60+630*(tmax===tmin?.5:(t-tmin)/(tmax-tmin));
+    const y=v=>190-160*(hi===lo?.5:(v/scale-lo/scale)/(hi/scale-lo/scale));
+    root.append(svg("path",{d:"M60 25V190H690",fill:"none",stroke:"currentColor"}));
+    for(const [label,x0,y0] of [[fmt(hi),2,28],[fmt(lo),2,192],[fmt(tmin),60,212],[fmt(tmax),630,212]]){
+        const t=svg("text",{x:x0,y:y0,fill:"currentColor","font-size":11});t.textContent=label;root.append(t);
+    }
+    for(const r of data){
+        for(const [v,color] of [[r.target,"#3269b6"],[r.predicted,"#c25b22"]]){
+            const c=svg("circle",{cx:x(r.time_s),cy:y(v),r:3,fill:color,opacity:.75});
+            const t=svg("title",{});t.textContent=r.id+" / "+r.phase+" / "+fmt(v);c.append(t);root.append(c);
+        }
+    }
+}
+function renderRows(){
+    const data=chosen(),pages=Math.ceil(data.length/25);page=Math.max(0,Math.min(page,pages-1));
+    $("rows").replaceChildren();
+    for(const r of data.slice(page*25,(page+1)*25))row($("rows"),[r.id,r.phase,r.step,r.time_s,r.target,r.predicted,r.residual,r.weight]);
+    $("page").textContent=(page+1)+" / "+pages;
+    $("prev").disabled=page===0;$("next").disabled=page>=pages-1;
+}
+function render(){
+    $("summary").textContent=JSON.stringify(Object.fromEntries(["backend","status","converged","stationary","evaluations","projected_gradient_inf","data_loss","regularization_loss"].map(k=>[k,result[k]])),null,2);
+    $("rank").textContent=result.rank===null?"未提供数据秩；不可推断可辨识性。":JSON.stringify(result.rank,null,2);
+    for(const v of result.coordinates)row($("variables"),[v.kind+"/"+v.name,v.phase,v.z,v.gradient,v.projected,v.at_bound?"已触界":"内部"]);
+    result.groups.forEach((g,i)=>{
+        row($("groups"),[g.role,g.kind+"/"+g.name,g.unit,g.count,g.bias,g.mae,g.rmse,g.max_abs]);
+        const o=document.createElement("option");o.value=String(i);o.textContent=g.role+" / "+g.kind+" / "+g.name+" ("+g.unit+")";$("group").append(o);
+    });
+    page=0;renderPlot();renderRows();$("results").hidden=false;
+}
+$("group").onchange=()=>{page=0;renderPlot();renderRows();};
+$("prev").onclick=()=>{page--;renderRows();};
+$("next").onclick=()=>{page++;renderRows();};
+$("inspect").onclick=async()=>{
+    clear();const token=generation;
+    try{
+        const a=$("job").files[0],b=$("report").files[0];
+        if(!a||!b||a.size>LIMIT||b.size>REPORT_LIMIT)throw Error("需要合法大小的任务和报告文件");
+        const [jobText,reportText]=await Promise.all([a.text(),b.text()]);
+        if(token!==generation)return;
+        result=inspectResult(parseJob(jobText),parseReport(reportText));
+        render();$("status").textContent="任务/报告代数核对通过；未验证文件来源或重新执行求解。";
+    }catch(error){if(token===generation){clear();$("status").textContent="核对失败："+error.message;}}
+};
+$("export").onclick=()=>{
+    if(!result)return;
+    const url=URL.createObjectURL(new Blob([JSON.stringify({schema_version:1,scope:"algebraic_consistency_only",diagnostics:result},null,2)+"\n"],{type:"application/json"}));
+    const a=document.createElement("a");a.href=url;a.download="phase-inverse-diagnostics.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
