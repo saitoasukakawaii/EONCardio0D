@@ -1,6 +1,7 @@
 import {validateFileInventory,validateArchivePayload,makeResultArchive,readResultArchive,ARCHIVE_MAX_BYTES,ARCHIVE_MAX_JOBS,ARCHIVE_MAX_OBSERVATIONS_PER_JOB,observationKey} from "./portable_result_archive.js";
 import {commonTimeWindow,compareReconstructedRuns} from "./aligned_comparison.js";
-import {computationHtml,comparisonHtml} from "./printable_report.js";
+import {computationHtml,comparisonHtml,researchComparisonHtml} from "./printable_report.js";
+import {comparisonMetricsCsv,comparisonSamplesCsv} from "./research_export.js";
 // Explicit, bounded run snapshots and auditable discrete same-grid comparisons.
 import {compareProbes,probeQuantities} from "./probe_workbench.js";
 const require=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -197,7 +198,7 @@ export function spatialMetricSeries(report,metric){
     })}));
 }
 
-export function createResultArchive({plot,download,downloadHtml,isLocked}){
+export function createResultArchive({plot,download,downloadHtml,downloadCsv,isLocked}){
     const $=id=>document.getElementById(id),panel=$("run-archive"),groups=$("run-group"),cells=$("run-cell"),quantity=$("run-quantity");
     const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
     let current=null,data=null,cases=[],comparison=null,busy=false,attempted=false,ioBusy=false;
@@ -283,6 +284,9 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
         $("run-spatial-build").disabled=locked()||!spatialTarget.options.length;
         spatialMetric.disabled=locked()||!spatialReport;
         $("run-spatial-export").disabled=locked()||!spatialReport;
+        for(const [prefix,report] of [["run-comparison",comparison],["run-multi",multiReport],["run-spatial",spatialReport]])
+            for(const suffix of ["metrics-csv","samples-csv"])$(prefix+"-"+suffix).disabled=locked()||!report;
+        $("run-multi-html").disabled=locked()||!multiReport;$("run-spatial-html").disabled=locked()||!spatialReport;
         $("run-multi-export").disabled=locked()||!multiReport;multiSlider.disabled=locked()||!multiReport;
         $("run-comparison-export").disabled=locked()||!comparison;$("run-comparison-html").disabled=locked()||!comparison;
         alignment.disabled=locked()||selected.size<2;alignedFields.hidden=alignment.value!=="linear";for(const id of ["run-align-start","run-align-end","run-align-gap","run-align-overlap"])$(id).disabled=locked()||selected.size<2;
@@ -449,5 +453,23 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
     $("run-spatial-export").onclick=()=>{if(!locked()&&spatialReport)download({...spatialReport,displayed_metric:spatialMetric.value},"native-spatial-probe-comparison.json");};
     $("run-comparison-export").onclick=()=>{if(!locked()&&comparison)download(comparison,"native-run-comparison.json");};
     $("run-comparison-html").onclick=()=>{if(!locked()&&comparison)try{downloadHtml(comparisonHtml(comparison),"native-run-comparison.html");}catch(e){msg(e.message);}};
+    function currentMulti(){return multiReport?{...multiReport,selected_frame:synchronizedPanelFrame(multiReport,Number(multiSlider.value))}:null;}
+    function currentSpatial(){return spatialReport?{...spatialReport,displayed_metric:spatialMetric.value}:null;}
+    for(const [prefix,get,name,status] of [
+        ["run-comparison",()=>comparison,"native-run-comparison",msg],
+        ["run-multi",currentMulti,"native-synchronized-panel-comparison",multiMsg],
+        ["run-spatial",currentSpatial,"native-spatial-probe-comparison",spatialMsg]
+    ]){
+        for(const [suffix,writer] of [["metrics",comparisonMetricsCsv],["samples",comparisonSamplesCsv]]){
+            $(prefix+"-"+suffix+"-csv").onclick=()=>{
+                if(locked())return;
+                try{const report=get();if(report)downloadCsv(writer(report),name+"-"+suffix+".csv");}catch(e){status(e.message);}
+            };
+        }
+        if(prefix!=="run-comparison")$(prefix+"-html").onclick=()=>{
+            if(locked())return;
+            try{const report=get();if(report)downloadHtml(researchComparisonHtml(report),name+".html");}catch(e){status(e.message);}
+        };
+    }
     return {configure,clearCurrent,setBusy(v){busy=v;render();}};
 }
