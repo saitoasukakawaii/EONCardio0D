@@ -1,17 +1,46 @@
 name: Windows native mixed qualification
 on:
   pull_request:
+    # These files feed the packaged GUI or its native binaries. Keep the
+    # three candidate gates in sync; historical solver campaigns stay separate.
     paths:
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - 'include/**'
+      - 'src/**'
+      - 'gui/**'
+      - 'examples/**'
+      - 'experimental/transient-api/CMakeLists.txt'
+      - 'experimental/transient-api/main.cpp'
+      - 'experimental/transient-api/include/**'
+      - 'experimental/transient-api/cases/**'
+      - 'experimental/hybrid-time/include/**'
+      - 'experimental/hybrid/include/**'
+      - 'experimental/dae/include/**'
+      - 'experimental/cvsim21-events/include/**'
+      - 'experimental/cvsim21/include/**'
+      - 'experimental/heldt-reflex/include/**'
+      - 'experimental/bound-feedback/include/**'
+      - 'experimental/hybrid-feedback/include/**'
+      - 'validation/lechuga/cases/**'
+      - 'validation/mynard/**'
+      - 'validation/replay/arteries/native/**'
+      - 'validation/replay/ks2006b/**'
+      - 'validation/replay/sharma-sinus/fig2a.csv'
+      - 'validation/replay/inverse/tonini.yaml'
+      - 'validation/replay/mynard2012/replay.cpp'
+      - 'validation/replay/mynard-diagnosis/replay.cpp'
+      - 'validation/replay/forward-expansion/forward.cpp'
+      - 'validation/replay/disease/smith.cpp'
+      - 'validation/replay/inverse/forward.cpp'
       - 'tools/release/**'
+      - 'tools/linux/**'
+      - 'tools/windows/**'
+      - 'tools/verify_native_evidence.py'
+      - 'tools/test_verify_native_evidence.py'
+      - '.github/workflows/multiscale-gui.yml'
       - '.github/workflows/windows-multiscale.yml'
-      - 'tools/windows/stage_native_candidate.py'
-      - 'tools/windows/test_pe_imports.py'
-      - 'gui/multiscale_bridge.py'
-      - 'gui/test_multiscale_bridge.py'
-      - 'tools/windows/smoke_multiscale.py'
-      - 'tools/windows/package_identity.py'
-      - 'tools/windows/test_package_identity.py'
-      - 'cmake/StageWindowsMultiscale.cmake'
+      - '.github/workflows/linux-gui-candidate.yml'
   workflow_dispatch:
 
 permissions:
@@ -74,8 +103,12 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
+      - name: Check candidate CI input coverage (no native execution)
+        run: python -B tools/release/test_candidate_ci_coverage.py
       - name: Verify frozen native source checkouts
         run: python -B tools/release/verify_source_lock.py
+      - name: Reject untracked or modified package resources (no native execution)
+        run: python -B tools/windows/test_tracked_resources.py
       - name: Targeted PE import and payload manifest regressions
         run: python -B -m unittest discover -s tools/windows -p test_pe_imports.py -v
       - name: Candidate ZIP binding regressions (no native execution)

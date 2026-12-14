@@ -9,6 +9,14 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
+# Isolated portable Python (-I) must load only the trusted sibling, not CWD.
+import importlib.util
+_process_spec=importlib.util.spec_from_file_location("eon_native_process",Path(__file__).resolve().with_name("native_process.py"))
+if _process_spec is None or _process_spec.loader is None:
+    raise RuntimeError("Cannot load bundled native process supervisor")
+native_process=importlib.util.module_from_spec(_process_spec)
+_process_spec.loader.exec_module(native_process)
+
 MAX_CSV=64*1024*1024
 MAX_POINTS=3000
 MAX_CELLS=2_000_000
@@ -197,8 +205,8 @@ def solve(executable,case,check_network):
     with TemporaryDirectory(prefix="eon-transient-") as folder:
         root=Path(folder);path=root/"case.json";out=root/"result"
         path.write_text(json.dumps(case,ensure_ascii=False,allow_nan=False),encoding="utf-8")
-        p=subprocess.run([str(executable),str(path),"--out",str(out)],stdin=subprocess.DEVNULL,
-                         capture_output=True,timeout=90,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+        p=native_process.run_bounded([str(executable),str(path),"--out",str(out)],
+                                     cwd=root,timeout=90,output_limit=MAX_CSV+1024*1024)
         if p.returncode!=0:
             raise ValueError(p.stderr.decode("utf-8",errors="replace").strip()[:2000] or "瞬态求解失败")
         return parse_outputs(out,p.stdout,case,count)

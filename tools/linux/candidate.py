@@ -15,7 +15,7 @@ LIMIT = 256 * 1024 * 1024
 EXPANDED = 1024 * 1024 * 1024
 FILES_LIMIT = 20000
 EXECUTABLES = {"START.sh", "bin/eon-cardio0d", "bin/eon-transient", "multiscale/eon-multiscale"}
-GUI_MODULES = ("server.py","transient_bridge.py","multiscale_bridge.py","parameter_study.py","suite_inverse.py","suite_medical.py")
+GUI_MODULES = ("server.py","transient_bridge.py","native_process.py","multiscale_bridge.py","parameter_study.py","suite_inverse.py","suite_medical.py")
 REQUIRED = EXECUTABLES | {"gui/"+name for name in GUI_MODULES} | {
     "gui/static/home.html", "gui/static/index.html", "gui/static/transient.html",
     "gui/static/multiscale.html", "gui/static/suite.html", "gui/static/suite.js",
