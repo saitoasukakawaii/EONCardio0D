@@ -6,6 +6,7 @@ A job ID is a client-generated 32-hex idempotency key, not a process ID.
 import json
 from pathlib import Path
 import re
+import secrets
 import threading
 import time
 import os
@@ -42,6 +43,16 @@ class TaskStore:
                 stream.write((json.dumps({"pid": os.getpid(), "started": time.time()})+"\n").encode())
         except FileExistsError as exc:
             raise Busy("workspace already owned; inspect .owner.lock before manual recovery") from exc
+        try:
+            identity = self.root / ".workspace-id"
+            if not identity.exists():
+                write_atomic(identity, (secrets.token_hex(16)+"\n").encode())
+            require(identity.is_file() and not identity.is_symlink(), "invalid workspace identity")
+            self.workspace_id = bounded_read(identity, 64).decode("ascii").strip()
+            require(ID.fullmatch(self.workspace_id), "invalid workspace identity")
+        except BaseException:
+            self.owner.unlink()
+            raise
         self.guard = threading.RLock()
         self.active = None
         self.thread = None
