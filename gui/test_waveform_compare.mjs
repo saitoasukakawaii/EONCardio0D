@@ -18,4 +18,16 @@ assert.throws(()=>nativeSeries([{phase_s:"0",p:""},{phase_s:"1",p:"2"}],"p","pre
 assert.throws(()=>compareWaveforms([[0,1],[1,2]],[[3,1],[4,2]]),/重叠/);
 assert.throws(()=>compareWaveforms([[0,1],[1,2]],[[0,1],[1,2]],""));
 assert.throws(()=>compareWaveforms([[0,1],[1,2]],[[0,1],[1,2]],Infinity));
+for(const [kind,alternate,siValue,displayValue] of [
+    ["volume_m3","volume_ml",.000001,1],
+    ["flow_m3_s","flow_ml_s",-.000002,-2],
+    ["area_m2","area_mm2",.000003,3],
+    ["interface_pressure_pa","interface_pressure_mmhg",133.322387415,1],
+    ["interface_inward_flow_m3_s","interface_inward_flow_ml_s",-.000004,-4]
+]){
+    const si=parseReference("phase_s,"+kind+"\n0,"+siValue+"\n1,"+siValue,kind);
+    const display=parseReference("phase_s,"+alternate+"\n0,"+displayValue+"\n1,"+displayValue,kind);
+    eq(compareWaveforms(si.points,display.points).rmse,0);
+}
+assert.throws(()=>compareWaveforms([[-1e308,0],[1e308,1]],[[-1,0],[1,1]]),/跨度/);
 console.log("Reference waveform tests passed");

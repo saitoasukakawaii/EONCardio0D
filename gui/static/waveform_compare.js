@@ -73,7 +73,8 @@ export function compareWaveforms(native,reference,offset=0){
         if(t<sim[0][0]||t>sim.at(-1)[0])continue;
         while(j<sim.length-2&&sim[j+1][0]<t)j++;
         const [a,x]=sim[j],[b,y]=sim[j+1];
-        const w=(t-a)/(b-a),pred=x*(1-w)+y*w,err=pred-value;
+        const width=b-a;if(!Number.isFinite(width)||width<=0)throw Error("原生相位跨度无效");
+        const w=(t-a)/width,pred=x*(1-w)+y*w,err=pred-value;
         if(![pred,err].every(Number.isFinite))throw Error("插值数值溢出");
         pairs.push({phase_s:t,reference_phase_s:phase,reference:value,simulation:pred,error:err});
     }

@@ -303,7 +303,7 @@ function periodicSpace(){
     const series=periodicBeats().map(([name,rows])=>({name,rows:cs.map(c=>({x:c.x_m,y:Number(rows[phase]?.[c.channel])*scale}))}));
     plotSeries(series,"x","y",cs[0].object+" · "+q+" ("+unit+") · phase "+(periodicData.last[phase]?.phase_s||"")+" s","m");
 }
-const referenceWorkbench=createReferenceWorkbench({getRun:()=>periodicData,getChannel:()=>periodicData?.channels.find(r=>r.channel===$("periodic-channel").value),plot:plotSeries});
+const referenceWorkbench=createReferenceWorkbench({getRun:()=>periodicData,getChannel:()=>periodicData?.channels.find(r=>r.channel===$("periodic-channel").value),plot:plotSeries,resetPlot:periodicTrace});
 $("periodic-trace").onclick=periodicTrace;$("periodic-channel").onchange=()=>{referenceWorkbench.channelChanged();periodicTrace();};
 $("periodic-pv").onclick=periodicPV;$("periodic-space").onclick=periodicSpace;
 $("periodic-frame").oninput=periodicSpace;

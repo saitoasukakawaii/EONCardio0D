@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: saitoasukakawaii/EONCardioCoupling
-          ref: a4d003020241241a3b415b40017966332f3f9239
+          ref: 7a1d06f838898a80976fb8f28255703e7c72ff90
           path: coupling
       - uses: actions/setup-node@v4
         with:
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: saitoasukakawaii/EONCardioCoupling
-          ref: a4d003020241241a3b415b40017966332f3f9239
+          ref: 7a1d06f838898a80976fb8f28255703e7c72ff90
           path: coupling
       - uses: actions/checkout@v4
         with:

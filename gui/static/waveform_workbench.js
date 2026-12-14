@@ -1,10 +1,10 @@
 import {referenceUnits,parseReference,nativeSeries,compareWaveforms} from "./waveform_compare.js";
 
-export function createReferenceWorkbench({getRun,getChannel,plot}){
+export function createReferenceWorkbench({getRun,getChannel,plot,resetPlot}){
     const $=id=>document.getElementById(id);
     let referenceText=null,referenceName="",report=null,revision=0;
     const state=s=>{$("reference-status").textContent=s;};
-    function clearReport(){report=null;$("reference-export").disabled=true;$("reference-metrics").textContent="";}
+    function clearReport(){const hadReport=report!==null;report=null;$("reference-export").disabled=true;$("reference-metrics").textContent="";if(hadReport)resetPlot();}
     function invalidate(){revision++;referenceText=null;referenceName="";clearReport();$("reference-file").value="";$("reference-source").value="";$("reference-offset").value="0";state("导入参考 CSV 后可比较。");}
     function channelChanged(){
         clearReport();
@@ -39,8 +39,8 @@ export function createReferenceWorkbench({getRun,getChannel,plot}){
             const ref=parseReference(referenceText,c.kind),sim=nativeSeries(run.last,c.channel,c.kind);
             const result=compareWaveforms(sim,ref.points,$("reference-offset").value);
             const fmt=n=>Number(n).toPrecision(5);
-            $("reference-metrics").textContent="RMSE "+fmt(result.rmse)+" "+ref.unit+" · MAE "+fmt(result.mae)+" · Bias (计算−参考) "+fmt(result.bias)+" · 最大绝对误差 "+fmt(result.max_abs_error)+" · 采样覆盖 "+result.matched_samples+"/"+result.reference_samples+" · 重叠相位跨度 "+fmt(result.matched_span_s)+" s";
-            const shifted=ref.points.map(([t,v])=>({phase:t+result.offset_s,value:v}));
+            $("reference-metrics").textContent="RMSE "+fmt(result.rmse)+" "+ref.unit+" · MAE "+fmt(result.mae)+" · Bias (计算−参考) "+fmt(result.bias)+" · 最大绝对误差 "+fmt(result.max_abs_error)+" · 采样覆盖 "+result.matched_samples+"/"+result.reference_samples+" · "+(100*result.sample_coverage).toFixed(1)+"% · 重叠相位跨度 "+fmt(result.matched_span_s)+" s";
+            const shifted=result.pairs.map(p=>({phase:p.phase_s,value:p.reference}));
             plot([{name:"原生末拍",rows:sim.map(([t,v])=>({phase:t,value:v}))},{name:"参考数据",rows:shifted}], "phase","value",c.object+" · "+c.kind+" ("+ref.unit+")");
             report={schema_version:1,purpose:"reference_waveform_comparison_not_validation_acceptance",run_id:run.id,converged:run.converged,cycles:run.cycles,
                 channel:{id:c.channel,kind:c.kind,object:c.object,domain:c.domain,cell:c.cell,x_m:c.x_m},

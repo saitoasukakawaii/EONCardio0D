@@ -133,6 +133,8 @@ class MixedBrowser(unittest.TestCase):
                         self.assertEqual(report["matched_samples"],report["reference_samples"])
                         page.locator("#reference-offset").fill("10")
                         expect(page.locator("#reference-export")).to_be_disabled()
+                        expect(page.locator("#reference-metrics")).to_be_empty()
+                        expect(page.locator("#plot text").filter(has_text="参考数据")).to_have_count(0)
                         page.locator("#reference-compare").click()
                         expect(page.locator("#reference-status")).to_contain_text("重叠")
                         expect(page.locator("#reference-export")).to_be_disabled()
