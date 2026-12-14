@@ -119,7 +119,7 @@ class MixedBrowser(unittest.TestCase):
                         page.locator("#mode").select_option("trace")
                         # Real native finite differences through the graphical study controls.
                         expect(page.locator("#study-workbench")).to_be_visible()
-                        page.locator("#study-workbench summary").click()
+                        page.locator("#study-workbench > summary").click()
                         page.get_by_role("checkbox",name="inR.R",exact=True).check()
                         option=page.locator("#study-channels option").filter(has_text="artery · pressure_pa · cell 0 [域").first
                         channel_value=option.get_attribute("value")
@@ -751,7 +751,7 @@ class MixedBrowser(unittest.TestCase):
                     expect(page.locator(".node.network")).to_have_count(1)
                     page.locator("#run").click()
                     expect(page.locator("#study-workbench")).to_be_visible(timeout=180000)
-                    page.locator("#study-workbench summary").click()
+                    page.locator("#study-workbench > summary").click()
                     page.locator("#study-param-filter").fill("tree/root")
                     expect(page.get_by_role("checkbox",name="tree/root.E",exact=True)).to_be_visible()
                     page.get_by_role("checkbox",name="tree/root.E",exact=True).check()
@@ -838,7 +838,7 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#study-workbench")).to_be_visible(timeout=180000)
                         expect(page.locator("#run")).to_be_enabled()
                         if page.locator("#study-workbench").get_attribute("open") is None:
-                            page.locator("#study-workbench summary").click()
+                            page.locator("#study-workbench > summary").click()
                         page.locator("#study-mode").select_option("inverse")
                         option=page.locator("#study-channels option").filter(has_text="artery · pressure_pa · cell 0 [域").first
                         page.locator("#study-channels").select_option(value=option.get_attribute("value"))
