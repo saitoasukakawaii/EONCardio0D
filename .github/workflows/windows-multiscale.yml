@@ -1,0 +1,105 @@
+name: Windows native mixed qualification
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-multiscale.yml'
+      - 'tools/windows/stage_native_candidate.py'
+      - 'tools/windows/smoke_multiscale.py'
+      - 'cmake/StageWindowsMultiscale.cmake'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardioCoupling
+          ref: 4939a2fa170addaf97d9bc0c73c735c7d6893346
+          path: coupling
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardio0D
+          ref: 01d285332ca03dda19558f3aeb7b230e3ce13f57
+          path: upstream-cardio0d
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardio1D
+          ref: df4f7c765270efc3cefe40e0a614ce08832d5869
+          path: upstream-cardio1d
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-gcc-fortran
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-eigen3
+            mingw-w64-ucrt-x86_64-fftw
+            mingw-w64-ucrt-x86_64-yaml-cpp
+            mingw-w64-ucrt-x86_64-jsoncpp
+      - name: Build pinned native 0D/1D/Coupling executable
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          cmake -S coupling -B build-mixed-win -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+            -DEON_CARDIO1D_SOURCE_DIR="$(cygpath -m "$PWD/upstream-cardio1d")" \
+            -DEON_CARDIO0D_SOURCE_DIR="$(cygpath -m "$PWD/upstream-cardio0d")" \
+            -DEON_FETCH_DEPS=OFF -DEON_WINDOWS_APP=OFF \
+            -DHREATS_NATIVE=OFF -DHREATS_STRICT_FP=ON -DUSE_OpenMP=OFF \
+            -DEONCARDIO1D_ALLOW_FETCH_DEPS=OFF
+          cmake --build build-mixed-win --target eon-multiscale --parallel 2
+          pacman -Q > native-dependency-packages.txt
+          cygpath -w /ucrt64/bin > ucrt-bin.txt
+          ./build-mixed-win/eon-multiscale.exe --coupling-options-version
+      - name: Stage actual native PE dependencies
+        shell: pwsh
+        run: |
+          $prefix = (Get-Content ucrt-bin.txt -Raw).Trim()
+          python tools/windows/stage_native_candidate.py --runner build-mixed-win/eon-multiscale.exe `
+            --compiler coupling/tools/multiscale_graph.py --prefix-bin "$prefix" `
+            --objdump "$prefix/objdump.exe" --package-receipt native-dependency-packages.txt `
+            --output mixed-payload --coupling-revision 4939a2fa170addaf97d9bc0c73c735c7d6893346 `
+            --cardio0d-revision 01d285332ca03dda19558f3aeb7b230e3ce13f57 `
+            --cardio1d-revision df4f7c765270efc3cefe40e0a614ce08832d5869
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build self-contained GUI candidate
+        shell: pwsh
+        run: |
+          $payload = (Resolve-Path mixed-payload).Path
+          cmake -S . -B build-mixed-portable -G "Visual Studio 17 2022" -A x64 `
+            -DEON_FETCH_DEPS=ON -DEON_WINDOWS_APP=ON -DEON_GUI_TESTS=OFF -DBUILD_TESTING=OFF `
+            "-DEON_WINDOWS_MULTISCALE_PAYLOAD=$payload"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build-mixed-portable --config Release --target windows-package --parallel 4
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Qualify relocated ZIP without development PATH
+        shell: pwsh
+        run: |
+          Expand-Archive build-mixed-portable/portable/Release/EONCardio0D-windows-x64.zip -DestinationPath unpacked-mixed
+          python tools/windows/smoke_multiscale.py --bundle unpacked-mixed/EONCardio0D
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-FileHash build-mixed-portable/portable/Release/EONCardio0D-windows-x64.zip -Algorithm SHA256 | Format-List | Out-File mixed-package-sha256.txt
+      - name: Retain qualification metadata (not distributable binaries)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-native-mixed-qualification-receipts
+          path: |
+            mixed-payload/SHA256SUMS
+            mixed-payload/NOTICE.txt
+            mixed-payload/dependency-packages.txt
+            mixed-package-sha256.txt
+          if-no-files-found: error
