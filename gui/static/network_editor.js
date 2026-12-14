@@ -24,10 +24,11 @@ export function inspectNetwork(node,settings,catalog){
     requireValid(node?.type==="Network1D"&&validName(node.id)&&fieldsOnly(node.params,["config"]),"无效封装血管树");
     const c=node.params.config;
     requireValid(fieldsOnly(c,["project_name","blood","solver","network"]),"不支持的原生网络字段");
-    const blood=c.blood??{},solver=c.solver??{};
+    const blood=Object.hasOwn(c,"blood")?c.blood:{},solver=Object.hasOwn(c,"solver")?c.solver:{};
     requireValid(fieldsOnly(blood,["rho","mu","sigma"])&&fieldsOnly(solver,["Period","Ccfl"]),"不支持的全局血液/求解字段");
-    for(const k of ["rho","mu"])requireValid(near(blood[k]??settings[k],settings[k]),"血管树 "+k+" 与全局设置不一致");
-    requireValid((blood.sigma??.5)===.5&&near(solver.Period??60/settings.hr,60/settings.hr)&&near(solver.Ccfl??settings.cfl,settings.cfl),"血管树泊松比、周期或 CFL 与当前原生合同不一致");
+    const read=(o,k,d)=>Object.hasOwn(o,k)?o[k]:d;
+    for(const k of ["rho","mu"])requireValid(near(read(blood,k,settings[k]),settings[k])&&settings[k]>0,"血管树 "+k+" 与全局设置不一致");
+    requireValid(read(blood,"sigma",.5)===.5&&settings.hr>0&&settings.cfl>0&&near(read(solver,"Period",60/settings.hr),60/settings.hr)&&near(read(solver,"Ccfl",settings.cfl),settings.cfl),"血管树泊松比、周期或 CFL 与当前原生合同不一致");
     requireValid(Array.isArray(c.network)&&c.network.length>=1&&c.network.length<=256,"无效血管列表");
     const labels=new Set(),byNode=new Map(),vessels=[];
     const add=(j,p)=>{if(!byNode.has(j))byNode.set(j,[]);byNode.get(j).push(p);};
@@ -36,7 +37,7 @@ export function inspectNetwork(node,settings,catalog){
         const id=node.id+"__"+v.label;requireValid(validName(id),"展开后的原生血管 ID 过长或无效");
         const {sn,tn}=v;requireValid([sn,tn].every(j=>Number.isInteger(j)&&j>=1&&j<=2*c.network.length)&&sn!==tn,"无效原生端点");
         let kind="Vessel1D",extra=[];
-        if(v.vesselType==="vein"){kind="Vein1D";extra=["vesselType","Pd"];requireValid((v.Pd??0)===0,"静脉 Pd 必须为零");}
+        if(v.vesselType==="vein"){kind="Vein1D";extra=["vesselType","Pd"];requireValid(read(v,"Pd",0)===0,"静脉 Pd 必须为零");}
         else if(Object.hasOwn(v,"Rp")||Object.hasOwn(v,"Rd")){kind="TaperedVessel1D";extra=["wellBalancedArtery"];requireValid(v.wellBalancedArtery===true,"渐缩动脉必须明确使用平衡重构");}
         else requireValid(!v.wellBalancedArtery,"不支持的重构选项");
         const keys=Object.keys(catalog[kind].defaults);
@@ -111,4 +112,23 @@ export function storageAssessment(graph,group){
     if(!(Number.isFinite(pressurePa)&&p.Vinit>0&&Number.isFinite(p.V0)))return {...out,kind:"invalid",message:"无效储血初态。"};
     const j=initializers[0]?.n,mismatchPa=j?j.params.P_pa-pressurePa:null;
     return {...out,kind:"storage",nodeId:n.id,pressurePa,junctionId:j?.id??null,mismatchPa,consistent:mismatchPa===null||Math.abs(mismatchPa)<1e-6,message:n.id+" · "+(n.type==="C"?"直接顺应性储血":"Liang 心腔直接储血")+"；初始压力由储量和弹性确定，不添加虚构阻力。"};
+}
+
+export const parameterLabels={L:"L · 长度 (m)",M:"M · 单元数",R0:"R0 · 参考半径 (m)",Rp:"Rp · 近端半径 (m)",Rd:"Rd · 远端半径 (m)",E:"E · 杨氏模量 (Pa)",h0:"h0 · 壁厚 (m)",Pd:"Pd · 参考压力 (Pa)",Pinit:"Pinit · 初始压力 (Pa)"};
+export const vesselLaw={Vessel1D:"弹性等径动脉",TaperedVessel1D:"弹性渐缩动脉 · 平衡重构",Vein1D:"非线性弹性静脉"};
+export function geometrySummary(kind,p){
+    const r=[p.R0??p.Rp,p.R0??p.Rd];
+    if(![p.L,p.M,p.h0,...r].every(v=>Number.isFinite(v)&&v>0))return "几何参数无效";
+    return vesselLaw[kind]+" · 直径 "+r.map(x=>(2000*x).toPrecision(5)).join(" → ")+" mm · 参考截面积 "+r.map(x=>(Math.PI*x*x*1e6).toPrecision(5)).join(" → ")+" mm² · 名义 L/M = "+(1000*p.L/p.M).toPrecision(5)+" mm · h0 = "+(1000*p.h0).toPrecision(5)+" mm";
+}
+export function treeLayout(info){
+    // Directed reference orientation, not a claim of actual flow direction.
+    const incoming=new Map(info.nodeIds.map(j=>[j,0])),next=new Map(info.nodeIds.map(j=>[j,[]]));
+    for(const v of info.vessels){incoming.set(v.tn,incoming.get(v.tn)+1);next.get(v.sn).push(v.tn);}
+    const level=new Map(info.nodeIds.map(j=>[j,0])),queue=info.nodeIds.filter(j=>incoming.get(j)===0),visited=new Set();
+    for(let i=0;i<queue.length;i++){const j=queue[i];visited.add(j);for(const k of next.get(j)){level.set(k,Math.max(level.get(k),level.get(j)+1));incoming.set(k,incoming.get(k)-1);if(incoming.get(k)===0)queue.push(k);}}
+    // Networks with cycles retain a readable deterministic grid for residual nodes.
+    const columns=new Map(),positions=new Map();let residual=Math.max(0,...level.values())+1;
+    for(const j of info.nodeIds){const d=visited.has(j)?level.get(j):residual+Math.floor((j-1)/8);const row=columns.get(d)??0;columns.set(d,row+1);positions.set(j,{x:40+125*d,y:32+64*row});}
+    return {positions,width:Math.max(260,...[...positions.values()].map(p=>p.x+75)),height:Math.max(120,...[...positions.values()].map(p=>p.y+38))};
 }
