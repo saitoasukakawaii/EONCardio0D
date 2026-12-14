@@ -390,3 +390,12 @@ python tools/verify_native_evidence.py --report native-computation-report.json -
 Windows native mixed qualification 工作流在 Windows 2022 上用 UCRT64 GCC/GFortran 构建与当前 Linux GUI 原生 CI 相同固定修订的 EONCardio0D、EONCardio1D、EONCardioCoupling，禁用原生 CPU 调优/OpenMP，开启 strict FP。使用真实 PE 导入表递归收集 UCRT64 非系统 DLL；依赖未解析时失败。记录依赖包版本、源码修订及 SHA256SUMS，装入现有 MSVC GUI 便携 ZIP。两种编译工具链仅通过进程/文件接口交互，不直接链接 ABI。便携运行时自动发现新增启动文件清单校验，拒绝损坏或未登记 DLL。现有迁移 smoke 在非 ASCII 应用目录、清除开发 PATH 条件下运行真实短瞬态算例，检查原生完成收据、manifest、正面积、接口残差和每份原始结果摘要。仅成功后保留资格验证元数据和 ZIP 摘要，不自动发布二进制。依赖安装版本由实际 pacman 收据记录，尚非冻结可复现工具链；特别需要审核 Fortran/FFTW 等依赖再分发许可后才可发布候选。
 
 生产级发布仍要求：Linux 混合 CI、实际 Windows 联合构建与迁移 smoke 全通过；完成依赖许可证与分发审核；独立文献复现和预声明误差门槛；复杂周期闭环和实际模型的应用范围、失败行为与交付说明。GUI 回归不能替代这些数值/部署证据。本轮不修改求解核，也不额外重复大型文献计算。
+
+
+### MULTISCALE-GUI-70A / 65B：统一桌面首页与本地计算证据复核
+
+默认启动浏览器进入 home.html；旧的根路径 / 仍是 0D 模块化工作台，原有 API、自动暂存、瞬态/混合画布交接和测试 URL 保持兼容。命令行可指定 `--workbench home|0d|mixed|transient`。首页提供 0D、0D–1D、瞬态、生理反馈、EONOpt 只读反演报告及证据复核入口，使用现有本机 API 显示编译器、原生求解器、反演和全局敏感性能力；未知状态不冒充就绪。已配置不代表计算或生产级验收通过。工作台顶部首页链接打开新标签页，避免离开当前未保存的混合模型。
+
+首页识别明确的 JSON / .eon 文件结构，并复用目标编辑器结构校验，支持直接打开 0D v1、混合 v2 与含布局混合工作台。临时交接只在当前标签页 sessionStorage 中存储一次性工程，限制目标文件大小和五分钟有效期；目标编辑器重新验证后消费，不自动转换物理模型。0D 导入明确提示更新自动暂存草稿，若原草稿有效，则可通过撤销恢复。历史结果、版本归档、原生报告、普通 0D 配置和瞬态配置只指引到对应入口，不声称已自动载入；不自动猜测 YAML 或其他血管格式。
+
+evidence.html 为独立只读原始文件完整性工具：选择 native-computation-report.json 和清单中的全部原始 JSON/CSV，由浏览器本地 Web Crypto 核对原始字节长度、SHA-256、原生输入图版本与 manifest/完成/周期元数据。拒绝缺失、重复、无关、改动文件与超预算数据；完整核对才可导出复核收据。报告和文件不上传、不执行求解器、不写入工程。原生结果 HTTP 下载保留实际文件名，避免多个 CSV 共用 eon-waveforms.csv。核对结果仅为文件身份及元数据一致性，不证明来源真实性、数值正确性、临床适用或文献复现。Linux/Windows 生产级发布仍需前序实际资格工作流和许可审查。新增纯 JS 路由测试、Node SHA-256 测试与 Chromium 首页及既有原生文件复核回归，不新增大型求解。
