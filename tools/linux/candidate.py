@@ -2,7 +2,7 @@
 import argparse
 import hashlib
 import json
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import re
 import shutil
 import stat
@@ -134,6 +134,7 @@ def reopen(archive,destination):
         members=z.infolist();require(0<len(members)<=FILES_LIMIT+1,"member budget exceeded")
         names={}
         for item in members:
+            require(item.filename==item.orig_filename,"invalid ZIP member name")
             name=safe_name(item.filename)
             mode=stat.S_IFMT(item.external_attr>>16)
             require(name not in names and not item.is_dir() and mode in (0,stat.S_IFREG) and not item.flag_bits&1 and
@@ -148,6 +149,8 @@ def reopen(archive,destination):
         require(manifest.get("schema")=="eon-linux-candidate.v1" and manifest.get("platform")=="linux-x86_64-ubuntu-24.04" and
                 manifest.get("redistribution")=="not_reviewed_no_binary_publication" and isinstance(inv,dict) and
                 set(names)==set(inv)|{"candidate-manifest.json"} and EXECUTABLES<=inv.keys(),"manifest identity mismatch")
+        revisions=manifest.get("source_revisions")
+        require(isinstance(revisions,dict) and set(revisions)=={"gui_cardio0d","coupling","coupled_cardio0d","coupled_cardio1d"} and all(isinstance(x,str) and re.fullmatch("[0-9a-f]{40}",x) for x in revisions.values()),"invalid candidate source revisions")
         root.mkdir()
         for name,item in names.items():
             target=root.joinpath(*name.split("/"))
