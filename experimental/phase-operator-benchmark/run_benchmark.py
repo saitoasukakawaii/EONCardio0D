@@ -1,6 +1,7 @@
-"""Fresh-process, paired benchmark for the shared phase observation operator."""
+"""Fresh-process, three-way benchmark for cached phase observation operators."""
 import argparse
 import hashlib
+import itertools
 import json
 import math
 import platform
@@ -9,6 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+MODES = ("explicit_adjoint", "explicit_forward", "matrix_free")
+PARAMETERS = (4, 15, 64)
 METRICS = ("setup_ms", "assembly_ms", "action_total_ms",
            "jacobian_payload_bytes", "peak_process_rss_bytes")
 
@@ -25,16 +28,11 @@ def vector(value, size):
     return value
 
 
-def run_one(exe, mode, scheme, rows, actions, timeout):
-    proc = subprocess.run([str(exe), mode, scheme, str(rows), str(actions)],
-                          capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", timeout=timeout, check=False)
-    if proc.returncode:
-        raise RuntimeError(f"{mode}/{scheme}/{rows} failed: {proc.stderr.strip()}")
-    result = json.loads(proc.stdout)
+def validate_result(result, mode, scheme, rows, parameters, actions):
     if (result.get("schema_version"), result.get("mode"), result.get("scheme"),
-        result.get("rows"), result.get("parameters"), result.get("actions")) != (
-            1, mode, scheme, rows, 4, actions):
+        result.get("rows"), result.get("parameters"), result.get("actions"),
+        result.get("nodes")) != (2, mode, scheme, rows, parameters, actions,
+                                 3 if parameters <= 15 else 13):
         raise ValueError("Benchmark result identity mismatch")
     for key in METRICS:
         v = result[key]
@@ -42,15 +40,24 @@ def run_one(exe, mode, scheme, rows, actions, timeout):
             continue
         if not nonnegative(v):
             raise ValueError(f"Invalid {key}")
-    expected = rows * 4 * 8 if mode == "explicit" else 0
+    expected = rows * parameters * 8 if mode != "matrix_free" else 0
     if result["jacobian_payload_bytes"] != expected:
         raise ValueError("Unexpected explicit Jacobian payload")
-    vector(result["warmup"], 4)
+    vector(result["warmup"], parameters)
     if not isinstance(result["outputs"], list) or len(result["outputs"]) != actions:
         raise ValueError("Unexpected action count")
     for output in result["outputs"]:
-        vector(output, 4)
+        vector(output, parameters)
     return result
+
+
+def run_one(exe, mode, scheme, rows, parameters, actions, timeout):
+    proc = subprocess.run([str(exe), mode, scheme, str(rows), str(parameters), str(actions)],
+                          capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", timeout=timeout, check=False)
+    if proc.returncode:
+        raise RuntimeError(f"{mode}/{scheme}/{rows}/{parameters} failed: {proc.stderr.strip()}")
+    return validate_result(json.loads(proc.stdout), mode, scheme, rows, parameters, actions)
 
 
 def compare(reference, candidate):
@@ -60,6 +67,8 @@ def compare(reference, candidate):
         raise ValueError("Action layout mismatch")
     maximum = 0.0
     for av, bv in zip(a, b):
+        if len(av) != len(b):
+            raise ValueError("Action vector shape mismatch")
         for x, y in zip(av, bv):
             error = abs(x-y)
             maximum = max(maximum, error)
@@ -68,7 +77,7 @@ def compare(reference, candidate):
     return maximum
 
 
-def summarize(records):
+def summarize(records, actions):
     result = {}
     for key in METRICS:
         values = [record[key] for record in records]
@@ -78,16 +87,68 @@ def summarize(records):
             result[key] = None
         else:
             raise ValueError(f"Inconsistent availability: {key}")
+    result["setup_and_assembly_ms"] = statistics.median(
+        record["setup_ms"] + record["assembly_ms"] for record in records)
+    result["action_mean_ms"] = result["action_total_ms"] / actions
     result["total_ms"] = statistics.median(
         record["setup_ms"] + record["assembly_ms"] + record["action_total_ms"]
         for record in records)
     return result
 
 
+def cost_model(explicit, matrix_free):
+    # T_exp(N)=setup_exp+N*action_exp and likewise for matrix-free.
+    # Positive crossings are estimates, not measured crossover runs.
+    fixed_difference = explicit["setup_and_assembly_ms"] - matrix_free["setup_and_assembly_ms"]
+    per_action_saving = matrix_free["action_mean_ms"] - explicit["action_mean_ms"]
+    crossing = fixed_difference / per_action_saving if per_action_saving != 0 else None
+    return {
+        "explicit_over_matrix_free_total_ratio":
+            explicit["total_ms"] / matrix_free["total_ms"] if matrix_free["total_ms"] > 0 else None,
+        "estimated_equal_cost_actions":
+            crossing if crossing is not None and math.isfinite(crossing) and crossing > 0 else None,
+        "explicit_fixed_cost_minus_matrix_free_ms": fixed_difference,
+        "matrix_free_per_action_minus_explicit_ms": per_action_saving,
+    }
+
+
+def scenario(exe, scheme, rows, parameters, actions, replicates, timeout):
+    samples = {mode: [] for mode in MODES}
+    max_error = 0.0
+    for i in range(replicates):
+        # Rotate all three orders and reverse alternate cycles. Each mode
+        # occupies each execution position once in every three replicates.
+        offset = i % len(MODES)
+        order = MODES[offset:] + MODES[:offset]
+        if (i // len(MODES)) % 2:
+            order = tuple(reversed(order))
+        batch = {mode: run_one(exe, mode, scheme, rows, parameters, actions, timeout)
+                 for mode in order}
+        for a, b in itertools.combinations(MODES, 2):
+            max_error = max(max_error, compare(batch[a], batch[b]))
+        for mode in MODES:
+            if samples[mode]:
+                max_error = max(max_error, compare(samples[mode][0], batch[mode]))
+            samples[mode].append(batch[mode])
+    medians = {mode: summarize(records, actions) for mode, records in samples.items()}
+    return {
+        "scheme": scheme, "rows": rows, "parameters": parameters,
+        "nodes": 3 if parameters <= 15 else 13,
+        "max_action_difference": max_error,
+        "median": medians,
+        "cost_comparison": {mode: cost_model(medians[mode], medians["matrix_free"])
+                            for mode in MODES if mode != "matrix_free"},
+        "replicate_metrics": {mode: [
+            {key: result[key] for key in METRICS} for result in records]
+            for mode, records in samples.items()},
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path)
     parser.add_argument("--rows", nargs="+", type=int, default=[100, 256, 1024, 4096])
+    parser.add_argument("--parameters", nargs="+", type=int, default=[4], choices=PARAMETERS)
     parser.add_argument("--actions", type=int, default=20)
     parser.add_argument("--replicates", type=int, default=3)
     parser.add_argument("--timeout", type=int, default=300,
@@ -97,43 +158,22 @@ def main():
     if (not exe.is_file() or not 1 <= args.actions <= 2000
             or not 1 <= args.replicates <= 20 or not 1 <= args.timeout <= 3600
             or len(set(args.rows)) != len(args.rows)
+            or len(set(args.parameters)) != len(args.parameters)
             or any(not 1 <= n <= 4096 for n in args.rows)):
         parser.error("Invalid executable, row sizes or work budget")
-    if 4 * len(args.rows) * args.replicates > 320:
+    if 6 * len(args.rows) * len(args.parameters) * args.replicates > 320:
         parser.error("Too many fresh processes")
     digest = hashlib.sha256(exe.read_bytes()).hexdigest()
-    report = {"schema_version": 1, "executable_sha256": digest,
+    report = {"schema_version": 2, "executable_sha256": digest,
               "platform": platform.platform(), "machine": platform.machine(),
               "actions": args.actions, "replicates": args.replicates,
               "scenarios": []}
     for scheme in ("be", "trapezoidal"):
-        for rows in args.rows:
-            samples = {"explicit": [], "matrix_free": []}
-            max_error = 0.0
-            for i in range(args.replicates):
-                # Alternate execution order to reduce systematic warm-system bias.
-                order = ("explicit", "matrix_free") if i % 2 == 0 else ("matrix_free", "explicit")
-                pair = {mode: run_one(exe, mode, scheme, rows, args.actions, args.timeout)
-                        for mode in order}
-                max_error = max(max_error, compare(pair["explicit"], pair["matrix_free"]))
-                if samples["explicit"]:
-                    max_error = max(max_error,
-                                    compare(samples["explicit"][0], pair["explicit"]),
-                                    compare(samples["matrix_free"][0], pair["matrix_free"]))
-                for mode in samples:
-                    samples[mode].append(pair[mode])
-            explicit = summarize(samples["explicit"])
-            mf = summarize(samples["matrix_free"])
-            report["scenarios"].append({
-                "scheme": scheme, "rows": rows, "parameters": 4,
-                "max_action_difference": max_error,
-                "median": {"explicit": explicit, "matrix_free": mf},
-                "explicit_over_matrix_free_total_ratio":
-                    explicit["total_ms"] / mf["total_ms"] if mf["total_ms"] > 0 else None,
-                "replicate_metrics": {mode: [
-                    {key: result[key] for key in METRICS} for result in records]
-                    for mode, records in samples.items()},
-            })
+        for parameters in args.parameters:
+            for rows in args.rows:
+                report["scenarios"].append(
+                    scenario(exe, scheme, rows, parameters, args.actions,
+                             args.replicates, args.timeout))
     if hashlib.sha256(exe.read_bytes()).hexdigest() != digest:
         raise RuntimeError("Benchmark executable changed during campaign")
     print(json.dumps(report, indent=2, allow_nan=False))
