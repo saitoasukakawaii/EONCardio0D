@@ -1,4 +1,4 @@
-# DOYLE-04G6A / 04G6E: unified periodic inverse YAML/CLI
+# DOYLE-04G6A / 04G6E / 04G6G: unified periodic inverse YAML/CLI
 
 Experimental standalone executable using the accepted EON::PhaseInverse.
 It is not the existing general eon-cardio0d CLI. The default remains the
@@ -29,19 +29,19 @@ variables and invalid observation locations are rejected.
 
 ## Optional EONOpt build
 
-The native-only build has no EONOpt dependency. To enable the two additional
+The native-only build has no EONOpt dependency. To enable the three additional
 optimizers, provide an explicit local EONOpt source tree (CMake 3.18 or newer)
-and the Cardio0D pattern and trust adapter headers:
+and the Cardio0D pattern, explicit and matrix-free trust adapter headers:
 
     cmake -S experimental/phase-inverse-cli -B build-phase-inverse-cli-eonopt -DCMAKE_BUILD_TYPE=Release -DEON_PHASE_CLI_EONOPT=ON -DEONOPT_SOURCE_DIR=/path/to/EONOpt
     cmake --build build-phase-inverse-cli-eonopt --config Release
     ctest --test-dir build-phase-inverse-cli-eonopt -C Release -V --output-on-failure
 
 The CI qualification pins EONOpt at
-315722993c8b3865cdbdc69cbdb9a19514d5d5e7. Both Cardio0D adapters are
+315722993c8b3865cdbdc69cbdb9a19514d5d5e7. All Cardio0D adapters are
 built from the sibling modules in the same tested merge tree; missing
 in-tree headers are a configuration failure. CI records the actual Git
-blob hashes of both adapters. It never checks out an older adapter as
+blob hashes of the adapters, observation operator and shared cache. It never checks out an older adapter as
 a fallback. The optional build links EONOpt::core without enabling
 third-party optimization backends or unrelated EONOpt tests.
 
@@ -71,10 +71,13 @@ exit 1; it never silently falls back to the native optimizer.
   nonnegative weight and role (training or holdout). Units are native
   mL, mmHg, mL/s and signed cumulative mL, respectively. Transport resets
   only at the start of a cycle. Both one-sided scheduled event samples are
-  represented separately. Up to 256 observations; training needs positive
+  represented separately. Up to 256 total observations for the original
+  backends; up to 4096 total for eonopt_matrix_free_trust, still subject to
+  the 1 MiB input cap and native work limits. Training needs positive
   weight. Holdouts never enter the objective, regardless of their weights.
-- backend: optional native_adjoint (default), eonopt_pattern or eonopt_trust.
-  Both EONOpt backends must be explicitly enabled at build time.
+- backend: optional native_adjoint (default), eonopt_pattern, eonopt_trust
+  or eonopt_matrix_free_trust. The three EONOpt backends must be explicitly
+  enabled at build time.
 - options: optional mapping specific to the selected backend. Unknown or
   inapplicable options are rejected; defaults come from that backend.
 
@@ -82,13 +85,16 @@ exit 1; it never silently falls back to the native optimizer.
 | --- | --- |
 | native_adjoint | gradient_tolerance, max_iterations, max_evaluations, max_backtracks |
 | eonopt_pattern | gradient_tolerance, max_evaluations, initial_step, step_tolerance |
-| eonopt_trust | gradient_tolerance, max_iterations, max_evaluations, max_actions, max_cg_iterations, cg_relative_tolerance, initial_radius, min_radius, max_radius, accept_ratio |
+| eonopt_trust / eonopt_matrix_free_trust | gradient_tolerance, max_iterations, max_evaluations, max_actions, max_cg_iterations, cg_relative_tolerance, initial_radius, min_radius, max_radius, accept_ratio |
 
 For example, an existing job can select the trust backend by adding
 `backend: eonopt_trust` and replacing its options with
 `{gradient_tolerance: 1e-7, max_evaluations: 100, max_actions: 1000}`.
-The trust adapter currently supports at most 16 training observations.
-Holdout rows do not count toward that limit and never enter the fit.
+The explicit trust adapter supports at most 16 training observations.
+The matrix-free trust backend uses the cached observation operator, without
+forming J or J^T J, and accepts up to 4096 total observations (including
+holdout rows). Holdout rows never enter the fit. The original backends
+retain their existing 256-total-row limit.
 All numeric values are unquoted and finite. All listed fields are required
 except backend, options and its members. The adjoint work and admissibility
 limits still apply.
@@ -106,8 +112,15 @@ unavailable from a backend are JSON null (not invented zero values).
 Pattern mesh convergence without independent projected-gradient stationarity
 is mesh_nonstationary, with exit 2. Trust-region action, radius, iteration
 and evaluation limits are preserved. A trust stationarity mismatch is not
-convergence. The trust optimizer also reports data-only rank and curvature
-action counters; an unbounded condition number is JSON null. A separate native primal pass recovers these
+convergence. The explicit trust optimizer reports data-only rank and curvature
+action counters; an unbounded condition number is JSON null. The matrix-free
+optimizer reports null training_data_rank instead of constructing J for rank,
+plus primal_trajectories, directional_actions and transpose_actions. For a
+returned matrix-free result, primal_trajectories equals evaluations,
+directional_actions equals curvature_actions, and transpose_actions equals
+evaluations + curvature_actions. reporting_primal_trajectories is 1, outside
+the optimizer budget. Retained training predictions must agree with the
+separate reporting orbit. A separate native primal pass recovers these
 predictions, checks cumulative transport against the cycle ledger and
 checks the training loss against the optimizer. This reporting pass is
 not an optimizer evaluation and is not included in its evaluation budget.
@@ -129,7 +142,11 @@ Windows CI must both pass before merge. The backend dispatch regression checks e
 unavailable/unknown backend rejection, backend-specific options, analytic
 recovery in both integration schemes, holdout isolation, mesh-only stops,
 and evaluation/action budgets. The CI executes both the native-only and
-EONOpt-enabled configurations. The EONOpt adapter PRs #111 and #113 have been accepted and merged;
-the unified integration requires its own dual-platform qualification. Generalized diagnostics for all
+EONOpt-enabled configurations. The EONOpt adapter PRs #111, #113 and #122 have been accepted and merged.
+The new CLI path exercises 100-row analytic recovery in both schemes,
+holdout isolation, work accounting, action-limit receipts, 4096-total-row
+single-evaluation reporting and rejection of 4097 rows. The latter is
+capacity qualification, not a full-scale optimization speed claim. The
+unified integration requires its own dual-platform qualification. Generalized diagnostics for all
 backends, full provenance hashing, CLI packaging/Unicode path handling and
 GUI integration remain separate work.

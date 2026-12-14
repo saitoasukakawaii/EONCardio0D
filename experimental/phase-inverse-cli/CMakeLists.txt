@@ -40,15 +40,20 @@ target_include_directories(eon-phase-inverse PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/../../include")
 target_link_libraries(eon-phase-inverse PRIVATE ${YAML_TARGET} ${JSON_TARGET})
 
-option(EON_PHASE_CLI_EONOPT "Enable the native EONOpt pattern and trust backends" OFF)
+option(EON_PHASE_CLI_EONOPT "Enable native EONOpt pattern, explicit and matrix-free trust backends" OFF)
 if(EON_PHASE_CLI_EONOPT)
   set(EONOPT_SOURCE_DIR "" CACHE PATH "Explicit EONOpt source checkout")
   set(EONOPT_PATTERN_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../phase-eonopt/include")
   set(EONOPT_TRUST_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../phase-eonopt-trust/include")
+  set(EONOPT_MATRIX_FREE_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../phase-matrix-free-trust/include")
+  set(PHASE_OBSERVATION_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../phase-observation-operator/include")
   if(NOT EXISTS "${EONOPT_SOURCE_DIR}/include/eonopt/trust_newton.hpp" OR
      NOT EXISTS "${EONOPT_PATTERN_INCLUDE_DIR}/eoncardio0d/experimental/phase_eonopt.hpp" OR
-     NOT EXISTS "${EONOPT_TRUST_INCLUDE_DIR}/eoncardio0d/experimental/phase_eonopt_trust.hpp")
-    message(FATAL_ERROR "EONOpt CLI backends require explicit EONOpt source and both in-tree Cardio0D adapter headers")
+     NOT EXISTS "${EONOPT_TRUST_INCLUDE_DIR}/eoncardio0d/experimental/phase_eonopt_trust.hpp" OR
+     NOT EXISTS "${EONOPT_MATRIX_FREE_INCLUDE_DIR}/eoncardio0d/experimental/phase_matrix_free_trust.hpp" OR
+     NOT EXISTS "${PHASE_OBSERVATION_INCLUDE_DIR}/eoncardio0d/experimental/phase_observation_operator.hpp" OR
+     NOT EXISTS "${PHASE_OBSERVATION_INCLUDE_DIR}/eoncardio0d/experimental/phase_cached_adjoint.hpp")
+    message(FATAL_ERROR "EONOpt CLI requires explicit EONOpt source and all in-tree Cardio0D adapters")
   endif()
   function(add_native_cli_eonopt)
     set(BUILD_TESTING OFF)
@@ -65,6 +70,8 @@ if(EON_PHASE_CLI_EONOPT)
   target_include_directories(eon-phase-inverse PRIVATE
     "${EONOPT_PATTERN_INCLUDE_DIR}"
     "${EONOPT_TRUST_INCLUDE_DIR}"
+    "${EONOPT_MATRIX_FREE_INCLUDE_DIR}"
+    "${PHASE_OBSERVATION_INCLUDE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/../phase-identifiability/include")
 endif()
 

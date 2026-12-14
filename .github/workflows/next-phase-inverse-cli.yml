@@ -9,6 +9,8 @@ on:
       - 'experimental/phase-identifiability/include/**'
       - 'experimental/phase-eonopt/include/**'
       - 'experimental/phase-eonopt-trust/include/**'
+      - 'experimental/phase-matrix-free-trust/include/**'
+      - 'experimental/phase-observation-operator/include/**'
       - 'include/eoncardio0d/phase_network.hpp'
       - 'cmake/Dependencies.cmake'
       - '.github/workflows/next-phase-inverse-cli.yml'
@@ -55,7 +57,10 @@ jobs:
           $root = $env:GITHUB_WORKSPACE
           $pattern = 'experimental/phase-eonopt/include/eoncardio0d/experimental/phase_eonopt.hpp'
           $trust = 'experimental/phase-eonopt-trust/include/eoncardio0d/experimental/phase_eonopt_trust.hpp'
-          foreach ($file in @($pattern, $trust)) {
+          $matrixFree = 'experimental/phase-matrix-free-trust/include/eoncardio0d/experimental/phase_matrix_free_trust.hpp'
+          $observations = 'experimental/phase-observation-operator/include/eoncardio0d/experimental/phase_observation_operator.hpp'
+          $cache = 'experimental/phase-observation-operator/include/eoncardio0d/experimental/phase_cached_adjoint.hpp'
+          foreach ($file in @($pattern, $trust, $matrixFree, $observations, $cache)) {
             if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing integrated adapter: $file" }
             $blob = git hash-object -- $file
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -68,7 +73,7 @@ jobs:
           cmake -S experimental/phase-inverse-cli -B build-phase-inverse-cli -DCMAKE_BUILD_TYPE=Release -DEON_PHASE_CLI_EONOPT=ON "-DEONOPT_SOURCE_DIR=$root/upstream-eonopt"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: cmake --build build-phase-inverse-cli --config Release --target eon-phase-inverse --parallel 2
-      - name: Three-backend CLI qualification
+      - name: Four-backend CLI qualification
         id: eonopt-tests
         run: ctest --test-dir build-phase-inverse-cli -C Release -V --output-on-failure
       - uses: actions/upload-artifact@v4
