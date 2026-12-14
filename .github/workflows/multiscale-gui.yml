@@ -25,6 +25,8 @@ jobs:
       - run: node gui/test_multiscale_model.mjs
       - run: node gui/test_native_controls.mjs
       - run: node gui/test_probe_workbench.mjs
+      - run: node gui/test_wave_analysis.mjs
+      - run: node --check gui/static/wave_analysis.js
       - run: node --check gui/static/flat_symbols.js
       - run: node --check gui/static/probe_workbench.js
       - run: node --check gui/static/native_controls.js
