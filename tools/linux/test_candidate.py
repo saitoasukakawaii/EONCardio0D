@@ -2,10 +2,11 @@
 import json
 from pathlib import Path
 import tempfile
+import subprocess
 import unittest
 import zipfile
 
-from candidate import ROOT, EXECUTABLES, identity, reopen
+from candidate import ROOT, REQUIRED, GUI_MODULES, identity, reopen, stage
 
 
 class CandidateTest(unittest.TestCase):
@@ -15,10 +16,11 @@ class CandidateTest(unittest.TestCase):
         self.root=Path(self.tmp.name)
         self.archive=self.root/"candidate.zip"
 
-    def make(self,extra=(),wrong=False):
-        files={name:b"fixture" for name in EXECUTABLES}
+    def make(self,extra=(),wrong=False,missing=None):
+        files={name:b"fixture" for name in REQUIRED}
         files["gui/server.py"]=b"not executed"
         files["build-environment.txt"]=b"fixture dependency receipt"
+        if missing:del files[missing]
         inv={}
         for name,raw in files.items():
             p=self.root/"payload"
@@ -51,6 +53,47 @@ class CandidateTest(unittest.TestCase):
         self.make([("EONCardio0D/extra",b"x")])
         with self.assertRaises(ValueError):reopen(self.archive,self.root/"extra")
         self.assertFalse((self.root/"escape").exists())
+
+
+    def test_required_files(self):
+        self.make(missing="gui/static/suite_inverse.js")
+        with self.assertRaisesRegex(ValueError,"manifest identity"):
+            reopen(self.archive,self.root/"missing")
+
+    def test_stage_tracked_only_and_roundtrip(self):
+        source=self.root/"source";coupling=self.root/"coupling"
+        zero=self.root/"zero";one=self.root/"one"
+        for root in (source,coupling,zero,one):root.mkdir()
+        def put(root,relative,data=b"fixture"):
+            p=root/relative;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)
+            return p
+        for name in GUI_MODULES:put(source,"gui/"+name)
+        for name in REQUIRED:
+            if name.startswith("gui/static/"):put(source,name)
+        for name in ("examples/verified/a.yaml","validation/lechuga/cases/ph.yaml",
+                     "validation/mynard/a.yaml","validation/replay/arteries/native/a.yaml",
+                     "validation/replay/ks2006b/a.yaml","validation/replay/sharma-sinus/fig2a.csv",
+                     "validation/replay/inverse/tonini.yaml","experimental/transient-api/cases/cvsim21.json",
+                     "experimental/transient-api/cases/rc.yaml","experimental/transient-api/cases/bound_feedback.yaml"):
+            put(source,name)
+        put(coupling,"tools/multiscale_graph.py")
+        for root in (source,coupling,zero,one):
+            subprocess.run(["git","init","-q",str(root)],check=True)
+            subprocess.run(["git","-C",str(root),"add","."],check=True)
+            subprocess.run(["git","-C",str(root),"-c","user.name=fixture","-c","user.email=fixture@example.invalid","commit","-q","--allow-empty","-m","fixture"],check=True)
+        put(source,"examples/private-local.json",b"never package this")
+        put(source,"gui/static/untracked.js",b"never package this either")
+        bins=[put(self.root,n) for n in ("legacy","transient","runner","environment")]
+        actual=stage(source,coupling,zero,one,*bins,self.archive)
+        root,package,_,manifest=reopen(self.archive,self.root/"verified")
+        self.assertEqual(actual,package)
+        self.assertTrue(REQUIRED<=manifest["files"].keys())
+        self.assertFalse((root/"examples/private-local.json").exists())
+        self.assertFalse((root/"gui/static/untracked.js").exists())
+        put(source,"gui/server.py",b"changed tracked source")
+        with self.assertRaisesRegex(ValueError,"tracked source files differ"):
+            stage(source,coupling,zero,one,*bins,self.root/"dirty.zip")
+        self.assertFalse((self.root/"dirty.zip").exists())
 
 
 if __name__=="__main__":unittest.main()
