@@ -39,6 +39,11 @@ if _suite_spec is None or _suite_spec.loader is None:
     raise RuntimeError("Cannot load bundled suite inverse bridge")
 suite_inverse=importlib.util.module_from_spec(_suite_spec)
 _suite_spec.loader.exec_module(suite_inverse)
+_medical_spec=importlib.util.spec_from_file_location("eon_suite_medical",Path(__file__).resolve().with_name("suite_medical.py"))
+if _medical_spec is None or _medical_spec.loader is None:
+    raise RuntimeError("Cannot load bundled medical mesh bridge")
+suite_medical=importlib.util.module_from_spec(_medical_spec)
+_medical_spec.loader.exec_module(suite_medical)
 
 
 def locate_solver(root, launcher, windows):
@@ -289,8 +294,11 @@ class ModelServer(ThreadingHTTPServer):
         self.slot = BoundedSemaphore(1)
         self.mixed_jobs=multiscale_bridge.Jobs(self.slot)
         self.suite_inverse=suite_inverse.InverseController(self.slot,os.environ.get("EON_SUITE_INVERSE_REGISTRY"))
+        self.suite_medical=suite_medical.MedicalMeshController(self.slot,os.environ.get("EON_SUITE_MESH_REGISTRY"))
 
     def server_close(self):
+        if hasattr(self,"suite_medical"):
+            self.suite_medical.close()
         if hasattr(self,"suite_inverse"):
             self.suite_inverse.close()
         if hasattr(self,"mixed_jobs"):
@@ -396,6 +404,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local():
             return self.reply({"error": "仅允许本机同源访问"}, 403)
         path = urlsplit(self.path).path
+        if path == "/api/suite/medical-mesh":
+            return self.reply(self.server.suite_medical.snapshot())
         if path == "/api/suite/inverse":
             return self.reply(self.server.suite_inverse.snapshot())
         if path == "/api/multiscale":
@@ -461,6 +471,8 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length), object_pairs_hook=unique)
             if not isinstance(body, dict):
                 raise ValueError("请求格式错误")
+            if self.path == "/api/suite/medical-mesh":
+                return self.reply(self.server.suite_medical.start(body),202)
             if self.path == "/api/suite/inverse":
                 return self.reply(self.server.suite_inverse.start(body),202)
             if self.path == "/api/multiscale/parse-network":
