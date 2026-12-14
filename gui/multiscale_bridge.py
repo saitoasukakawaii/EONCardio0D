@@ -378,7 +378,12 @@ class Jobs:
             if manifest_digest!=study_api.sha(root/"manifest.json"):raise RuntimeError("Native manifest changed during solve")
             files,summary=self.completed_files(root/"result",j["periodic"])
             if j["identity"]!=self.runtime_identity():raise RuntimeError("Native runtime changed during solve")
-            self.change(j,files=files|NATIVE_MANIFEST,summary={**summary,"manifest_sha256":manifest_digest})
+            provenance={"source_graph_sha256":study_api.sha(root/"graph.json"),
+                        "manifest_sha256":manifest_digest,
+                        "completion_sha256":study_api.sha(root/"result"/"complete.json"),
+                        "runtime":j["identity"]}
+            if j["periodic"]:provenance["periodic_metadata_sha256"]=study_api.sha(root/"result"/"periodic.json")
+            self.change(j,files=files|NATIVE_MANIFEST,summary={**summary,"manifest_sha256":manifest_digest,"provenance":provenance})
             state="completed"
         except InterruptedError:state="cancelled"
         except Exception as e:
