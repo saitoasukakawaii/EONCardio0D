@@ -33,6 +33,9 @@ jobs:
       - run: node gui/test_workspace_layout.mjs
       - run: node gui/test_orthogonal_router.mjs
       - run: node gui/test_collapsed_flow.mjs
+      - run: node gui/test_group_hierarchy.mjs
+      - run: node gui/test_study_canvas.mjs
+      - run: node --check gui/static/study_canvas.js
       - run: node --check gui/static/native_flow_overlay.js
       - run: node --check gui/static/workspace_layout.js
       - run: node --check gui/static/orthogonal_router.js
