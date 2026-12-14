@@ -50,6 +50,21 @@ def same_model(expected, actual, path="fitted_model"):
 def model_at(job, z):
     model = {k: copy.deepcopy(job[k]) for k in
              ("nodes", "branches", "phases", "inventory_ml", "scheme")}
+    # Native serialization follows node/branch declaration order rather than
+    # the arbitrary ordering of phase storage and open-branch input lists.
+    nodes = model["nodes"]
+    branches = [b["name"] for b in model["branches"]]
+    require(len(set(nodes)) == len(nodes) and len(set(branches)) == len(branches),
+            "duplicate model identity")
+    for phase in model["phases"]:
+        storage = {s["node"]: s for s in phase["storage"]}
+        require(len(storage) == len(phase["storage"]) == len(nodes) and
+                set(storage) == set(nodes), "invalid phase storage layout")
+        phase["storage"] = [storage[node] for node in nodes]
+        opened = phase["open_branches"]
+        require(len(set(opened)) == len(opened) and set(opened) <= set(branches),
+                "invalid open branch layout")
+        phase["open_branches"] = [b for b in branches if b in opened]
     for v, coordinate in zip(job["variables"], z):
         q = coordinate * v["scale"]
         require(number(q), "nonfinite coordinate transform")
@@ -86,7 +101,7 @@ def job_layout(job):
         require(isinstance(v, dict) and v.get("kind") in
                 ("resistance", "compliance", "reference_volume") and
                 all(isinstance(v.get(k), str) and v[k] for k in ("name", "phase")) and
-                all(number(v.get(k)) for k in ("scale", "lower", "upper", "initial", "penalty")) and
+                all(number(v.get(k)) for k in ("scale", "lower", "upper", "initial", "prior", "penalty")) and
                 v["scale"] > 0 and v["lower"] < v["upper"] and
                 v["lower"] <= v["initial"] <= v["upper"] and v["penalty"] == 0,
                 "invalid unregularized coordinate")
@@ -132,6 +147,8 @@ def verify_fit(job, fit, full, free, backend, require_stationary):
     close(fit.get("projected_gradient_inf"), pg, "projected stationarity mismatch")
     tol = fit.get("gradient_tolerance")
     require(number(tol) and tol > 0, "invalid stationarity tolerance")
+    if "gradient_tolerance" in job.get("options", {}):
+        require(tol == job["options"]["gradient_tolerance"], "job stationarity tolerance mismatch")
     if require_stationary:
         require(fit["converged"] and fit["stationary"] and fit.get("status") == "converged" and
                 fit["projected_gradient_inf"] <= tol and pg <= tol + 2e-10,
@@ -266,6 +283,9 @@ def review(job, report, level=0.95, sensitivity=None):
     base_z = finite_vector(baseline.get("coordinates"), n, "invalid baseline coordinates")
     base_loss = verify_fit(job, baseline, base_z, list(range(n)), backend,
                            status != "baseline_nonconverged")
+    if status == "baseline_nonconverged":
+        require(not (baseline["converged"] and baseline["stationary"]),
+                "baseline completion status mismatch")
     points = report.get("points")
     require(isinstance(points, list) and len(points) ==
             (0 if status == "baseline_nonconverged" else len(grid)), "point count mismatch")

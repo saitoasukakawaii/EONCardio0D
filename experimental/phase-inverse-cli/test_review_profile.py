@@ -87,6 +87,11 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(run["right"]["status"], "parameter_bound")
         self.assertIsNone(run["left"]["linear_crossing_estimate"])
 
+    def test_equivalent_storage_order(self):
+        job, report, _ = sample()
+        job["phases"][0]["storage"].reverse()
+        self.assertEqual(review(job, report)["status"], "sampled_threshold_review")
+
     def test_disconnected_and_unsampled(self):
         runs = threshold_runs([-2., -1., 0., 1., 2.], [0., 1., 2., 1., 0.], -3., 2., 1.)
         self.assertEqual([r["sample_indices"] for r in runs], [[0, 1], [3, 4]])
@@ -133,6 +138,7 @@ class ReviewTests(unittest.TestCase):
                 lambda r: r["points"][0]["nuisance_fit"]["observations"][2].update(weight=0.),
                 lambda r: r["baseline_fit"]["fitted_model"]["branches"][0].update(resistance=7.),
                 lambda r: r["baseline_fit"].update(projected_gradient_inf=1.),
+                lambda r: r["baseline_fit"].update(gradient_tolerance=1.),
                 lambda r: r.update(complete=False),
                 lambda r: r["points"].pop()):
             bad = copy.deepcopy(report)
