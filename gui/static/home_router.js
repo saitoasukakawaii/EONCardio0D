@@ -1,6 +1,6 @@
 // Fixed destinations for the local EON application. File shape is routing,
 // not native validation; each editor must still validate the entire project.
-export const routes=Object.freeze({home:"/home.html",zero:"/",mixed:"/multiscale.html",transient:"/transient.html",inverse:"/inverse-report.html",evidence:"/evidence.html"});
+export const routes=Object.freeze({home:"/home.html",zero:"/",mixed:"/multiscale.html",transient:"/transient.html",inverse:"/inverse-report.html",phaseInverse:"/phase-inverse-job.html",evidence:"/evidence.html"});
 const object=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 const require=(ok,msg)=>{if(!ok)throw Error(msg);};
 const bytes=x=>new TextEncoder().encode(JSON.stringify(x)).byteLength;
@@ -23,6 +23,9 @@ export function classifyDocument(d){
         return {kind:"zero-project",target:"zero",label:"0D 模块化 v1 工程",direct:true};
     if(Array.isArray(d.modules)&&d.modules.every(object))
         return {kind:"zero-config",target:"zero",label:"0D 原生模块配置",direct:false,guide:"在 0D 工作台点击“打开”，选择原始 JSON 或 YAML，由求解器配置解析器校验。"};
+    if(d.schema_version===1&&typeof d.inventory_ml==="number"&&
+       ["nodes","branches","phases","variables","observations"].every(k=>Array.isArray(d[k])))
+        return {kind:"phase-inverse-job",target:"phaseInverse",label:"0D 周期反演任务",direct:false,guide:"打开反演任务编辑器，再显式导入此 JSON；不自动运行或转换模型。"};
     if(d.schema_version===1&&typeof d.backend==="string"&&object(d.model)&&object(d.controls))
         return {kind:"transient-config",target:"transient",label:"瞬态求解配置",direct:false,guide:"打开瞬态工作台查看对应后端；当前不自动迁移完整瞬态配置。"};
     throw Error("无法识别文件类型。请选择对应工作台的原始导入入口；不自动猜测报告或血管网络格式。");
