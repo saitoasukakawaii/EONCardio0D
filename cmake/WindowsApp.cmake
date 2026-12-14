@@ -37,12 +37,20 @@ endif()
 # All run-time files, including the standalone examples, live in one tree.
 # Separate configurations so a Debug build cannot overwrite a Release package.
 set(app_dir "${CMAKE_CURRENT_BINARY_DIR}/portable/$<CONFIG>/EONCardio0D")
+set(EON_WINDOWS_MULTISCALE_PAYLOAD "" CACHE PATH "Optional operator-provided, hash-listed native Windows x64 multiscale payload")
+set(multiscale_archive_members)
+if(EON_WINDOWS_MULTISCALE_PAYLOAD)
+  list(APPEND multiscale_archive_members EONCardio0D/multiscale)
+endif()
+
 set_target_properties(EONCardio0D-GUI eon-cardio0d eon-transient eon-smith2004 eon-tonini2025 eon-mynard2012 eon-valves2012 eon-bjordalsbakke PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${app_dir}")
 add_custom_target(windows-resources
   COMMAND "${CMAKE_COMMAND}"
     "-DAPP=${app_dir}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}"
     "-DCACHE_DIR=${EON_WINDOWS_CACHE}" "-DLICENSES=${CMAKE_CURRENT_BINARY_DIR}/licenses"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StageWindows.cmake"
+  COMMAND "${CMAKE_COMMAND}" "-DAPP=${app_dir}" "-DPAYLOAD=${EON_WINDOWS_MULTISCALE_PAYLOAD}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StageWindowsMultiscale.cmake"
   VERBATIM)
 add_dependencies(EONCardio0D-GUI windows-resources eon-cardio0d eon-transient eon-smith2004 eon-tonini2025 eon-mynard2012 eon-valves2012 eon-bjordalsbakke)
 add_custom_target(windows-package
@@ -52,7 +60,7 @@ add_custom_target(windows-package
           EONCardio0D/eon-smith2004.exe EONCardio0D/eon-tonini2025.exe EONCardio0D/eon-mynard2012.exe EONCardio0D/eon-valves2012.exe
           EONCardio0D/eon-bjordalsbakke.exe
           EONCardio0D/gui EONCardio0D/examples EONCardio0D/runtime
-          EONCardio0D/licenses EONCardio0D/START.txt
+          EONCardio0D/licenses EONCardio0D/START.txt ${multiscale_archive_members}
   DEPENDS EONCardio0D-GUI VERBATIM)
 if(BUILD_TESTING AND EON_GUI_TESTS AND NOT CMAKE_CROSSCOMPILING)
   add_test(NAME windows_portable COMMAND "${Python3_EXECUTABLE}" -B
@@ -61,4 +69,9 @@ if(BUILD_TESTING AND EON_GUI_TESTS AND NOT CMAKE_CROSSCOMPILING)
   add_test(NAME windows_portable_transient COMMAND "${Python3_EXECUTABLE}" -B
     "${CMAKE_CURRENT_SOURCE_DIR}/tools/windows/smoke_transient.py" --bundle "${app_dir}")
   set_tests_properties(windows_portable_transient PROPERTIES TIMEOUT 180)
+  if(EON_WINDOWS_MULTISCALE_PAYLOAD)
+    add_test(NAME windows_portable_multiscale COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tools/windows/smoke_multiscale.py" --bundle "${app_dir}")
+    set_tests_properties(windows_portable_multiscale PROPERTIES TIMEOUT 180)
+  endif()
 endif()
