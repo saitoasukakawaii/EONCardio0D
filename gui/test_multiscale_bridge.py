@@ -1,5 +1,6 @@
 """Process-management tests only: fixtures do not qualify numerical kernels."""
 import os
+import hashlib
 from pathlib import Path
 import sys
 import tempfile
@@ -51,6 +52,13 @@ class BridgeTests(unittest.TestCase):
                     self.assertEqual(j.file(a,"manifest.json"),b"{}")
                     self.assertIn("manifest.json",j.get(a)["files"])
                     self.assertEqual(len(j.get(a)["summary"]["manifest_sha256"]),64)
+                    provenance=j.get(a)["summary"]["provenance"]
+                    digest=lambda raw:hashlib.sha256(raw).hexdigest()
+                    self.assertEqual(provenance["source_graph_sha256"],digest(Jobs.encode_graph({"version":2}).encode("utf-8")))
+                    self.assertEqual(provenance["manifest_sha256"],digest(j.file(a,"manifest.json")))
+                    self.assertEqual(provenance["completion_sha256"],digest(j.file(a,"complete.json")))
+                    self.assertEqual(provenance["runtime"]["compiler_sha256"],digest(compiler.read_bytes()))
+                    self.assertEqual(provenance["runtime"]["runner_sha256"],digest(runner.read_bytes()))
                     b=j.submit({"version":2})["id"];j.cancel(b);self.assertEqual(terminal(b)["status"],"cancelled")
                     self.assertIsNone(j.file(b,"fields.csv"))
                     self.assertIsNone(j.file(b,"manifest.json"))
