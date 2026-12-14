@@ -72,7 +72,7 @@ export function arrowDirection(q,side){
     require(Number.isFinite(q)&&(side===1||side===-1),"无效流向");
     return q===0?0:(q>0?-side:side);
 }
-export function createNativeFlowOverlay({redraw}){
+export function createNativeFlowOverlay({redraw,onEnable}){
     const $=id=>document.getElementById(id);
     let ports=[],frames=[],mode="",converged=null,timer=null;
     const enabled=()=>frames.length>0&&$("flow-overlay-enable").checked;
@@ -102,11 +102,11 @@ export function createNativeFlowOverlay({redraw}){
         }
         redraw();
     }
-    $("flow-overlay-enable").onchange=()=>{if(!enabled())stop();redraw();};
+    $("flow-overlay-enable").onchange=()=>{if(!enabled())stop();else onEnable?.();redraw();};
     $("flow-overlay-frame").oninput=update;
     $("flow-overlay-play").onclick=()=>{
         if(timer!==null){stop();return;}if(frames.length<2)return;
-        $("flow-overlay-enable").checked=true;update();$("flow-overlay-play").textContent="暂停";
+        $("flow-overlay-enable").checked=true;onEnable?.();update();$("flow-overlay-play").textContent="暂停";
         timer=setInterval(()=>{$("flow-overlay-frame").value=(Number($("flow-overlay-frame").value)+1)%frames.length;update();},200);
     };
     return {configure,clear,unavailable,values,stop};
