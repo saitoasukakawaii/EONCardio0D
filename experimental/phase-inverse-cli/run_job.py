@@ -51,8 +51,11 @@ def finite_float(value):
 
 
 def decode(raw):
-    return json.loads(raw.decode("utf-8"), object_pairs_hook=unique,
-                      parse_constant=lambda x: finite_float(x), parse_float=finite_float)
+    try:
+        return json.loads(raw.decode("utf-8"), object_pairs_hook=unique,
+                          parse_constant=lambda x: finite_float(x), parse_float=finite_float)
+    except RecursionError as exc:
+        raise ValueError("JSON nesting exceeds parser limit") from exc
 
 
 def bounded_read(path, cap):
