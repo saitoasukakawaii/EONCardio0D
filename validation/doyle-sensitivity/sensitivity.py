@@ -198,11 +198,11 @@ def main():
                 err=abs(v-paper)
                 round_tol=0.00005 if (table["table"],key,name) in special else .005
                 rows.append(dict(case=case,table=table["table"],output=key,parameter=name,paper=paper,
-                                 frechet=v,central_1e3=cd[0],central_1e4=cd[1],
-                                 forward_1e4=fdcoarse,forward_1e5=fd,
-                                 central_error=abs(v-cd[1]),forward_error=abs(v-fd),
-                                 paper_abs_error=err,printed_round_match=err<=round_tol+1e-12,
-                                 paper_screen=err<=limits["paper_absolute_screen"]))
+                                 frechet=float(v),central_1e3=float(cd[0]),central_1e4=float(cd[1]),
+                                 forward_1e4=float(fdcoarse),forward_1e5=float(fd),
+                                 central_error=float(abs(v-cd[1])),forward_error=float(abs(v-fd)),
+                                 paper_abs_error=float(err),printed_round_match=bool(err<=round_tol+1e-12),
+                                 paper_screen=bool(err<=limits["paper_absolute_screen"])))
     assert len(rows)==260
     assert len({(x["case"],x["output"],x["parameter"]) for x in rows})==260
     cdmax=max(x["central_error"] for x in rows)
@@ -219,14 +219,14 @@ def main():
             printed_round_match=sum(x["printed_round_match"] for x in selected),
             max_abs_error=max(x["paper_abs_error"] for x in selected))
     receipt=dict(numerical_passed=numeric,source=source["doi"],count=len(rows),limits=limits,
-                 max_central_error=cdmax,max_forward_error=fdmax,max_baseline_relative_error=baseline_error,
+                 max_central_error=cdmax,max_forward_error=fdmax,max_baseline_relative_error=float(baseline_error),
                  max_inventory_and_cycle_tangent_residual_L=tangent_max,
                  paper_screen_pass=sum(x["paper_screen"] for x in rows),
                  printed_round_match=sum(x["printed_round_match"] for x in rows),
                  per_table=per_table,largest_misses=sorted(rows,key=lambda x:x["paper_abs_error"],reverse=True)[:10],
                  scope="fixed 5-L periodic orbit; analytic coefficient complex-step + Frechet; independent branch-flow DOP853 FD; not production or patient validation")
-    (a.out/"receipt.json").write_text(json.dumps(receipt,indent=2)+"\n")
-    print(json.dumps(receipt,indent=2))
+    (a.out/"receipt.json").write_text(json.dumps(receipt,indent=2,allow_nan=False)+"\n")
+    print(json.dumps(receipt,indent=2,allow_nan=False))
     if not numeric:
         raise SystemExit(1)
 if __name__=="__main__":
