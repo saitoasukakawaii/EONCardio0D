@@ -89,8 +89,8 @@ function field(container,k,v,change,display=k){
     if(k==="integrator"||k==="activation"){
         input=document.createElement("select");for(const a of k==="integrator"?["backward_euler","rk4"]:["liang_ventricle","liang_atrium"]){const op=document.createElement("option");op.value=a;op.textContent=a;input.append(op);}
     }else{input=document.createElement("input");input.type="number";input.step=["M","field_stride","phases","max_cycles","consecutive"].includes(k)?"1":"any";}
-    input.dataset.setting=k;input.value=v;input.disabled=!!job;
-    input.addEventListener("change",()=>{const val=input.type==="number"?input.valueAsNumber:input.value;if(input.type==="number"&&!Number.isFinite(val)){input.value=v;return;}try{change(val);invalidate();}catch(e){input.value=v;status(e.message);}});
+    input.dataset.setting=k;input.value=v;input.disabled=!!job;let current=v;
+    input.addEventListener("change",()=>{const val=input.type==="number"?input.valueAsNumber:input.value;if(input.type==="number"&&!Number.isFinite(val)){input.value=current;return;}try{change(val);current=val;invalidate();}catch(e){input.value=current;status(e.message);}});
     label.append(input);container.append(label);
 }
 function inspector(){
@@ -147,13 +147,13 @@ async function expandSelectedNetwork(n){
     try{
         const next=restoreGraph(expandNetwork(graph,n.id,catalog),catalog);
         const before=compiled&&compiledSnapshot===physicalSnapshot()?compiled:null;
-        const snapshot=physicalSnapshot();
+        const snapshot=JSON.stringify(graph);
         // If an authoritative precheck exists, demand exact manifest equality
         // before committing an expansion. Drafts can be expanded offline.
         if(before&&compilerAvailable){
             checking=true;busy(false);
             const result=await post("/api/multiscale/compile",{graph:next});
-            if(snapshot!==physicalSnapshot())throw Error("工程已修改，展开取消");
+            if(snapshot!==JSON.stringify(graph))throw Error("工程已修改，展开取消");
             const canonical=o=>JSON.stringify(o,(_,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
             if(canonical(before)!==canonical(result.manifest))throw Error("展开前后原生 manifest 不一致，原工程未修改");
         }
