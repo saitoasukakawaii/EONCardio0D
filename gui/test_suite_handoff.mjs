@@ -33,12 +33,12 @@ assert.equal((await verifyInverseProblem(plan,raw,{digest,decode})).status,"prob
 await assert.rejects(()=>verifyInverseProblem(plan,enc(JSON.stringify(problem)),{digest,decode}),/SHA-256/);
 const changed=enc(JSON.stringify({...problem,options:{...problem.options,budget:41}})+"\n");
 await assert.rejects(()=>verifyInverseProblem({...plan,problem_sha256:await digest(changed)},changed,{digest,decode}),/内容/);
-const inv=Object.fromEntries(["graph.json","manifest.json","complete.json","interfaces.csv","fields.csv"].map((n,i)=>[n,{bytes:1,sha256:h(String(i))}]));
+const inv=Object.fromEntries(["graph.json","manifest.json","complete.json","interfaces.csv","fields.csv","lumped.csv","ledger.csv","exchanges.csv"].map((n,i)=>[n,{bytes:1,sha256:h(String(i))}]));
 const provenance={source_graph_sha256:inv["graph.json"].sha256,manifest_sha256:inv["manifest.json"].sha256,completion_sha256:inv["complete.json"].sha256,runtime:{compiler_sha256:h("a"),runner_sha256:h("b"),python_sha256:h("c")}};
 const receipt={format:"eon-windows-mixed-smoke-receipt",scope:"relocated Windows short native transient qualification, not a release or literature claim",job_id:"1".repeat(32),accepted_steps:2,raw_fields_rows:10,max_interface_residual_m3:1e-13,native_file_inventory:inv,provenance};
 const smoke=inspectWindowsSmoke(receipt);
 assert.equal(smoke.status,"short_windows_smoke_metadata_consistent");
-assert.equal(smoke.inventory_files,5);
+assert.equal(smoke.inventory_files,8);
 assert.throws(()=>inspectWindowsSmoke({...receipt,max_interface_residual_m3:1e-11}));
 assert.throws(()=>inspectWindowsSmoke({...receipt,max_interface_residual_m3:-1e-13}));
 assert.throws(()=>inspectWindowsSmoke({...receipt,scope:"release passed"}));
