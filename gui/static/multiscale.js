@@ -1,3 +1,4 @@
+import {createResultArchive} from "./result_archive.js";
 import {createSynchronizedPlayback} from "./synchronized_playback.js";
 import {createFieldOverlay,drawNativeStrip} from "./native_field_overlay.js";
 import {createRevisionLibrary} from "./revision_library.js";
@@ -59,7 +60,7 @@ function moveHistory(direction){
 }
 $("undo").onclick=()=>moveHistory("undo");
 $("redo").onclick=()=>moveHistory("redo");
-function invalidate(label="编辑工程",record=true){if(job)return;syncPlayback.clear();fieldOverlay.clear();flowOverlay.clear();if(record)recordHistory(label);else updateHistoryButtons();waveWorkbench.invalidate();probeWorkbench.invalidate();clearNativeMonitor();couplingAudit.clear();groupMapping=new Map();mappingSource="";mappingError="";exchangeRows=[];$("exchange-controls").hidden=true;setPlotView(false);refreshMixedGroups();wires();stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
+function invalidate(label="编辑工程",record=true){if(job)return;resultArchive.clearCurrent();syncPlayback.clear();fieldOverlay.clear();flowOverlay.clear();if(record)recordHistory(label);else updateHistoryButtons();waveWorkbench.invalidate();probeWorkbench.invalidate();clearNativeMonitor();couplingAudit.clear();groupMapping=new Map();mappingSource="";mappingError="";exchangeRows=[];$("exchange-controls").hidden=true;setPlotView(false);refreshMixedGroups();wires();stop();frames=[];fieldRows=[];interfaceRows=[];lumpedRows=[];periodicData=null;referenceWorkbench.invalidate();studyWorkbench.invalidate();$("periodic-controls").hidden=true;compiled=null;compiledSnapshot=null;$("manifest").disabled=true;$("compile-details").hidden=true;$("plot").replaceChildren();$("links").replaceChildren();$("plot-controls").hidden=true;}
 function edge(a,b){
     if(editingLocked()||!a||!b||a.node===b.node||!lookup(a.node)||!lookup(b.node))return;
     if(!portsFor(lookup(a.node),catalog).includes(a.port)||!portsFor(lookup(b.node),catalog).includes(b.port))return;
@@ -540,7 +541,7 @@ window.addEventListener("keydown",e=>{
 });
 function busy(v){
     const locked=v||editingLocked();
-    renderStorageInfo(interfaceGroups.find(g=>g.key===$("mixed-group").value));studyWorkbench.setBusy(locked);syncPlayback.setBusy(locked);
+    renderStorageInfo(interfaceGroups.find(g=>g.key===$("mixed-group").value));studyWorkbench.setBusy(locked);syncPlayback.setBusy(locked);resultArchive.setBusy(locked);
     $("run").disabled=locked||!available;$("check").disabled=locked||!compilerAvailable;$("manifest").disabled=locked||!compiled;$("cancel").disabled=!v;
     for(const id of ["new","example","open","preset","import-network","case-library-open","save","save-workspace","version-open"])$(id).disabled=locked;
     for(const b of $("nodes").querySelectorAll(".proxy-expand"))b.disabled=locked;
@@ -775,6 +776,7 @@ createRevisionLibrary({getWorkspace:()=>workspaceDocument(graph,layout),normaliz
 const canvasNavigation=createCanvasNavigation({getRectangles:()=>nodeRectangles($("stage").getBoundingClientRect()),isDragging:()=>dragging,onChange:wires});
 const fieldOverlay=createFieldOverlay({redraw:paintFieldStrips,onEnable:()=>{$("flow-overlay-enable").checked=false;flowOverlay.stop();drawFlowArrows();}});
 const flowOverlay=createNativeFlowOverlay({redraw:drawFlowArrows,onEnable:()=>{$("field-overlay-enable").checked=false;fieldOverlay.stop();paintFieldStrips();}});
+const resultArchive=createResultArchive({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","run-compare-plot"),download:saveDocument,isLocked:editingLocked});
 const syncPlayback=createSynchronizedPlayback({field:fieldOverlay,flow:flowOverlay,stopOther:()=>{stop();fieldOverlay.stop();flowOverlay.stop();}});
 const probeWorkbench=createProbeWorkbench({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","probe-plot"),stop});
 const waveWorkbench=createWaveWorkbench({plot:(series,x,y,title,target)=>plotSeries(series,x,y,title,"s",target),stop});
@@ -825,6 +827,7 @@ async function getPeriodicResults(info,csv,manifest){
     flowOverlay.configure(graph,catalog,manifest,{periodic:periodicData,id:info.id});
     fieldOverlay.configure(graph,catalog,manifest,{periodic:periodicData,id:info.id});
     syncPlayback.configure(probeWorkbench.dataset());
+    resultArchive.configure(info,manifest,await fetchJson(info.files["complete.json"]),{periodic:meta,sync:syncPlayback.summary()},probeWorkbench.dataset());
     studyWorkbench.configure(info,graph,{periodic:periodicData});
 }
 async function getResults(info){
@@ -839,9 +842,11 @@ async function getResults(info){
     if(info.files["manifest.json"])try{manifest=await fetchJson(info.files["manifest.json"]);mapManifest(manifest,"本次原生求解 manifest");}catch(e){mappingError=e.message;refreshMixedGroups();}
     if(info.summary?.mode==="periodic"){await getPeriodicResults(info,csv,manifest);return;}
     interfaceRows=parseCSV(await csv("interfaces.csv"));
+    let receipt=null,audit=null;
     try{
-        const [ledger,exchanges,receipt]=await Promise.all([csv("ledger.csv"),csv("exchanges.csv"),fetchJson(info.files["complete.json"])]);
-        const raw=parseCSV(exchanges);const audit=auditCoupling(interfaceRows,parseCSV(ledger),raw,receipt);couplingAudit.render(audit);exchangeRows=raw;
+        receipt=await fetchJson(info.files["complete.json"]);
+        const [ledger,exchanges]=await Promise.all([csv("ledger.csv"),csv("exchanges.csv")]);
+        const raw=parseCSV(exchanges);audit=auditCoupling(interfaceRows,parseCSV(ledger),raw,receipt);couplingAudit.render(audit);exchangeRows=raw;
         flowOverlay.configure(graph,catalog,manifest,{rows:raw,audit,id:info.id});
     }catch(e){exchangeRows=[];couplingAudit.unavailable("收支重建不可用："+e.message+"；原始文件仍可下载。");flowOverlay.unavailable("独立交换量审计未通过，端口箭头不可用。");}
     fieldRows=parseCSV(await csv("fields.csv"));lumpedRows=parseCSV(await csv("lumped.csv"));configureLumped();
@@ -852,6 +857,7 @@ async function getResults(info){
     $("plot-controls").hidden=false;configureExchange();configureFrames();fieldPlot();
     probeWorkbench.configure({fields:fieldRows,lumped:lumpedRows,id:info.id});
     syncPlayback.configure(probeWorkbench.dataset());
+    resultArchive.configure(info,manifest,receipt,{audit,sync:syncPlayback.summary()},probeWorkbench.dataset());
     waveWorkbench.configure(probeWorkbench.dataset(),manifest);
     studyWorkbench.configure(info,graph,{fields:fieldRows,lumped:lumpedRows,interfaces:interfaceRows});
 }
