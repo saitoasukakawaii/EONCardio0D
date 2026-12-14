@@ -82,10 +82,12 @@ export function parseTargets(text, selected){
 export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson}){
     const $=id=>document.getElementById(id),el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
     let source=null,channels=[],parameters=[],inverseAvailable=false,globalAvailable=false,running=false,report=null,candidateURL=null;
+    // Deliberate in-memory case registry across baseline reruns; server validates source retention.
+    let cases=[];
     const state=s=>{$("study-status").textContent=s;};
     function clearReport(){
         const had=report!==null;report=null;candidateURL=null;$("study-output").hidden=true;if(had)resetPlot();$("study-apply").disabled=true;
-        $("study-rows").replaceChildren();$("study-sensitivity").replaceChildren();$("study-history").replaceChildren();$("study-downloads").replaceChildren();$("study-global-results").hidden=true;$("study-global-table").replaceChildren();
+        $("study-rows").replaceChildren();$("study-sensitivity").replaceChildren();$("study-history").replaceChildren();$("study-downloads").replaceChildren();$("study-global-results").hidden=true;$("study-global-table").replaceChildren();$("study-case-results").replaceChildren();$("study-fisher").replaceChildren();$("study-correlation").replaceChildren();$("study-intervals").replaceChildren();$("study-diagnostics").hidden=true;$("study-case-panel").hidden=true;
     }
     function selection(){
         return [...$("study-channels").selectedOptions].map(o=>channels[Number(o.value)]);
@@ -101,23 +103,37 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
             $("study-design-cost").textContent=rows+" 个设计点；最多 "+rows+" 次新原生求解"+(rows>budget||rows>192?" · 超出预算":" · 重复点及基线可复用");
         }catch(e){$("study-design-cost").textContent="请选择参数及有效采样数";}
     }
+    function renderCases(){
+        $("study-cases").replaceChildren();
+        for(const [i,c] of cases.entries()){
+            const tr=el("tr");
+            for(const value of [c.name,c.role==="train"?"训练":"留出",c.data_id,c.source_job.slice(0,8),String(c.series.length)])tr.append(el("td",value));
+            const td=el("td"),button=el("button","移除");button.type="button";button.disabled=running;
+            button.onclick=()=>{cases.splice(i,1);clearReport();update();};
+            td.append(button);tr.append(td);$("study-cases").append(tr);
+        }
+        $("study-campaign-note").textContent=cases.length?"已捕获 "+cases.length+" 个其他工况；当前基线始终为训练工况。不同工况需使用相同共享参数初值。":"尚未捕获其他工况；可执行单工况反演。";
+    }
     function update(){
         const mode=$("study-mode").value,inverse=mode==="inverse",global=GLOBAL.has(mode);
         $("study-global-config").hidden=!global;
         $("study-levels-label").hidden=mode!=="morris";
         $("study-budget").max=global?"192":"96";
         $("study-targets").hidden=!inverse;
+        $("study-inverse-config").hidden=!inverse;
+        $("study-capture").disabled=running||!source||!inverse||cases.length>=2;
+        renderCases();
         $("study-run").disabled=running||!source||!channels.length||(inverse&&!inverseAvailable)||(global&&!globalAvailable);
         $("study-apply").disabled=running||!candidateURL||report?.mode!=="inverse";
         $("study-mode").querySelector('[value="inverse"]').disabled=!inverseAvailable;
-        for(const n of $("study-config").querySelectorAll("input,select,textarea,button"))if(n.id!=="study-run")n.disabled=running||(n.id==="study-template"&&!inverse);
+        for(const n of $("study-config").querySelectorAll("input,select,textarea,button"))if(n.id!=="study-run"&&n.id!=="study-capture"&&!n.closest("#study-cases"))n.disabled=running||(n.id==="study-template"&&!inverse);
         $("study-mode").querySelector('[value="inverse"]').disabled=!inverseAvailable;
         for(const op of $("study-mode").options)if(GLOBAL.has(op.value))op.disabled=!globalAvailable;
         updateCost();
         const selected=selection();
         $("study-channel-map").textContent=selected.map((s,i)=>(i+1)+": "+channelLabel(s.channel)+" · "+s.points[0][0]+"–"+s.points.at(-1)[0]+" s").join("\n");
     }
-    function invalidate(){source=null;channels=[];parameters=[];clearReport();$("study-workbench").hidden=true;$("study-target-csv").value="";$("study-param-filter").value="";$("study-params").replaceChildren();$("study-channels").replaceChildren();update();}
+    function invalidate(){source=null;channels=[];parameters=[];clearReport();$("study-workbench").hidden=true;$("study-target-csv").value="";$("study-current-data-id").value="";$("study-case-name").value="";$("study-priors").value="";$("study-param-filter").value="";$("study-params").replaceChildren();$("study-channels").replaceChildren();update();}
     function configure(info,graph,data){
         invalidate();
         $("study-workbench").hidden=false;
@@ -136,6 +152,34 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
         channels.forEach((s,i)=>{const o=el("option",channelLabel(s.channel));o.value=String(i);$("study-channels").append(o);});
         if(channels.length)$("study-channels").options[0].selected=true;
         state("原生基线已就绪。选择 1–8 个参数与 1–8 个观测通道；默认边界为基线 ±30%，请按实际物理范围修改。");update();
+    }
+    $("study-capture").onclick=()=>{
+        if(running||!source||cases.length>=2)return;
+        try{
+            const selected=selection();if(selected.length<1||selected.length>MAX_CHANNELS)throw Error("选择 1–8 个观测通道");
+            const name=$("study-case-name").value.trim(),data_id=$("study-current-data-id").value.trim(),role=$("study-case-role").value;
+            if(!name||name==="current"||name.length>128||!data_id||data_id.length>128)throw Error("请填写唯一工况名和数据标识");
+            if(cases.some(c=>c.name===name||c.data_id===data_id||c.source_job===source))throw Error("工况名、数据标识及基线必须不同");
+            const series=parseTargets($("study-target-csv").value,selected);
+            cases.push({name,role,source_job:source,data_id,series:structuredClone(series)});
+            clearReport();update();state("已捕获工况。请修改边界条件或载入另一工况并重新执行原生基线；保留共享参数初值。");
+        }catch(e){state(e.message);}
+    };
+    function priorsFor(chosen){
+        const text=$("study-priors").value.trim(),result=chosen.map(()=>null);
+        if(!text)return result;
+        const rows=text.split(/\r?\n/),names=chosen.map(parameterName);
+        if(rows.shift().trim()!=="parameter,mean,sd")throw Error("先验表头须为 parameter,mean,sd");
+        if(rows.length>chosen.length)throw Error("先验数量超过选定参数");
+        for(const row of rows){
+            const cols=row.split(",").map(s=>s.trim());
+            if(cols.length!==3)throw Error("先验每行须有三列");
+            const i=names.indexOf(cols[0]);
+            if(i<0||result[i]!==null)throw Error("未知或重复先验参数："+cols[0]);
+            const mean=num(cols[1]),sd=num(cols[2]);if(sd<=0)throw Error("先验标准差须为正");
+            result[i]=[mean,sd];
+        }
+        return result;
     }
     $("study-template").onclick=()=>{
         try{
@@ -165,6 +209,17 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
             if(chosen.length<1||chosen.length>MAX_PARAMETERS)throw Error("选择 1–8 个参数");
             const series=mode==="inverse"?parseTargets($("study-target-csv").value,selected):selected.map(s=>({channel:s.channel,samples:sampleTimes(s.points).map(t=>[t])}));
             const study={mode,parameters:chosen,series,budget:num($("study-budget").value),iterations:num($("study-iterations").value),fd_step:num($("study-step").value)};
+            if(mode==="inverse"){
+                study.inverse_options={algorithm:$("study-algorithm").value,priors:priorsFor(chosen)};
+                if(cases.length){
+                    const data_id=$("study-current-data-id").value.trim();
+                    if(!data_id||data_id.length>128||cases.some(c=>c.data_id===data_id||c.source_job===source))throw Error("当前训练工况须与捕获工况使用不同基线及数据标识");
+                    study.data_id=data_id;study.cases=structuredClone(cases);
+                    const train=1+cases.filter(c=>c.role==="train").length,held=cases.length-train+1;
+                    const cost=train*(study.budget+2*chosen.length)+held;
+                    if(cost>192)throw Error("联合研究最多 192 次原生计算，请降低评估预算");
+                }
+            }
             if(GLOBAL.has(mode)){
                 const samples=num($("study-samples").value),seed=num($("study-seed").value),levels=num($("study-levels").value);
                 const rows=designRows(mode,chosen.length,samples);
@@ -176,14 +231,16 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
     };
     function plotReport(){
         if(!report||GLOBAL.has(report.mode))return;
-        const idx=Number($("study-result-channel").value),s=report.series[idx];
-        const offset=report.series.slice(0,idx).reduce((n,x)=>n+x.samples.length,0);
+        const parts=$("study-result-channel").value.split(":").map(Number);
+        const caseReport=parts.length===2?report.case_reports[parts[0]]:report,idx=parts.at(-1),s=caseReport.series[idx];
+        if(!s)return;
+        const offset=caseReport.series.slice(0,idx).reduce((n,x)=>n+x.samples.length,0);
         const rows=(values)=>s.samples.map((p,i)=>({t:p[0],y:values[offset+i]}));
-        const curves=[{name:"基线",rows:rows(report.initial_values_si)}];
+        const curves=[{name:"基线",rows:rows(caseReport.initial_values_si)}];
         if(report.mode==="inverse"){
-            curves.push({name:"反演",rows:rows(report.final_values_si)},{name:"观测",rows:s.samples.map(p=>({t:p[0],y:p[1]}))});
+            curves.push({name:"反演",rows:rows(caseReport.final_values_si)},{name:"观测",rows:s.samples.map(p=>({t:p[0],y:p[1]}))});
         }
-        plot(curves,"t","y",channelLabel(s.channel)+" · SI");
+        plot(curves,"t","y",(caseReport.name?caseReport.name+" · ":"")+channelLabel(s.channel)+" · SI");
     }
     $("study-result-channel").onchange=plotReport;
     $("study-apply").onclick=async()=>{
@@ -193,6 +250,37 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
         try{const url=candidateURL,d=await fetchJson(url);if(url!==candidateURL||running)return;applyGraph(d);}catch(e){state(e.message);}
     };
     function row(body,cells){const tr=el("tr");for(const value of cells)tr.append(el("td",value));body.append(tr);}
+    function matrix(id,values,names,heat){
+        const table=$(id);table.replaceChildren();
+        const head=el("tr");head.append(el("th","参数"));for(const n of names)head.append(el("th",n));table.append(head);
+        const max=Math.max(...values.flat().map(Math.abs),1e-300);
+        for(const [i,r] of values.entries()){
+            const tr=el("tr");tr.append(el("th",names[i]));
+            for(const v of r){const td=el("td",fmt(v));if(heat){const intensity=Math.min(1,Math.abs(v)/max);td.style.backgroundColor=v<0?"rgba(180,85,45,"+(intensity*.3)+")":"rgba(50,115,180,"+(intensity*.3)+")";}tr.append(td);}
+            table.append(tr);
+        }
+    }
+    function renderDiagnostics(d){
+        const info=d.inverse_diagnostics;if(!info)return;
+        $("study-diagnostics").hidden=false;
+        if(!Array.isArray(info.singular_values)){
+            $("study-diagnostic-summary").textContent="当前 EONOpt 未提供 SVD/协方差诊断，请配置新版 calibration.py。";return;
+        }
+        const names=d.parameters.map(parameterName),post=info.posterior;
+        $("study-diagnostic-summary").textContent="数据 SVD 秩 "+info.data_rank+"/"+info.dimension+" · 增广秩 "+info.augmented_rank+
+            " · Jacobian 条件数 "+(info.condition_jacobian===null?"未定义":fmt(info.condition_jacobian))+
+            " · 奇异值 "+info.singular_values.map(fmt).join(", ")+" · 协方差状态 "+info.posterior_status+
+            (info.active_bounds?.length?" · 存在活跃边界，局部高斯未考虑截断":"");
+        matrix("study-fisher",info.fisher_unit,names,false);
+        if(!post)return;
+        matrix("study-correlation",post.correlation,names,true);
+        for(const [i,n] of names.entries()){
+            const interval=post.marginal_95_unconstrained[i];
+            row($("study-intervals"),[n,fmt(post.standard_deviation[i]),fmt(interval[0]),fmt(interval[1])]);
+        }
+        $("study-diagnostic-summary").textContent+=" · "+(post.prior_sd.some(v=>v!==null)?"含高斯先验":"仅数据局部协方差")+
+            " · "+(info.optimizer_reason==="converged"?"优化器报告收敛":"优化器未报告梯度收敛，区间仅作诊断");
+    }
     function render(info,d){
         clearReport();report=d;$("study-output").hidden=false;
         if(GLOBAL.has(d.mode)){
@@ -213,13 +301,21 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
         }
         $("study-local-results").hidden=false;
         const reason=d.calibration?.reason;
-        $("study-result-summary").textContent=(d.mode==="inverse"?"反演停止原因："+reason+" · 目标函数 "+fmt(d.objective_initial)+" → "+fmt(d.objective_final):"局部敏感性分析完成")+" · 新原生求解 "+d.native_evaluations+" 次 · 基线复用";
+        $("study-result-summary").textContent=(d.mode==="inverse"?"反演算法："+(d.algorithm||"gauss_newton")+" · 停止原因："+reason+" · 训练数据目标函数 "+fmt(d.objective_initial)+" → "+fmt(d.objective_final):"局部敏感性分析完成")+" · 新原生求解 "+d.native_evaluations+" 次 · 基线复用";
         for(const [i,p] of d.parameters.entries())row($("study-rows"),[parameterName(p),fmt(d.initial_parameters[i]),fmt(d.final_parameters[i]),fmt(p.lower),fmt(p.upper)]);
         const rank=d.local_rank;$("study-rank").textContent="局部数值秩 "+rank.rank+"/"+rank.parameters+(rank.rank<rank.parameters?" · 参数可能不可区分，建议增添独立观测或重新选择参数。":" · 当前局部矩阵满秩，不代表全局唯一。");
         const cols=d.sensitivity_columns.slice().sort((a,b)=>b.rms_normalized-a.rms_normalized),max=Math.max(...cols.map(c=>c.rms_normalized),1e-30);
         for(const c of cols){const tr=el("tr"),v=el("td",fmt(c.rms_normalized)),bar=el("progress");bar.max=max;bar.value=c.rms_normalized;bar.setAttribute("aria-label",c.parameter+" normalized RMS sensitivity");const td=el("td");td.append(bar);tr.append(el("td",c.parameter),v,td);$("study-sensitivity").append(tr);}
         for(const t of d.calibration?.trace||[])row($("study-history"),[String(t.iteration),fmt(t.objective),t.parameters.map(fmt).join(", ")]);
-        $("study-result-channel").replaceChildren();d.series.forEach((s,i)=>{const o=el("option",channelLabel(s.channel));o.value=String(i);$("study-result-channel").append(o);});
+        $("study-result-channel").replaceChildren();
+        if(d.case_reports){
+            $("study-case-panel").hidden=false;
+            d.case_reports.forEach((c,j)=>{
+                row($("study-case-results"),[c.name,c.role==="train"?"训练":"留出",c.data_id,fmt(c.objective_initial),fmt(c.objective_final)]);
+                c.series.forEach((s,i)=>{const o=el("option",c.name+" · "+channelLabel(s.channel));o.value=j+":"+i;$("study-result-channel").append(o);});
+            });
+        }else d.series.forEach((s,i)=>{const o=el("option",channelLabel(s.channel));o.value=String(i);$("study-result-channel").append(o);});
+        renderDiagnostics(d);
         for(const [name,url] of Object.entries(info.files)){const a=el("a",name);a.href=url;a.download=name;$("study-downloads").append(a,document.createTextNode(" "));}
         candidateURL=info.files["calibrated_graph.json"];state("研究完成；局部误差与敏感性不是临床验证或全局可辨识性结论。");update();plotReport();
     }

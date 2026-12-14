@@ -13,7 +13,16 @@
 <div class="study-grid"><div><h3>待研究参数（最多 8 项）</h3><label>搜索模块 / 血管 / 参数 <input id="study-param-filter" type="search" placeholder="例如 artery 或 E"></label><div class="study-scroll"><table><thead><tr><th>选择</th><th>模块.参数</th><th>基线</th><th>下界</th><th>上界</th></tr></thead><tbody id="study-params"></tbody></table></div></div>
 <div><h3>观测通道（最多 8 项）</h3><select multiple size="6" id="study-channels" aria-label="原生观测通道"></select><pre id="study-channel-map"></pre></div></div>
 <div id="study-targets" hidden><label>观测 CSV（SI 单位；channel 对应上方编号）<textarea id="study-target-csv" rows="6" placeholder="channel,time_s,observed_si,sigma_si"></textarea></label><button id="study-template">生成空观测模板</button><p>填入独立观测值和标准差。不会自动把求解结果当作实验数据。</p></div>
-<label>相对参数区间差分步长 <input type="number" step="any" id="study-step" value="0.01" min="0.00001" max="0.1"></label>
+<div id="study-inverse-config" hidden>
+<h3>优化算法与先验</h3><label>优化算法 <select id="study-algorithm"><option value="gauss_newton">有界 Gauss–Newton</option><option value="pattern_search">有界 Pattern Search（无导数）</option></select></label>
+<label>可选物理参数高斯先验 <textarea id="study-priors" rows="3" placeholder="parameter,mean,sd&#10;inR.R,0.1,0.03"></textarea></label>
+<p>参数名与选择表一致，标准差须为正；不填即不添加先验。先验不用于留出误差。</p>
+<h3>联合工况 / 留出验证</h3><label>当前观测数据标识 <input id="study-current-data-id" maxlength="128" placeholder="例如 rest-2026-01"></label>
+<label>捕获工况名 <input id="study-case-name" maxlength="128"></label><label>用途 <select id="study-case-role"><option value="train">训练</option><option value="holdout">留出验证</option></select></label>
+<button id="study-capture" disabled>捕获当前工况</button><p id="study-campaign-note"></p>
+<table><thead><tr><th>工况</th><th>用途</th><th>数据标识</th><th>基线 ID</th><th>通道数</th><th></th></tr></thead><tbody id="study-cases"></tbody></table>
+<p>最多捕获两个额外工况。完成捕获后改变边界条件并重新运行，当前基线为训练。工况仅在当前页面会话保留；服务器最多保留六个任务，过期需重跑。留出工况不参与优化及训练 Jacobian。</p>
+</div><label>相对参数区间差分步长 <input type="number" step="any" id="study-step" value="0.01" min="0.00001" max="0.1"></label>
 <label>评估预算 <input type="number" id="study-budget" value="24" min="3" max="96"></label>
 <label>迭代上限 <input type="number" id="study-iterations" value="8" min="1" max="24"></label>
 <div id="study-global-config" hidden><p>逐通道时间平均值为标量响应；参数独立均匀分布。计算预算包含全部设计点。</p><label>轨迹数 / Sobol 基样本数 <input id="study-samples" type="number" min="2" max="64" value="8"></label><label>随机种子 <input id="study-seed" type="number" min="0" max="4294967295" value="42"></label><label id="study-levels-label">Morris 网格级数 <input id="study-levels" type="number" min="4" max="16" step="2" value="4"></label><p id="study-design-cost" role="status"></p></div><button id="study-run" disabled>运行参数研究</button></section>
@@ -22,6 +31,10 @@
 <div id="study-local-results"><table><thead><tr><th>参数</th><th>基线</th><th>最终</th><th>下界</th><th>上界</th></tr></thead><tbody id="study-rows"></tbody></table>
 <h3>归一化局部敏感性</h3><p id="study-rank" role="status"></p><p>参数按边界跨度缩放，响应按通道基线峰值或测量标准差缩放；并非全局敏感性。</p><table><thead><tr><th>参数</th><th>RMS</th><th>相对幅度</th></tr></thead><tbody id="study-sensitivity"></tbody></table>
 <h3>反演迭代</h3><table><thead><tr><th>迭代</th><th>目标函数</th><th>参数</th></tr></thead><tbody id="study-history"></tbody></table>
+<div id="study-case-panel" hidden><h3>分工况目标函数（不含先验）</h3><table><thead><tr><th>工况</th><th>用途</th><th>数据</th><th>基线误差</th><th>拟合后误差</th></tr></thead><tbody id="study-case-results"></tbody></table></div>
+<div id="study-diagnostics" hidden><h3>Fisher 信息矩阵与局部 SVD</h3><p id="study-diagnostic-summary"></p><p>Fisher 矩阵使用按参数区间及测量标准差归一化的训练 Jacobian。</p><div class="study-scroll"><table id="study-fisher"></table></div><h3>局部协方差与相关矩阵</h3><div class="study-scroll"><table id="study-correlation"></table></div>
+<table><thead><tr><th>参数</th><th>标准差（物理单位）</th><th>95% 下限</th><th>95% 上限</th></tr></thead><tbody id="study-intervals"></tbody></table>
+<p>局部无约束高斯近似，不截断区间；非线性、活跃边界或未收敛结果不可当作严格后验可信区间。秩不足时不伪造协方差。</p></div>
 <label>波形对照 <select id="study-result-channel"></select></label></div><div id="study-global-results" hidden><p id="study-global-scope"></p><div class="study-scroll"><table><thead><tr id="study-global-head"></tr></thead><tbody id="study-global-table"></tbody></table></div></div>
 <div id="study-downloads"></div><button id="study-apply" disabled>将反演参数应用到画布</button></section></details><svg id="plot" viewBox="0 0 700 180" aria-label="原生数值结果"></svg><p>结果来自已提交的原生求解状态。弹性血管空间压力由真实 1D 管壁本构计算，接口压力和耦合诊断单独显示。黏弹性总压力尚未验收。</p></footer>
 </body></html>
