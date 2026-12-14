@@ -89,5 +89,5 @@ export function createSynchronizedPlayback({field,flow,stopOther}){
         $("sync-play").textContent="暂停同步帧";
         timer=setInterval(()=>{slider.value=(Number(slider.value)+1)%sync.matches.length;paint();},200);
     };
-    return {configure,clear,release,setBusy(v){busy=v;if(v)release();updateControls();}};
+    return {configure,clear,release,summary:()=>sync?{job_id:sync.id,mode:sync.mode,matched_frames:sync.matches.length,native_field_frames:sync.fieldCount,native_exchange_intervals:sync.portCount,first_sample_s:sync.matches[0].t,last_sample_s:sync.matches.at(-1).t,alignment:"exact endpoint equality; cell/0D point sample vs preceding port interval mean"}:null,setBusy(v){busy=v;if(v)release();updateControls();}};
 }
