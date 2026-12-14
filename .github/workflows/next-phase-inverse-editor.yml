@@ -41,8 +41,21 @@ jobs:
           ref: 315722993c8b3865cdbdc69cbdb9a19514d5d5e7
           path: upstream-eonopt
           persist-credentials: false
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev pkg-config
+      - name: Install Linux dependencies from signed Ubuntu sources
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Hosted runners include optional vendor repositories that are not
+          # needed by this test. Limit APT to the image's official Ubuntu
+          # DEB822 source file for this job (including Playwright install-deps).
+          # Do not disable signature or TLS verification.
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          sudo install -d -m 0755 /etc/apt/eon-ubuntu-only
+          sudo install -m 0644 /etc/apt/sources.list.d/ubuntu.sources /etc/apt/eon-ubuntu-only/ubuntu.sources
+          printf '%s\n' 'Dir::Etc::sourcelist "/dev/null";' 'Dir::Etc::sourceparts "/etc/apt/eon-ubuntu-only";' | sudo tee /etc/apt/apt.conf.d/99-eon-ubuntu-only >/dev/null
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y libyaml-cpp-dev libjsoncpp-dev pkg-config
       - name: Build real four-backend CLI (no historical test replay)
         run: cmake -S experimental/phase-inverse-cli -B build-phase-editor-cli -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DEON_PHASE_CLI_EONOPT=ON -DEONOPT_SOURCE_DIR="${{ github.workspace }}/upstream-eonopt"
       - run: cmake --build build-phase-editor-cli --config Release --target eon-phase-inverse --parallel 2
