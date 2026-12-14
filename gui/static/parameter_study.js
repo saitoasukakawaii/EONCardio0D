@@ -175,7 +175,7 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
         }catch(e){state("研究提交失败："+e.message);}
     };
     function plotReport(){
-        if(!report)return;
+        if(!report||GLOBAL.has(report.mode))return;
         const idx=Number($("study-result-channel").value),s=report.series[idx];
         const offset=report.series.slice(0,idx).reduce((n,x)=>n+x.samples.length,0);
         const rows=(values)=>s.samples.map((p,i)=>({t:p[0],y:values[offset+i]}));

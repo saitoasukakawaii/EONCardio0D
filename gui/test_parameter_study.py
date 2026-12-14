@@ -90,6 +90,21 @@ class Study(unittest.TestCase):
             else:
                 self.assertGreater(stats["total"][1],stats["total"][0])
             self.assertLessEqual(report["native_evaluations"],p["design"]["rows"])
+    def test_global_zero_variance_and_cache(self):
+        self.study.update(mode="sobol",budget=12,design={"samples":4,"seed":42,"levels":4})
+        self.study["parameters"]=self.study["parameters"][:1]
+        problem=prepare(self.graph,self.study,self.root,False)
+        # The design fixture checks orchestration and zero-variance handling,
+        # not the statistical correctness of the real EONOpt generator.
+        rows=[[2.0],[1.0],[4.0]]*4
+        def cli(mode,*args):
+            self.assertEqual(mode,"sobol-design")
+            return rows
+        report,_=run_global(self.graph,problem,lambda g:problem["baseline"],cli)
+        self.assertEqual(report["native_evaluations"],2)
+        self.assertEqual(report["cached_rows"],10)
+        self.assertEqual(report["statistics"][0]["status"],"undefined_zero_variance")
+        self.assertEqual(report["statistics"][0]["first"],[None])
     def test_periodic_gate(self):
         self.root.joinpath("periodic.json").write_text('{"converged":false}')
         with self.assertRaisesRegex(ValueError,"converged"):
