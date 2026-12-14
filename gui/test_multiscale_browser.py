@@ -3,6 +3,7 @@ import csv
 import io
 import json
 import os
+import re
 import time
 from pathlib import Path
 import tempfile
@@ -133,6 +134,15 @@ class MixedBrowser(unittest.TestCase):
                         self.assertTrue(report["baseline_reused"])
                         self.assertGreater(report["sensitivity_columns"][0]["rms_normalized"],0)
                         self.assertEqual(report["local_rank"]["rank"],1)
+                        expect(page.locator('.node[data-node-id="inR"] .study-mark')).to_be_visible()
+                        expect(page.locator("#study-canvas")).to_be_visible()
+                        page.locator("#study-canvas summary").click()
+                        expect(page.locator("#study-canvas-rows tr")).to_have_count(1)
+                        page.locator("#study-canvas-metric").select_option("channel")
+                        expect(page.locator("#study-canvas-status")).to_contain_text("通道归一化 RMS")
+                        page.locator('[data-study-parameter="inR.R"]').click()
+                        expect(page.locator("#status")).to_contain_text("已定位研究参数 inR.R")
+                        expect(page.locator('.node[data-node-id="inR"]')).to_have_class(re.compile("selected"))
                         if os.environ.get("EON_OPT_CALIBRATION"):
                             # Generate a distinct native synthetic target using the same topology.
                             # Never claim a reference experiment or clinical validation.
@@ -165,6 +175,13 @@ class MixedBrowser(unittest.TestCase):
                             graph_link=page.locator('#study-downloads a[download="calibrated_graph.json"]')
                             candidate=page.request.get(graph_link.evaluate("(a)=>a.href")).json()
                             self.assertAlmostEqual(next(n for n in candidate["nodes"] if n["id"]=="inR")["params"]["R"],.12,delta=.003)
+                            expect(page.locator("#study-apply")).to_be_enabled()
+                            expect(page.locator("#study-change-rows tr")).to_have_count(1)
+                            change=page.locator('[data-change-id="inR.R"]')
+                            expect(change).to_be_checked()
+                            change.uncheck()
+                            expect(page.locator("#study-apply")).to_be_disabled()
+                            change.check()
                             expect(page.locator("#study-apply")).to_be_enabled()
                             page.once("dialog",lambda dialog:dialog.accept())
                             page.locator("#study-apply").click()
@@ -418,6 +435,55 @@ class MixedBrowser(unittest.TestCase):
                         expect(page.locator("#probe-plot polyline")).to_have_count(0)
                     page.set_viewport_size({"width":390,"height":844})
                     self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"),400)
+                    self.assertFalse(errors,errors);browser.close()
+            finally:server.shutdown();worker.join()
+
+    def test_nested_visual_subsystems(self):
+        """A folded ancestor hides its child without changing either physical graph or child fold state."""
+        with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            try:
+                with sync_playwright() as pw:
+                    browser=pw.chromium.launch()
+                    page=browser.new_page(viewport={"width":1440,"height":1000})
+                    errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+                    page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
+                    expect(page.locator(".node")).to_have_count(5)
+                    with page.expect_download() as plain:page.locator("#save").click()
+                    original=json.loads(Path(plain.value.path()).read_text(encoding="utf-8"))
+                    page.locator("#layout-workbench summary").click()
+                    page.locator("#group-name").fill("child")
+                    page.locator("#group-members").select_option(["inR","artery"])
+                    page.locator("#group-create").click()
+                    page.locator("#group-collapse").click()
+                    expect(page.locator(".subsystem-proxy")).to_have_count(1)
+                    page.locator("#group-name").fill("parent")
+                    page.locator("#group-members").select_option(["source","inR","artery"])
+                    page.locator("#group-create").click()
+                    expect(page.locator(".layout-frame")).to_have_count(1)
+                    page.locator("#group-collapse").click()
+                    expect(page.locator(".subsystem-proxy")).to_have_count(1)
+                    expect(page.locator('.subsystem-proxy[data-node-id="@group_2"]')).to_have_count(1)
+                    expect(page.locator(".node")).to_have_count(3)
+                    expect(page.locator(".edge")).to_have_count(2)
+                    with page.expect_download() as folded:page.locator("#save-workspace").click()
+                    doc=json.loads(Path(folded.value.path()).read_text(encoding="utf-8"))
+                    self.assertEqual(doc["graph"],original)
+                    self.assertTrue(all(g["collapsed"] for g in doc["layout"]["groups"]))
+                    page.locator(".proxy-expand").click()
+                    expect(page.locator('.subsystem-proxy[data-node-id="@group_1"]')).to_have_count(1)
+                    expect(page.locator(".node")).to_have_count(4)
+                    page.locator(".proxy-expand").click()
+                    expect(page.locator(".node")).to_have_count(5)
+                    expect(page.locator(".edge")).to_have_count(4)
+                    page.locator("#undo").click()
+                    expect(page.locator('.subsystem-proxy[data-node-id="@group_1"]')).to_have_count(1)
+                    page.locator("#new").click()
+                    page.locator("#file").set_input_files(folded.value.path())
+                    expect(page.locator('.subsystem-proxy[data-node-id="@group_2"]')).to_have_count(1)
+                    if os.environ.get("EON_MULTISCALE_COMPILER"):
+                        page.locator("#check").click()
+                        expect(page.locator("#status")).to_contain_text("拓扑编译通过")
                     self.assertFalse(errors,errors);browser.close()
             finally:server.shutdown();worker.join()
 
@@ -719,6 +785,12 @@ class MixedBrowser(unittest.TestCase):
                         self.assertEqual(set(report["parameter_names"]),{"tree/root.E","inR.R"})
                         self.assertTrue(report["eonopt_design_cli_sha256"])
                         self.assertEqual(report["statistics"][0]["status"],"computed")
+                        expect(page.locator("#study-canvas-rows tr")).to_have_count(2)
+                        expect(page.locator('.node[data-node-id="tree"] .study-mark')).to_be_visible()
+                        if not page.locator("#study-canvas").evaluate("el=>el.open"):
+                            page.locator("#study-canvas summary").click()
+                        page.locator('[data-study-parameter="tree/root.E"]').click()
+                        expect(page.locator("#tree-vessel")).to_have_value("root")
                         expect(page.locator("#study-apply")).to_be_disabled()
                         expect(page.locator('#study-downloads a[download="calibrated_graph.json"]')).to_have_count(0)
                     self.assertFalse(errors,errors);browser.close()
