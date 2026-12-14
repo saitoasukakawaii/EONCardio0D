@@ -1,0 +1,29 @@
+name: Doyle receipt provenance
+on:
+  pull_request:
+    paths:
+      - 'docs/literature-refresh/doyle2021-*-receipt.json'
+      - 'docs/literature-refresh/verify_doyle_receipts.py'
+      - 'docs/literature-refresh/test_verify_doyle_receipts.py'
+      - '.github/workflows/doyle-receipt-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -B -m unittest discover -s docs/literature-refresh -p test_verify_doyle_receipts.py -v
+      - run: python -B docs/literature-refresh/verify_doyle_receipts.py
