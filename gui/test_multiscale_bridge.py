@@ -36,8 +36,12 @@ class BridgeTests(unittest.TestCase):
                 try:
                     a=j.submit({"version":2})["id"];self.assertEqual(terminal(a)["status"],"completed")
                     self.assertIsNotNone(j.file(a,"ledger.csv"));self.assertIsNone(j.file(a,"../graph.json"))
+                    self.assertEqual(j.file(a,"manifest.json"),b"{}")
+                    self.assertIn("manifest.json",j.get(a)["files"])
+                    self.assertEqual(len(j.get(a)["summary"]["manifest_sha256"]),64)
                     b=j.submit({"version":2})["id"];j.cancel(b);self.assertEqual(terminal(b)["status"],"cancelled")
                     self.assertIsNone(j.file(b,"fields.csv"))
+                    self.assertIsNone(j.file(b,"manifest.json"))
                 finally:j.close()
     def test_periodic_result_contract(self):
         import json

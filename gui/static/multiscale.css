@@ -10,3 +10,8 @@
 #study-priors{display:block;width:100%;max-width:900px}#study-cases td,#study-case-results td,#study-fisher th,#study-correlation th{overflow-wrap:anywhere}#study-fisher td,#study-correlation td{font-variant-numeric:tabular-nums;text-align:right}#study-diagnostic-summary{overflow-wrap:anywhere}
 
 #study-covariance td{font-variant-numeric:tabular-nums;text-align:right}#study-covariance th{overflow-wrap:anywhere}
+
+
+.edge.mixed-interface{stroke:#8855ad;stroke-dasharray:5 3;stroke-width:2.5}.edge.interface-focus{stroke:#7833a9;stroke-width:4}.edge.chosen{stroke:#c2410c;stroke-width:3}.port.interface-focus{outline:3px solid #a979cf;outline-offset:3px}
+#mixed-group{display:block;width:100%;margin:5px 0}#mixed-info{overflow-wrap:anywhere}#exchange-controls{padding:8px;border:1px solid #cbd5e1;margin:8px 0}#exchange-ports{display:block;max-width:100%;min-width:240px}#exchange-info{white-space:pre-wrap}#joint-profile[hidden],#plot[hidden],#exchange-controls[hidden]{display:none!important}.joint-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:1400px}.joint-grid svg{width:100%;height:auto;border:1px solid #dbe2e9;background:#fff}@media(max-width:850px){.joint-grid{grid-template-columns:1fr}}
+#coupling-audit table{width:100%;border-collapse:collapse;font-size:12px}#coupling-audit td,#coupling-audit th{border-bottom:1px solid #dbe2e9;padding:5px;text-align:left}

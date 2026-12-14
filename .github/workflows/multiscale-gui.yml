@@ -25,6 +25,8 @@ jobs:
       - run: node gui/test_multiscale_model.mjs
       - run: node gui/test_coupling_audit.mjs
       - run: node --check gui/static/coupling_audit.js
+      - run: node gui/test_coupling_visualization.mjs
+      - run: node --check gui/static/coupling_visualization.js
       - run: node gui/test_parameter_study.mjs
       - run: python3 gui/test_parameter_study.py
       - run: node gui/test_waveform_compare.mjs

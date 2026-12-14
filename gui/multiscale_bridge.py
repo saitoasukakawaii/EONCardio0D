@@ -19,6 +19,7 @@ _study_spec.loader.exec_module(study_api)
 FILES={"interfaces.csv","fields.csv","lumped.csv","ledger.csv","exchanges.csv","complete.json"}
 PERIODIC_FILES={"periodic_last.csv","periodic_channels.csv","periodic_labels.csv","periodic_history.csv","periodic.json","complete.json"}
 PERIODIC_OPTIONAL={"periodic_previous.csv"}
+NATIVE_MANIFEST={"manifest.json"}
 MAX_OUTPUT=64*1024*1024
 TIMEOUT=600
 STUDY_TIMEOUT=1800
@@ -166,11 +167,11 @@ class Jobs:
             return self.snapshot(j)
 
     def file(self,ident,name):
-        if name not in FILES|PERIODIC_FILES|PERIODIC_OPTIONAL|STUDY_FILES:return None
+        if name not in FILES|PERIODIC_FILES|PERIODIC_OPTIONAL|STUDY_FILES|NATIVE_MANIFEST:return None
         with self.lock:
             j=self.jobs.get(ident)
             if not j or j["status"]!="completed" or name not in j["files"]:return None
-            f=j["root"]/"result"/name
+            f=j["root"]/name if name in NATIVE_MANIFEST else j["root"]/"result"/name
             if not f.is_file() or f.stat().st_size>MAX_OUTPUT:return None
             return f.read_bytes()
 
@@ -259,11 +260,13 @@ class Jobs:
             j["identity"]=self.runtime_identity()
             deadline=time.monotonic()+TIMEOUT
             self.process(j,[self.python,"-I",self.compiler,root/"graph.json","--out",root/"manifest.json"],deadline)
+            manifest_digest=study_api.sha(root/"manifest.json")
             self.change(j,progress="native solver")
             self.process(j,[self.runner,root/"manifest.json",root/"result"],deadline)
+            if manifest_digest!=study_api.sha(root/"manifest.json"):raise RuntimeError("Native manifest changed during solve")
             files,summary=self.completed_files(root/"result",j["periodic"])
             if j["identity"]!=self.runtime_identity():raise RuntimeError("Native runtime changed during solve")
-            self.change(j,files=files,summary=summary)
+            self.change(j,files=files|NATIVE_MANIFEST,summary={**summary,"manifest_sha256":manifest_digest})
             state="completed"
         except InterruptedError:state="cancelled"
         except Exception as e:error=str(e)[:2000]
