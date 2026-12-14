@@ -8,7 +8,7 @@ let smoke=null,packageCheck=null,planEpoch=0,smokeEpoch=0,packageEpoch=0,linux=n
 function renderRelease(){
     const review=releaseReview({smoke,packageCheck,linux,linuxPackageCheck,linuxDependencyCheck}),rows=$("release-rows");rows.replaceChildren();
     const labels={windows_smoke_metadata:"Windows 短瞬态冒烟收据",package_identity:"候选包字节身份",smoke_package_binding:"冒烟收据与同一候选包绑定",linux_target_acceptance:"Linux 候选包浏览器收据绑定",linux_dependency_receipt:"Linux 构建环境原始字节",full_gui_acceptance:"完整 GUI 验收",external_suite_acceptance:"外部套件真实集成",redistribution_review:"依赖再分发审查"};
-    const states={present:"收据结构一致（未复核原始结果）",matched:"摘要匹配",receipt_bound_match:"收据所述包与候选字节一致（未独立复演）",mismatch:"收据与所选文件不一致",missing:"未提供或未匹配",unverified:"未验收"};
+    const states={present:"收据结构一致（未复核原始结果）",matched:"摘要匹配",receipt_bound_match:"收据所述包与候选字节一致（未独立复演）",mismatch:"冒烟收据与候选包不一致",missing:"未提供或未匹配",unverified:"未验收"};
     for(const [k,label] of Object.entries(labels)){const tr=document.createElement("tr");for(const t of [label,states[review[k]]]){const td=document.createElement("td");td.textContent=t;tr.append(td);}rows.append(tr);}
     $("release-status").textContent="正式发布未验收：本页不能授予发布资格。";
 }
