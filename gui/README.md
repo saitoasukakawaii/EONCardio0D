@@ -475,3 +475,35 @@ phase-result visualization are subsequent work.
 Targeted qualification uses the actual browser export and real native CLI
 rather than a mock numerical result. No accepted historical literature
 case is repeated.
+
+
+## GUI-74–76：本机套件交接与候选发布证据
+
+首页的“套件交接与发布证据”进入 `suite.html`，静态本地页面不调用
+求解器、执行命令、自动发现其他服务或传输文件。
+
+- **GUI-74**：按 EONOpt [EOPT-156B 原生计划协议](https://github.com/saitoasukakawaii/EONOpt/blob/40445726d1ce62258210403b791c51eae7cff5a5/docs/gui_inverse_plan.md)
+  识别 `eonopt.inverse-plan.v1` 与请求格式。选择计划和原始 problem 后
+  核对训练/留出组、绑定顺序、声明回调预算、problem 的精确字节 SHA-256
+  及嵌入内容。单文件 4 MiB。计划自身的摘要仅显示，不是认证；完整
+  config/request/spec 重建、原生 prepare 与运行时检查仍由上游工具完成。
+  不执行外部 spec，不宣告一般联合反演兼容性。
+- **GUI-75**：显式打开已由用户启动的 EONMesh（127.0.0.1:8501）
+  或 EONMedImage（127.0.0.1:8502）。固定入口不探测服务、不自动提交
+  工程或医学影像。网格配方候选由首页路由至交接说明；实际几何和相对
+  路径必须由 EONMesh 原生解析与验证，MedImage 数据交换由其自身执行。
+  不能把 3D 网格直接当作 0D–1D 网络；跨项目联合启动和真实数据
+  往返尚未验收。首页也接受历史计算档案 v2 的路由。
+- **GUI-76**：独立核对既有 Windows 混合短瞬态冒烟收据的结构、阈值
+  与原生文件清单来源摘要；核对候选 ZIP（最多 256 MiB）与显式
+  SHA-256 或 Get-FileHash 文本。不执行、不解压 ZIP，不复核
+  冒烟原始数值文件。旧冒烟收据未绑定候选 ZIP 摘要，因此两个一致性
+  检查不能证明同一候选包实际执行过冒烟测试。页面始终标记正式发布
+  未验收：同包绑定、目标 Linux 环境、完整 GUI、跨模块端到端、
+  依赖许可证和再分发审查须分别提供真实证据。
+
+测试：`node gui/test_suite_handoff.mjs`、`node gui/test_home_router.mjs`；
+既有 `gui/test_multiscale_browser.py` 增加真实本机页面、候选字节摘要
+匹配/拒绝与不创建作业回归。隔离 JS 执行实际源码和测试（含 SHA-256、
+编码与断言适配）分别通过 50、21 项断言；完整 Node/Chromium CI
+及外部套件端到端验证未验收。无新增数值求解。
