@@ -11,8 +11,8 @@ export function zoomScroll(scroll,anchor,previous,next){
     return Math.max(0,(scroll+anchor)*next/previous-anchor);
 }
 export function mapViewport(width,height,viewportWidth,viewportHeight,left,top,zoom){
-    return {x:Math.max(0,left/zoom/width),y:Math.max(0,top/zoom/height),
-        w:Math.min(1,viewportWidth/zoom/width),h:Math.min(1,viewportHeight/zoom/height)};
+    const w=Math.min(1,viewportWidth/zoom/width),h=Math.min(1,viewportHeight/zoom/height);
+    return {x:Math.max(0,Math.min(1-w,left/zoom/width)),y:Math.max(0,Math.min(1-h,top/zoom/height)),w,h};
 }
 export function createCanvasNavigation({getRectangles,isDragging,onChange}){
     const $=id=>document.getElementById(id),workspace=$("workspace"),stage=$("stage"),shell=$("stage-shell"),map=$("canvas-map"),ns="http://www.w3.org/2000/svg";
@@ -56,6 +56,7 @@ export function createCanvasNavigation({getRectangles,isDragging,onChange}){
     workspace.addEventListener("pointermove",e=>{if(!gesture||gesture.id!==e.pointerId)return;workspace.scrollLeft=gesture.left-(e.clientX-gesture.x);workspace.scrollTop=gesture.top-(e.clientY-gesture.y);});
     const end=e=>{if(gesture?.id===e.pointerId){gesture=null;workspace.classList.remove("panning");}};
     for(const event of ["pointerup","pointercancel","lostpointercapture"])workspace.addEventListener(event,end);
+    workspace.addEventListener("click",e=>{if(pan&&e.target.closest("#stage")){e.preventDefault();e.stopPropagation();}},true);
     workspace.addEventListener("scroll",refresh,{passive:true});
     function mapTo(e){
         if(isDragging()||gesture)return;
