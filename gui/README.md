@@ -226,3 +226,8 @@ Qualification includes analytic training/holdout separation (vary held-out targe
 顶部“反演报告”打开独立的只读工作台。导入 EONOpt 生成的 `inverse_report.json`（schema 1，最大 16 MiB），查看初始/反演参数、局部高斯标准差和协方差、训练及留出指标、迭代记录。报告仅由浏览器本地读取，所有用户文本作为文本节点显示；不上传文件、不执行命令、不回写当前模型。参数物理单位须参考原始问题配置。终止状态和局部后验不构成临床或正式验收结论。
 
 本地解析器测试：`node gui/test_inverse_report.mjs`。
+
+
+### MULTISCALE-GUI-35–37：接口和子域守恒诊断
+
+固定时长混合计算完成后，可展开“0D–1D 接口与体积守恒”。从原生 exchanges.csv 的端口积分体积、ledger.csv 的储量及外部流入、interfaces.csv 和 complete.json 独立重建每个接受宏步的守恒残差；显示各接口最大和累计残差、各域储量/端口/外部收支、各端口累计净流入及宏步平均流量。拒绝步数与 Newton 迭代按宏步统计，不按接口重复计数。检查重复记录、时间连续性、宏步收据和跨步端口集合；无法仅由 CSV 证明预期拓扑完整，或替代原生求解及生理验证。与原生记录的差异独立展示。JSON 使用 SI，表格使用 mL 与 mL/s。单文件 8 MiB 的预览限额仍适用，超限或记录不一致时显示不可用，原始下载保留。周期模式仍使用已有逐拍收支，不伪造宏步记录。
