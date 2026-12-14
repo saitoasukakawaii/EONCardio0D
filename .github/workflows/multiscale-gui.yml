@@ -35,6 +35,12 @@ jobs:
       - run: node gui/test_collapsed_flow.mjs
       - run: node gui/test_group_hierarchy.mjs
       - run: node gui/test_study_canvas.mjs
+      - run: node gui/test_canvas_navigation.mjs
+      - run: node gui/test_revision_library.mjs
+      - run: node gui/test_native_field_overlay.mjs
+      - run: node --check gui/static/canvas_navigation.js
+      - run: node --check gui/static/revision_library.js
+      - run: node --check gui/static/native_field_overlay.js
       - run: node --check gui/static/study_canvas.js
       - run: node --check gui/static/native_flow_overlay.js
       - run: node --check gui/static/workspace_layout.js

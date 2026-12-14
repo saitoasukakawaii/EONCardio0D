@@ -74,3 +74,19 @@
 .flat-workbench .node .study-mark{display:none;position:absolute;left:3px;right:3px;bottom:2px;height:12px;font:9px/12px system-ui,sans-serif;text-align:center;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;background:#155d9a}
 .flat-workbench .node.study-marked .study-mark{display:block;background:rgba(21,93,154,var(--study-opacity,.75))}.flat-workbench .node.study-mark-negative .study-mark{background:rgba(174,80,43,var(--study-opacity,.75))}.flat-workbench .node.study-mark-zero .study-mark{background:#64748b}
 .flat-workbench #study-canvas .probe-toolbar select{max-width:300px}.flat-workbench #study-canvas-rows td,.flat-workbench #study-change-rows td{overflow-wrap:anywhere}.flat-workbench #study-canvas-status{overflow-wrap:anywhere}
+
+/* Canvas camera scales a fixed logical surface without changing graph coordinates. */
+#canvas-panel{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+#canvas-toolbar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:5px 8px;background:#fff;border-bottom:1px solid var(--line);font-size:12px}
+#canvas-toolbar #canvas-zoom{width:92px}#canvas-zoom-value{width:38px;text-align:right;font-variant-numeric:tabular-nums}#canvas-map{width:140px;height:54px;max-width:100%;border:1px solid var(--line);cursor:crosshair;touch-action:none;margin-left:auto}
+#workspace{position:relative;flex:1;min-height:0;min-width:0;background:#f5f7fa;overscroll-behavior:contain}
+#stage-shell{position:relative;overflow:hidden;flex:none}
+#stage{position:absolute;top:0;left:0;min-width:0;min-height:0;transform-origin:0 0;background:radial-gradient(#b9c6d7 1px,transparent 1px) 0 0/20px 20px}
+#workspace.pan-mode,#workspace.pan-mode .node,#workspace.pan-mode .port{cursor:grab}#workspace.panning,#workspace.panning .node{cursor:grabbing;user-select:none;touch-action:none}
+@media(max-width:600px){#canvas-toolbar #canvas-zoom{width:70px}#canvas-map{width:100px;height:45px}}
+
+#field-overlay{font-size:12px}#field-overlay label{display:block;margin:5px 0}#field-overlay-vessel,#field-overlay-frame,#field-overlay-quantity{max-width:100%;width:100%}#field-overlay-legend{height:10px;border:1px solid var(--line);margin-top:8px}.field-sequential{background:linear-gradient(to right,rgb(219,235,249),rgb(25,70,121))}.field-diverging{background:linear-gradient(to right,rgb(36,91,156),rgb(244,246,248),rgb(174,80,43))}
+#field-overlay-strip{display:block;width:100%;height:18px;border:1px solid var(--line);image-rendering:pixelated}#field-overlay-scale,#field-overlay-status,#field-overlay-range{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.flat-workbench .node .native-cell-strip{position:absolute;left:8px;right:8px;width:calc(100% - 16px);height:7px;bottom:16px;image-rendering:pixelated;pointer-events:none;border:1px solid #acbbc9}
+
+.flat-workbench #version-library{width:min(720px,calc(100vw - 24px));max-width:none;max-height:calc(100vh - 32px);margin:auto;padding:16px;border:1px solid #aebdcb;border-radius:3px;background:#fff;color:var(--ink);box-shadow:none;overflow:auto}.flat-workbench #version-library::backdrop{background:rgba(35,50,71,.32)}#version-select{display:block;width:100%;margin:6px 0}#version-diff{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#f5f7fa;border:1px solid var(--line);font-size:12px}#version-count,#version-status{font-size:12px;color:var(--muted)}
