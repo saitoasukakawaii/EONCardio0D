@@ -389,7 +389,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"error": "仅允许本机同源访问"}, 403)
         path = urlsplit(self.path).path
         if path == "/api/multiscale":
-            return self.reply({"available":self.server.mixed_jobs.available,"compiler_available":self.server.mixed_jobs.compiler_available,"inverse_available":self.server.mixed_jobs.inverse_available,"global_available":self.server.mixed_jobs.global_available})
+            return self.reply({"available":self.server.mixed_jobs.available,"compiler_available":self.server.mixed_jobs.compiler_available,"inverse_available":self.server.mixed_jobs.inverse_available,"global_available":self.server.mixed_jobs.global_available,"campaign_service_id":self.server.mixed_jobs.service_id})
+        campaign=re.fullmatch(r"/api/multiscale/campaign-jobs/([a-f0-9]{32})/([a-f0-9]{32})",path)
+        if campaign:return self.reply(self.server.mixed_jobs.campaign_status(*campaign.groups()))
         mixed=re.fullmatch(r"/api/multiscale/jobs/([a-f0-9]{32})(?:/([a-z_.]+))?",path)
         if mixed:
             ident,name=mixed.groups()
@@ -462,6 +464,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/multiscale/studies":
                 if set(body)!={"source_job","study"} or not isinstance(body["study"],dict):raise ValueError("Study requires source job and study")
                 return self.reply(self.server.mixed_jobs.submit(study=body["study"],source_job=body["source_job"]),202)
+            if self.path == "/api/multiscale/campaign-jobs":
+                return self.reply(self.server.mixed_jobs.submit(campaign=body),202)
             if self.path == "/api/multiscale/jobs":
                 if set(body)!={"graph"}:raise ValueError("Mixed request needs graph")
                 return self.reply(self.server.mixed_jobs.submit(body["graph"]),202)

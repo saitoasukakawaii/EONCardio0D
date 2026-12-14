@@ -28,6 +28,7 @@ MAX_OUTPUT=64*1024*1024
 TIMEOUT=600
 STUDY_TIMEOUT=1800
 MAX_RETAINED_JOBS=6
+MAX_CAMPAIGN_RECEIPTS=4096
 STUDY_FILES={"study_report.json","calibrated_graph.json","calibrated_cases.json"}
 
 def native_diagnostic(line):
@@ -146,6 +147,10 @@ class Jobs:
             self.python=Path(sys.executable).resolve()
         self.lock=threading.Lock()
         self.jobs={}
+        self.service_id=secrets.token_hex(16)
+        # Never reuse a campaign job ID during this server instance, even after
+        # the raw result is evicted. Keep only bounded, small receipt metadata.
+        self.campaign_receipts={}
         self.closed=False
 
     @property
@@ -203,11 +208,37 @@ class Jobs:
         return {"compiler_sha256":study_api.sha(self.compiler),"runner_sha256":study_api.sha(self.runner),
                 "python_sha256":study_api.sha(self.python)}
 
-    def submit(self,graph=None,study=None,source_job=None):
+    def submit(self,graph=None,study=None,source_job=None,*,campaign=None):
         if not self.available:raise RuntimeError("Configure EON_MULTISCALE_COMPILER and EON_MULTISCALE_EXE")
         with self.lock:
             if self.closed:raise RuntimeError("Job manager closed")
             prepared=None
+            campaign_identity=None
+            if campaign is not None:
+                if study is not None or source_job is not None:raise ValueError("Campaign request cannot be a study")
+                if not isinstance(campaign,dict) or set(campaign)!={"service_id","job_id","graph_json"}:raise ValueError("Invalid campaign request")
+                service,client_id,graph_json=(campaign[k] for k in ("service_id","job_id","graph_json"))
+                if service!=self.service_id:raise ValueError("Native service instance changed; do not resubmit an old receipt")
+                if not isinstance(client_id,str) or not re.fullmatch(r"[a-f0-9]{32}",client_id):raise ValueError("Invalid campaign job ID")
+                if not isinstance(graph_json,str) or len(graph_json.encode("utf-8"))>1048576:raise ValueError("Invalid campaign graph bytes")
+                def unique_pairs(pairs):
+                    result={}
+                    for k,v in pairs:
+                        if k in result:raise ValueError("Duplicate graph field")
+                        result[k]=v
+                    return result
+                graph=json.loads(graph_json,object_pairs_hook=unique_pairs)
+                self.encode_graph(graph)
+                digest=hashlib.sha256(graph_json.encode("utf-8")).hexdigest()
+                campaign_identity={"service_id":service,"job_id":client_id,"graph_sha256":digest}
+                old=self.campaign_receipts.get(client_id)
+                if old:
+                    if old!=campaign_identity:raise ValueError("Campaign job ID belongs to a different graph")
+                    j=self.jobs.get(client_id)
+                    if j:return self.snapshot(j)
+                    raise ValueError("Campaign job already accepted; raw result expired; do not resubmit")
+                if client_id in self.jobs:raise ValueError("Campaign job ID already in use")
+                if len(self.campaign_receipts)>=MAX_CAMPAIGN_RECEIPTS:raise RuntimeError("Campaign receipt capacity reached; no new jobs accepted")
             if study is not None:
                 if not isinstance(source_job,str):raise ValueError("Study requires a source job")
                 source=self.jobs.get(source_job)
@@ -226,10 +257,10 @@ class Jobs:
                 else:prepared=study_api.prepare(graph,study,source["root"]/"result",source["periodic"])
                 if prepared["mode"]=="inverse" and not self.inverse_available:raise ValueError("Configure EON_OPT_CALIBRATION")
                 if prepared["mode"] in study_api.GLOBAL_MODES and not self.global_available:raise ValueError("Configure EON_OPT_DESIGN_CLI")
-            content=self.encode_graph(graph)
+            content=campaign["graph_json"] if campaign_identity else self.encode_graph(graph)
             if not self.slot.acquire(blocking=False):raise ValueError("Another simulation is running")
             root=None
-            ident=secrets.token_hex(16)
+            ident=campaign_identity["job_id"] if campaign_identity else secrets.token_hex(16)
             try:
                 protected={source_job}
                 if prepared and "campaign" in prepared:protected.update(e["source_job"] for e in prepared["campaign"]["cases"])
@@ -238,22 +269,26 @@ class Jobs:
                     if old["status"] not in ("completed","failed","cancelled"):raise RuntimeError("Job capacity")
                     shutil.rmtree(old["root"],ignore_errors=True);del self.jobs[old["id"]]
                 root=Path(tempfile.mkdtemp(prefix="eon-mixed-"))
-                (root/"graph.json").write_text(content,encoding="utf-8")
+                (root/"graph.json").write_bytes(content.encode("utf-8"))
                 j={"id":ident,"status":"queued","progress":"queued","error":"",
                    "periodic":isinstance(graph.get("settings"),dict) and "periodic" in graph["settings"],
                    "root":root,"cancel":threading.Event()}
                 if prepared is not None:j.update(study=prepared,source_job=source_job,source_identity=source["identity"])
                 j["thread"]=threading.Thread(target=self.work,args=(j,),daemon=True)
+                if campaign_identity:
+                    j["campaign_receipt"]=campaign_identity
+                    self.campaign_receipts[ident]=campaign_identity
                 self.jobs[ident]=j;j["thread"].start()
             except BaseException:
                 self.jobs.pop(ident,None)
+                if campaign_identity:self.campaign_receipts.pop(ident,None)
                 if root:shutil.rmtree(root,ignore_errors=True)
                 self.slot.release();raise
             return self.snapshot(j)
 
     def snapshot(self,j):
         d={k:j[k] for k in ("id","status","progress","error")}
-        for k in ("diagnostic","stage","failure_location"):
+        for k in ("diagnostic","stage","failure_location","campaign_receipt"):
             if k in j:d[k]=j[k]
         if j["status"]=="failed" and "diagnostic_topology" in j:d["diagnostic_topology"]=j["diagnostic_topology"]
         if j["status"]=="completed":
@@ -265,6 +300,15 @@ class Jobs:
         with self.lock:
             j=self.jobs.get(ident)
             return self.snapshot(j) if j else None
+
+    def campaign_status(self,service_id,ident):
+        with self.lock:
+            if service_id!=self.service_id:return {"status":"service_changed","service_id":self.service_id}
+            receipt=self.campaign_receipts.get(ident)
+            if not receipt:return {"status":"not_found","service_id":self.service_id}
+            j=self.jobs.get(ident)
+            if j:return self.snapshot(j)
+            return {"id":ident,"status":"expired","campaign_receipt":dict(receipt)}
 
     def cancel(self,ident):
         with self.lock:
