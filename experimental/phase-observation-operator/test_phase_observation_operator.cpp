@@ -94,6 +94,58 @@ Matrix explicit_rows(const Network& n,const Grid& grid,
     }
     return result;
 }
+
+void verify_cache(const PhaseObservationOperator& op,const Network& network,const Grid& grid,
+                  const std::vector<SensitivityCoordinate>& coordinates){
+    const auto& cache=op.cached_adjoint();
+    check(cache.samples().size()==82,"Shared cache sample count");
+    check(cache.samples()[40].time==cache.samples()[41].time,"One-sided sample time");
+    check(cache.samples()[40].state.v==cache.samples()[41].state.v,"Scheduled volume continuity");
+    const auto* original_storage=cache.samples().data();
+    const auto initial_volume=cache.base().initial.v;
+    const auto final_transport=cache.samples().back().transport;
+    std::vector<Parameter> params;
+    for(const auto& coordinate:coordinates)params.push_back(coordinate.parameter);
+    const Objective mixed{"mixed",{
+        {0,40,ObservableKind::pressure,0,2.,.8},
+        {1,0,ObservableKind::pressure,0,3.,1.2},
+        {1,40,ObservableKind::transport,0,.1,-.3,LossKind::linear},
+        {1,30,ObservableKind::volume,2,4.,.5}}};
+    const Objective alternate{"alternate",{
+        {0,20,ObservableKind::flow,0,1.,.7},
+        {1,30,ObservableKind::flow,1,0.,-.2,LossKind::linear},
+        {0,40,ObservableKind::transport,2,0.,1.,LossKind::linear}}};
+    const auto cached=cache.evaluate(params,{mixed,alternate});
+    const auto direct=periodic_adjoint(network,20.,grid,params,{mixed,alternate});
+    check(cached.size()==direct.objectives.size(),"Cached objective layout");
+    for(std::size_t i=0;i<cached.size();++i){
+        near(cached[i].value,direct.objectives[i].value,1e-12,"Cached objective");
+        near(cached[i].adjoint_residual,direct.objectives[i].adjoint_residual,1e-12,"Cached closure");
+        for(std::size_t j=0;j<params.size();++j)
+            near(cached[i].gradient[j],direct.objectives[i].gradient[j],2e-12,"Cached vs fresh adjoint");
+    }
+    // Vary objective order and parameter subset on the same immutable orbit.
+    const auto reordered=cache.evaluate(params,{alternate,mixed});
+    check(reordered[0].gradient==cached[1].gradient&&reordered[1].gradient==cached[0].gradient,
+          "Objective order must not leak covector state");
+    const std::vector<Parameter> subset{params[3],params[0]};
+    const auto reduced=cache.evaluate(subset,{mixed});
+    near(reduced[0].gradient[0],cached[0].gradient[3],2e-12,"Parameter subset order");
+    near(reduced[0].gradient[1],cached[0].gradient[0],2e-12,"Parameter subset order");
+    auto bad=mixed;bad.terms.front().step=41;
+    reject([&]{(void)cache.evaluate(params,{bad});});
+    reject([&]{(void)cache.evaluate(params,{});});
+    auto duplicate=params;duplicate.push_back(params.front());
+    reject([&]{(void)cache.evaluate(duplicate,{mixed});});
+    reject([&]{(void)cache.evaluate(params,{mixed,mixed});});
+    const auto after=cache.evaluate(params,{mixed});
+    check(after[0].gradient==cached[0].gradient,"Rejected request must not pollute reusable cache");
+    check(cache.samples().data()==original_storage&&cache.base().initial.v==initial_volume&&
+          cache.samples().back().transport==final_transport,"Cached orbit must remain unchanged");
+    reject([&]{(void)CachedPeriodicAdjoint(network,0.,grid);});
+    reject([&]{(void)CachedPeriodicAdjoint(network,20.,Grid{{0,40},grid.scheme});});
+}
+
 } // namespace
 
 int main(){
@@ -107,6 +159,7 @@ int main(){
     for(const auto scheme:{Scheme::backward_euler,Scheme::trapezoidal}){
         const Grid grid{{40,40},scheme};
         const PhaseObservationOperator op(network,20.,grid,params,rows);
+        verify_cache(op,network,grid,params);
         check(op.observation_count()==100&&op.parameter_count()==4,"Operator dimensions");
         const auto reference=measure(model(),grid,rows);
         for(std::size_t i=0;i<rows.size();++i)near(op.values()[i],reference[i],1e-12,"Primal prediction");
@@ -161,9 +214,11 @@ int main(){
         reject([&]{(void)PhaseObservationOperator(network,20.,grid,params,bad);});
         auto duplicate=params;duplicate.push_back(params.front());
         reject([&]{(void)PhaseObservationOperator(network,20.,grid,duplicate,rows);});
+        check(op.apply_transpose(w)==transpose,"Repeated transpose must not retain prior objective covectors");
+        check(op.apply(d)==forward,"Alternating actions must preserve the tangent base");
     }
     std::cout.precision(17);
-    std::cout<<"schemes=2 observations=100 parameters=4 max_forward_error="<<max_forward
+    std::cout<<"schemes=2 observations=100 parameters=4 cache_reuse=pass max_forward_error="<<max_forward
              <<" max_transpose_error="<<max_transpose<<" max_directional_fd_error="<<max_fd
              <<" max_duality_error="<<max_duality<<" max_gauss_newton_error="<<max_gn<<'\n';
 }
