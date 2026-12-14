@@ -87,9 +87,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: cmake --build build-phase-inverse-cli --config Release --target eon-phase-inverse --parallel 2
       - name: Three-backend CLI qualification
+        id: eonopt-tests
         run: ctest --test-dir build-phase-inverse-cli -C Release -V --output-on-failure
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && (steps.eonopt-tests.outcome == 'success' || steps.eonopt-tests.outcome == 'failure')
         with:
           name: phase-inverse-cli-eonopt-${{ matrix.os }}
           path: build-phase-inverse-cli/Testing/Temporary/LastTest.log
