@@ -129,6 +129,18 @@ Network::Network(Config config) : cfg_(std::move(config)) {
                     "Mynard chambers need RK4, valid onset and nonnegative Ks and muAV: " + u.name);
             hill_norm_[i] = detail::peak_hill(T, u);
         }
+        if (u.activation == Activation::mixed_cosine) {
+            const double period = 60/cfg_.hr;
+            require(cfg_.rk4 && u.s == 0 && u.slope == 0 &&
+                    finite(u.start) && u.start >= 0 && u.start < period &&
+                    finite(u.rise) && u.rise > 0 && finite(u.fall) && u.fall > 0 &&
+                    u.rise + u.fall <= period && u.transition == 0 && u.relaxation == 0 &&
+                    finite(u.passive_amplitude) && u.passive_amplitude > 0 &&
+                    finite(u.passive_exponent) && u.passive_exponent > 0 &&
+                    finite(u.ea) && u.ea > 0 &&
+                    u.ep == u.passive_amplitude*u.passive_exponent,
+                    "Invalid mixed_cosine chamber (requires RK4): " + u.name);
+        }
         if (u.activation == Activation::cosine_exp) {
             const double period = 60/cfg_.hr;
             require(cfg_.rk4 && u.s == 0 && u.slope == 0 &&
@@ -221,6 +233,8 @@ Network::Network(Config config) : cfg_(std::move(config)) {
                 cfg_.nodes[index.at(d.ventricle)].activation != Activation::pressure &&
                 cfg_.nodes[index.at(d.atrium)].activation != Activation::cosine_exp &&
                 cfg_.nodes[index.at(d.ventricle)].activation != Activation::cosine_exp &&
+                cfg_.nodes[index.at(d.atrium)].activation != Activation::mixed_cosine &&
+                cfg_.nodes[index.at(d.ventricle)].activation != Activation::mixed_cosine &&
                 paired.insert(d.atrium).second && paired.insert(d.ventricle).second,
                 "Invalid diaphragm pair or integrator: " + d.name);
         for (double x : {d.mass, d.area, d.ke, d.kf, d.ksta, d.kstv})
@@ -289,7 +303,7 @@ std::vector<double> Network::elastance(double t) const {
             else
                 activation = 0.5*(1-std::cos(pi*u.transition/u.rise))*
                              std::exp(-(age-u.transition)/u.relaxation);
-        } else if (u.activation == Activation::cosine) {
+        } else if (u.activation == Activation::cosine || u.activation == Activation::mixed_cosine) {
             // Korakianitis & Shi (2006), Eqs. 2-6. Pulses can straddle t=T.
             const double a = x < u.start ? x + (T-u.start) : x-u.start;
             if (a < u.rise) activation = 0.5*(1-std::cos(pi*a/u.rise));
