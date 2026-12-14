@@ -1,5 +1,6 @@
+import {createStudyCanvas} from "./study_canvas.js";
 import {createNativeFlowOverlay,arrowDirection} from "./native_flow_overlay.js";
-import {defaultLayout,validateLayout,pruneLayout,workspaceDocument,restoreWorkspace,addLayoutGroup,replaceGroupMember,translatedPositions,collapsedProjection,setGroupCollapsed} from "./workspace_layout.js";
+import {defaultLayout,validateLayout,pruneLayout,workspaceDocument,restoreWorkspace,addLayoutGroup,replaceGroupMember,translatedPositions,collapsedProjection,setGroupCollapsed,groupHierarchy} from "./workspace_layout.js";
 import {routeOrthogonal,pathData} from "./orthogonal_router.js";
 import {createGraphHistory,physicalIdentity} from "./graph_history.js";
 import {createCaseLibrary,caseById} from "./case_library.js";
@@ -80,36 +81,40 @@ function nodeRectangles(box){
         return {id:n.dataset.nodeId,left:a.left-box.left,right:a.right-box.left,top:a.top-box.top,bottom:a.bottom-box.top};
     });
 }
-function refreshGroupFrames(rects){
+function refreshGroupFrames(rects,projection=collapsedProjection(layout,graph)){
     const layer=$("group-frames");layer.replaceChildren();const byId=new Map(rects.map(r=>[r.id,r]));
-    const active=layout.groups.find(g=>g.id===selectedLayoutGroup);
-    for(const node of $("nodes").querySelectorAll(".node"))node.classList.toggle("layout-member",!!active&&(active.members.includes(node.dataset.nodeId)||node.dataset.nodeId==="@"+active.id));
-    for(const g of layout.groups){
-        if(g.collapsed)continue;
-        const members=g.members.map(id=>byId.get(id)).filter(Boolean);if(members.length<2)continue;
+    const active=layout.groups.find(g=>g.id===selectedLayoutGroup),hierarchy=projection.hierarchy;
+    const owns=(g,visible)=>g.members.includes(visible)||[...projection.groups.values()].some(p=>p.owner===visible&&p.members.every(id=>g.members.includes(id)));
+    for(const node of $("nodes").querySelectorAll(".node"))node.classList.toggle("layout-member",!!active&&owns(active,node.dataset.nodeId));
+    const ordered=[...layout.groups].sort((a,b)=>hierarchy.get(a.id).depth-hierarchy.get(b.id).depth||a.id.localeCompare(b.id));
+    for(const g of ordered){
+        if(g.collapsed||hierarchy.get(g.id).hiddenBy)continue;
+        const members=[...new Set(g.members.map(id=>projection.owners.get(id)?.owner??id))].map(id=>byId.get(id)).filter(Boolean);if(!members.length)continue;
         const frame=document.createElement("div"),label=document.createElement("span");
         frame.className="layout-frame"+(g.id===selectedLayoutGroup?" active":"");frame.dataset.layoutGroup=g.id;
-        const left=Math.max(0,Math.min(...members.map(r=>r.left))-12),top=Math.max(0,Math.min(...members.map(r=>r.top))-24);
+        const depth=hierarchy.get(g.id).depth,maxChildDepth=Math.max(depth,...layout.groups.filter(p=>p.members.every(id=>g.members.includes(id))).map(p=>hierarchy.get(p.id).depth)),extra=(maxChildDepth-depth);
+        const left=Math.max(0,Math.min(...members.map(r=>r.left))-12-8*extra),top=Math.max(0,Math.min(...members.map(r=>r.top))-24-18*extra);
         frame.style.left=left+"px";frame.style.top=top+"px";
-        frame.style.width=(Math.max(...members.map(r=>r.right))+12-left)+"px";
-        frame.style.height=(Math.max(...members.map(r=>r.bottom))+12-top)+"px";
+        frame.style.width=(Math.max(...members.map(r=>r.right))+12+8*extra-left)+"px";
+        frame.style.height=(Math.max(...members.map(r=>r.bottom))+12+8*extra-top)+"px";
         label.textContent=g.name+" · "+g.members.length;frame.append(label);layer.append(frame);
     }
 }
 function groupControls(){
-    const locked=editingLocked(),used=new Set(layout.groups.flatMap(g=>g.members));
+    const locked=editingLocked(),hierarchy=groupHierarchy(layout);
     if(!layout.groups.some(g=>g.id===selectedLayoutGroup))selectedLayoutGroup=null;
     const group=$("layout-group"),members=$("group-members"),old=[...members.selectedOptions].map(o=>o.value);
     group.replaceChildren(new Option("未选择分组",""));
-    for(const g of layout.groups)group.append(new Option(g.name+" ("+g.members.length+")"+(g.collapsed?" · 已折叠":""),g.id));
+    const appendChildren=parent=>{for(const g of layout.groups.filter(x=>hierarchy.get(x.id).parent===parent)){const h=hierarchy.get(g.id);group.append(new Option("　".repeat(h.depth)+g.name+" ("+g.members.length+")"+(g.collapsed?" · 已折叠":"")+(h.hiddenBy?" · 外层隐藏":""),g.id));appendChildren(g.id);}};appendChildren(null);
     group.value=selectedLayoutGroup??"";members.replaceChildren();
-    for(const n of graph.nodes)if(!used.has(n.id)){
-        const op=new Option(n.id+" · "+n.type,n.id);op.selected=old.includes(n.id);members.append(op);
+    for(const n of graph.nodes){
+        const memberships=layout.groups.filter(g=>g.members.includes(n.id)).sort((a,b)=>b.members.length-a.members.length).map(g=>g.name);
+        const op=new Option(n.id+" · "+n.type+(memberships.length?" ["+memberships.join(" / ")+"]":""),n.id);op.selected=old.includes(n.id);members.append(op);
     }
     $("routing-mode").value=layout.routing;
     for(const id of ["routing-mode","layout-group","group-move","group-name","group-members"])$(id).disabled=locked;
     $("group-delete").disabled=locked||!selectedLayoutGroup;$("group-locate").disabled=!selectedLayoutGroup;
-    const g=layout.groups.find(g=>g.id===selectedLayoutGroup);$("group-collapse").disabled=locked||!g;$("group-collapse").textContent=g?.collapsed?"展开子系统":"折叠子系统";
+    const g=layout.groups.find(g=>g.id===selectedLayoutGroup);$("group-collapse").disabled=locked||!g||!!hierarchy.get(g?.id)?.hiddenBy;$("group-collapse").textContent=g?.collapsed?"展开子系统":"折叠子系统";
     updateGroupCreate();
 }
 function updateGroupCreate(){$("group-create").disabled=editingLocked()||!$("group-name").value.trim()||$("group-members").selectedOptions.length<2;}
@@ -130,7 +135,7 @@ $("group-delete").onclick=()=>{
 };
 function toggleGroup(id){
     if(editingLocked())return;
-    const g=layout.groups.find(v=>v.id===id);if(!g)return;
+    const g=layout.groups.find(v=>v.id===id);if(!g||groupHierarchy(layout).get(id).hiddenBy)return;
     layout=setGroupCollapsed(layout,graph,id,!g.collapsed);selectedLayoutGroup=id;
     selected=null;selectedEdge=null;first=null;
     recordHistory(g.collapsed?"展开子系统":"折叠子系统");render();
@@ -139,7 +144,7 @@ function toggleGroup(id){
 $("group-collapse").onclick=()=>toggleGroup(selectedLayoutGroup);
 $("group-locate").onclick=()=>{
     const g=layout.groups.find(v=>v.id===selectedLayoutGroup);
-    if(g)[...$("nodes").querySelectorAll(".node")].find(n=>n.dataset.nodeId===(g.collapsed?"@"+g.id:g.members[0]))?.scrollIntoView({block:"nearest",inline:"nearest"});
+    if(g){const p=collapsedProjection(layout,graph),owner=p.owners.get(g.members[0])?.owner??g.members[0];[...$("nodes").querySelectorAll(".node")].find(n=>n.dataset.nodeId===owner)?.scrollIntoView({block:"nearest",inline:"nearest"});}
 };
 $("routing-mode").onchange=()=>{
     if(editingLocked())return;
@@ -148,7 +153,7 @@ $("routing-mode").onchange=()=>{
 function wires(){
     const layer=$("wires"),box=$("stage").getBoundingClientRect();layer.replaceChildren();
     const projection=collapsedProjection(layout,graph);
-    const rects=nodeRectangles(box);refreshGroupFrames(rects);
+    const rects=nodeRectangles(box);refreshGroupFrames(rects,projection);
     const nodeById=new Map(rects.map(r=>[r.id,r]));
     const portByKey=new Map([...$("nodes").querySelectorAll(".port")].map(p=>[endpointKey({node:p.dataset.node,port:p.dataset.port}),p]));
     const preview=dragging&&graph.edges.length>96;let fallbacks=0;
@@ -169,8 +174,33 @@ function wires(){
         const hit=svg("path",{...geometry,class:"edge-hit","data-edge":key,fill:"none"});
         hit.addEventListener("click",()=>chooseEdge(e));layer.append(line,hit);
     });
-    drawFlowArrows();
+    drawFlowArrows();paintStudyMarks(projection);
     $("routing-status").textContent=layout.routing==="straight"?"直线参考布线。":preview?"大型网络拖动时使用直线预览，松开后重算。":fallbacks?fallbacks+" 条连线未找到安全正交路径，使用虚线直连提示；物理连接不变。":"正交布线完成；未发现模块遮挡。";
+}
+function paintStudyMarks(projection=collapsedProjection(layout,graph)){
+    const mark=studyCanvas.marking();
+    for(const node of $("nodes").querySelectorAll(".node")){
+        const id=node.dataset.nodeId,ids=id.startsWith("@")?projection.groups.get(id.slice(1))?.members??[]:[id],m=mark(ids);
+        node.classList.toggle("study-marked",!!m);node.classList.toggle("study-mark-negative",!!m&&m.value<0);node.classList.toggle("study-mark-zero",!!m&&m.value===0);
+        let badge=node.querySelector(".study-mark");
+        if(!m){if(badge)badge.remove();continue;}
+        if(!badge){badge=document.createElement("span");badge.className="study-mark";node.append(badge);}
+        badge.textContent=m.label+" "+m.value.toPrecision(4)+(m.count>1?" · "+m.count+"项":"");
+        badge.title=m.parameter+" · "+m.label+" "+m.value.toPrecision(8);
+        node.style.setProperty("--study-opacity",String(.5+.5*m.ratio));
+    }
+}
+function locateStudyParameter(p){
+    if(editingLocked())return;
+    const n=lookup(p.node);if(!n)return;
+    const before=JSON.stringify(layout);
+    layout=validateLayout({...layout,groups:layout.groups.map(g=>g.members.includes(n.id)?{...g,collapsed:false}:g)},graph);
+    if(before!==JSON.stringify(layout))recordHistory("展开研究参数所在子系统");
+    selected=n.id;selectedEdge=null;first=null;
+    if(p.vessel)treeSelection.set(n.id,p.vessel);
+    render();
+    [...$("nodes").querySelectorAll(".node")].find(el=>el.dataset.nodeId===n.id)?.scrollIntoView({block:"nearest",inline:"nearest"});
+    status("已定位研究参数 "+p.id+"；未修改物理配置。");
 }
 function drawFlowArrows(){
     const layer=$("flow-arrows");layer.replaceChildren();const values=flowOverlay.values();if(!values.size)return;
@@ -185,6 +215,11 @@ function drawFlowArrows(){
         const arrow=svg("path",{d:"M"+from+" "+(y-8)+" H"+to+" M"+(to-dir*5)+" "+(y-12)+" L"+to+" "+(y-8)+" L"+(to-dir*5)+" "+(y-4),class:"native-flow-arrow "+(q>0?"inward":"outward"),"data-flow-endpoint":key,"data-flow-sign":q>0?"in":"out"});
         layer.append(arrow);
     }
+}
+function syncVisiblePositions(els){
+    const p=collapsedProjection(layout,graph);
+    for(const n of graph.nodes){const el=els.get(n.id);if(el){el.style.left=n.x+"px";el.style.top=n.y+"px";}}
+    for(const g of p.groups.values()){const el=els.get(g.owner);if(el){el.style.left=g.x+"px";el.style.top=g.y+"px";}}
 }
 function render(){
     $("nodes").replaceChildren();const projection=collapsedProjection(layout,graph);
@@ -205,7 +240,7 @@ function render(){
             const positions=targets.map(v=>({id:v.id,x:v.x,y:v.y})),els=new Map([...$("nodes").querySelectorAll(".node")].map(v=>[v.dataset.nodeId,v]));
             let finished=false;dragging=true;updateHistoryButtons();
             e.setPointerCapture(pointer);
-            function apply(points){for(const p of points){const v=lookup(p.id),el=els.get(p.id);v.x=p.x;v.y=p.y;el.style.left=p.x+"px";el.style.top=p.y+"px";}}
+            function apply(points){for(const p of points){const v=lookup(p.id);v.x=p.x;v.y=p.y;}syncVisiblePositions(els);}
             e.onpointermove=m=>{if(m.pointerId!==pointer||finished)return;apply(translatedPositions(positions,m.clientX-a,m.clientY-b));wires();};
             const finish=(m,cancel)=>{
                 if(m.pointerId!==pointer||finished)return;finished=true;dragging=false;e.onpointermove=null;
@@ -244,10 +279,12 @@ function render(){
         }
         e.onpointerdown=ev=>{
             if(ev.target.closest("button")||editingLocked())return;
-            selectedLayoutGroup=g.id;selected=null;selectedEdge=null;first=null;groupControls();inspector();
-            const a=ev.clientX,b=ev.clientY,pointer=ev.pointerId,positions=graph.nodes.filter(v=>g.members.includes(v.id)).map(v=>({id:v.id,x:v.x,y:v.y}));
+            const active=layout.groups.find(x=>x.id===selectedLayoutGroup&&g.members.every(id=>x.members.includes(id)));
+            const target=active&&$("group-move").checked?active:g;
+            selectedLayoutGroup=target.id;selected=null;selectedEdge=null;first=null;groupControls();inspector();
+            const a=ev.clientX,b=ev.clientY,pointer=ev.pointerId,positions=graph.nodes.filter(v=>target.members.includes(v.id)).map(v=>({id:v.id,x:v.x,y:v.y})),els=new Map([...$("nodes").querySelectorAll(".node")].map(v=>[v.dataset.nodeId,v]));
             let finished=false;dragging=true;updateHistoryButtons();e.setPointerCapture(pointer);
-            const apply=points=>{for(const p of points){const v=lookup(p.id);v.x=p.x;v.y=p.y;}e.style.left=Math.min(...points.map(p=>p.x))+"px";e.style.top=Math.min(...points.map(p=>p.y))+"px";};
+            const apply=points=>{for(const p of points){const v=lookup(p.id);v.x=p.x;v.y=p.y;}syncVisiblePositions(els);};
             e.onpointermove=m=>{if(m.pointerId!==pointer||finished)return;apply(translatedPositions(positions,m.clientX-a,m.clientY-b));wires();};
             const finish=(m,cancel)=>{if(m.pointerId!==pointer||finished)return;finished=true;dragging=false;e.onpointermove=null;if(cancel)apply(positions);else if(positions.some(p=>lookup(p.id).x!==p.x||lookup(p.id).y!==p.y))recordHistory("移动折叠子系统 "+g.name);render();updateHistoryButtons();};
             e.onpointerup=m=>finish(m,false);e.onpointercancel=m=>finish(m,true);e.onlostpointercapture=m=>finish(m,true);
@@ -715,7 +752,8 @@ function periodicSpace(){
 const flowOverlay=createNativeFlowOverlay({redraw:drawFlowArrows});
 const probeWorkbench=createProbeWorkbench({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","probe-plot"),stop});
 const waveWorkbench=createWaveWorkbench({plot:(series,x,y,title,target)=>plotSeries(series,x,y,title,"s",target),stop});
-const studyWorkbench=createStudyWorkbench({submit:submitStudy,plot:plotSeries,resetPlot:()=>{if(periodicData)periodicTrace();else if(fieldRows.length)fieldPlot();},applyGraph:d=>{if(!editingLocked()){const next=restoreGraph(d,catalog);restore(workspaceDocument(next,pruneLayout(layout,next)),"应用反演参数");}},fetchJson});
+const studyCanvas=createStudyCanvas({getGraph:()=>graph,redraw:()=>paintStudyMarks(),locate:locateStudyParameter,normalizeGraph:d=>restoreGraph(d,catalog)});
+const studyWorkbench=createStudyWorkbench({canvas:studyCanvas,submit:submitStudy,plot:plotSeries,resetPlot:()=>{if(periodicData)periodicTrace();else if(fieldRows.length)fieldPlot();},applyGraph:d=>{if(!editingLocked()){const next=restoreGraph(d,catalog);restore(workspaceDocument(next,pruneLayout(layout,next)),"应用反演参数");}},fetchJson});
 async function submitStudy(source_job,study){
     if(editingLocked())throw Error("已有原生任务或编辑操作");
     flowOverlay.stop();clearNativeMonitor();job="submitting";busy(true);$("cancel").disabled=true;
