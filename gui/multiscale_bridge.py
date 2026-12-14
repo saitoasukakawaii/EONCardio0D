@@ -1,5 +1,6 @@
 """Bounded asynchronous bridge; only operator-configured native executables."""
 import json
+import hashlib
 import math
 import importlib.util
 import os
@@ -277,8 +278,11 @@ class Jobs:
             j=self.jobs.get(ident)
             if not j or j["status"]!="completed" or name not in j["files"]:return None
             f=j["root"]/name if name in NATIVE_MANIFEST else j["root"]/"result"/name
-            if not f.is_file() or f.stat().st_size>MAX_OUTPUT:return None
-            return f.read_bytes()
+            if not f.is_file() or f.is_symlink() or f.stat().st_size>MAX_OUTPUT:return None
+            raw=f.read_bytes()
+            entry=j.get("summary",{}).get("native_file_inventory",{}).get(name)
+            if entry and (len(raw)!=entry["bytes"] or hashlib.sha256(raw).hexdigest()!=entry["sha256"]):return None
+            return raw
 
     def change(self,j,**kw):
         with self.lock:j.update(kw)
