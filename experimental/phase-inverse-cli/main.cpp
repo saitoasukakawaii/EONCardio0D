@@ -1,4 +1,8 @@
 #include <eoncardio0d/experimental/phase_inverse.hpp>
+#ifdef EON_PHASE_CLI_EONOPT
+#include <eoncardio0d/experimental/phase_eonopt.hpp>
+#include <eoncardio0d/experimental/phase_eonopt_trust.hpp>
+#endif
 #include <yaml-cpp/yaml.h>
 #include <json/json.h>
 #include <array>
@@ -79,14 +83,25 @@ struct Job {
     std::vector<InverseVariable> variables;
     std::vector<Observation> observations;
     Objective data{"training",{}};
+    std::string backend="native_adjoint";
     InverseOptions options;
+#ifdef EON_PHASE_CLI_EONOPT
+    EonOptInverseOptions pattern_options;
+    eonopt::TrustOptions trust_options;
+#endif
 };
 
 Job decode(const Node& root){
     fields(root,{"schema_version","inventory_ml","scheme","nodes","branches","phases",
-                 "variables","observations","options"},"job");
+                 "variables","observations","options","backend"},"job");
     if(count(root["schema_version"],"schema_version")!=1)fail("job","unsupported schema version");
     Job job;
+    if(root["backend"].IsDefined())job.backend=name(root["backend"],"backend");
+    if(job.backend!="native_adjoint"&&job.backend!="eonopt_pattern"&&job.backend!="eonopt_trust")
+        fail("backend","unsupported optimizer");
+#ifndef EON_PHASE_CLI_EONOPT
+    if(job.backend!="native_adjoint")fail("backend","EONOpt backend unavailable in this build");
+#endif
     job.inventory=number(root["inventory_ml"],"inventory_ml");
     const auto scheme=name(root["scheme"],"scheme");
     if(scheme=="backward_euler")job.grid.scheme=Scheme::backward_euler;
@@ -201,11 +216,38 @@ Job decode(const Node& root){
     }
     const auto opt=root["options"];
     if(opt.IsDefined()){
-        fields(opt,{"gradient_tolerance","max_iterations","max_evaluations","max_backtracks"},"options");
-        if(opt["gradient_tolerance"])job.options.gradient_tolerance=number(opt["gradient_tolerance"],"gradient_tolerance");
-        if(opt["max_iterations"])job.options.max_iterations=count(opt["max_iterations"],"max_iterations");
-        if(opt["max_evaluations"])job.options.max_evaluations=count(opt["max_evaluations"],"max_evaluations");
-        if(opt["max_backtracks"])job.options.max_backtracks=count(opt["max_backtracks"],"max_backtracks");
+        if(job.backend=="native_adjoint"){
+            fields(opt,{"gradient_tolerance","max_iterations","max_evaluations","max_backtracks"},"options");
+            if(opt["gradient_tolerance"])job.options.gradient_tolerance=number(opt["gradient_tolerance"],"gradient_tolerance");
+            if(opt["max_iterations"])job.options.max_iterations=count(opt["max_iterations"],"max_iterations");
+            if(opt["max_evaluations"])job.options.max_evaluations=count(opt["max_evaluations"],"max_evaluations");
+            if(opt["max_backtracks"])job.options.max_backtracks=count(opt["max_backtracks"],"max_backtracks");
+        }
+#ifdef EON_PHASE_CLI_EONOPT
+        else if(job.backend=="eonopt_pattern"){
+            fields(opt,{"gradient_tolerance","max_evaluations","initial_step","step_tolerance"},"options");
+            auto& o=job.pattern_options;
+            if(opt["gradient_tolerance"])o.stationarity_tolerance=number(opt["gradient_tolerance"],"gradient_tolerance");
+            if(opt["max_evaluations"])o.search.max_evaluations=count(opt["max_evaluations"],"max_evaluations");
+            if(opt["initial_step"])o.search.initial_step=number(opt["initial_step"],"initial_step");
+            if(opt["step_tolerance"])o.search.step_tolerance=number(opt["step_tolerance"],"step_tolerance");
+        }else if(job.backend=="eonopt_trust"){
+            fields(opt,{"gradient_tolerance","max_iterations","max_evaluations","max_actions",
+                        "max_cg_iterations","cg_relative_tolerance","initial_radius",
+                        "min_radius","max_radius","accept_ratio"},"options");
+            auto& o=job.trust_options;
+            if(opt["gradient_tolerance"])o.gradient_tolerance=number(opt["gradient_tolerance"],"gradient_tolerance");
+            if(opt["max_iterations"])o.max_iterations=count(opt["max_iterations"],"max_iterations");
+            if(opt["max_evaluations"])o.max_evaluations=count(opt["max_evaluations"],"max_evaluations");
+            if(opt["max_actions"])o.max_actions=count(opt["max_actions"],"max_actions");
+            if(opt["max_cg_iterations"])o.max_cg_iterations=count(opt["max_cg_iterations"],"max_cg_iterations");
+            if(opt["cg_relative_tolerance"])o.cg_relative_tolerance=number(opt["cg_relative_tolerance"],"cg_relative_tolerance");
+            if(opt["initial_radius"])o.initial_radius=number(opt["initial_radius"],"initial_radius");
+            if(opt["min_radius"])o.min_radius=number(opt["min_radius"],"min_radius");
+            if(opt["max_radius"])o.max_radius=number(opt["max_radius"],"max_radius");
+            if(opt["accept_ratio"])o.accept_ratio=number(opt["accept_ratio"],"accept_ratio");
+        }
+#endif
     }
     return job;
 }
@@ -244,11 +286,130 @@ const char* status_name(InverseStatus status){
     throw std::logic_error("Unknown inverse result status");
 }
 
+// Preserve backend-specific termination semantics. Unknown diagnostics are
+// JSON null, never fabricated as zero counters or empty objective histories.
+struct UnifiedFit {
+    std::string status;
+    bool converged=false,stationary=false;
+    Vector coordinates;
+    InverseEvaluation evaluation;
+    double projected_gradient_inf=0.,gradient_tolerance=0.;
+    std::size_t evaluations=0;
+    Json::Value iterations,history,invalid_trials,last_invalid_trial;
+    Json::Value optimizer{Json::objectValue};
+};
+Json::Value integer_json(std::size_t n){return Json::Value(static_cast<Json::UInt64>(n));}
+#ifdef EON_PHASE_CLI_EONOPT
+const char* pattern_stop(eonopt::StopReason stop){
+    switch(stop){
+        case eonopt::StopReason::converged:return "mesh_converged";
+        case eonopt::StopReason::evaluation_limit:return "evaluation_limit";
+        case eonopt::StopReason::iteration_limit:return "iteration_limit";
+        case eonopt::StopReason::roundoff_limited:return "roundoff_limited";
+        case eonopt::StopReason::failed:return "failed";
+    }
+    throw std::logic_error("Unknown EONOpt pattern stop");
+}
+const char* trust_stop(eonopt::TrustStop stop){
+    switch(stop){
+        case eonopt::TrustStop::stationary:return "stationary";
+        case eonopt::TrustStop::evaluation_limit:return "evaluation_limit";
+        case eonopt::TrustStop::action_limit:return "action_limit";
+        case eonopt::TrustStop::iteration_limit:return "iteration_limit";
+        case eonopt::TrustStop::radius_limit:return "radius_limit";
+    }
+    throw std::logic_error("Unknown EONOpt trust stop");
+}
+Json::Value rank_json(const RankReport& rank){
+    Json::Value out(Json::objectValue);
+    out["rank"]=integer_json(rank.rank);out["nullity"]=integer_json(rank.nullity);
+    out["singular_values"]=vector_json(rank.singular_values);out["cutoff"]=rank.cutoff;
+    if(std::isfinite(rank.full_column_condition))
+        out["full_column_condition"]=rank.full_column_condition;
+    else out["full_column_condition"]=Json::Value();
+    out["sweeps"]=rank.sweeps;
+    return out;
+}
+#endif
+UnifiedFit fit_job(const Job& job){
+    UnifiedFit out;
+    const Network base(job.model);
+    if(job.backend=="native_adjoint"){
+        const PhaseInverseProblem problem(base,job.inventory,job.grid,job.variables,job.data);
+        auto fit=fit_phase_inverse(problem,job.options);
+        out.status=status_name(fit.status);out.converged=fit.status==InverseStatus::converged;
+        out.gradient_tolerance=job.options.gradient_tolerance;
+        out.projected_gradient_inf=fit.projected_gradient_inf;
+        out.stationary=out.projected_gradient_inf<=out.gradient_tolerance;
+        out.evaluations=fit.evaluations;out.iterations=fit.iterations;
+        out.history=vector_json(fit.objective_history);out.invalid_trials=fit.invalid_trials;
+        out.last_invalid_trial=fit.last_invalid_trial;
+        out.optimizer["stop"]=out.status;
+        out.coordinates=std::move(fit.coordinates);out.evaluation=std::move(fit.evaluation);
+        return out;
+    }
+#ifdef EON_PHASE_CLI_EONOPT
+    if(job.backend=="eonopt_pattern"){
+        const PhaseInverseProblem problem(base,job.inventory,job.grid,job.variables,job.data);
+        auto fit=fit_phase_eonopt(problem,job.pattern_options);
+        out.converged=fit.accepted();out.stationary=fit.stationary;
+        out.gradient_tolerance=job.pattern_options.stationarity_tolerance;
+        out.projected_gradient_inf=fit.projected_gradient_inf;
+        out.status=out.converged?"converged":fit.search.stop==eonopt::StopReason::converged?
+                   "mesh_nonstationary":pattern_stop(fit.search.stop);
+        out.evaluations=fit.search.evaluations;
+        out.optimizer["stop"]=pattern_stop(fit.search.stop);
+        out.optimizer["detail"]=fit.search.detail;
+        out.optimizer["mesh_converged"]=fit.search.stop==eonopt::StopReason::converged;
+        out.coordinates=std::move(fit.search.parameters);out.evaluation=std::move(fit.evaluation);
+        return out;
+    }
+    if(job.backend=="eonopt_trust"){
+        const PhaseGaussNewtonProblem problem(base,job.inventory,job.grid,job.variables,job.data);
+        auto fit=fit_phase_eonopt_trust(problem,job.trust_options);
+        out.converged=fit.accepted();out.stationary=fit.stationary;
+        out.gradient_tolerance=job.trust_options.gradient_tolerance;
+        out.projected_gradient_inf=fit.independent_projected_gradient;
+        out.status=out.converged?"converged":fit.trust.stop==eonopt::TrustStop::stationary?
+                   "stationarity_mismatch":trust_stop(fit.trust.stop);
+        out.evaluations=fit.native_evaluations;out.iterations=integer_json(fit.trust.iterations);
+        out.optimizer["stop"]=trust_stop(fit.trust.stop);
+        out.optimizer["curvature_actions"]=integer_json(fit.curvature_actions);
+        out.optimizer["accepted_steps"]=integer_json(fit.trust.accepted);
+        out.optimizer["rejected_steps"]=integer_json(fit.trust.rejected);
+        out.optimizer["negative_curvature"]=integer_json(fit.trust.negative_curvature);
+        out.optimizer["radius"]=fit.trust.radius;
+        out.optimizer["backend_projected_gradient"]=fit.trust.projected_gradient;
+        out.optimizer["training_data_rank"]=rank_json(fit.evaluation.data_rank);
+        out.coordinates=std::move(fit.trust.x);out.evaluation=std::move(fit.evaluation.inverse);
+        return out;
+    }
+#endif
+    fail("backend","EONOpt backend unavailable in this build");
+}
+Json::Value capabilities(){
+    Json::Value out(Json::objectValue),backends(Json::objectValue);
+    out["schema_version"]=1;
+    backends["native_adjoint"]=true;
+#ifdef EON_PHASE_CLI_EONOPT
+    backends["eonopt_pattern"]=true;backends["eonopt_trust"]=true;
+#else
+    backends["eonopt_pattern"]=false;backends["eonopt_trust"]=false;
+#endif
+    out["backends"]=backends;
+    return out;
+}
+void print_json(const Json::Value& value){
+    Json::StreamWriterBuilder writer;writer["indentation"]="  ";writer["precision"]=17;
+    std::cout<<Json::writeString(writer,value)<<'\n';
+    if(!std::cout)throw std::runtime_error("Cannot write result");
+}
+
 // A separate primal pass reports all observations, including holdouts.
 // Accumulate signed transport with the native time scheme, retaining
 // distinct samples on either side of a zero-time scheduled switch.
-Json::Value predictions(const Job& job,const InverseResult& result){
-    const auto& c=result.evaluation.config;
+Json::Value predictions(const Job& job,const InverseEvaluation& evaluation){
+    const auto& c=evaluation.config;
     Vector values(job.observations.size()),integral(c.branches.size()),previous;
     std::vector<bool> seen(values.size(),false);
     std::size_t phase=all_phases;
@@ -293,7 +454,7 @@ Json::Value predictions(const Job& job,const InverseResult& result){
         rows.append(row);
     }
     if(!std::isfinite(training_loss)||
-       std::abs(training_loss-result.evaluation.data_loss)>2e-9*(1.+std::abs(result.evaluation.data_loss)))
+       std::abs(training_loss-evaluation.data_loss)>2e-9*(1.+std::abs(evaluation.data_loss)))
         throw std::runtime_error("Prediction training loss disagrees with optimizer");
     return rows;
 }
@@ -326,30 +487,29 @@ Json::Value fitted_model(const Job& job,const Config& c){
 
 int main(int argc,char** argv){
     try{
-        if(argc!=2)throw std::invalid_argument("Usage: eon-phase-inverse JOB.yaml");
+        if(argc!=2)throw std::invalid_argument("Usage: eon-phase-inverse JOB.yaml | --capabilities");
+        if(std::string(argv[1])=="--capabilities"){print_json(capabilities());return 0;}
         const auto docs=YAML::LoadAll(read_job(argv[1]));
         if(docs.size()!=1)throw std::invalid_argument("Expected exactly one YAML document");
         const auto job=decode(docs.front());
-        const PhaseInverseProblem problem(Network(job.model),job.inventory,job.grid,job.variables,job.data);
-        const auto fit=fit_phase_inverse(problem,job.options);
+        const auto fit=fit_job(job);
         Json::Value out(Json::objectValue);
         out["schema_version"]=1;
-        out["status"]=status_name(fit.status);
-        out["converged"]=fit.status==InverseStatus::converged;
+        out["backend"]=job.backend;out["status"]=fit.status;
+        out["converged"]=fit.converged;out["stationary"]=fit.stationary;
+        out["gradient_tolerance"]=fit.gradient_tolerance;out["optimizer"]=fit.optimizer;
         out["coordinates"]=vector_json(fit.coordinates);
         out["gradient"]=vector_json(fit.evaluation.gradient);
-        out["objective_history"]=vector_json(fit.objective_history);
+        out["objective_history"]=fit.history;
         out["data_loss"]=fit.evaluation.data_loss;
         out["regularization_loss"]=fit.evaluation.regularization_loss;
         out["projected_gradient_inf"]=fit.projected_gradient_inf;
-        out["iterations"]=fit.iterations;out["evaluations"]=fit.evaluations;
+        out["iterations"]=fit.iterations;out["evaluations"]=integer_json(fit.evaluations);
         out["invalid_trials"]=fit.invalid_trials;out["last_invalid_trial"]=fit.last_invalid_trial;
-        out["observations"]=predictions(job,fit);
+        out["observations"]=predictions(job,fit.evaluation);
         out["fitted_model"]=fitted_model(job,fit.evaluation.config);
-        Json::StreamWriterBuilder writer;writer["indentation"]="  ";writer["precision"]=17;
-        std::cout<<Json::writeString(writer,out)<<'\n';
-        if(!std::cout)throw std::runtime_error("Cannot write result");
-        return fit.status==InverseStatus::converged?0:2;
+        print_json(out);
+        return fit.converged?0:2;
     }catch(const std::exception& e){
         std::cerr<<"phase inverse: "<<e.what()<<'\n';return 1;
     }
