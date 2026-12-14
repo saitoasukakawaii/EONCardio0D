@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "study": "Frost et al. 2026",
+  "doi": "10.1016/j.compbiomed.2026.111811",
+  "publication_date": "2026-08-15",
+  "scope": "Isolated two-storage RLC component verification, author-config coefficients with synthetic initial conditions; not paper waveform reproduction",
+  "status": "NATIVE_CI_PENDING",
+  "pipeline": {
+    "url": "https://github.com/alan-turing-institute/cvd-net-pipeline",
+    "commit": "5f6d812bab6fdc01b097f392258e02b088dafb3e",
+    "parameters": "input_parameters_jsons/parameters_sensitive_ci_6.json",
+    "model_selection": "src/cvdnet_pipeline/simulate_data.py",
+    "license": "No repository-level license detected; do not redistribute source or raw data"
+  },
+  "model": {
+    "url": "https://github.com/alan-turing-institute/ModularCirc",
+    "commit": "2d9799e2533bbc2e7cc2a1afd6aa842dd563a867",
+    "license": "MIT",
+    "component": "src/ModularCirc/Components/Rlc_component.py",
+    "note": "Reviewed implementation snapshot, not proven exact paper version"
+  },
+  "units": {
+    "R": "mmHg s/mL",
+    "C": "mL/mmHg",
+    "L": "mmHg s^2/mL"
+  },
+  "cases": [
+    {
+      "id": "sas",
+      "downstream": "sat",
+      "r": 0.003,
+      "c1": 0.08,
+      "c2": 1.6,
+      "l": 0.000062
+    },
+    {
+      "id": "sat",
+      "downstream": "svn",
+      "r": 1.07,
+      "c1": 1.6,
+      "c2": 20.5,
+      "l": 0.0017
+    },
+    {
+      "id": "pas",
+      "downstream": "pat",
+      "r": 0.002,
+      "c1": 0.18,
+      "c2": 3.8,
+      "l": 0.000052
+    },
+    {
+      "id": "pat",
+      "downstream": "pvn",
+      "r": 0.31,
+      "c1": 3.8,
+      "c2": 20.5,
+      "l": 0.0017
+    }
+  ],
+  "protocol": {
+    "p1": 30,
+    "p2": 25,
+    "q0": 0,
+    "duration": 0.1,
+    "sample_dt": 0.001,
+    "steps": [
+      0.00001,
+      0.000005
+    ],
+    "pressure_atol": 1e-7,
+    "flow_atol": 0.000001,
+    "volume_atol": 0.000001,
+    "inventory_atol": 1e-8,
+    "transport_atol": 1e-7,
+    "energy_increase_atol": 1e-8
+  },
+  "next_scope": "Pin paper-era ModularCirc dependency; reproduce author synthetic full-loop traces with identical state initialization, timing, phase alignment and sampling; no clinical/optimization claim."
+}

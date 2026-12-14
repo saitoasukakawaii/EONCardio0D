@@ -1,0 +1,36 @@
+name: Zenker-ZenCur signed mean-loop equations
+on:
+  pull_request:
+    paths:
+      - 'experimental/zencur-meanloop/**'
+      - '.github/workflows/zencur-meanloop.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  independent-meanloop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy scipy
+      - name: Compile and execute both resolutions
+        run: |
+          mkdir -p results/zencur
+          c++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror experimental/zencur-meanloop/replay.cpp -o results/zencur/replay
+          results/zencur/replay 20 > results/zencur/coarse.csv
+          results/zencur/replay 40 > results/zencur/fine.csv
+          python experimental/zencur-meanloop/verify.py results/zencur/coarse.csv results/zencur/fine.csv results/zencur
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zencur-meanloop-evidence
+          path: |
+            results/zencur/*.csv
+            results/zencur/*.json
+          if-no-files-found: warn

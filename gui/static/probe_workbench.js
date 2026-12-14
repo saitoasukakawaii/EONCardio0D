@@ -179,5 +179,5 @@ export function createProbeWorkbench({plot,stop}){
             text("pwv-status","局部诊断 PWV "+r.pwv_m_s.toPrecision(5)+" m/s · Δx="+r.distance_m.toPrecision(5)+" m · Δt="+r.delay_s.toPrecision(5)+" s；仅 20% 上升阈值法，未完成文献/临床验收。");
         }catch(e){text("pwv-status",e.message);}
     };
-    return {invalidate,configure};
+    return {invalidate,configure,dataset:()=>data};
 }

@@ -98,6 +98,18 @@ def configured(name):
     p=os.environ.get(name)
     return Path(p).expanduser().resolve() if p else None
 
+def portable_runtime(root):
+    """Recognize the packaged runtime only as a complete local bundle."""
+    root=Path(root)
+    base=root/"multiscale"
+    compiler=base/"multiscale_graph.py"
+    runner=base/"eon-multiscale.exe"
+    python=root/"runtime"/"python.exe"
+    markers=[root/"runtime"/"python313._pth",base/"SHA256SUMS",base/"NOTICE.txt"]
+    if all(p.is_file() for p in [compiler,runner,python,*markers]):
+        return compiler.resolve(),runner.resolve(),python.resolve()
+    return None
+
 class Jobs:
     def __init__(self,slot):
         self.slot=slot
@@ -106,6 +118,9 @@ class Jobs:
         self.compiler=configured("EON_MULTISCALE_COMPILER")
         self.runner=configured("EON_MULTISCALE_EXE")
         self.python=configured("EON_MULTISCALE_PYTHON")
+        if os.name=="nt" and not any((self.compiler,self.runner,self.python)):
+            bundled=portable_runtime(Path(__file__).resolve().parents[1])
+            if bundled:self.compiler,self.runner,self.python=bundled
         if self.python is None and not getattr(sys,"frozen",False):
             self.python=Path(sys.executable).resolve()
         self.lock=threading.Lock()
