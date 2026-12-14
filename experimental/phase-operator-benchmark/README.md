@@ -1,8 +1,9 @@
 # DOYLE-04G6F-D: three-way phase-operator performance benchmark
 
-Optional benchmark only; no default build changes, CTest registration or
-automatic workflow. Requires the shared trajectory cache from #120 and
-does not depend on the optional EONOpt optimizers.
+Optional benchmark only; no default build changes or CTest registration.
+Requires the shared trajectory cache from #120 and does not depend on the
+optional EONOpt optimizers. A narrowly scoped benchmark workflow qualifies
+new benchmark changes on Linux and Windows, not unrelated historical cases.
 
 Compare three Gauss-Newton implementations at identical model, observation,
 coordinate and direction settings within each scenario:
@@ -59,14 +60,42 @@ Schema 2 reports exact binary SHA-256, host OS/architecture, dimensions,
 per-replicate times and medians. Preserve source revisions and compiler
 flags alongside the output; use an otherwise idle host.
 
-## Driver-only regression
+## Driver and independent receipt regression
 
-    python -B -m unittest discover -s experimental/phase-operator-benchmark -p test_driver.py -v
+    python -B -m unittest discover -s experimental/phase-operator-benchmark -p 'test_*.py' -v
 
-The six standard-library regressions cover all supported dimensions,
-malformed and inconsistent receipts, third-path numerical disagreement,
-rotation order, missing memory metrics and cost-crossing calculation.
-They use synthetic receipts, not a C++ solver or actual measurements.
+The eleven standard-library regressions use synthetic receipts only. They
+cover all supported dimensions, malformed and inconsistent receipts,
+third-path numerical disagreement, rotation order, missing memory
+metrics, cost-crossing calculation, raw-vector opt-in, independent
+summary verification, campaign completeness and binary digest mismatch.
+
+For an independently verifiable native result, add
+`--include-action-vectors` to a bounded driver campaign. The driver
+retains every warm-up and timed action vector, with a hard cap of 200,000
+scalar values. The independent verifier reconstructs numerical agreement,
+timing medians, Jacobian payload, cost-crossing estimates and optional
+binary SHA-256 from the stored evidence:
+
+    python experimental/phase-operator-benchmark/verify_benchmark.py operator_benchmark.json --executable build-phase-operator-benchmark/phase-operator-benchmark --rows 100 256 1024 4096 --parameters 4 --actions 20 --replicates 3
+
+Use the actual rows, parameters, action count and replicate count of the
+retained report. The verifier does not invoke a solver or certify the
+accuracy of the hardware's elapsed-time measurements.
+
+## Bounded CI qualification
+
+The dedicated workflow runs only two small compiled campaigns per
+platform: 100 observations at 4, 15 and 64 parameters, and 4096
+observations at 4 parameters. Both use BE and trapezoidal, three methods,
+four timed actions and one replicate. This is 24 fresh processes per
+platform, not the full repeated performance matrix. CI independently
+verifies all retained vectors and the executable digest and preserves
+reports, verification summaries, tested source Git blobs, compiler
+configuration and CPU information. Partial/failed reports retain the
+pending suffix and must not be interpreted as qualification evidence.
+There is no absolute timing threshold. Full performance claims require
+a separate replicated campaign on a controlled host.
 
 ## Interpretation
 
