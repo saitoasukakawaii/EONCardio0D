@@ -18,7 +18,9 @@ export function checkReceipt(r){
 }
 export const sameReceipt=(a,b)=>a?.service_id===b.service_id&&a?.job_id===b.job_id&&a?.graph_sha256===b.graph_sha256;
 export async function makeCaseReceipt(graph,serviceId,{random=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join(""),digest}={}){
-    return checkReceipt({service_id:serviceId,job_id:random(),graph_sha256:await caseGraphDigest(graph,digest)});
+    const receipt=checkReceipt({service_id:serviceId,job_id:random(),graph_sha256:await caseGraphDigest(graph,digest)});
+    require(bytes(JSON.stringify({...receipt,graph_json:caseGraphJson(graph)})).byteLength<=1024*1024,"工况提交正文超过原生服务 1 MiB 限制");
+    return receipt;
 }
 export function recoveryJournal(definitions,receipts){
     const out={format:"eon-native-case-recovery",schema_version:1,definitions:clone(definitions),receipts:clone(receipts)};

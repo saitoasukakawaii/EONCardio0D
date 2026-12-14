@@ -59,14 +59,30 @@ class BridgeTests(unittest.TestCase):
                         time.sleep(.05)
                     self.fail("job did not terminate")
                 try:
-                    a=j.submit({"version":2})["id"];self.assertEqual(terminal(a)["status"],"completed")
+                    graph_json='{"version":2}'
+                    receipt={"service_id":j.service_id,"job_id":"7"*32,"graph_sha256":hashlib.sha256(graph_json.encode()).hexdigest()}
+                    request={**receipt,"graph_json":graph_json}
+                    a=j.submit(campaign=request)["id"]
+                    self.assertEqual(a,receipt["job_id"])
+                    self.assertEqual(j.submit(campaign=request)["id"],a)
+                    self.assertEqual(j.campaign_status(j.service_id,a)["campaign_receipt"],receipt)
+                    self.assertEqual(j.campaign_status("0"*32,a)["status"],"service_changed")
+                    self.assertEqual(j.campaign_status(j.service_id,"9"*32)["status"],"not_found")
+                    with self.assertRaises(ValueError):j.submit(campaign={**request,"graph_sha256":"0"*64})
+                    other='{"version":2,"settings":{}}'
+                    with self.assertRaises(ValueError):j.submit(campaign={**request,"graph_json":other,"graph_sha256":hashlib.sha256(other.encode()).hexdigest()})
+                    with self.assertRaises(ValueError):j.cancel_campaign({**receipt,"graph_sha256":"0"*64})
+                    self.assertEqual(terminal(a)["status"],"completed")
+                    self.assertEqual(j.submit(campaign=request)["status"],"completed")
+                    self.assertEqual(j.file(a,"graph.json"),graph_json.encode())
+                    self.assertEqual(j.get(a)["summary"]["provenance"]["source_graph_sha256"],receipt["graph_sha256"])
                     self.assertIsNotNone(j.file(a,"ledger.csv"));self.assertIsNone(j.file(a,"../graph.json"))
                     self.assertEqual(j.file(a,"manifest.json"),b"{}")
                     self.assertIn("manifest.json",j.get(a)["files"])
                     self.assertEqual(len(j.get(a)["summary"]["manifest_sha256"]),64)
                     provenance=j.get(a)["summary"]["provenance"]
                     digest=lambda raw:hashlib.sha256(raw).hexdigest()
-                    self.assertEqual(provenance["source_graph_sha256"],digest(Jobs.encode_graph({"version":2}).encode("utf-8")))
+                    self.assertEqual(provenance["source_graph_sha256"],digest(graph_json.encode("utf-8")))
                     self.assertEqual(provenance["manifest_sha256"],digest(j.file(a,"manifest.json")))
                     self.assertEqual(provenance["completion_sha256"],digest(j.file(a,"complete.json")))
                     self.assertEqual(provenance["runtime"]["compiler_sha256"],digest(compiler.read_bytes()))
@@ -78,6 +94,13 @@ class BridgeTests(unittest.TestCase):
                         self.assertEqual(entry,{"bytes":len(raw),"sha256":digest(raw)})
                     self.assertEqual(inventory["graph.json"]["sha256"],provenance["source_graph_sha256"])
                     self.assertIsNone(j.file(a,"../graph.json"))
+                    # Emulate eviction without creating another numerical fixture.
+                    with j.lock:saved=j.jobs.pop(a)
+                    try:
+                        self.assertEqual(j.campaign_status(j.service_id,a),{"id":a,"status":"expired","campaign_receipt":receipt})
+                        with self.assertRaises(ValueError):j.submit(campaign=request)
+                    finally:
+                        with j.lock:j.jobs[a]=saved
                     b=j.submit({"version":2})["id"];j.cancel(b);self.assertEqual(terminal(b)["status"],"cancelled")
                     self.assertIsNone(j.file(b,"fields.csv"))
                     self.assertIsNone(j.file(b,"manifest.json"))

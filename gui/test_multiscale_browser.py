@@ -16,7 +16,7 @@ from server import ModelServer
 
 class MixedBrowser(unittest.TestCase):
     def test_case_campaign_submission_and_reconnect_ui(self):
-        """Synthetic HTTP receipt fixture; tests wiring, not native numerical execution."""
+        """Synthetic lost response, refresh and same-ID recovery; no numerical solve."""
         with tempfile.TemporaryDirectory() as d, ModelServer(0,Path(d)/"not-built") as server:
             worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
             try:
@@ -24,21 +24,21 @@ class MixedBrowser(unittest.TestCase):
                     browser=pw.chromium.launch()
                     page=browser.new_page(viewport={"width":1440,"height":1000})
                     errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-                    ident="a"*32;submitted=[];polls=[]
-                    page.route("**/api/multiscale",lambda route:route.fulfill(json={"available":True,"compiler_available":True,"inverse_available":False,"global_available":False}))
+                    service="a"*32;submitted=[];polls=[]
+                    page.route("**/api/multiscale",lambda route:route.fulfill(json={"available":True,"compiler_available":True,"inverse_available":False,"global_available":False,"campaign_service_id":service}))
                     def submit(route):
-                        submitted.append(route.request.post_data_json["graph"])
-                        route.fulfill(json={"id":ident,"status":"queued","progress":"queued","error":""})
+                        request=route.request.post_data_json
+                        submitted.append(request)
+                        route.fulfill(status=503,json={"error":"synthetic lost POST response"})
                     def receipt(route):
-                        polls.append(ident)
-                        if len(polls)<=3:
-                            route.fulfill(status=503,json={"error":"synthetic lost status"})
-                        else:
-                            route.fulfill(json={"id":ident,"status":"completed","progress":"completed","error":"",
-                                "summary":{"mode":"transient","native_file_inventory":{"manifest.json":{"bytes":1,"sha256":"b"*64}},
-                                           "provenance":{"manifest_sha256":"b"*64}}})
-                    page.route("**/api/multiscale/jobs",submit)
-                    page.route("**/api/multiscale/jobs/"+ident,receipt)
+                        request=submitted[0];ident=request["job_id"]
+                        polls.append(route.request.url)
+                        route.fulfill(json={"id":ident,"status":"completed","progress":"completed","error":"",
+                            "campaign_receipt":{k:request[k] for k in ("service_id","job_id","graph_sha256")},
+                            "summary":{"mode":"transient","native_file_inventory":{"manifest.json":{"bytes":1,"sha256":"b"*64}},
+                                       "provenance":{"manifest_sha256":"b"*64,"source_graph_sha256":request["graph_sha256"]}}})
+                    page.route("**/api/multiscale/campaign-jobs",submit)
+                    page.route("**/api/multiscale/campaign-jobs/"+service+"/*",receipt)
                     page.goto(f"http://127.0.0.1:{server.server_port}/multiscale.html")
                     expect(page.locator("#campaign-open")).to_be_enabled()
                     def project():
@@ -49,16 +49,29 @@ class MixedBrowser(unittest.TestCase):
                     page.locator("#campaign-name").fill("baseline")
                     page.locator("#campaign-add").click()
                     page.locator("#campaign-run").click()
-                    expect(page.locator("#campaign-rows")).to_contain_text("连接中断",timeout=20000)
+                    expect(page.locator("#campaign-rows")).to_contain_text("提交状态未知",timeout=20000)
                     expect(page.locator("#campaign-run")).to_be_disabled()
                     expect(page.locator("#campaign-reconnect")).to_be_enabled()
-                    self.assertEqual(submitted,[original])
+                    self.assertEqual(len(submitted),1)
+                    self.assertEqual(json.loads(submitted[0]["graph_json"]),original)
+                    ident=submitted[0]["job_id"]
+                    journal=page.evaluate("JSON.parse(sessionStorage.getItem('eon-native-case-recovery-v1'))")
+                    self.assertEqual(journal["receipts"][0]["receipt"]["job_id"],ident)
+                    with page.expect_download() as recovery_file:page.locator("#campaign-export-recovery").click()
+                    self.assertEqual(json.loads(Path(recovery_file.value.path()).read_text(encoding="utf-8")),journal)
+                    page.reload()
+                    expect(page.locator("#campaign-open")).to_be_enabled()
+                    page.locator("#campaign-open").click()
+                    page.locator("#campaign-select").select_option("baseline")
+                    expect(page.locator("#campaign-rows")).to_contain_text("恢复待核实")
+                    expect(page.locator("#campaign-run")).to_be_disabled()
+                    self.assertEqual(len(submitted),1);self.assertEqual(len(polls),0)
                     page.locator("#campaign-reconnect").click()
                     expect(page.locator("#campaign-rows")).to_contain_text("完成",timeout=20000)
                     expect(page.locator("#campaign-run")).to_be_disabled()
                     expect(page.locator("#campaign-reconnect")).to_be_disabled()
                     expect(page.locator("#campaign-rows a")).to_have_attribute("href","/api/multiscale/jobs/"+ident+"/evidence.zip")
-                    self.assertEqual(submitted,[original])
+                    self.assertEqual(len(submitted),1);self.assertTrue(polls[0].endswith(service+"/"+ident))
                     page.locator("#campaign-close").click()
                     self.assertEqual(project(),original)
                     self.assertFalse(errors,errors);browser.close()
