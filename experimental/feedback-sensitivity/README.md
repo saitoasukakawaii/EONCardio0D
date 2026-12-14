@@ -20,3 +20,5 @@ The user must supply that checkout; no implicit download by CMake.
     cmake -S experimental/feedback-sensitivity -B build-sensitivity -DEONOPT_SOURCE_DIR=/path/to/EONOpt
     cmake --build build-sensitivity --config Release --target test_feedback_sensitivity
     ctest --test-dir build-sensitivity -C Release -R '^feedback_sensitivity$' --output-on-failure -V
+
+The synthetic inverse uses early (0.5 s) and late (2 s) actuator observations to separate gain from response time. The original derivative-study samples are held out from the calibration objective. The prior closely spaced observations exhausted the coordinate-search budget; the numerical derivative and physical fit thresholds are unchanged.

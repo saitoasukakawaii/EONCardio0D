@@ -55,11 +55,22 @@ modules:
     check(model.evaluate(model.space().denormalize(unit))==y,"Evaluation isolation");
     // EONOpt pattern search on a synthetic two-output identification.
     // No clinical parameter or inverse claim; each evaluation is fresh.
-    const eonopt::Vector truth{.032,.41};const auto target=model.evaluate(truth);
+    // Use early and late response measurements for calibration: at
+    // closely spaced late times gain and tau are strongly correlated.
+    // Retain the original derivative checks and verify the fit on their
+    // observation times as independent held-out synthetic outputs.
+    auto calibration=study;
+    calibration.observations={{"feedback_r_applied",.5},{"feedback_r_applied",2.}};
+    FeedbackSensitivityModel fit(calibration);
+    const eonopt::Vector truth{.032,.41};const auto target=fit.evaluate(truth);
     eonopt::OptimizeOptions options;options.max_evaluations=600;options.step_tolerance=1e-8;
-    const auto result=eonopt::pattern_search(model.space(),[&](const eonopt::Vector& p){
-        const auto z=model.evaluate(p);return std::pow(z[0]-target[0],2)+std::pow(z[1]-target[1],2);
+    const auto result=eonopt::pattern_search(fit.space(),[&](const eonopt::Vector& p){
+        const auto z=fit.evaluate(p);return std::pow(z[0]-target[0],2)+std::pow(z[1]-target[1],2);
     },physical,options);
+    std::cout<<std::setprecision(17)<<"EON_FEEDBACK_FIT_DIAGNOSTIC gain "<<result.parameters[0]
+             <<" tau "<<result.parameters[1]<<" cost "<<result.objective<<" calls "<<result.evaluations<<std::endl;
+    const auto held=model.evaluate(result.parameters),held_truth=model.evaluate(truth);
+    for(std::size_t i=0;i<held.size();++i)check(std::abs(held[i]-held_truth[i])<1e-4,"Held-out response");
     check(std::abs(result.parameters[0]-truth[0])<2e-4&&std::abs(result.parameters[1]-truth[1])<.01&&result.objective<1e-8,
           "Synthetic EONOpt fit");
     bool rejected=false;auto bad=study;bad.parameters.push_back(bad.parameters[0]);
