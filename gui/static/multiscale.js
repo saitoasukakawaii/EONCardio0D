@@ -244,7 +244,8 @@ function syncVisiblePositions(els){
 }
 function render(){
     $("nodes").replaceChildren();const projection=collapsedProjection(layout,graph);
-    canvasNavigation.size(Math.max(1050,...graph.nodes.map(n=>n.x+220),...[...projection.groups.values()].map(g=>g.x+260)),Math.max(620,...graph.nodes.map(n=>n.y+Math.max(100,40+portsFor(n,catalog).length*22)),...[...projection.groups.values()].map(g=>g.y+100+g.ports.length*23)));
+    const visibleNodes=graph.nodes.filter(n=>!projection.owners.has(n.id));
+    canvasNavigation.size(Math.max(1050,...visibleNodes.map(n=>n.x+220),...[...projection.groups.values()].map(g=>g.x+260)),Math.max(620,...visibleNodes.map(n=>n.y+Math.max(100,40+portsFor(n,catalog).length*22)),...[...projection.groups.values()].map(g=>g.y+100+g.ports.length*23)));
     for(const n of graph.nodes){
         if(projection.owners.has(n.id))continue;
         const e=document.createElement("div");e.dataset.nodeId=n.id;e.className="node "+style(n.type)+(selected===n.id?" selected":"");e.style.left=n.x+"px";e.style.top=n.y+"px";
@@ -523,7 +524,7 @@ $("network-file").onchange=async()=>{
         });
     }catch(e){status(e.message);}finally{$("network-file").value="";}
 };
-function saveDocument(doc,name){const url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function saveDocument(doc,name,pretty=true){const url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,pretty?2:0)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 $("save").onclick=()=>{if(!editingLocked())saveDocument(graph,"multiscale.eon");};
 $("save-workspace").onclick=()=>{if(!editingLocked())saveDocument(workspaceDocument(graph,layout),"multiscale-workspace.json");};
 $("remove").onclick=()=>{if(editingLocked()||!selected)return;const id=selected;graph.nodes=graph.nodes.filter(n=>n.id!==id);graph.edges=graph.edges.filter(e=>e.a.node!==id&&e.b.node!==id);first=null;selected=null;selectedEdge=null;invalidate("删除 "+id);render();};
@@ -769,10 +770,10 @@ function periodicSpace(){
     const series=periodicBeats().map(([name,rows])=>({name,rows:cs.map(c=>({x:c.x_m,y:Number(rows[phase]?.[c.channel])*scale}))}));
     plotSeries(series,"x","y",cs[0].object+" · "+q+" ("+unit+") · phase "+(periodicData.last[phase]?.phase_s||"")+" s","m");
 }
-createRevisionLibrary({getWorkspace:()=>workspaceDocument(graph,layout),normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},restore,download:saveDocument,isLocked:editingLocked});
+createRevisionLibrary({getWorkspace:()=>workspaceDocument(graph,layout),normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},restore,download:(d,n)=>saveDocument(d,n,false),isLocked:editingLocked});
 const canvasNavigation=createCanvasNavigation({getRectangles:()=>nodeRectangles($("stage").getBoundingClientRect()),isDragging:()=>dragging,onChange:wires});
-const fieldOverlay=createFieldOverlay({redraw:paintFieldStrips});
-const flowOverlay=createNativeFlowOverlay({redraw:drawFlowArrows});
+const fieldOverlay=createFieldOverlay({redraw:paintFieldStrips,onEnable:()=>{$("flow-overlay-enable").checked=false;flowOverlay.stop();drawFlowArrows();}});
+const flowOverlay=createNativeFlowOverlay({redraw:drawFlowArrows,onEnable:()=>{$("field-overlay-enable").checked=false;fieldOverlay.stop();paintFieldStrips();}});
 const probeWorkbench=createProbeWorkbench({plot:(series,x,y,title)=>plotSeries(series,x,y,title,"s","probe-plot"),stop});
 const waveWorkbench=createWaveWorkbench({plot:(series,x,y,title,target)=>plotSeries(series,x,y,title,"s",target),stop});
 const studyCanvas=createStudyCanvas({getGraph:()=>graph,redraw:()=>paintStudyMarks(),locate:locateStudyParameter,normalizeGraph:d=>restoreGraph(d,catalog)});
