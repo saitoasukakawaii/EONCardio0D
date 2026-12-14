@@ -1,0 +1,165 @@
+name: Windows native mixed qualification
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-multiscale.yml'
+      - 'tools/windows/stage_native_candidate.py'
+      - 'tools/windows/test_pe_imports.py'
+      - 'gui/multiscale_bridge.py'
+      - 'gui/test_multiscale_bridge.py'
+      - 'tools/windows/smoke_multiscale.py'
+      - 'cmake/StageWindowsMultiscale.cmake'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardioCoupling
+          ref: 4939a2fa170addaf97d9bc0c73c735c7d6893346
+          path: coupling
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardio0D
+          ref: 01d285332ca03dda19558f3aeb7b230e3ce13f57
+          path: upstream-cardio0d
+      - uses: actions/checkout@v4
+        with:
+          repository: saitoasukakawaii/EONCardio1D
+          ref: df4f7c765270efc3cefe40e0a614ce08832d5869
+          path: upstream-cardio1d
+      # Match the dependency revisions already declared by the pinned 0D/1D sources.
+      - uses: actions/checkout@v4
+        with:
+          repository: jbeder/yaml-cpp
+          ref: f7320141120f720aecc4c32be25586e7da9eb978
+          path: deps-yaml
+      - uses: actions/checkout@v4
+        with:
+          repository: open-source-parsers/jsoncpp
+          ref: 89e2973c754a9c02a49974d839779b151e95afd6
+          path: deps-jsoncpp
+      - name: Stage exact Eigen 3.4 headers
+        shell: pwsh
+        run: |
+          $revision = "3147391d946bb4b6c68edd901f2add6ac1f31f8c"
+          git init deps-eigen
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -C deps-eigen fetch --depth 1 https://gitlab.com/libeigen/eigen.git $revision
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          git -C deps-eigen checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((git -C deps-eigen rev-parse HEAD) -ne $revision) { throw "Eigen source revision mismatch" }
+          $pins = @{
+            "eigen" = $revision
+            "yaml" = "f7320141120f720aecc4c32be25586e7da9eb978"
+            "jsoncpp" = "89e2973c754a9c02a49974d839779b151e95afd6"
+          }
+          $receipt = foreach ($dep in ($pins.Keys | Sort-Object)) {
+            $actual = (git -C "deps-$dep" rev-parse HEAD)
+            if ($LASTEXITCODE -or $actual -ne $pins[$dep]) { throw "$dep source revision mismatch" }
+            "$dep $actual"
+          }
+          $receipt | Set-Content -Encoding ascii native-source-dependencies.txt
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Targeted PE import and payload manifest regressions
+        run: python -B -m unittest discover -s tools/windows -p test_pe_imports.py -v
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-gcc-fortran
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-fftw
+      - name: Build pinned native 0D/1D/Coupling executable
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          # The hosted Python environment exports an unrelated pkg-config path.
+          # Resolve native FFTW and its real Fortran include from UCRT64 only.
+          unset PKG_CONFIG_PATH
+          export PKG_CONFIG_LIBDIR="$(cygpath -m /ucrt64/lib/pkgconfig);$(cygpath -m /ucrt64/share/pkgconfig)"
+          # UCRT64 native pkgconf uses Windows path-list separators.
+          # Explicitly provide the real FFTW Fortran include.
+          pkg-config --modversion fftw3
+          test -f /ucrt64/include/fftw3.f
+          # yaml-cpp 0.8.0 emitterutils.cpp relies on an implicit cstdint
+          # include that current UCRT64 GCC no longer provides. Force-include
+          # the standard header for this native C++ build, without changing
+          # pinned dependency sources, and record the flag in the receipt.
+          # GCC 16 defaults to C++20; the pinned 0D parser uses the C++17
+          # filesystem u8string contract. Set an explicit baseline, while
+          # allowing 1D and mixed targets to request cxx_std_20 themselves.
+          cmake -S coupling -B build-mixed-win -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+            -DCMAKE_CXX_STANDARD=17 -DCMAKE_CXX_STANDARD_REQUIRED=ON \
+            -DEON_CARDIO1D_SOURCE_DIR="$(cygpath -m "$PWD/upstream-cardio1d")" \
+            -DEON_CARDIO0D_SOURCE_DIR="$(cygpath -m "$PWD/upstream-cardio0d")" \
+            -DEON_FETCH_DEPS=ON -DEON_WINDOWS_APP=OFF \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DCMAKE_CXX_FLAGS="-include cstdint" \
+            -DFETCHCONTENT_SOURCE_DIR_EON_YAML="$(cygpath -m "$PWD/deps-yaml")" \
+            -DFETCHCONTENT_SOURCE_DIR_EON_JSON="$(cygpath -m "$PWD/deps-jsoncpp")" \
+            -DEONCARDIO1D_EIGEN_INCLUDE_DIR="$(cygpath -m "$PWD/deps-eigen")" \
+            -DFFTW3_FORTRAN_INCLUDE_DIR="$(cygpath -m /ucrt64/include)" \
+            -DHREATS_NATIVE=OFF -DHREATS_STRICT_FP=ON -DUSE_OpenMP=OFF \
+            -DEONCARDIO1D_ALLOW_FETCH_DEPS=OFF
+          cmake --build build-mixed-win --target eon-multiscale --parallel 2
+          { pacman -Q; printf "\nPinned source dependencies\n"; cat native-source-dependencies.txt; printf "\nNative C++ compatibility flags\n-include cstdint\nCMAKE_CXX_STANDARD=17\nCMAKE_CXX_STANDARD_REQUIRED=ON\n1D targets request C++20\n"; } > native-dependency-packages.txt
+          cygpath -w /ucrt64/bin > ucrt-bin.txt
+          ./build-mixed-win/eon-multiscale.exe --coupling-options-version
+      - name: Stage actual native PE dependencies
+        shell: pwsh
+        run: |
+          $prefix = (Get-Content ucrt-bin.txt -Raw).Trim()
+          python tools/windows/stage_native_candidate.py --runner build-mixed-win/eon-multiscale.exe `
+            --compiler coupling/tools/multiscale_graph.py --prefix-bin "$prefix" `
+            --objdump "$prefix/objdump.exe" --package-receipt native-dependency-packages.txt `
+            --output mixed-payload --coupling-revision 4939a2fa170addaf97d9bc0c73c735c7d6893346 `
+            --cardio0d-revision 01d285332ca03dda19558f3aeb7b230e3ce13f57 `
+            --cardio1d-revision df4f7c765270efc3cefe40e0a614ce08832d5869
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Build self-contained GUI candidate
+        shell: pwsh
+        run: |
+          $payload = (Resolve-Path mixed-payload).Path
+          cmake -S . -B build-mixed-portable -G "Visual Studio 17 2022" -A x64 `
+            -DEON_FETCH_DEPS=ON -DEON_WINDOWS_APP=ON -DEON_GUI_TESTS=OFF -DBUILD_TESTING=OFF `
+            "-DFETCHCONTENT_SOURCE_DIR_EON_YAML=$((Resolve-Path deps-yaml).Path)" `
+            "-DFETCHCONTENT_SOURCE_DIR_EON_JSON=$((Resolve-Path deps-jsoncpp).Path)" `
+            "-DEON_WINDOWS_MULTISCALE_PAYLOAD=$payload"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build-mixed-portable --config Release --target windows-package --parallel 4
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Qualify relocated ZIP without development PATH
+        shell: pwsh
+        run: |
+          Expand-Archive build-mixed-portable/portable/Release/EONCardio0D-windows-x64.zip -DestinationPath unpacked-mixed
+          python tools/windows/smoke_multiscale.py --bundle unpacked-mixed/EONCardio0D --receipt mixed-windows-smoke.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-FileHash build-mixed-portable/portable/Release/EONCardio0D-windows-x64.zip -Algorithm SHA256 | Format-List | Out-File mixed-package-sha256.txt
+      - name: Retain qualification metadata (not distributable binaries)
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-native-mixed-qualification-receipts
+          path: |
+            mixed-payload/SHA256SUMS
+            mixed-payload/NOTICE.txt
+            mixed-payload/dependency-packages.txt
+            mixed-package-sha256.txt
+            mixed-windows-smoke.json
+          if-no-files-found: error

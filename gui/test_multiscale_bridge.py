@@ -16,10 +16,23 @@ class BridgeTests(unittest.TestCase):
             root=Path(d);(root/"multiscale").mkdir();(root/"runtime").mkdir()
             self.assertIsNone(portable_runtime(root))
             for n in ("multiscale/multiscale_graph.py","multiscale/eon-multiscale.exe",
-                      "runtime/python.exe","runtime/python313._pth","multiscale/SHA256SUMS","multiscale/NOTICE.txt"):
+                      "runtime/python.exe","runtime/python313._pth","multiscale/NOTICE.txt",
+                      "multiscale/libstdc++-6.dll"):
                 (root/n).write_text("fixture")
+            payload=root/"multiscale"
+            names=("multiscale_graph.py","eon-multiscale.exe","NOTICE.txt","libstdc++-6.dll")
+            (payload/"SHA256SUMS").write_text("".join(hashlib.sha256((payload/n).read_bytes()).hexdigest()+"  "+n+"\n" for n in names))
+            (payload/"unlisted.dll").write_text("fixture")
+            self.assertIsNone(portable_runtime(root))
+            (payload/"unlisted.dll").unlink()
+            (payload/"eon-multiscale.exe").write_text("tampered")
+            self.assertIsNone(portable_runtime(root))
+            (payload/"eon-multiscale.exe").write_text("fixture")
             self.assertEqual(portable_runtime(root),tuple((root/n).resolve() for n in
                 ("multiscale/multiscale_graph.py","multiscale/eon-multiscale.exe","runtime/python.exe")))
+            (payload/"libstdc++-6.dll").write_text("tampered")
+            self.assertIsNone(portable_runtime(root))
+            (payload/"libstdc++-6.dll").write_text("fixture")
             (root/"runtime/python.exe").unlink()
             self.assertIsNone(portable_runtime(root))
 
@@ -59,6 +72,13 @@ class BridgeTests(unittest.TestCase):
                     self.assertEqual(provenance["completion_sha256"],digest(j.file(a,"complete.json")))
                     self.assertEqual(provenance["runtime"]["compiler_sha256"],digest(compiler.read_bytes()))
                     self.assertEqual(provenance["runtime"]["runner_sha256"],digest(runner.read_bytes()))
+                    inventory=j.get(a)["summary"]["native_file_inventory"]
+                    self.assertEqual(set(inventory),set(j.get(a)["files"]))
+                    for name,entry in inventory.items():
+                        raw=j.file(a,name)
+                        self.assertEqual(entry,{"bytes":len(raw),"sha256":digest(raw)})
+                    self.assertEqual(inventory["graph.json"]["sha256"],provenance["source_graph_sha256"])
+                    self.assertIsNone(j.file(a,"../graph.json"))
                     b=j.submit({"version":2})["id"];j.cancel(b);self.assertEqual(terminal(b)["status"],"cancelled")
                     self.assertIsNone(j.file(b,"fields.csv"))
                     self.assertIsNone(j.file(b,"manifest.json"))

@@ -1,3 +1,4 @@
+import {validateFileInventory,validateArchivePayload,makeResultArchive,readResultArchive,ARCHIVE_MAX_BYTES} from "./portable_result_archive.js";
 import {commonTimeWindow,compareReconstructedRuns} from "./aligned_comparison.js";
 import {computationHtml,comparisonHtml} from "./printable_report.js";
 // Explicit, bounded run snapshots and auditable discrete same-grid comparisons.
@@ -32,7 +33,8 @@ export function buildRunReport(info,manifest,receipt,{audit=null,periodic=null,s
         periodic_metadata:periodic?clone(periodic):null,
         independent_transient_audit:audit?clone(audit):null,
         synchronization:sync?clone(sync):null,
-        retained_native_files:Object.keys(info.files??{}).sort()};
+        retained_native_files:Object.keys(info.files??{}).sort(),
+        native_file_inventory:info.summary.native_file_inventory?validateFileInventory(info.summary.native_file_inventory,Object.keys(info.files??{}),p,mode):null};
 }
 export function captureRun(report,dataset,probe,quantity,name){
     require(report?.format==="eon-native-computation-report"&&dataset?.id===report.job_id&&dataset.mode===report.mode&&dataset.converged===report.converged,"快照与完成作业身份不一致");
@@ -77,20 +79,27 @@ export function compareRuns(cases){
 export function createResultArchive({plot,download,downloadHtml,isLocked}){
     const $=id=>document.getElementById(id),panel=$("run-archive"),groups=$("run-group"),cells=$("run-cell"),quantity=$("run-quantity");
     const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
-    let current=null,data=null,cases=[],comparison=null,busy=false,attempted=false;
+    let current=null,data=null,cases=[],comparison=null,busy=false,attempted=false,ioBusy=false;
+    let reports=new Map(),imported=new Set(),manuallyOpened=false;
     const alignment=$("run-alignment"),alignedFields=$("run-align-fields");
     const msg=s=>{$("run-archive-status").textContent=s;};
-    const locked=()=>busy||isLocked();
+    const locked=()=>busy||ioBusy||isLocked();
+    const payload=()=>({entries:cases.map(snapshot=>({snapshot,report:reports.get(snapshot.job_id)}))});
     function clearComparison(){comparison=null;$("run-compare-plot").replaceChildren();$("run-compare-metrics").replaceChildren();$("run-comparison-export").disabled=true;$("run-comparison-html").disabled=true;}
     function render(){
         const root=$("run-cases");root.replaceChildren();
         for(const [i,c] of cases.entries()){
             const tr=make("tr"),td=make("td"),button=make("button","移除");
-            button.type="button";button.disabled=locked();button.onclick=()=>{if(locked())return;cases.splice(i,1);clearComparison();render();};td.append(button);
+            button.type="button";button.disabled=locked();button.onclick=()=>{if(locked())return;cases.splice(i,1);reports.delete(c.job_id);imported.delete(c.job_id);clearComparison();render();};td.append(button);
             for(const v of [c.name,c.job_id.slice(0,8),c.mode==="periodic"?(c.converged?"周期收敛":"周期未收敛"):"瞬态",c.location.object+" / "+c.quantity,c.rows.length])tr.append(make("td",String(v)));
-            tr.append(td);root.append(tr);
+            const source=make("td",imported.has(c.job_id)?"导入档案 · 未核原始文件":"本次会话捕获");
+            const reportButton=make("button","报告 JSON");reportButton.type="button";reportButton.disabled=locked()||!reports.has(c.job_id);
+            reportButton.onclick=()=>{if(!locked()&&reports.has(c.job_id))download(reports.get(c.job_id),"native-computation-report-"+c.job_id.slice(0,8)+".json");};
+            td.append(reportButton);tr.append(source,td);root.append(tr);
         }
-        panel.hidden=!attempted&&!current&&!cases.length;
+        panel.hidden=!manuallyOpened&&!attempted&&!current&&!cases.length;
+        $("run-archive-import").disabled=locked();$("run-archive-export").disabled=locked()||!cases.length;
+        $("run-archive-open").disabled=locked();
         $("run-capture").disabled=locked()||!current||!quantity.options.length||!$("run-name").value.trim()||cases.length>=MAX_CASES||cases.some(c=>c.job_id===current.job_id);
         $("run-report-export").disabled=locked()||!current;$("run-report-html").disabled=locked()||!current;
         $("run-compare").disabled=locked()||cases.length<2;
@@ -130,8 +139,31 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
             const c=captureRun(current,data,{group:groups.value,cell:cells.value},quantity.value,$("run-name").value);
             require(cases.length<MAX_CASES&&!cases.some(x=>x.job_id===c.job_id||x.name===c.name),"工况已捕获或名称重复");
             require(size([...cases,c])<=MAX_BYTES,"工况快照超过8 MiB");
-            cases.push(c);$("run-name").value="";clearComparison();msg("已捕获原生观测快照；可修改工程并完成下一工况。");render();
+            validateArchivePayload({entries:[...payload().entries,{snapshot:c,report:current}]});
+            reports.set(c.job_id,clone(current));cases.push(c);$("run-name").value="";clearComparison();msg("已捕获原生观测快照；可修改工程并完成下一工况。");render();
         }catch(e){msg(e.message);}
+    };
+    $("run-archive-open").onclick=()=>{if(locked())return;manuallyOpened=true;render();panel.open=true;panel.scrollIntoView({block:"start"});};
+    $("run-archive-export").onclick=async()=>{
+        if(locked()||!cases.length)return;ioBusy=true;render();
+        try{const envelope=await makeResultArchive(payload());download(envelope,"eon-native-result-archive.json",false);msg("已生成完整性摘要；请保留原始 CSV 与 JSON 供独立核对。");}
+        catch(e){msg("档案导出失败："+e.message);}finally{ioBusy=false;render();}
+    };
+    $("run-archive-import").onclick=()=>{if(!locked())$("run-archive-file").click();};
+    $("run-archive-file").onchange=async()=>{
+        const file=$("run-archive-file").files[0];$("run-archive-file").value="";
+        if(!file||locked())return;
+        if(cases.length&&!window.confirm("导入将替换已捕获工况，但不改变当前工程或计算结果。继续？"))return;
+        ioBusy=true;render();
+        try{
+            require(file.size<=ARCHIVE_MAX_BYTES,"结果档案超过16 MiB");
+            const parsed=await readResultArchive(JSON.parse(await file.text()));
+            require(!busy&&!isLocked(),"工程正在运行，拒绝导入，请重新操作");
+            const next=parsed.entries.map(e=>e.snapshot);require(size(next)<=MAX_BYTES,"档案观测快照超过8 MiB");
+            const nextReports=new Map(parsed.entries.map(e=>[e.snapshot.job_id,e.report]));
+            cases=next;reports=nextReports;imported=new Set(cases.map(c=>c.job_id));manuallyOpened=true;clearComparison();
+            msg("已导入档案并校验自身摘要；原始文件和计算真实性尚未独立核对。");
+        }catch(e){msg("档案导入失败："+e.message);}finally{ioBusy=false;render();}
     };
     $("run-report-html").onclick=()=>{if(!locked()&&current)try{downloadHtml(computationHtml(current),"native-computation-report.html");}catch(e){msg(e.message);}};
     alignment.onchange=()=>{clearComparison();render();};
@@ -143,6 +175,7 @@ export function createResultArchive({plot,download,downloadHtml,isLocked}){
             const linear=alignment.value==="linear";
             comparison=linear?compareReconstructedRuns(cases,{start:$("run-align-start").valueAsNumber,end:$("run-align-end").valueAsNumber,maxGap:$("run-align-gap").valueAsNumber}):compareRuns(cases);
             plot(comparison.series,"t","value",(linear?"共同窗口线性重建":"同一原生时间网格")+" · "+comparison.quantity+" ("+comparison.unit+")");
+            comparison.archive_sources=cases.map(c=>({job_id:c.job_id,source:imported.has(c.job_id)?"imported_archive_raw_files_not_reverified":"captured_in_current_session"}));
             for(const m of comparison.metrics){
                 const tr=make("tr");for(const v of [m.name,m.bias_si,m.mae_si,m.rmse_si,m.max_abs_si])tr.append(make("td",typeof v==="number"?v.toPrecision(6):v));$("run-compare-metrics").append(tr);
             }

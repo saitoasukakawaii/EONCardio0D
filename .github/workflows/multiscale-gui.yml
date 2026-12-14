@@ -7,6 +7,8 @@ on:
       - 'cmake/StageWindowsMultiscale.cmake'
       - 'cmake/WindowsApp.cmake'
       - 'tools/windows/**'
+      - 'tools/verify_native_evidence.py'
+      - 'tools/test_verify_native_evidence.py'
       - '.github/workflows/multiscale-gui.yml'
   workflow_dispatch:
 jobs:
@@ -41,6 +43,9 @@ jobs:
       - run: node gui/test_synchronized_playback.mjs
       - run: node gui/test_result_archive.mjs
       - run: node gui/test_aligned_comparison.mjs
+      - run: node gui/test_portable_result_archive.mjs
+      - run: node --check gui/static/portable_result_archive.js
+      - run: python3 tools/test_verify_native_evidence.py
       - run: node --check gui/static/aligned_comparison.js
       - run: node --check gui/static/printable_report.js
       - run: node --check gui/static/synchronized_playback.js

@@ -29,7 +29,7 @@ export function computationHtml(report){
         '<h2>6. 原生配置概览</h2>'+pairs({domains:report.manifest.domains.length,junctions:report.manifest.junctions.length,...report.manifest.settings})+
         table(["域编号","维度","原生端口数"],report.manifest.domains.map((d,i)=>[i,d.dimension,Array.isArray(d.ports)?d.ports.length:"未提供"]))+
         '<h2>7. 原始文件字节摘要</h2>'+pairs(report.provenance)+'<p class="muted">摘要指向服务器记录的原始字节，不是本页重新序列化的 JSON 摘要；不是数字签名。</p>'+
-        '<h2>8. 已保留文件</h2>'+table(["文件名"],(report.retained_native_files??[]).map(x=>[x]))+
+        '<h2>8. 已保留文件与原始字节摘要</h2>'+table(["文件名","字节数","SHA-256"],(report.retained_native_files??[]).map(x=>[x,report.native_file_inventory?.[x]?.bytes??"未提供",report.native_file_inventory?.[x]?.sha256??"未提供"]))+
         '<h2>附录：完整原生 manifest</h2><pre>'+escape(JSON.stringify(report.manifest,null,2))+'</pre>';
     return page("原生混合计算报告",body);
 }
@@ -56,6 +56,6 @@ export function comparisonHtml(report){
         '<h2>2. 波形</h2>'+chart(report.series,report.unit)+
         '<h2>3. SI 误差指标</h2>'+table(["工况","Bias","MAE","RMSE","最大绝对差"],report.metrics.map(m=>[m.name,...[m.bias_si,m.mae_si,m.rmse_si,m.max_abs_si].map(fmt)]))+
         (aligned?'<h2>4. 原生采样覆盖</h2>'+table(["作业","原生点数","相交原生区间","最大原生间隔 (s)"],report.coverage.map(c=>[c.job_id,c.native_samples,c.intersecting_native_intervals,fmt(c.max_native_gap_s)]))+'<p>积分对分段线性重建精确；不代表真实连续解的误差。不外推、不自动移相。</p>':'')+
-        '<h2>来源收据</h2>'+table(["工况","作业 ID","原生 manifest SHA-256","周期收敛"],report.cases.map(c=>[c.name,c.job_id,c.provenance.manifest_sha256,c.converged===null?"不适用":String(c.converged)]));
+        '<h2>来源收据</h2>'+table(["工况","作业 ID","原生 manifest SHA-256","周期收敛","来源状态"],report.cases.map(c=>[c.name,c.job_id,c.provenance.manifest_sha256,c.converged===null?"不适用":String(c.converged),report.archive_sources?.find(s=>s.job_id===c.job_id)?.source??"未提供"]));
     return page("多工况原生观测比较报告",body);
 }
