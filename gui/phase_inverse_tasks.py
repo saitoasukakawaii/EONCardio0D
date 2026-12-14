@@ -34,7 +34,7 @@ class TaskStore:
         require(self.exe.is_file(), "native executable must be a file")
         require(type(timeout) is int and 1 <= timeout <= 3600, "invalid timeout")
         self.timeout = timeout
-        self.root.mkdir(parents=True, exist_ok=True)
+        self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.owner = self.root / ".owner.lock"
         # Exclusive across processes. Never automatically steal a stale lock:
         # a native child could survive an abrupt termination.
@@ -155,7 +155,7 @@ class TaskStore:
             if self.active:
                 raise Busy("one native task is already active")
             require(len(self._ids()) < MAX_JOBS, "workspace task limit reached; use another workspace")
-            path.mkdir()
+            path.mkdir(mode=0o700)
             write_atomic(path / "submitted.json", raw)
             meta = {"schema_version": 1, "job_id": job_id, "job_sha256": sha,
                     "backend": backend, "submitted_at": time.time()}
