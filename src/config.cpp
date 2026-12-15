@@ -64,7 +64,34 @@ struct Object {
 
 void expand(Config& cfg, const Object& m) {
     const auto type = m.text("type");
+    if (type == "Cuff") {
+        m.fields({"type","start_s","inflate_s","hold_s","deflate_s","peak_mmhg","air_ml"});
+        if (cfg.cuff_protocol) m.fail("only one shared cuff is supported");
+        cfg.cuff_protocol = cuff::Protocol{m.number("start_s"), m.number("inflate_s"),
+            m.number("hold_s"), m.number("deflate_s"), m.number("peak_mmhg"), m.optional("air_ml")};
+        cfg.cuff_protocol->validate();
+        return;
+    }
     const auto name = m.text("name");
+    if (type == "CuffSegment") {
+        m.fields({"type","name","from","to","V0","Pinit","Pext","R","a","b","transmission"});
+        Node n;
+        n.name = name;
+        n.v0 = m.number("V0");
+        n.pext = m.optional("Pext");
+        n.cuff_wall = cuff::Wall{m.number("a"), m.number("b"), m.number("transmission")};
+        n.cuff_wall->validate();
+        n.ep = 1./(n.cuff_wall->a*n.v0);
+        n.vinit = n.v0*n.cuff_wall->ratio(m.number("Pinit") - n.pext);
+        cfg.nodes.push_back(n);
+        Branch inlet{name+"_in", m.text("from"), name};
+        Branch outlet{name+"_out", name, m.text("to")};
+        inlet.r = outlet.r = 0.5*m.number("R");
+        inlet.cuff_resistor = outlet.cuff_resistor = true;
+        cfg.branches.push_back(inlet);
+        cfg.branches.push_back(outlet);
+        return;
+    }
     if (type == "CoronaryLayer") {
         m.fields({"type","name","from","to","heart","wall","depth","alpha",
                   "C1","C2","V1","V2","Ptm1","Ptm2","R1","Rm","R2"});

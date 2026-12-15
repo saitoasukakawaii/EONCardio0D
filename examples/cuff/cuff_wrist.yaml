@@ -1,0 +1,13 @@
+title: Synthetic radial and ulnar segments with a shared bladder
+hr: 60
+integrator: rk4
+steps_per_cycle: 8000
+max_cycles: 8
+modules:
+  - {type: Cuff, start_s: 1, inflate_s: 2, hold_s: 1, deflate_s: 3, peak_mmhg: 150, air_ml: 70}
+  - {type: Pressure, name: reservoir, P: 85}
+  - {type: R, name: feed, from: reservoir, to: pulse, R: 3}
+  - {type: Chamber, name: pulse, activation: cosine, Vinit: 8.5, Ep: 10, Ea: 0.01, Pactive: 40, start: 0, rise: 0.15, fall: 0.4}
+  - {type: CuffSegment, name: radial, from: pulse, to: palm, V0: 0.13, Pinit: 83, R: 15, a: 0.04, b: 0.02, transmission: 1}
+  - {type: CuffSegment, name: ulnar, from: pulse, to: palm, V0: 0.10, Pinit: 83, R: 20, a: 0.04, b: 0.02, transmission: 0.85}
+  - {type: Pressure, name: palm, P: 81}

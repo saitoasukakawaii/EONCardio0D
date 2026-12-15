@@ -1,4 +1,4 @@
-#include <eoncardio0d/cardio.hpp>
+#include <eoncardio0d/transient.hpp>
 #include <eoncardio0d/diagnostics.hpp>
 #include <json/json.h>
 
@@ -26,7 +26,7 @@ constexpr auto usage =
     "Usage: eon-cardio0d CASE.yaml|CASE.yml|CASE.json [--out DIR] [--steps N] [--cycles N]\n"
     "                            [--replace-rcr BED RESERVOIR] [--diagnostics]\n"
     "Writes <case>.csv and <case>.json to DIR (default results).\n"
-    "Exit codes: 0 periodic, 1 error, 2 cycle limit reached.\n";
+    "Exit codes: 0 periodic or completed cuff transient, 1 error, 2 cycle limit reached.\n";
 
 int count(std::string_view value, const std::string& option) {
     int n = 0;
@@ -59,6 +59,11 @@ std::vector<std::string> columns(const Config& cfg) {
     for (const auto& heart : cfg.hearts) names.push_back("Ppc_" + heart.name);
     if (cfg.rk4)
         for (const auto& b : cfg.branches) names.push_back("Mean_" + flow_column(b));
+    if (cfg.cuff_protocol) {
+        names.front() = "time_s";
+        names.insert(names.end(), {"command_mmhg", "cuff_mmhg", "displacement_ml"});
+        for (const auto& n : cfg.nodes) if (n.cuff_wall) names.push_back("Ptm_"+n.name);
+    }
     if (std::set<std::string>(names.begin(), names.end()).size() != names.size())
         throw std::invalid_argument("Duplicate output column after handling Q_ prefixes");
     return names;
@@ -78,7 +83,7 @@ void csv_header(std::ostream& out, const std::string& name) {
 }
 
 void write_waveform(const fs::path& path, const std::vector<std::string>& names,
-                    const Result& result) {
+                    const Result& result, const Config& cfg) {
     std::ofstream out(path);
     if (!out) throw std::runtime_error("Cannot write " + path.u8string());
     for (std::size_t i = 0; i < names.size(); ++i) {
@@ -91,6 +96,16 @@ void write_waveform(const fs::path& path, const std::vector<std::string>& names,
         out << static_cast<double>(i + 1) * result.dt;
         for (auto member : {&State::p, &State::v, &State::q, &State::motion, &State::ppc, &State::qmean})
             for (double x : y.*member) out << ',' << x;
+        if (cfg.cuff_protocol) {
+            const double t = (i+1)*result.dt;
+            const double ml = cuff_displacement(cfg,y.v);
+            const double p = cfg.cuff_protocol->pressure(t,ml);
+            out << ',' << cfg.cuff_protocol->command(t) << ',' << p << ',' << ml;
+            for (std::size_t j=0; j<cfg.nodes.size(); ++j) {
+                const auto& n = cfg.nodes[j];
+                if (n.cuff_wall) out << ',' << y.p[j]-n.pext-n.cuff_wall->transmission*p;
+            }
+        }
         out << '\n';
     }
     out.close();
@@ -242,10 +257,29 @@ int run(int argc, fs::path::value_type** argv) {
         log.info("solver={}  steps/cycle={}  max_cycles={}",cfg.rk4?"RK4":"backward_euler",
                  cfg.steps_per_cycle,cfg.max_cycles);
 #endif
-    const Result result = simulate(cfg);
-    const auto text = summary(cfg, result, with_diagnostics);
+    Result result;
+    std::string text;
+    if (cfg.cuff_protocol) {
+        if (with_diagnostics) throw std::invalid_argument("Periodic diagnostics unavailable for cuff runs");
+        const double duration = cfg.max_cycles*(60./cfg.hr);
+        if (duration < cfg.cuff_protocol->end()) throw std::invalid_argument("Increase --cycles to cover cuff release");
+        const std::size_t steps = std::size_t(cfg.steps_per_cycle)*cfg.max_cycles;
+        auto run = simulate_transient(cfg, {{duration,steps,{}}});
+        result.dt = duration/steps;
+        result.beat.reserve(steps);
+        for (auto& sample : run.samples) result.beat.push_back(std::move(sample.state));
+        Json::Value data(Json::objectValue);
+        data["mode"] = "cuff_transient";
+        data["duration_s"] = duration;
+        data["dt_s"] = result.dt;
+        data["volume_max_residual_ml"] = run.volume_max_residual_ml;
+        text = data.toStyledString();
+    } else {
+        result = simulate(cfg);
+        text = summary(cfg, result, with_diagnostics);
+    }
     fs::create_directories(dir);
-    write_waveform(csv, names, result);
+    write_waveform(csv, names, result, cfg);
     std::ofstream out(json);
     out << text;
     out.close();
@@ -254,7 +288,7 @@ int run(int argc, fs::path::value_type** argv) {
     if (diagnostics) log.info("waveform and summary written, converged={}",result.converged);
 #endif
     std::cout << text;
-    if (!result.converged) {
+    if (!cfg.cuff_protocol && !result.converged) {
         std::cerr << "Cycle limit reached before convergence. Saved the last beat.\n";
         return 2;
     }

@@ -1,5 +1,7 @@
 # EONCardio0D
 
+[上臂与腕部袖带加压模型](docs/cuff.md)支持单支、双支共享气囊和完整充放气瞬态输出。
+
 EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先用 YAML（兼容 JSON）指定血管、心腔和瓣膜，也可以直接在 C++ 中组装子循环。仓库提供静态库、命令行程序、十三套内置闭环配置和四套肺循环开环配置，求解时无需 Python。
 
 [已验证的示例](examples/verified/README.md) · [纯 0D 文献复现结果](validation/replay/README.md) · [29 项研究的来源与适用条件](validation/replay/sources.md)

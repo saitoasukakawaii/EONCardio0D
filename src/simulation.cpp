@@ -56,6 +56,8 @@ struct BeatError {
 } // namespace
 
 Result simulate(const Config& cfg) {
+    if (cfg.cuff_protocol)
+        throw std::invalid_argument("Cuff requires absolute time. Use simulate_transient or Network::step.");
     if (cfg.steps_per_cycle < 2 || cfg.min_cycles < 2 || cfg.max_cycles < cfg.min_cycles || !(cfg.tol > 0 && cfg.tol < 1))
         throw std::invalid_argument("Require at least two steps, 2 <= min_cycles <= max_cycles and 0 < tol < 1");
 
