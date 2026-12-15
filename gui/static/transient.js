@@ -1,3 +1,4 @@
+import {beginRun} from "./run_logs.js";
 import {attachPlot} from "./research_plot.js";
 const $=id=>document.getElementById(id);
 let profile=null,available=false,running=false,result=null,view=null;
@@ -190,13 +191,15 @@ function show(data){
 $("summary").onclick=()=>{if(result)download(result.summary,"summary.json");};
 $("run").onclick=async()=>{
   if(running)return;
+  const trace=beginRun("瞬态","检查配置");
   try{
-    const c=request();running=true;mode();msg("C++ 瞬态求解中…");
+    const c=request();trace.info(c.backend+" · "+c.duration_s+" s");running=true;mode();msg("C++ 瞬态求解中…");
     // Clear any old result before submitting. Failure cannot display a stale
     // run as the newly requested one.
     result=null;view=null;$("output").hidden=true;$("empty").hidden=false;
-    show(await api("transient/run",{case:c}));msg("计算完成，未使用周期收敛判据。");
-  }catch(e){msg(e.message);}finally{running=false;mode();}
+    const data=await api("transient/run",{case:c});
+    show(data);trace.finish("完成 · 最大平衡误差 "+data.summary.max_balance_error_ml+" mL");msg("计算完成，未使用周期收敛判据。");
+  }catch(e){trace.error(e);msg(e.message);}finally{running=false;mode();}
 };
 async function start(){
   try{const draft=sessionStorage.getItem("eon-transient-draft-v1");sessionStorage.removeItem("eon-transient-draft-v1");

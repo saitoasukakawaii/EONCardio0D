@@ -5,6 +5,7 @@ import struct
 import tempfile
 import threading
 import unittest
+import zipfile
 import xml.etree.ElementTree as ET
 
 from PIL import Image
@@ -129,6 +130,108 @@ class ResearchTools(unittest.TestCase):
         d.locator("[name=M]").fill("337")
         d.locator(".research-save").click()
         expect(p.locator('#params [data-tree-param="M"]')).to_have_value("337")
+
+    def test_figure_style_marks_and_zip(self):
+        p = self.page
+        p.goto(self.origin + "/transient.html")
+        p.evaluate("""async () => {
+            const {openFigure}=await import('/research_plot.js');
+            await openFigure({title:"对照",xlabel:"t",ylabel:"y",series:[
+              {name:"采样",p:[[0,1],[1,2]]},{name:"拟合",p:[[0,0],[1,3]]}]});
+        }""")
+        p.click("#figure-style")
+        p.get_by_label("曲线 1 线型").select_option("虚线")
+        p.get_by_label("曲线 1 颜色").fill("#ab1234")
+        p.get_by_label("曲线 1 颜色").dispatch_event("change")
+        p.get_by_label("网格", exact=True).uncheck()
+        p.get_by_label("X 刻度位置").fill("0,0.35,0.95")
+        p.get_by_label("X 刻度位置").blur()
+        expect(p.locator(".research-preview svg")).to_contain_text("0.35")
+        p.get_by_label("字体", exact=True).select_option("serif")
+        for kind in ["点", "文字", "箭头"]:
+            p.get_by_label("标注类型").select_option(kind)
+            p.get_by_label("标注文字").fill("图注"+kind)
+            p.get_by_role("button", name="添加标注").click()
+        p.click("#figure-split")
+        p.get_by_label("图片格式").select_option("svg")
+        with p.expect_download() as result:
+            p.click("#figure-zip")
+        with zipfile.ZipFile(result.value.path()) as z:
+            self.assertEqual(len(z.namelist()), 2)
+            self.assertIsNone(z.testzip())
+            svg = z.read(z.namelist()[0]).decode()
+            self.assertIn('font-family="serif"', svg)
+            self.assertGreater(svg.count("#ab1234"), 20)
+            self.assertNotIn("#dbe4eb", svg)
+            for kind in ["点", "文字", "箭头"]:
+                self.assertIn("图注"+kind, svg)
+
+    def test_tree_table_and_wave_units(self):
+        p = self.page
+        p.goto(self.origin + "/multiscale.html")
+        p.locator("#preset").select_option("imported_tree")
+        p.click("#example")
+        p.locator('.node[data-node-id="tree"] > b').click()
+        p.click("#tree-lab")
+        lab = p.locator(".artery-lab")
+        lab.get_by_label("distal M", exact=True).fill("48")
+        lab.get_by_label("root E", exact=True).fill("900000")
+        lab.get_by_label("波形单位").first.select_option("mL/s")
+        lab.get_by_label("n1 波形").fill("0,0\n0.004,1")
+        with p.expect_download() as result:
+            p.click("#tree-save")
+        import json
+        doc = json.loads(result.value.path().read_text())
+        self.assertEqual(doc["waves"][0]["samples"][-1], [.004, 1e-6])
+        self.assertEqual(doc["config"]["network"][1]["M"], 48)
+        lab.get_by_label("n1 波形").fill("0,0\n0.001,1")
+        p.click("#tree-save")
+        expect(lab.locator('[role=status]')).to_contain_text("覆盖")
+        p.click("#tree-commit")
+        p.click("#tree-lab")
+        expect(lab.get_by_label("distal M", exact=True)).to_have_value("48")
+        expect(lab.get_by_label("root M", exact=True)).to_have_value("20")
+        lab.get_by_role("button", name="关闭").click()
+        p.click("#undo")
+        p.locator('.node[data-node-id="tree"] > b').click()
+        p.click("#tree-lab")
+        expect(lab.get_by_label("distal M", exact=True)).to_have_value("20")
+
+    def test_separate_run_and_error_channels(self):
+        p = self.page
+        p.goto(self.origin + "/multiscale.html")
+        p.locator("#preset").select_option("imported_tree")
+        p.click("#example")
+        p.locator(".node.network > b").click()
+        p.click("#tree-lab")
+        lab = p.locator(".artery-lab")
+        lab.get_by_label("n1 波形").fill("0,0\\n0,1")
+        p.click("#tree-solve")
+        lab.get_by_role("button", name="关闭").click()
+        p.click("#open-logs")
+        logs = p.locator("#job-logs")
+        expect(logs.locator(".jl-lines")).to_contain_text("严格递增")
+        expect(logs.locator(".jl-lines")).not_to_contain_text("个外端口")
+        with p.expect_download() as result:
+            logs.locator('[data-action="save"]').click()
+        self.assertTrue(result.value.suggested_filename.startswith("EON-error-"))
+        self.assertNotIn("个外端口", result.value.path().read_text())
+        logs.locator('[data-view="run"]').click()
+        expect(logs.locator(".jl-lines")).to_contain_text("个外端口")
+        expect(logs.locator(".jl-lines")).not_to_contain_text("严格递增")
+        logs.locator('[data-action="clear"]').click()
+        logs.locator('[data-view="error"]').click()
+        expect(logs.locator(".jl-lines")).to_contain_text("严格递增")
+        logs.locator('[data-action="close"]').click()
+        p.evaluate("""async () => {
+            const {logJob,logEvent}=await import('/run_logs.js');
+            for(let i=0;i<2;i++)logJob('0D', {id:'test',status:'completed',warning:'limit reached'});
+            logEvent("source","<img src=x>","error");
+        }""")
+        p.click("#open-logs")
+        expect(logs.locator(".jl-lines img")).to_have_count(0)
+        logs.locator('[data-view="run"]').click()
+        expect(logs.locator(".jl-warn")).to_have_count(1)
 
     def test_guides_do_not_submit(self):
         p = self.page

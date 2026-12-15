@@ -1,3 +1,4 @@
+import {stroke,editor,annotations} from "./figure_editor.js";
 import {formats,svgView,encodeFigure} from "./figure_formats.js";
 
 const colors=["#1764a8","#c35420","#087958","#824cb0","#995b02","#ae346c","#137c92","#344663"];
@@ -9,8 +10,34 @@ function range(series){
     }
     if(series.reduce((n,s)=>n+(s.discrete?s.p.length:0),0)>10000)throw Error("离散点超过 10000 个，请缩小范围");
     if(!count||count>200000||series.length>32)throw Error("请选择 1–32 条曲线，总计 1–200000 个采样点");
-    const dx=b>a?0:Math.max(1,Math.abs(a)*.05),dy=d>c?(d-c)*.06:Math.max(1e-9,Math.abs(c)*.05);
-    return [a-dx,b+dx,c-dy,d+dy];
+    // Snap the outer limits outwards. Include the origin when already
+    // near it, without forcing small variations onto a zero-based axis.
+    function axis(lo,hi){
+        if(hi===lo){
+            const pad=Math.max(1e-9,Math.abs(hi)*.05);
+            lo-=pad;hi+=pad;
+        }
+        const power=10**Math.floor(Math.log10((hi-lo)/5));
+        const step=[1,2,2.5,5,10].map(x=>x*power).find(x=>(hi-lo)/x<=7);
+        if(!step||!Number.isFinite(step))throw Error("坐标范围超出可绘制精度");
+        const l=Math.floor(lo/step),h=Math.ceil(hi/step);
+        if(!Number.isSafeInteger(l)||!Number.isSafeInteger(h)||h<=l)throw Error("坐标跨度过小，请先减去参考值");
+        return [Math.min(lo,l*step),Math.max(hi,h*step),h-l];
+    }
+    const [x0,x1,nx]=axis(a,b),[y0,y1,ny]=axis(c,d);
+    return {limits:[x0,x1,y0,y1],nx,ny};
+}
+
+function ticks(text,lo,hi,n,max){
+    if(!text.trim())return Array.from({length:n+1},(_,i)=>{
+        const v=lo+(hi-lo)*i/n;
+        return Math.abs(v)<(hi-lo)*1e-14?0:v;
+    });
+    const values=text.trim().split(/[,，\s]+/).map(s=>s?Number(s):NaN);
+    if(values.length>max||values.some((v,i)=>!Number.isFinite(v)||v<lo||v>hi||
+        (i>0&&v-values[i-1]<(hi-lo)/(max*1.5))))
+        throw Error("刻度须升序、避免重叠，最多 "+max+" 项。范围 "+(+lo.toPrecision(10))+" 至 "+(+hi.toPrecision(10)));
+    return values;
 }
 
 async function project(series,limits,signal,localOnly){
@@ -45,41 +72,52 @@ async function project(series,limits,signal,localOnly){
     return {engine:"Matplot++",paths};
 }
 
-function compose({title,xlabel,ylabel,series},[a,b,c,d],coords){
-    const paths=[],labels=[],ink="#23384d",grid="#dbe4eb";
-    const pen=(xy,color=ink,size=1.4)=>paths.push({xy,color,size});
+function compose({title,xlabel,ylabel,series,marks,font,titleSize,axisSize,tickSize,legendSize,nx,ny,xticks,yticks,digits,grid,gridColor},[a,b,c,d],coords){
+    const paths=[],labels=[],ink="#23384d";
+    const pen=(xy,color=ink,size=1.4)=>{
+        if(paths.length>=40000)throw Error("虚线段过多，请使用实线或减少采样");
+        paths.push({xy,color,size});
+    };
     const ctx=document.createElement("canvas").getContext("2d");
     function label(value,x,y,size=16,anchor="start",width=800){
         const text=String(value);
-        ctx.font=size+"px sans-serif";
+        ctx.font=size+"px "+font;
         const fit=Math.min(1,width/Math.max(1,ctx.measureText(text).width));
-        labels.push({text,x,y,size:size*fit,color:ink,anchor});
+        labels.push({font,text,x,y,size:size*fit,color:ink,anchor});
     }
-    const fmt=n=>String(+n.toPrecision(6));
-    label(title,115,34,23);
-    label(ylabel,115,65,15);
-    for(let i=0;i<=5;i++){
-        const x=115+i*160,y=480-i*80;
-        pen([[115,y],[915,y]],grid,1);
-        pen([[x,80],[x,480]],grid,1);
-        label(fmt(a+(b-a)*i/5),x,505,15,"middle",144);
-        label(fmt(c+(d-c)*i/5),103,y+5,15,"end",96);
+    const fmt=n=>String(+n.toPrecision(digits));
+    label(title,115,34,titleSize);
+    label(ylabel,115,65,axisSize);
+    const xs=ticks(xticks,a,b,nx,17),ys=ticks(yticks,c,d,ny,13);
+    for(const [i,value] of xs.entries()){
+        const x=115+800*(value-a)/(b-a);
+        const gap=Math.min(value-(xs[i-1]??a-(b-a)),(xs[i+1]??b+(b-a))-value);
+        if(grid)pen([[x,80],[x,480]],gridColor,1);
+        pen([[x,480],[x,486]]);
+        label(fmt(value),x,507,tickSize,"middle",Math.min(150,760*gap/(b-a)));
+    }
+    for(const value of ys){
+        const y=480-400*(value-c)/(d-c);
+        if(grid)pen([[115,y],[915,y]],gridColor,1);
+        pen([[109,y],[115,y]]);
+        label(fmt(value),103,y+5,tickSize,"end",96);
     }
     pen([[115,80],[115,480],[915,480]]);
-    label(xlabel,515,537,17,"middle");
+    label(xlabel,515,537,axisSize,"middle");
     for(const [i,s] of series.entries()){
-        const color=colors[i%colors.length],xy=coords[i].map(([x,y])=>[115+x,80+y]);
+        const color=s.color,xy=coords[i].map(([x,y])=>[115+x,80+y]);
         const lx=115+410*(i%2),ly=568+Math.floor(i/2)*27;
         if(s.discrete||xy.length===1){
             const r=3+i%4;
-            const point=(x,y)=>pen([[x-r,y],[x,y-r],[x+r,y],[x,y+r],[x-r,y]],color,1.8);
+            const point=(x,y)=>pen([[x-r,y],[x,y-r],[x+r,y],[x,y+r],[x-r,y]],color,s.width);
             for(const [x,y] of xy)point(x,y);
             point(lx+15,ly-5);
         }else{
-            pen(xy,color,2.2);pen([[lx,ly-5],[lx+30,ly-5]],color,2.5);
+            stroke(pen,xy,s);stroke(pen,[[lx,ly-5],[lx+30,ly-5]],s);
         }
-        label(s.name,lx+42,ly,16,"start",355);
+        label(s.name,lx+42,ly,legendSize,"start",355);
     }
+    annotations(marks,[a,b,c,d],pen,label);
     return {width:1000,height:565+Math.ceil(series.length/2)*27,paths,labels};
 }
 
@@ -97,11 +135,12 @@ export async function openFigure(spec){
     dialog.onclose=()=>{controller.abort();dialog.remove();};
     document.body.append(dialog);dialog.showModal();
     try{
-        const limits=range(spec.series);
+        const {limits,nx,ny}=range(spec.series);
         const {engine,paths}=await project(spec.series,limits,controller.signal,spec.localOnly);
         if(!dialog.open)return;
-        // Edit a local copy of labels only, leaving model data and identifiers intact.
-        const draft={...spec,series:spec.series.map(s=>({...s}))};
+        const draft={...spec,font:"sans-serif",titleSize:23,axisSize:16,tickSize:15,legendSize:16,
+            grid:true,gridColor:"#dbe4eb",nx,ny,xticks:'',yticks:'',digits:6,marks:[],
+            series:spec.series.map((s,i)=>({...s,color:colors[i%colors.length],width:s.discrete?1.8:2.2,pattern:"实线"}))};
         const preview=dialog.querySelector(".research-preview");
         let scene;
         function refresh(){
@@ -117,6 +156,10 @@ export async function openFigure(spec){
         field("图题",draft,"title");field("横轴与单位",draft,"xlabel");field("纵轴与单位",draft,"ylabel");
         draft.series.forEach((s,i)=>field("图例 "+(i+1),s,"name"));
         refresh();
+        editor(dialog,draft,limits,refresh,()=>scene,()=>draft.series.map((s,i)=>{
+            const title=[draft.title,s.name].filter(Boolean).join(" · ");
+            return {title,scene:compose({...draft,title,series:[s]},limits,[paths[i]])};
+        }));
         function describe(){
             scale.disabled=["svg","pdf","eps","emf"].includes(format.value);
             status.textContent=engine+" · "+paths.reduce((n,p)=>n+p.length,0)+" 个采样点 · "+

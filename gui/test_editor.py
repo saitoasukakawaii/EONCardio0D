@@ -61,16 +61,29 @@ class EditorTest(unittest.TestCase):
             self.page.click(selector)
         return event.value.path().read_text(encoding="utf-8")
 
+    def test_display_name(self):
+        p = self.page
+        original = self.download("#save")
+        p.locator(".drawflow-node").filter(has_text="肺静脉").first.click()
+        p.fill("#display-name", "肺静脉 <左>")
+        p.locator("#display-name").blur()
+        self.assertIn("肺静脉 <左>", p.inner_text(".in-heading-row"))
+        self.assertEqual(self.download("#save"), original)
+        self.assertEqual(p.locator(".tile strong", has_text="肺静脉 <左>").count(), 1)
+        p.click("#undo")
+        self.assertEqual(p.locator(".tile strong", has_text="肺静脉 <左>").count(), 0)
+
     def test_channels(self):
         p = self.page
         self.assertEqual(p.locator('.period-pin').count(),4)
         self.assertEqual(p.locator('.connection.mechanical').count(),0)
         self.assertTrue(p.is_disabled('#show-mechanical'))
-        p.click('#show-period')
         self.assertTrue(p.is_hidden('.period-overlay'))
         self.assertEqual(self.counts(),(14,14))
         p.click('#show-period')
         self.assertTrue(p.is_visible('.period-overlay'))
+        p.click('#show-period')
+        self.assertTrue(p.is_hidden('.period-overlay'))
         p.click('#examples')
         p.click('[data-example="ks_full"]')
         p.wait_for_selector('#node-15')
@@ -423,6 +436,10 @@ class EditorTest(unittest.TestCase):
             p.click("#run")
         s = reply.value.json()["summary"]
         self.assertEqual(s["required_stable_cycles"], 3)
+        p.click("#open-logs")
+        self.assertIn("容积漂移",p.inner_text("#job-logs .jl-lines"))
+        self.assertFalse(p.locator("#job-logs .jl-error").count())
+        p.click('#job-logs [data-action="close"]')
         p.wait_for_selector(".res-trace", state="attached")
         self.assertIn(f'连续达标 {s["stable_cycles"]} 拍（需 3 拍）', p.inner_text("#result-info"))
         p.click("#collapse")

@@ -147,7 +147,7 @@ python3 -B validation/literature/run.py --independent
 | RCL / RLC | from, to, C, Vinit, R, L | 在入口 from 创建储血节点，出口接 RL |
 | RCR | from, to, Rp, C, Vinit, Rd | 两电阻之间的储血节点名为 name，支路名以 .in 和 .out 结尾 |
 | Pressure | P | 定压边界，单位 mmHg，无储血状态，可作开环入口或出口 |
-| Junction | name, Qsource | 无储血节点，Qsource 默认为 0，正值注入、负值抽出。后向欧拉，静态正阻力支路可含 K |
+| Junction | name, Qsource | 无储血节点，Qsource 默认为 0，正值注入、负值抽出。后向欧拉或 RK4，静态正阻力支路可含 K |
 
 开环示例见 [Lechuga #4](validation/lechuga/cases/ph4.yaml)。定压边界可写为 `{type: Pressure, name: RA, P: 6}`。CSV 保留定压边界与分叉节点的零容积占位列，GUI 不给这些节点绘制 P–V 环。`boundary_net_ml` 表示从起始时刻累计至末拍的边界净流入量。`volume_max_drift_ml` 表示储血容积变化扣除边界交换后的最大绝对余差。RK4 用各子阶段加权流量，后向欧拉用步末流量。
 
@@ -183,7 +183,7 @@ int main() {
 - [config.cpp](src/config.cpp) 检查 YAML 或 JSON，将复合模块展开为储血节点和输运支路。另记录成组心腔、冠脉层等模块的耦合关系。
 - [network.cpp](src/network.cpp) 实现一致初始化、后向欧拉离散、局部消元、解析切线和压力 Newton 迭代。节点守恒采用容积增量，等容收缩时心室可在零流量下升压。
 - [mynard.cpp](src/mynard.cpp) 在 RK4 每个子阶段求解四腔压力与瞬时流量的代数约束。[coronary.cpp](src/coronary.cpp) 用同一子阶段的心包压和心室压更新冠脉各层。
-- [rk4.cpp](src/rk4.cpp) 在顶层设置 `"integrator":"rk4"` 时对弹性储血网络显式积分。每个子阶段更新心腔压力、孔口流量、惯性支路与机械状态。该方法不支持无储血汇合点、黏弹性或带惯性的单向 Valve。需要足够小的步长以解析瓣膜接触和刚性振动。
+- [rk4.cpp](src/rk4.cpp) 在顶层设置 `"integrator":"rk4"` 时对容积、惯性流量与机械状态显式积分。普通心腔的黏性压力满足 P = P弹性 + (S + Slope × P) dV/dt。初始化、每个子阶段与步末用阻尼 Newton 同时求解黏性心腔压力和 Junction 流量平衡。负有效黏性、非物理解支或不收敛会报错。惯性单向 Valve 在零流量处施加单侧约束，开闭事件附近可能降阶。需要足够小的步长以解析瓣膜接触和刚性振动。
 - [simulation.cpp](src/simulation.cpp) 比较相邻两搏同相位的压力、容积、流量和机械状态。`cycle_norm` 默认 `peak`，各通道最大绝对差除以当前拍绝对峰值与 1 中的较大者。选 `relative_l2` 时用通道差的 L² 范数除以当前通道 L² 范数，分母下限为 1e−12。从第 2 拍开始，所有通道的最大误差低于 `tol` 时累计一次，超差或等于容差则清零。达到 `min_cycles`（默认 2）且连续达标次数达到 `stable_cycles`（默认 1）时停止。要求 `1 <= stable_cycles < max_cycles`。例如 `min_cycles: 11`、`max_cycles: 30`、`stable_cycles: 3` 最早可在第 11 拍结束。输出 JSON 中的 `stable_cycles` 和 `required_stable_cycles` 分别为实际连续次数和要求次数。达到总拍数上限但未满足连续次数时保存最后一拍，命令行返回 2。
 - [main.cpp](src/main.cpp) 处理命令行、波形和摘要文件。
 

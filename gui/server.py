@@ -314,6 +314,165 @@ def chart_data(raw, steps, window=None):
     return cols
 
 
+def tree_wave_summary(raw, body):
+    """Bind native interval means to the requested grid and external port identities."""
+    steps, duration = body["steps"], body["duration"]
+    waves = {"n"+str(w["node"]): w for w in body["waves"]}
+    inlets = {"n"+str(v["sn"]) for v in body["config"]["network"] if "inlet" in v}
+    # The writer emits plain numeric fields. Use the same unquoted dialect
+    # as the browser and accept complete P/Q pairs in any native port order.
+    lines = raw.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    header = lines[0].split(",") if lines else []
+    if (len(lines) != steps+1 or len(header) != 3+2*len(waves)
+            or header[:3] != ["start_s", "end_s", "volume_residual_m3"]):
+        raise ValueError("原生端口结果表头或区间数不匹配")
+    columns = {}
+    for j in range(3, len(header), 2):
+        name = header[j].removesuffix("_Pa")
+        if (name not in waves or name in columns
+                or header[j:j+2] != [name+"_Pa", name+"_m3_s"]):
+            raise ValueError("原生端口编号、单位或压力流量列不匹配")
+        columns[name] = j
+    rows = []
+    previous = 0.
+    numeric = re.compile(r"-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
+    for i, line in enumerate(lines[1:], 1):
+        fields = line.split(",")
+        if len(fields) != len(header) or not all(numeric.fullmatch(x) for x in fields):
+            raise ValueError(f"原生端口第 {i} 区间存在无效数值或缺列")
+        row = list(map(float, fields))
+        start, end = row[:2]
+        target = duration*(i/steps)
+        if not all(map(math.isfinite, row)):
+            raise ValueError(f"原生端口第 {i} 区间存在非有限数值")
+        if start != previous or end <= start or abs(end-target) > 16*math.ulp(target):
+            raise ValueError(f"原生端口第 {i} 区间与试算时间网格不匹配")
+        previous = end
+        rows.append(row)
+
+    def boundary_means(samples):
+        # Integrate the prescribed piecewise-linear trace across every knot.
+        # One moving cursor keeps total work linear in samples + intervals.
+        k = 0
+        for start, end, *_ in rows:
+            left = start
+            parts = []
+            while left < end:
+                if k+1 == len(samples):
+                    raise ValueError("边界数据未覆盖求解结果")
+                t0, v0 = samples[k]
+                t1, v1 = samples[k+1]
+                right = min(t1, end)
+                fraction = ((left-t0)*.5 + (right-t0)*.5)/(t1-t0)
+                parts.append(((1-fraction)*v0 + fraction*v1)*((right-left)/(end-start)))
+                if right == t1:
+                    k += 1
+                left = right
+            yield math.fsum(parts)
+
+    ports = []
+    for name, wave in waves.items():
+        j = columns[name]
+        imposed = j if wave["kind"] == "pressure" else j+1
+        error = max(abs(row[imposed]-expected) for row, expected in
+                    zip(rows, boundary_means(wave["samples"])))
+        volume = math.fsum((r[1]-r[0])*r[j+1] for r in rows)
+        pressure = math.fsum((r[1]-r[0])/previous*r[j] for r in rows)
+        flow = volume/previous
+        if not all(map(math.isfinite, (error, volume, pressure, flow))):
+            raise ValueError("原生端口统计超出数值范围")
+        ports.append(dict(port=name, end="inlet" if name in inlets else "outlet",
+                          prescribed=wave["kind"], mean_pressure_pa=pressure,
+                          mean_axial_flow_m3_s=flow, axial_volume_m3=volume,
+                          max_abs_imposed_mean_error_si=error))
+    return dict(duration_s=previous, intervals=steps, ports=ports,
+                peak_abs_interval_residual_m3=max(abs(r[2]) for r in rows),
+                sum_abs_interval_residual_m3=math.fsum(abs(r[2]) for r in rows),
+                signed_residual_m3=math.fsum(r[2] for r in rows))
+
+
+def tree_wave(jobs, body):
+    """Accept only the in-memory, external-terminal subset. Never pass native file options."""
+    def check(ok, reason="无效的血管树或波形"):
+        if not ok:
+            raise ValueError(reason)
+
+    def number(value):
+        return type(value) in (int, float) and math.isfinite(value)
+
+    check(set(body) == {"duration", "steps", "config", "waves"})
+    duration, steps, config, waves = (body[k] for k in ("duration", "steps", "config", "waves"))
+    check(number(duration) and 0 < duration <= 60 and type(steps) is int and 1 <= steps <= 10000)
+    check(isinstance(config, dict) and set(config) == {"network", "blood", "solver"})
+    vessels, blood, solver = config["network"], config["blood"], config["solver"]
+    check(isinstance(blood, dict) and set(blood) == {"rho", "mu", "sigma"} and blood["sigma"] == .5
+          and all(number(x) and x > 0 for x in blood.values()))
+    check(isinstance(solver, dict) and set(solver) == {"Period", "Ccfl", "couplingConservativeJunctions"}
+          and solver["couplingConservativeJunctions"] is True and number(solver["Period"]) and solver["Period"] > 0
+          and number(solver["Ccfl"]) and 0 < solver["Ccfl"] <= 1)
+    check(isinstance(vessels, list) and 1 <= len(vessels) <= 256)
+    names, nodes, cells = set(), {}, 0
+    for v in vessels:
+        check(isinstance(v, dict) and isinstance(v.get("label"), str) and
+              re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}", v["label"]) and v["label"] not in names)
+        names.add(v["label"])
+        keys = {"label", "sn", "tn", "M", "L", "h0", "E"}
+        if "vesselType" in v:
+            check(v["vesselType"] == "vein" and v.get("Pd", 0) == 0)
+            keys.update({"vesselType", "R0", "Pinit"})
+            if "Pd" in v:
+                keys.add("Pd")
+        elif "Rp" in v:
+            check(v.get("wellBalancedArtery") is True)
+            keys.update({"Rp", "Rd", "Pd", "wellBalancedArtery"})
+        else:
+            keys.update({"R0", "Pd"})
+        check(set(v) - {"inlet", "outletType"} == keys)
+        for key in keys - {"label", "vesselType", "wellBalancedArtery"}:
+            check(number(v[key]) and (key == "Pd" or v[key] > 0))
+        check(type(v["M"]) is int and 2 <= v["M"] <= 4000 and v["sn"] != v["tn"])
+        cells += v["M"]
+        for end, flag in [("sn", "inlet"), ("tn", "outletType")]:
+            check(type(v[end]) is int and 1 <= v[end] <= 2*len(vessels))
+            nodes.setdefault(v[end], []).append(v.get(flag, ""))
+            check(flag not in v or v[flag] == "external")
+    check(cells <= 100000 and sorted(nodes) == list(range(1, len(nodes)+1)))
+    terminals = {k for k, ends in nodes.items() if len(ends) == 1}
+    for k, ends in nodes.items():
+        check(ends == (["external"] if k in terminals else [""]*len(ends)))
+    check(isinstance(waves, list) and len(waves) == len(terminals) and 1 <= len(waves) <= 64
+          and steps*len(waves) <= 100000, "每个外端口需要一条波形，输出总量上限为 10 万个端口采样")
+    for w in waves:
+        check(isinstance(w, dict) and set(w) == {"node", "kind", "samples"} and
+              type(w["node"]) is int and w["node"] in terminals and w["kind"] in ("pressure", "flow"))
+        terminals.remove(w["node"])
+        samples = w["samples"]
+        check(isinstance(samples, list) and len(samples) >= 2)
+        last = -1
+        for pair in samples:
+            check(isinstance(pair, list) and len(pair) == 2 and all(number(x) for x in pair) and pair[0] > last)
+            last = pair[0]
+        check(samples[0][0] == 0 and last >= duration, "边界数据须覆盖整个时段")
+    if not jobs.available:
+        raise ValueError("需要含波形功能的原生多尺度运行时")
+    if not jobs.slot.acquire(blocking=False):
+        raise ValueError("已有计算正在运行")
+    try:
+        with TemporaryDirectory(prefix="eon-tree-") as folder:
+            root = Path(folder)
+            (root/"waves.json").write_text(json.dumps(body, allow_nan=False), encoding="utf-8")
+            child = transient_bridge.native_process.run_bounded(
+                [str(jobs.runner), "--tree-wave"], cwd=root, timeout=60, output_limit=12*1024*1024)
+            if child.returncode or not (root/"ports.csv").is_file():
+                raise ValueError("1D 波形求解失败，检查边界和运行时版本 " + child.stderr.decode("utf-8", "replace")[:500])
+            raw = (root/"ports.csv").read_text(encoding="ascii")
+            return {"csv": raw, "summary": tree_wave_summary(raw, body)}
+    finally:
+        jobs.slot.release()
+
+
 class ModelServer(ThreadingHTTPServer):
     # On Windows SO_REUSEADDR permits two active listeners on the same port.
     allow_reuse_address = os.name != "nt"
@@ -371,11 +530,14 @@ class ModelServer(ThreadingHTTPServer):
             path.write_text(as_yaml(cfg), encoding="utf-8")
             proc = transient_bridge.native_process.run_bounded(
                 [str(self.exe), str(path), "--out", folder], cwd=folder,
-                timeout=90, output_limit=MAX_CSV+MAX_REQUEST)
+                timeout=90, output_limit=MAX_CSV+MAX_REQUEST, gui_log=True)
+            lines = proc.stderr.decode("utf-8", errors="replace").splitlines()
+            native_log = [s[8:][:512] for s in lines if s.startswith("EON_RUN ")][:16]
+            other = "\n".join(s for s in lines if not s.startswith("EON_RUN ")).strip()
             if os.name == "nt" and (proc.returncode & 0xffffffff) in (0xc0000135, 0xc000007b):
                 raise RuntimeError("Windows 无法加载求解器，请检查依赖 DLL 和程序架构")
             if proc.returncode not in (0, 2):
-                raise ValueError(proc.stderr.decode("utf-8", errors="replace").strip()[:2000]
+                raise ValueError(other[:2000]
                                  or "求解器计算失败")
             summary = json.loads(proc.stdout)
             if summary.get("converged") != (proc.returncode == 0):
@@ -401,7 +563,8 @@ class ModelServer(ThreadingHTTPServer):
                                     sum(map(len, self.results.values())) + len(raw) > MAX_CSV):
                 del self.results[next(iter(self.results))]
             self.results[link] = raw
-        return dict(summary=summary, series=series, csv=link, closure=window or None)
+        return dict(summary=summary, series=series, csv=link, closure=window or None,
+                    native_log=native_log, warning=other[:1000])
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -513,6 +676,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(self.server.suite_medical.start(body),202)
             if self.path == "/api/suite/inverse":
                 return self.reply(self.server.suite_inverse.start(body),202)
+            if self.path == "/api/multiscale/tree-wave":
+                return self.reply(tree_wave(self.server.mixed_jobs, body))
             if self.path == "/api/multiscale/parse-network":
                 if set(body)!={"text"} or not isinstance(body["text"],str):raise ValueError("Native network requires text")
                 return self.reply({"config":parse_native_network(body["text"])})

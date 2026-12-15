@@ -20,7 +20,7 @@ STATIC = Path(__file__).resolve().parent / "static"
 
 STATIC_FILES = {
     **{name + ".js": "text/javascript; charset=utf-8" for name in
-       ("research_plot", "figure_formats", "workbench_onboarding", "solver_guides")},
+       ("research_plot", "figure_formats", "figure_editor", "crc32", "run_logs", "workbench_onboarding", "solver_guides")},
     "workbench_onboarding.css": "text/css; charset=utf-8",
     "research_tools.css": "text/css; charset=utf-8",
     "phase-inverse-run.html": "text/html; charset=utf-8",

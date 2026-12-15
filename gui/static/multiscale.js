@@ -1,3 +1,5 @@
+import {logEvent,logJob} from "./run_logs.js";
+import {treeLab} from "./tree_lab.js";
 import {vesselDetails} from "./vessel_details.js";
 import {modelReference} from "./model_reference.js";
 import {attachPlot} from "./research_plot.js";
@@ -33,7 +35,19 @@ import {renderNetworkEditor,restoreEvidenceGraph,expandNetwork,updateNetworkVess
 const couplingAudit=createCouplingAudit();
 const treeSelection=new Map();
 const $=id=>document.getElementById(id), ns="http://www.w3.org/2000/svg";
-const fetchJson=async(url,options)=>{const r=await fetch(url,options);const j=await r.json();if(!r.ok)throw Error(j.error||r.status);return j;};
+let jobSource="0D–1D";
+const fetchJson=async(url,options)=>{
+    const r=await fetch(url,options),j=await r.json();
+    if(!r.ok)throw Error(j.error||r.status);
+    return j;
+};
+async function campaignRequest(path,options){
+    try{
+        const data=await campaignJsonRequest(path,options);
+        if(data.status&&data.id)logJob("批量工况",data);
+        return data;
+    }catch(e){logEvent("批量工况",e,"error");throw e;}
+}
 const post=(url,body)=>fetchJson(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
 const catalog=await fetchJson("multiscale-catalog.json");
 let campaignServiceId=null;
@@ -397,6 +411,23 @@ function inspector(){
             const details=document.createElement("button");details.id="vessel-details-open";details.type="button";
             details.textContent="血管详细参数";details.disabled=operationLocked();details.onclick=()=>openVessel(n);
             $("params").prepend(details);
+            if(n.type==="Network1D"){
+                const tree=document.createElement("button");
+                tree.type="button";tree.id="tree-lab";tree.className="research-open";
+                tree.textContent="动脉树编辑与波形";tree.disabled=editingLocked();
+                tree.onclick=()=>{
+                    if(editingLocked())return;
+                    const before=physicalIdentity(graph);
+                    try{
+                        treeLab(n,graph.settings,catalog,post,next=>{
+                            if(editingLocked()||lookup(n.id)!==n||physicalIdentity(graph)!==before)throw Error("工程已变化，请重新打开动脉树");
+                            graph=restoreGraph({...graph,nodes:graph.nodes.map(v=>v===n?next:v)},catalog);
+                            invalidate("编辑动脉树 "+n.id);render();status("血管树已更新，请重新检查拓扑。");
+                        });
+                    }catch(e){status(e.message);}
+                };
+                $("params").prepend(tree);
+            }
         }
     }
     $("remove").disabled=!n||editingLocked();
@@ -682,7 +713,7 @@ $("check").onclick=async()=>{
         $("compile-summary").textContent=compileSummary(compiled);
         $("compile-details").hidden=false;$("compile-details").open=true;
         status("拓扑编译通过（不是数值收敛判据）");
-    }catch(e){status("拓扑检查失败："+e.message);}
+    }catch(e){logEvent("拓扑检查",e,"error");status("拓扑检查失败："+e.message);}
     finally{checking=false;busy(false);}
 };
 $("manifest").onclick=()=>{
@@ -853,10 +884,10 @@ const parameterPlanEditor=createParameterPlanEditor({...parameterEditOptions,sav
 const caseCampaign=createCaseCampaign({getWorkspace:()=>workspaceDocument(graph,layout),catalog,
     normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},
     isLocked:editingLocked,available:()=>available,serviceId:()=>campaignServiceId,withLock:withProjectLoad,
-    submit:request=>{if(legacyReadOnly)throw Error("历史证据只读，不能提交在线工况");return campaignJsonRequest("/api/multiscale/campaign-jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)});},
-    get:r=>campaignJsonRequest("/api/multiscale/campaign-jobs/"+r.service_id+"/"+r.job_id),
-    cancel:r=>campaignJsonRequest("/api/multiscale/campaign-cancel",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(r)}),
-    seal:r=>campaignJsonRequest("/api/multiscale/campaign-seal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(r)}),
+    submit:request=>{if(legacyReadOnly)throw Error("历史证据只读，不能提交在线工况");return campaignRequest("/api/multiscale/campaign-jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)});},
+    get:r=>campaignRequest("/api/multiscale/campaign-jobs/"+r.service_id+"/"+r.job_id),
+    cancel:r=>campaignRequest("/api/multiscale/campaign-cancel",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(r)}),
+    seal:r=>campaignRequest("/api/multiscale/campaign-seal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(r)}),
     reopenResult:reopenCampaignResult,restore,download:saveDocument});
 createRevisionLibrary({getWorkspace:()=>workspaceDocument(graph,layout),normalize:d=>{const w=restoreWorkspace(d,g=>restoreGraph(g,catalog));return workspaceDocument(w.graph,w.layout);},restore,download:(d,n)=>saveDocument(d,n,false),isLocked:editingLocked});
 const canvasNavigation=createCanvasNavigation({getRectangles:()=>nodeRectangles($("stage").getBoundingClientRect()),isDragging:()=>dragging,onChange:wires});
@@ -873,7 +904,8 @@ const studyWorkbench=createStudyWorkbench({canvas:studyCanvas,submit:submitStudy
 async function submitStudy(source_job,study){
     if(editingLocked())throw Error("已有原生任务或编辑操作");
     fieldOverlay.stop();flowOverlay.stop();clearNativeMonitor();job="submitting";busy(true);$("cancel").disabled=true;
-    try{const d=await post("/api/multiscale/studies",{source_job,study});job=d.id;busy(true);poll(job);}
+    jobSource="参数研究 · "+study.mode;
+    try{const d=await post("/api/multiscale/studies",{source_job,study});job=d.id;logJob(jobSource,d);busy(true);poll(job);}
     catch(e){job=null;busy(false);throw e;}
 }
 const referenceWorkbench=createReferenceWorkbench({getRun:()=>periodicData,getChannel:()=>periodicData?.channels.find(r=>r.channel===$("periodic-channel").value),plot:plotSeries,resetPlot:periodicTrace});
@@ -1003,16 +1035,16 @@ $("offline-evidence-file").onchange=async()=>{
 async function poll(id){
     if(job!==id)return;
     try{
-        const d=await fetchJson("/api/multiscale/jobs/"+id);if(job!==id)return;status(d.status+" · "+d.progress+(d.error?"\n"+d.error:""));renderNativeMonitor(d);
+        const d=await fetchJson("/api/multiscale/jobs/"+id);if(job!==id)return;logJob(jobSource,d);status(d.status+" · "+d.progress+(d.error?"\n"+d.error:""));renderNativeMonitor(d);
         if(["completed","failed","cancelled"].includes(d.status)){
-            if(d.status==="completed")try{await getResults(d);}catch(e){status("completed · "+e.message);}
+            if(d.status==="completed")try{await getResults(d);}catch(e){logEvent("读取结果",e,"error",id);status("completed · "+e.message);}
             job=null;busy(false);return;
         }
         setTimeout(()=>poll(id),400);
-    }catch(e){status(e.message+"；状态查询重试");if(job===id)setTimeout(()=>poll(id),2000);}
+    }catch(e){logEvent("查询任务",e,"error",id);status(e.message+"；状态查询重试");if(job===id)setTimeout(()=>poll(id),2000);}
 }
-$("run").onclick=async()=>{if(editingLocked())return;invalidate();job="submitting";busy(true);$("cancel").disabled=true;try{const d=await post("/api/multiscale/jobs",{graph});job=d.id;busy(true);poll(job);}catch(e){status(e.message);job=null;busy(false);}};
-$("cancel").onclick=async()=>{if(!job||job==="submitting")return;try{await post("/api/multiscale/jobs/"+job+"/cancel",{});}catch(e){status(e.message);}};
+$("run").onclick=async()=>{if(editingLocked())return;invalidate();job="submitting";busy(true);$("cancel").disabled=true;jobSource="0D–1D";try{const d=await post("/api/multiscale/jobs",{graph});job=d.id;logJob(jobSource,d);busy(true);poll(job);}catch(e){logEvent(jobSource,e,"error");status(e.message);job=null;busy(false);}};
+$("cancel").onclick=async()=>{if(!job||job==="submitting")return;try{await post("/api/multiscale/jobs/"+job+"/cancel",{});logEvent(jobSource,"已请求取消","warn",job);}catch(e){logEvent(jobSource,e,"error",job);status(e.message);}};
 window.addEventListener("resize",wires);
 try{const d=await fetchJson("/api/multiscale");available=d.available;compilerAvailable=d.compiler_available;campaignServiceId=d.campaign_service_id??null;studyWorkbench.setInverse(d.inverse_available===true);studyWorkbench.setGlobal(d.global_available===true);status(available?"原生混合求解器已配置":"可编辑工程；原生求解器尚未配置（见 GUI README）");}catch(e){status(e.message);}
 let handoff=null,homeError=null;

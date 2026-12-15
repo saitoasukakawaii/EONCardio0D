@@ -98,9 +98,6 @@ Network::Network(Config config) : cfg_(std::move(config)) {
     for (std::size_t i = 0; i < n; ++i) {
         const auto& u = cfg_.nodes[i];
         check_name(u.name);
-        if (cfg_.rk4)
-            require(u.activation != Activation::junction && u.s == 0 && u.slope == 0,
-                    "RK4 requires elastic storage or prescribed pressure: " + u.name);
         require(index.emplace(u.name, i).second, "Duplicate pressure node: " + u.name);
         for (double x : {u.ep, u.ea, u.vinit, u.v0, u.pext, u.s, u.slope})
             require(finite(x), "Nonfinite parameter at " + u.name);
@@ -124,7 +121,7 @@ Network::Network(Config config) : cfg_(std::move(config)) {
             const double T = 60/cfg_.hr;
             for (double x : {u.tau1, u.tau2, u.m1, u.m2, u.kappa})
                 require(finite(x) && x > 0, "Invalid Hill or septal parameter at " + u.name);
-            require(cfg_.rk4 && u.pext == 0 && u.start >= 0 && u.start < T &&
+            require(cfg_.rk4 && u.s == 0 && u.slope == 0 && u.pext == 0 && u.start >= 0 && u.start < T &&
                     finite(u.ks) && u.ks >= 0 && finite(u.mu_av) && u.mu_av >= 0,
                     "Mynard chambers need RK4, valid onset and nonnegative Ks and muAV: " + u.name);
             hill_norm_[i] = detail::peak_hill(T, u);
@@ -211,7 +208,6 @@ Network::Network(Config config) : cfg_(std::move(config)) {
             require(finite(bed.r0) && bed.r0 > 0 && finite(bed.ptm0) && finite(bed.pzf) &&
                     finite(bed.pext) && bed.ptm0 > bed.pzf, "Invalid Bed reference: " + e.name);
         }
-        require(!(cfg_.rk4 && e.valve && e.l > 0), "RK4 cannot use inertial diodes");
         require(finite(e.r) && finite(e.l) && finite(e.k) && finite(e.qinit) &&
                 e.r >= 0 && e.l >= 0 && e.k >= 0 && (e.r > 0 || e.l > 0 || e.cq > 0 || e.dynamic_valve || e.bed) &&
                 (e.l > 0 || e.dynamic_valve || e.qinit == 0) && (!e.valve || e.qinit >= 0),

@@ -48,6 +48,12 @@ target_link_libraries(eoncardio0d PRIVATE ${JSON_TARGET} ${YAML_TARGET})
 
 add_executable(eon-cardio0d src/main.cpp)
 target_link_libraries(eon-cardio0d PRIVATE EON::Cardio0D ${JSON_TARGET})
+set(EON_SPDLOG_SOURCE_DIR "" CACHE PATH "Optional spdlog checkout for native GUI run diagnostics")
+if(EON_SPDLOG_SOURCE_DIR)
+  target_include_directories(eon-cardio0d SYSTEM PRIVATE "${EON_SPDLOG_SOURCE_DIR}/include")
+  target_compile_definitions(eon-cardio0d PRIVATE EON_HAS_SPDLOG=1)
+  configure_file("${EON_SPDLOG_SOURCE_DIR}/LICENSE" "${CMAKE_CURRENT_BINARY_DIR}/licenses/spdlog.txt" COPYONLY)
+endif()
 
 if(BUILD_TESTING)
   add_executable(test_cardio tests/test_cardio.cpp)

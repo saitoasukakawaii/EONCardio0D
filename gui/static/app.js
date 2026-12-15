@@ -1,5 +1,6 @@
+import {beginRun,logEvent} from "./run_logs.js";
 import {takeProject} from "./home_router.js";
-import {groups,labels,badge,icon,esc,card} from './icons.js';
+import {groups,labels,badge,icon,esc,card,nameOf} from './icons.js';
 import {fromConfig,toConfig,issues,updateNode} from './model.js';
 import {layout} from './layout.js';
 import {addModule,byId,clone,empty,restore,serialize} from './project.js';
@@ -161,7 +162,7 @@ function inspect(reset=true) {
       // Preserve the clicked node and the next field's focus during blur.
       if (!editSettings) {
         const tile = $('node-'+active.id).querySelector('.drawflow_content_node');
-        tile.innerHTML = card(next);
+        tile.innerHTML = card(next,active.displayName);
         canvas.syncControlPorts(active.id);
       }
       // Keep input elements stable across ordinary scalar changes, even on
@@ -172,6 +173,26 @@ function inspect(reset=true) {
         fields.querySelector('[name="'+name+'"]')?.focus({preventScroll:true});
       }
     });
+    if(!editSettings){
+      const label=document.createElement('label'), input=document.createElement('input');
+      label.className='display-alias';
+      label.textContent='显示名称';
+      input.maxLength=80;input.id='display-name';input.value=active.displayName||'';
+      input.placeholder=nameOf(active.data);
+      label.title='可输入中文。留空恢复默认名称。只保存到 .eon 工程，不影响求解标识或连线。';
+      label.append(input);
+      fields.querySelector('.in-heading-row').after(label);
+      input.onchange=event=>{
+        event.stopPropagation();
+        const value=input.value.trim();
+        if(value===(active.displayName||''))return;
+        checkpoint();
+        if(value)active.displayName=value;else delete active.displayName;
+        fields.querySelector('.in-heading-row strong').textContent=value||nameOf(active.data);
+        $('node-'+active.id).querySelector('.drawflow_content_node').innerHTML=card(active.data,value);
+        status();
+      };
+    }
   } else {
     const target = edge && byId(graph,edge.to).data;
     const coupling = edge && mechanical(target.type);
@@ -370,16 +391,21 @@ function invalidate() {
 $('toggle').onclick = $('collapse').onclick = () => showResults($('plot').hidden,innerWidth<680);
 $('expand').onclick = () => showResults(true,!$('results').classList.contains('full'));
 $('run').onclick = async () => {
-  if (running || !ready()) return;
+  if(running)return;
+  if(!ready()){logEvent("0D 检查",problems.join("\n"),"error");return;}
   if(feedbackNodes(graph).length){$('transient').click();return;}
   invalidate();
   const stamp = version;
+  const trace=beginRun("0D 周期","开始计算 · "+graph.nodes.length+" 个模块");
   running = $('run').disabled = true;
   $('run').querySelector('span').textContent = '计算中…';
   $('result-info').textContent = 'C++ 求解中…';
   try {
     const data = await api('run',{config:toConfig(graph)});
+    for(const line of data.native_log||[])trace.info(line);
+    if(data.warning)trace.warn(data.warning);
     if (stamp!==version) {
+      trace.warn("工程已变化，未应用旧结果");
       $('result-info').textContent = '模型已更改，请重新运行';
       return;
     }
@@ -388,10 +414,12 @@ $('run').onclick = async () => {
     const streak = Number.isInteger(s.stable_cycles) && Number.isInteger(s.required_stable_cycles)
       ? ` · 连续达标 ${s.stable_cycles} 拍（需 ${s.required_stable_cycles} 拍）` : '';
     $('result-info').textContent = `第 ${s.cycles} 拍 · ${s.converged?'已收敛':'未收敛'}` + streak;
+    trace.finish($('result-info').textContent+' · 容积漂移 '+s.volume_max_drift_ml+' mL',!s.converged);
     showResults(true,innerWidth<680);
     cleanup = renderResults($('plot'),result,graph);
     if (!s.converged) toast('达到最大心搏数，尚未收敛。显示最后一拍结果。');
   } catch(error) {
+    trace.error(error);
     $('result-info').textContent = '运行失败';
     toast(error.message);
   } finally {

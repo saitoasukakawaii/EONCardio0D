@@ -1,3 +1,5 @@
+import {logEvent} from "./run_logs.js";
+import {openFigure} from "./research_plot.js";
 // Real native model study, no browser-side physics or optimizer.
 const PARAMETERS={R:["R"],RL:["R","L"],Valve:["R"],C:["C"],Chamber:["Ep","Ea"],
     RCR:["Rp","Rd","C"],Vessel1D:["E","R0","h0"],TaperedVessel1D:["E","Rp","Rd","h0"],Vein1D:["E","R0","h0"]};
@@ -92,11 +94,57 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
     function selection(){
         return [...$("study-channels").selectedOptions].map(o=>channels[Number(o.value)]);
     }
+    function editSelection(action){
+        if(running||!source)return;
+        const rows=[...$("study-params").rows],percent=$("study-percent").valueAsNumber;
+        if(action==="all"&&rows.filter(tr=>!tr.hidden||tr.querySelector("input").checked).length>MAX_PARAMETERS){
+            state("合计超过 8 个参数，请缩小筛选范围。");return;
+        }
+        if(action==="bounds"&&!(percent>=.1&&percent<=99)){state("范围须在 0.1% 到 99% 之间");return;}
+        rows.forEach((tr,i)=>{
+            const [ck,lo,hi]=tr.querySelectorAll("input");
+            if(action==="all"&&!tr.hidden)ck.checked=true;
+            if(action==="clear")ck.checked=false;
+            if(action==="bounds"&&ck.checked){
+                lo.value=parameters[i].initial*(1-percent/100);
+                hi.value=parameters[i].initial*(1+percent/100);
+            }
+        });
+        clearReport();updateCost();
+    }
+    $("study-select-visible").onclick=()=>editSelection("all");
+    $("study-reset-selection").onclick=()=>editSelection("clear");
+    $("study-bounds").onclick=()=>editSelection("bounds");
     function selectedCount(){
         return [...$("study-params").rows].filter(tr=>tr.querySelector("input[type=checkbox]").checked).length;
     }
     function updateCost(){
         const mode=$("study-mode").value,p=selectedCount();
+        const chosen=selection(),summary=["参数 "+p+"/8","通道 "+chosen.length+"/8"];
+        const invalid=[];
+        [...$("study-params").rows].forEach((tr,i)=>{
+            const [ck,lo,hi]=tr.querySelectorAll("input");
+            const bad=ck.checked&&!(lo.valueAsNumber>0&&lo.valueAsNumber<=parameters[i].initial&&
+                hi.valueAsNumber>=parameters[i].initial&&hi.valueAsNumber>lo.valueAsNumber);
+            tr.classList.toggle("study-invalid",bad);
+            if(bad)invalid.push(tr.dataset.parameter);
+        });
+        if(invalid.length)summary.push("范围须为正并包含基线 · "+invalid.join("、"));
+        if(!GLOBAL.has(mode)&&p){
+            const n=2*p+(mode==="inverse"?Number($("study-budget").value):0);
+            summary.push("本地差分每组最多 "+(2*p)+" 次扰动，含优化预算上限 "+n+" 次参数评估");
+        }
+        if(mode==="inverse"&&chosen.length){
+            try{
+                const targets=parseTargets($("study-target-csv").value,chosen);
+                summary.push(targets.reduce((n,s)=>n+s.samples.length,0)+" 个观测");
+                targets.forEach((s,i)=>{
+                    const points=chosen[i].points;
+                    if(s.samples[0][0]<points[0][0]||s.samples.at(-1)[0]>points.at(-1)[0])summary.push("通道 "+(i+1)+" 超出基线时段");
+                });
+            }catch(e){summary.push(e.message);}
+        }
+        $("study-preflight").textContent=summary.join(" · ");
         if(!GLOBAL.has(mode)){$("study-design-cost").textContent="";return;}
         try{
             const rows=designRows(mode,p,num($("study-samples").value)),budget=num($("study-budget").value);
@@ -186,6 +234,7 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
             const selected=selection();if(selected.length<1||selected.length>MAX_CHANNELS)throw Error("选择 1–8 个观测通道");
             // Empty values intentionally require the user to supply actual targets.
             $("study-target-csv").value="channel,time_s,observed_si,sigma_si\n"+selected.flatMap((s,i)=>sampleTimes(s.points,12).map(t=>[i+1,t,"",""].join(","))).join("\n");
+            clearReport();updateCost();
             state("已生成时间与通道模板；请填入实际 SI 观测值和严格为正的标准差，不会自动生成参考数据。");
         }catch(e){state(e.message);}
     };
@@ -227,7 +276,7 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
                 study.design={samples,seed,levels};
             }
             state("提交原生参数研究…");await submit(source,study);
-        }catch(e){state("研究提交失败："+e.message);}
+        }catch(e){logEvent("参数研究",e,"error");state("研究提交失败："+e.message);}
     };
     function plotReport(){
         if(!report||GLOBAL.has(report.mode))return;
@@ -239,6 +288,31 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
         const curves=[{name:"基线",rows:rows(caseReport.initial_values_si)}];
         if(report.mode==="inverse"){
             curves.push({name:"反演",rows:rows(caseReport.final_values_si)},{name:"观测",rows:s.samples.map(p=>({t:p[0],y:p[1]}))});
+        }
+        const actions=$("study-chart-actions"),summary=$("study-fit-summary");
+        actions.replaceChildren();summary.textContent="";
+        function chart(name,title,xlabel,ylabel,series){
+            const b=el("button",name);b.type="button";
+            b.onclick=()=>openFigure({title,xlabel,ylabel,series});actions.append(b);
+        }
+        const title=(caseReport.name?caseReport.name+" · ":"")+channelLabel(s.channel);
+        const cols=caseReport.sensitivity_columns;
+        if(cols?.every(c=>Array.isArray(c.normalized)&&c.normalized.length>=offset+s.samples.length)){
+            const series=cols.map(c=>({name:c.parameter,p:s.samples.map(([t],i)=>[t,c.normalized[offset+i]])}));
+            const rms=line=>Math.hypot(...line.p.map(p=>p[1]))/Math.sqrt(line.p.length);
+            series.sort((a,b)=>rms(b)-rms(a));
+            summary.textContent="当前通道归一化 RMS 排序 · "+series.map(l=>l.name+" "+fmt(rms(l))).join(" > ");
+            chart("逐时敏感性",title,"时间 (s)","归一化灵敏度",series);
+        }
+        if(report.mode==="inverse"){
+            const errors=curves.slice(0,2).map(c=>({name:c.name,p:c.rows.map(({t,y},i)=>[t,y-s.samples[i][1]])}));
+            const rmse=l=>Math.hypot(...l.p.map(p=>p[1]))/Math.sqrt(l.p.length);
+            summary.textContent+="　当前通道 RMSE (SI) "+fmt(rmse(errors[0]))+" → "+fmt(rmse(errors[1]));
+            chart("残差对比",title,"时间 (s)","预测 − 观测 (SI)",errors);
+            if(s.samples.every(p=>p[2]>0))chart("标准化残差",title,"时间 (s)","残差 / σ",errors.map(l=>({
+                name:l.name,p:l.p.map(([t,v],i)=>[t,v/s.samples[i][2]])})));
+            const trace=report.calibration?.trace||[];
+            if(trace.length)chart("优化历程","反演目标函数","迭代次数","目标函数",[{name:"目标函数",p:trace.map(t=>[t.iteration,t.objective])}]);
         }
         plot(curves,"t","y",(caseReport.name?caseReport.name+" · ":"")+channelLabel(s.channel)+" · SI");
     }
@@ -291,6 +365,7 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
             " · "+(info.optimizer_reason==="converged"?"优化器报告收敛":"优化器未报告梯度收敛，区间仅作诊断");
     }
     function render(info,d){
+        $("study-chart-actions").replaceChildren();$("study-fit-summary").textContent="";
         clearReport();report=d;$("study-output").hidden=false;canvas?.configure(d,source);
         if(GLOBAL.has(d.mode)){
             $("study-global-results").hidden=false;
@@ -301,7 +376,10 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
             $("study-global-head").replaceChildren();
             for(const h of (morris?["通道","参数","μ","μ*","σ"]:["通道","参数","一阶 S1","总效应 ST","状态"]))$("study-global-head").append(el("th",h));
             const show=v=>v===null?"未定义":fmt(v);
-            for(const s of d.statistics)for(let i=0;i<d.parameter_names.length;i++){
+            for(const s of d.statistics)for(const i of d.parameter_names.map((_,i)=>i).sort((a,b)=>{
+                const score=morris?s.mean_absolute:s.total;
+                return (score[b]??-Infinity)-(score[a]??-Infinity);
+            })){
                 row($("study-global-table"),morris?[channelLabel(s.channel),d.parameter_names[i],show(s.mean[i]),show(s.mean_absolute[i]),show(s.standard_deviation[i])]:
                     [channelLabel(s.channel),d.parameter_names[i],show(s.first[i]),show(s.total[i]),s.status==="computed"?"有限样本":"零方差"]);
             }

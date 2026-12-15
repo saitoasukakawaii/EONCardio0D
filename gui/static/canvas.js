@@ -114,7 +114,7 @@ export function createCanvas(el, actions) {
       const control=isController(n);
       const outputs = control||mechanical(data.type) ? 0 : (hasCoupling && data.type==='Chamber' ? 2 : 1);
       df.addNode(data.type, control?0:portCount(data.type), outputs,
-        x, y, color(data.type), {}, card(data));
+        x, y, color(data.type), {}, card(data,n.displayName));
       const node = nodeEl(id);
       if(feedbackNodes(graph).length)addPorts(node,n);
       node.querySelectorAll('.input').forEach((p,i) => {

@@ -28,6 +28,7 @@ export function restore(text) {
     if (!map(n) || !Number.isInteger(n.id) || n.id < 1 || n.id > 1e8 || ids.has(n.id)
         || ![n.x,n.y].every(x => Number.isFinite(x) && Math.abs(x)<1e7)
         || !flat(n.data) || typeof n.data.name !== 'string') fail();
+    if ('displayName' in n && (typeof n.displayName !== 'string' || n.displayName.length>80)) fail();
     makeModule(n.data.type);
     ids.add(n.id);
   }

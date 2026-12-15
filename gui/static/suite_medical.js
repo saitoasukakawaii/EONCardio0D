@@ -1,3 +1,4 @@
+import {logEvent,logJob} from "./run_logs.js";
 import {verifyNetworkFiles,buildMedicalGraph,NETWORK_BYTES} from "./medical_network.js";
 import {restoreGraph} from "./multiscale_model.js";
 import {queueProject} from "./home_router.js";
@@ -19,6 +20,7 @@ function meshRender(){
     for(const j of state?.jobs??[])select.append(new Option(j.label,j.id));
     if([...select.options].some(o=>o.value===old))select.value=old;
     const job=selected(),last=job?.last,blocked=pending||refreshing||unknown||!!state?.active||!state?.available||!job;
+    if(job&&last)logJob("医学网格",{id:job.id,state:last.ok?"completed":"failed",stage:last.action,error:last.error});
     select.disabled=pending||refreshing||!!state?.active;
     $("med-mesh-refresh").disabled=pending||refreshing;
     for(const a of ["check-source","build","recheck"])$("med-mesh-"+a).disabled=blocked||(a==="build"&&(!last?.ok||last.action!=="check-source"||last.output_exists));
@@ -28,15 +30,16 @@ function meshRender(){
 }
 async function meshRefresh(){
     if(pending||refreshing)return;refreshing=true;meshRender();
-    try{state=await request(meshPath);unknown=false;}catch(e){unknown=true;}
+    try{state=await request(meshPath);unknown=false;}catch(e){logEvent("医学网格",e,"error");unknown=true;}
     finally{refreshing=false;meshRender();}
     if(timer)clearTimeout(timer);timer=null;if(state?.active||unknown)timer=setTimeout(meshRefresh,2000);
 }
 async function meshAction(action){
     const j=selected();if(!j||$("med-mesh-"+action).disabled)return;
     if(action==="build"&&!window.confirm("使用原生 medical-build 生成已登记的新网格？原始医学包："+j.manifest_sha256+"；不运行 CFD/FSI，不覆盖原文件。"))return;
+    logEvent("医学网格",action,"info",j.id);
     pending=true;meshRender();
-    try{await request(meshPath,{job_id:j.id,action,manifest_sha256:j.manifest_sha256});}catch(e){unknown=true;}
+    try{await request(meshPath,{job_id:j.id,action,manifest_sha256:j.manifest_sha256});}catch(e){logEvent("医学网格",e,"error");unknown=true;}
     finally{pending=false;await meshRefresh();}
 }
 select.onchange=meshRender;$("med-mesh-refresh").onclick=meshRefresh;

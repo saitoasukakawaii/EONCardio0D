@@ -5,12 +5,8 @@ const require=(ok,msg)=>{if(!ok)throw Error(msg);};
 const REPORT="native-computation-report.json";
 const ALLOWED=new Set([REPORT,"graph.json","manifest.json","complete.json","interfaces.csv","fields.csv","lumped.csv","ledger.csv","exchanges.csv","periodic.json","periodic_last.csv","periodic_previous.csv","periodic_channels.csv","periodic_labels.csv","periodic_history.csv"]);
 export const MAX_EVIDENCE_ZIP_BYTES=80*1024*1024+65536;
-const CRC_TABLE=Uint32Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
-export function crc32(bytes){
-    let c=0xffffffff;
-    for(let i=0;i<bytes.length;i++)c=CRC_TABLE[(c^bytes[i])&255]^(c>>>8);
-    return (c^0xffffffff)>>>0;
-}
+import {crc32} from "./crc32.js";
+export {crc32};
 export function readNativeEvidenceZip(raw){
     require(raw instanceof ArrayBuffer&&raw.byteLength>=22&&raw.byteLength<=MAX_EVIDENCE_ZIP_BYTES,"证据 ZIP 大小无效或超过限额");
     const bytes=new Uint8Array(raw),v=new DataView(raw),u16=p=>v.getUint16(p,true),u32=p=>v.getUint32(p,true);

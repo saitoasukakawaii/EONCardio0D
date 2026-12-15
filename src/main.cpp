@@ -2,6 +2,11 @@
 #include <eoncardio0d/diagnostics.hpp>
 #include <json/json.h>
 
+#ifdef EON_HAS_SPDLOG
+#include <spdlog/logger.h>
+#include <spdlog/sinks/stdout_sinks.h>
+#include <cstdlib>
+#endif
 #include <algorithm>
 #include <charconv>
 #include <filesystem>
@@ -227,6 +232,16 @@ int run(int argc, fs::path::value_type** argv) {
     if (fs::exists(csv) && fs::exists(json) && fs::equivalent(csv, json))
         throw std::invalid_argument("CSV and JSON outputs refer to the same file");
 
+    // The CLI stdout is a machine-readable result. Only the GUI asks for
+    // tagged records, and log formatting never changes the result schema.
+#ifdef EON_HAS_SPDLOG
+    const bool diagnostics = std::getenv("EON_GUI_LOG") != nullptr;
+    spdlog::logger log("0D",std::make_shared<spdlog::sinks::stderr_sink_mt>());
+    log.set_pattern("EON_RUN %v");
+    if (diagnostics)
+        log.info("solver={}  steps/cycle={}  max_cycles={}",cfg.rk4?"RK4":"backward_euler",
+                 cfg.steps_per_cycle,cfg.max_cycles);
+#endif
     const Result result = simulate(cfg);
     const auto text = summary(cfg, result, with_diagnostics);
     fs::create_directories(dir);
@@ -235,6 +250,9 @@ int run(int argc, fs::path::value_type** argv) {
     out << text;
     out.close();
     if (!out) throw std::runtime_error("Cannot write " + json.u8string());
+#ifdef EON_HAS_SPDLOG
+    if (diagnostics) log.info("waveform and summary written, converged={}",result.converged);
+#endif
     std::cout << text;
     if (!result.converged) {
         std::cerr << "Cycle limit reached before convergence. Saved the last beat.\n";

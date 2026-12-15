@@ -21,7 +21,7 @@ export function svgView(scene){
             fill:"none",stroke:p.color,"stroke-width":p.size,"stroke-linejoin":"round"}));
     }
     for(const t of labels){
-        const el=node("text",{x:t.x,y:t.y,fill:t.color,"font-family":"sans-serif","font-size":t.size,"text-anchor":t.anchor});
+        const el=node("text",{x:t.x,y:t.y,fill:t.color,"font-family":t.font||"sans-serif","font-size":t.size,"text-anchor":t.anchor});
         el.textContent=t.text;root.append(el);
     }
     return root;
@@ -40,7 +40,7 @@ function canvas(scene,scale,textOnly=false){
         }
     }
     for(const t of scene.labels){
-        ctx.font=t.size+"px sans-serif";ctx.fillStyle=t.color;
+        ctx.font=t.size+"px "+(t.font||"sans-serif");ctx.fillStyle=t.color;
         ctx.textAlign=({middle:"center",end:"right",start:"left"})[t.anchor];
         ctx.fillText(t.text,t.x,t.y);
     }
