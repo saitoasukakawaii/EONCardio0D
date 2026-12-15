@@ -314,6 +314,85 @@ def chart_data(raw, steps, window=None):
     return cols
 
 
+def tree_wave_summary(raw, body):
+    """Bind native interval means to the requested grid and external port identities."""
+    steps, duration = body["steps"], body["duration"]
+    waves = {"n"+str(w["node"]): w for w in body["waves"]}
+    inlets = {"n"+str(v["sn"]) for v in body["config"]["network"] if "inlet" in v}
+    # The writer emits plain numeric fields. Use the same unquoted dialect
+    # as the browser and accept complete P/Q pairs in any native port order.
+    lines = raw.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    header = lines[0].split(",") if lines else []
+    if (len(lines) != steps+1 or len(header) != 3+2*len(waves)
+            or header[:3] != ["start_s", "end_s", "volume_residual_m3"]):
+        raise ValueError("原生端口结果表头或区间数不匹配")
+    columns = {}
+    for j in range(3, len(header), 2):
+        name = header[j].removesuffix("_Pa")
+        if (name not in waves or name in columns
+                or header[j:j+2] != [name+"_Pa", name+"_m3_s"]):
+            raise ValueError("原生端口编号、单位或压力流量列不匹配")
+        columns[name] = j
+    rows = []
+    previous = 0.
+    numeric = re.compile(r"-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?")
+    for i, line in enumerate(lines[1:], 1):
+        fields = line.split(",")
+        if len(fields) != len(header) or not all(numeric.fullmatch(x) for x in fields):
+            raise ValueError(f"原生端口第 {i} 区间存在无效数值或缺列")
+        row = list(map(float, fields))
+        start, end = row[:2]
+        target = duration*(i/steps)
+        if not all(map(math.isfinite, row)):
+            raise ValueError(f"原生端口第 {i} 区间存在非有限数值")
+        if start != previous or end <= start or abs(end-target) > 16*math.ulp(target):
+            raise ValueError(f"原生端口第 {i} 区间与试算时间网格不匹配")
+        previous = end
+        rows.append(row)
+
+    def boundary_means(samples):
+        # Integrate the prescribed piecewise-linear trace across every knot.
+        # One moving cursor keeps total work linear in samples + intervals.
+        k = 0
+        for start, end, *_ in rows:
+            left = start
+            parts = []
+            while left < end:
+                if k+1 == len(samples):
+                    raise ValueError("边界数据未覆盖求解结果")
+                t0, v0 = samples[k]
+                t1, v1 = samples[k+1]
+                right = min(t1, end)
+                fraction = ((left-t0)*.5 + (right-t0)*.5)/(t1-t0)
+                parts.append(((1-fraction)*v0 + fraction*v1)*((right-left)/(end-start)))
+                if right == t1:
+                    k += 1
+                left = right
+            yield math.fsum(parts)
+
+    ports = []
+    for name, wave in waves.items():
+        j = columns[name]
+        imposed = j if wave["kind"] == "pressure" else j+1
+        error = max(abs(row[imposed]-expected) for row, expected in
+                    zip(rows, boundary_means(wave["samples"])))
+        volume = math.fsum((r[1]-r[0])*r[j+1] for r in rows)
+        pressure = math.fsum((r[1]-r[0])/previous*r[j] for r in rows)
+        flow = volume/previous
+        if not all(map(math.isfinite, (error, volume, pressure, flow))):
+            raise ValueError("原生端口统计超出数值范围")
+        ports.append(dict(port=name, end="inlet" if name in inlets else "outlet",
+                          prescribed=wave["kind"], mean_pressure_pa=pressure,
+                          mean_axial_flow_m3_s=flow, axial_volume_m3=volume,
+                          max_abs_imposed_mean_error_si=error))
+    return dict(duration_s=previous, intervals=steps, ports=ports,
+                peak_abs_interval_residual_m3=max(abs(r[2]) for r in rows),
+                sum_abs_interval_residual_m3=math.fsum(abs(r[2]) for r in rows),
+                signed_residual_m3=math.fsum(r[2] for r in rows))
+
+
 def tree_wave(jobs, body):
     """Accept only the in-memory, external-terminal subset. Never pass native file options."""
     def check(ok, reason="无效的血管树或波形"):
@@ -389,10 +468,7 @@ def tree_wave(jobs, body):
             if child.returncode or not (root/"ports.csv").is_file():
                 raise ValueError("1D 波形求解失败，检查边界和运行时版本 " + child.stderr.decode("utf-8", "replace")[:500])
             raw = (root/"ports.csv").read_text(encoding="ascii")
-            rows = list(csv.reader(io.StringIO(raw)))
-            check(len(rows) == steps+1 and all(len(row) == 3+2*len(waves) and
-                  all(math.isfinite(float(x)) for x in row) for row in rows[1:]), "原生端口结果无效")
-            return {"csv": raw}
+            return {"csv": raw, "summary": tree_wave_summary(raw, body)}
     finally:
         jobs.slot.release()
 
