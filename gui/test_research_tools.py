@@ -144,6 +144,9 @@ class ResearchTools(unittest.TestCase):
         p.get_by_label("曲线 1 颜色").fill("#ab1234")
         p.get_by_label("曲线 1 颜色").dispatch_event("change")
         p.get_by_label("网格", exact=True).uncheck()
+        p.get_by_label("X 刻度位置").fill("0,0.35,0.95")
+        p.get_by_label("X 刻度位置").blur()
+        expect(p.locator(".research-preview svg")).to_contain_text("0.35")
         p.get_by_label("字体", exact=True).select_option("serif")
         for kind in ["点", "文字", "箭头"]:
             p.get_by_label("标注类型").select_option(kind)

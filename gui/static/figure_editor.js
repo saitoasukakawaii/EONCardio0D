@@ -105,6 +105,10 @@ export function editor(dialog,draft,limits,refresh,snapshot,split){
     control(options,"字体",draft,"font",["sans-serif","serif","monospace","Arial","Times New Roman","Georgia","Microsoft YaHei","SimSun"]);
     for(const [name,key,max] of [["标题字号","titleSize",32],["轴标题字号","axisSize",24],["刻度字号","tickSize",22],["图例字号","legendSize",22],["X 分格","nx",16],["Y 分格","ny",12],["有效位数","digits",10]])
         control(options,name,draft,key,"number",max>=20?8:1,max);
+    for(const [name,key] of [["X 刻度位置","xticks"],["Y 刻度位置","yticks"]]){
+        const e=control(options,name,draft,key,"text");
+        e.placeholder="逗号分隔，留空按分格";
+    }
     control(options,"网格",draft,"grid","checkbox");
     control(options,"网格色",draft,"gridColor","color");
     draft.series.forEach((s,i)=>{
