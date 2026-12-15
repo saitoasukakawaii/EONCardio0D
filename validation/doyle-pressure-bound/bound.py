@@ -38,17 +38,23 @@ def certificate(tolerance=F(1, 20), rc_floor=F("19.53")):
                 excluded=deficit > 0)
 
 
-def main():
+def verify_source():
     sha = hashlib.sha256(SOURCE.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
     history = json.loads(HISTORY.read_text(encoding="utf-8"))
     paper = history["receipt"]["paper"]["failing"]["paper"]
     if (sha != SOURCE_SHA or history["doi"] != "10.1093/imammb/dqab012"
-            or [paper[k] for k in ("Pp", "LVEDV", "SVl")] != [13, .188, .0378]):
+            or [paper[k] for k in ("Pp", "LVEDV", "SVl", "Ppa", "COl")]
+            != [13, .188, .0378, 16, 2.92]):
         raise ValueError("review source constants and targets before reuse")
+    return sha, history["doi"]
+
+
+def main():
+    sha, doi = verify_source()
     result = certificate()
     if not result["excluded"]:
         raise ArithmeticError("strict separation lost")
-    print(json.dumps(dict(schema_version=1, doi=history["doi"], source_sha256_lf=sha,
+    print(json.dumps(dict(schema_version=1, doi=doi, source_sha256_lf=sha,
                           scope="periodic_forward_failing_Fontan_Rc_ge_19.53_fixed_vascular_storage",
                           tolerance="1/20", paper_requalified=False,
                           exact={k: str(v) if isinstance(v, F) else v for k, v in result.items()},
