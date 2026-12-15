@@ -91,6 +91,24 @@
       "scope": "Stage-local viscous closure, junction balance and unilateral inertial valves on RK4. Optional spdlog diagnostics. Four short baseline comparisons matched. Historical thresholds and classifications unchanged. Same solver and build blobs as the workbench candidate, plus the two reviewed VAL replay Markdown reports from main.",
       "reviewed_base": "750c9727e4357c7713e7b1f9cd8caaf794aa9368",
       "receipt": "validation/next/rk4-impact-review.md"
+    },
+    {
+      "id": "optional-cuff-transient",
+      "hashes": {
+        "CMakeLists.txt": "8a256137eaed718d2ef2f70201fae7a7424866c2",
+        "Makefile": "14dacd463bd8c424afaf4390dce7d634a1a2a8ff",
+        "include/eoncardio0d/cardio.hpp": "29d5af37c4e5e5042b7e72f7df92c4fdc2d18b74",
+        "src/config.cpp": "d37e088866f90850ef7e5cf5633255b6d3dc7853",
+        "src/main.cpp": "6c34ab217c328b35fd5d3a5b115e720b35be3ab7",
+        "src/network.cpp": "22c303edf87eadc00207f69feba8e9b7c03c7248",
+        "src/rk4.cpp": "1e05cdeef76960a743b00854ee694587e14ceebd",
+        "src/simulation.cpp": "7802cdf17135a94d4b382aa2f1b65de8d83976e2",
+        "validation/replay/README.md": "ab47e45f2c050e5e4ca058096cd7f063ba5c4ed1",
+        "validation/replay/ventricles/README.md": "036243585c51532512e183c9054cead0de7eca92"
+      },
+      "scope": "Opt-in cuff RK4 and transient CLI. Four two-cycle comparisons matched. No reclassification.",
+      "reviewed_base": "c0bc32cd84452443c955c084ec110c107826c5c1",
+      "receipt": "validation/next/cuff-impact-review.md"
     }
   ]
 }
