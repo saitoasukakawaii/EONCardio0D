@@ -66,6 +66,9 @@ def smoke(bundle, evidence_path=None, *, capture=None, source_lock_receipt=None)
                     check(len(raw) <= limit, "HTTP response exceeds smoke byte budget")
                     return raw
 
+            figure = json.loads(request("api/plot", {"limits": [0, 2, -1, 1], "series": [[[0, -1], [1, 0], [2, 1]]]}))
+            check(figure == {"engine": "Matplot++", "paths": [[[0, 400], [400, 200], [800, 0]]]},
+                    "packaged Matplot++ projection failed")
             api = json.loads(request("api/multiscale"))
             check(api["available"] and api["compiler_available"], "Packaged mixed runtime was not discovered")
             graph = json.loads(request("multiscale-example.json"))

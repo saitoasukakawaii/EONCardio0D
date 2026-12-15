@@ -1,0 +1,45 @@
+// Core constitutive terms, in the same notation as the editors. Optional terms
+// and coupled mechanics are identified explicitly in the accompanying text.
+const storage="dV/dt = Qin − Qout";
+const continuity="∂A/∂t + ∂Q/∂x = 0";
+const series="入口先储血，再通过下游支路。C 决定单位压差的储量变化，R 消耗能量，L 表示血流惯性。";
+const models={
+    Pressure:["P(t) = P","给定压力边界，流量由相连支路决定。P 用 mmHg 表示。"],
+    Junction:["ΣQin + Qsource = ΣQout","无储量的节点。正 Qsource 表示从外部注入。"],
+    C:["P − Pext = (V − V0)/C","线性储血。Vinit 给定初始储量，V0 为零跨壁压容积。若启用 β > 0，弹性压改为 −ln(1 − β(V − V0)/C)/β。"],
+    Chamber:["E(t) = Ep + Ea · a(t)","自由壁弹性压为 E(t)(V − V0)。Ep 是基础弹性，Ea 调节激活幅度，a(t) 由激活函数决定。外压、黏性及心腔耦合可改变实际压力。"],
+    R:["ΔP = RQ + K|Q|Q","ΔP 为入口减出口压力。R 决定线性压降，未设二次损失时 K = 0。"],
+    RL:["L dQ/dt = ΔP − RQ − K|Q|Q","L 限制流量变化率，Qinit 设置初值。没有二次损失时取 K = 0。"],
+    RC:[storage+"，ΔP = RQout","入口储血、出口阻力的线性部分。时间尺度 RC 随 R 或 C 增大而增加。"],
+    RCL:[storage+"，ΔP = RQ + L dQ/dt",series],
+    RLC:[storage+"，ΔP = RQ + L dQ/dt",series],
+    RCR:["C dPc/dt = (Pin − Pc)/Rp − (Pc − Pout)/Rd","三元 Windkessel 的固定外压形式。Rp 为近端阻力，Pc 为储血腔压力，Rd 控制远端排流。"],
+    Valve:["Q = max(ΔP, 0)/R","静态单向瓣。正向流量由 R 限制，反向压差下关闭。"],
+    Orifice:["Q = CQ √max(ΔP, 0)","单向孔口。CQ 控制给定正向压差对应的流量。"],
+    Leaflet:["Q = CQ [(1−cos θ)/(1−cos θref)]² sgn(ΔP) √|ΔP|","θ 是动态开角。Kp 驱动开闭，Kf 阻尼，Kb、Kv 表示流动和涡流作用。参考角用于归一化，限位角约束运动。"],
+    MynardValve:["A = Amin + ζ(Amax − Amin)","ζ 是开度。Kvo、Kvc 决定开闭速度，Amin 控制关闭后的残余面积。length 与 rho 参与流体惯性。"],
+    MynardHeart:["Ppc = Kpc exp((V − Vpc0)/Phi)","心包压随总容积 V 指数变化。V 包含附加容积 Vextra。Kpc 定标，Phi 决定压力对容积的敏感性。"],
+    Bed:["Q = ΔP max(Pin − Pext − Pzf, 0) / [R0 (Ptm0 − Pzf)]","微循环床。R0 是参考跨壁压 Ptm0 下的阻力。入口跨壁压降至 Pzf 时导通能力降为零。"],
+    CoronaryLayer:["dVa/dt = Qin − Qm，dVv/dt = Qm − Qout","R1、Rm、R2 连接动静脉两室。C1、C2 为顺应性，Ptm1、Ptm2 为参考跨壁压。wall、depth 和 alpha 用于心肌压迫。"],
+    Diaphragm:["m x″ + Kf x′ + Ke x = A(Pv − Pa) + Ksta Ea − Kstv Ev","房室间机械运动。质量 m、面积 A、阻尼 Kf、刚度 Ke 采用 SI 制，压差换算为 Pa。Ea、Ev 分别表示房、室弹性。"],
+    Vessel1D:[continuity+"，A₀ = πR₀²","等径动脉。A 为截面积，Q 为体积流量。R0 是参考半径，Pd 是参考压力。"],
+    TaperedVessel1D:[continuity+"，A₀(x) = πR(x)²","渐缩动脉。近端 Rp 和远端 Rd 确定参考几何，分别按端口方向填写。"],
+    Vein1D:[continuity+"，A₀ = πR₀²","静脉使用非线性管壁关系。Pinit 给出初始压力，与动脉参考压力 Pd 含义不同。"],
+    Network1D:["ΣQin = ΣQout","封装树包含多段血管和连接。无储血分叉满足流量守恒。双击选择内部血管，参考方向由起止节点决定。"]
+};
+export const vesselHelp={L:"沿血管中心线的长度",M:"空间离散单元数，整数 2–4000",R0:"参考截面半径，直径的一半",Rp:"入口侧参考半径",Rd:"出口侧参考半径",E:"描述材料抗变形能力",h0:"参考状态下的管壁厚度",Pd:"动脉参考压力",Pinit:"静脉初始压力"};
+export function modelReference(type,mixed=false){
+    const [formula,description]=mixed&&type==="Junction"?
+        ["ΣQin = ΣQout","无储血连接。P_pa 是以 Pa 表示的初始压力，端口流量按连接方向计入守恒。"]:
+        models[type];
+    const box=document.createElement("div"),eq=document.createElement("div"),desc=document.createElement("div");
+    box.className="model-reference";eq.className="model-equation";
+    eq.textContent=formula;desc.textContent=description;
+    box.append(eq,desc);
+    if(mixed&&!type.endsWith("1D")&&type!=="Junction"){
+        const units=document.createElement("div");
+        units.textContent="0D · 压力 mmHg，容积 mL，时间 s";
+        box.append(units);
+    }
+    return box;
+}

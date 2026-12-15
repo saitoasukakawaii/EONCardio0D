@@ -33,7 +33,7 @@ stage(yaml.whl
 
 include("${SOURCE}/tools/windows/TrackedResources.cmake")
 eon_stage_file("validation/replay/sharma-sinus/fig2a.csv" "${APP}/examples/reference/fig2a.csv")
-foreach(module IN ITEMS server transient_bridge native_process multiscale_bridge parameter_study suite_inverse suite_medical)
+foreach(module IN ITEMS server plot_bridge transient_bridge native_process multiscale_bridge parameter_study suite_inverse suite_medical)
   eon_stage_file("gui/${module}.py" "${APP}/gui/${module}.py")
 endforeach()
 eon_stage_tree("gui/static" "${APP}/gui/static")

@@ -73,6 +73,7 @@ def staging_inputs():
                 ("validation/", "experimental/")):
             add(node.value)
 
+    add("gui/plot")
     add("cmake")
     add("include")
     add("src")

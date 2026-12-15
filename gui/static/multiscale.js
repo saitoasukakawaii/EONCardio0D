@@ -1,3 +1,6 @@
+import {vesselDetails} from "./vessel_details.js";
+import {modelReference} from "./model_reference.js";
+import {attachPlot} from "./research_plot.js";
 import {createCaseCampaign} from "./case_campaign.js";
 import {createWorkbenchOnboarding} from "./workbench_onboarding.js";
 import {prepareRetainedCase,prepareOfflineCase} from "./case_result_reopen.js";
@@ -254,6 +257,19 @@ function syncVisiblePositions(els){
     for(const n of graph.nodes){const el=els.get(n.id);if(el){el.style.left=n.x+"px";el.style.top=n.y+"px";}}
     for(const g of p.groups.values()){const el=els.get(g.owner);if(el){el.style.left=g.x+"px";el.style.top=g.y+"px";}}
 }
+function openVessel(n){
+    if(operationLocked()||lookup(n.id)!==n||document.querySelector("dialog[open]"))return;
+    const before=physicalIdentity(graph);
+    try{
+        vesselDetails(n,graph.settings,catalog,treeSelection.get(n.id),legacyReadOnly,(next,label)=>{
+            if(editingLocked()||lookup(n.id)!==n||physicalIdentity(graph)!==before)throw Error("工程已变化，请重新打开参数窗口");
+            graph=restoreGraph({...graph,nodes:graph.nodes.map(v=>v===n?next:v)},catalog);
+            if(n.type==="Network1D")treeSelection.set(n.id,label);
+            selected=n.id;selectedEdge=null;invalidate("修改血管 "+label);render();
+            status(label+" 参数已更新，请重新检查拓扑。");
+        });
+    }catch(error){status(error.message);}
+}
 function render(){
     $("nodes").replaceChildren();const projection=collapsedProjection(layout,graph);
     const visibleNodes=graph.nodes.filter(n=>!projection.owners.has(n.id));
@@ -264,6 +280,11 @@ function render(){
         const ports=portsFor(n,catalog);
         if(n.type==="Network1D"){e.classList.add("network");e.style.minHeight=Math.max(65,40+ports.length*22)+"px";}
         const b=document.createElement("b"),s=document.createElement("small");b.textContent=n.id;s.textContent=n.type;e.append(moduleGlyph(n.type),b,s);
+        if(catalog[n.type].dimension==="1d"||n.type==="Network1D"){
+            e.tabIndex=0;e.title="双击或按 Enter 查看血管详细参数";
+            e.ondblclick=ev=>{if(!ev.target.closest("button"))openVessel(n);};
+            e.onkeydown=ev=>{if(ev.target===e&&ev.key==="Enter"){ev.preventDefault();openVessel(n);}};
+        }
         e.addEventListener("pointerdown",ev=>{
             if(ev.target.closest("button")||operationLocked())return;
             selected=n.id;selectedEdge=null;wires();document.querySelectorAll(".node").forEach(el=>el.classList.toggle("selected",el===e));inspector();
@@ -278,7 +299,11 @@ function render(){
             e.onpointermove=m=>{if(m.pointerId!==pointer||finished)return;apply(translatedPositions(positions,(m.clientX-a)/canvasNavigation.zoom(),(m.clientY-b)/canvasNavigation.zoom()));wires();};
             const finish=(m,cancel)=>{
                 if(m.pointerId!==pointer||finished)return;finished=true;dragging=false;e.onpointermove=null;
-                if(cancel)apply(positions);else if(positions.some(p=>{const v=lookup(p.id);return v.x!==p.x||v.y!==p.y;}))recordHistory(targets.length>1?"移动分组 "+g.name:"移动 "+n.id);
+                if(cancel)apply(positions);
+                else if(!positions.some(p=>{const v=lookup(p.id);return v.x!==p.x||v.y!==p.y;})){
+                    // Keep the original click target alive for the browser's dblclick.
+                    groupControls();updateHistoryButtons();return;
+                }else recordHistory(targets.length>1?"移动分组 "+g.name:"移动 "+n.id);
                 render();updateHistoryButtons();
             };
             e.onpointerup=m=>finish(m,false);e.onpointercancel=m=>finish(m,true);e.onlostpointercapture=m=>finish(m,true);
@@ -366,6 +391,14 @@ function inspector(){
         },parameterLabels[k]??k);
     }else if(n)for(const [k,v] of Object.entries(n.params))field($("params"),k,v,x=>n.params[k]=x);
     else $("params").textContent="选择模块";
+    if(n){
+        $("params").prepend(modelReference(n.type,true));
+        if(catalog[n.type].dimension==="1d"||n.type==="Network1D"){
+            const details=document.createElement("button");details.id="vessel-details-open";details.type="button";
+            details.textContent="血管详细参数";details.disabled=operationLocked();details.onclick=()=>openVessel(n);
+            $("params").prepend(details);
+        }
+    }
     $("remove").disabled=!n||editingLocked();
     $("edge-list").replaceChildren();
     const projection=collapsedProjection(layout,graph);
@@ -561,7 +594,7 @@ $("save-workspace").onclick=()=>{if(!operationLocked())saveDocument(workspaceDoc
 $("remove").onclick=()=>{if(editingLocked()||!selected)return;const id=selected;graph.nodes=graph.nodes.filter(n=>n.id!==id);graph.edges=graph.edges.filter(e=>e.a.node!==id&&e.b.node!==id);first=null;selected=null;selectedEdge=null;invalidate("删除 "+id);render();};
 $("remove-edge").onclick=deleteEdge;
 window.addEventListener("keydown",e=>{
-    if($("case-library").open||$("version-library").open||$("batch-dialog").open||$("parameter-plan-dialog").open||$("campaign-dialog").open||editingLocked()||e.target?.closest?.("input,textarea,select,[contenteditable]"))return;
+    if(document.querySelector("dialog[open]")||editingLocked()||e.target?.closest?.("input,textarea,select,[contenteditable]"))return;
     const k=e.key.toLowerCase();
     if((e.ctrlKey||e.metaKey)&&!e.altKey&&(k==="z"||k==="y")){
         e.preventDefault();moveHistory(k==="y"||e.shiftKey?"redo":"undo");return;
@@ -682,6 +715,8 @@ function plotSeries(series,x,y,title,xunit="s",target="plot",discrete=false){
         if(groups.length>1){const label=svg("text",{x:75+i*115,y:174,fill:colors[i%4],"font-size":10});label.textContent=g.name;svgEl.append(label);}
     });
     for(const [a,b,t] of [[65,12,title],[3,25,ymax.toPrecision(5)],[3,148,ymin.toPrecision(5)],[65,161,xmin.toPrecision(4)+" "+xunit],[600,161,xmax.toPrecision(4)+" "+xunit]]){const label=svg("text",{x:a,y:b,fill:"#35465b","font-size":11});label.textContent=t;svgEl.append(label);}
+    attachPlot(svgEl,{title,xlabel:({s:"时间 (s)",m:"位置 (m)",mL:"容积 (mL)"})[xunit]||xunit,
+        ylabel:y==="p"&&x==="v"?"压力 (mmHg)":y,series:groups.map(g=>({...g,discrete}))});
 }
 function fieldPlot(){
     const key=$("vessel").value;if(!key)return;
@@ -996,7 +1031,7 @@ if(handoff){
 }else{restore(await fetchJson("multiscale-example.json"));if(homeError)status("首页工程未载入："+homeError);}
 await caseCampaign.recover();
 busy(false);
-createWorkbenchOnboarding({getState:step=>({
+const mixedGuide={getState:step=>({
     nodeCount:graph.nodes.length,readOnly:legacyReadOnly,running:!!job,checking,
     loading:projectLoading,dragging,available,compilerAvailable,
     checked:step===2&&!!compiled&&compiledSnapshot===physicalSnapshot(),
@@ -1004,4 +1039,31 @@ createWorkbenchOnboarding({getState:step=>({
     periodicConverged:periodicData?.converged??null,
     offlineEvidence:!!$("offline-evidence-notice"),
     evidenceAvailable:!!$("links").querySelector("a[download='native_evidence.zip']")
-})});
+})};
+let guide=createWorkbenchOnboarding(mixedGuide);
+const studyGuide={
+    key:"eon-guide-study-v1",
+    steps:[
+        ["study-mode","确定研究问题","局部敏感性考察基准点附近变化。反演寻找拟合观测的参数。Morris 用于筛选，Sobol/Jansen 分解输出方差。"],
+        ["study-params","选择待研究参数","选择物理参数并核对范围和单位。先从一个参数开始，确认扰动后的模型仍然有效。"],
+        ["study-channels","选择响应通道","核对通道所属对象、位置和量纲。全局敏感性分析以每个通道的时间平均值为响应。"],
+        ["study-step","设置研究设计","核对扰动步长。中心差分以 [f(x+h) − f(x−h)] / (2h) 估计导数。步长过小时应检查数值噪声。"],
+        ["study-run","核对预算并提交","核对样本或迭代预算、后端可用性和基准模型状态，再手动提交研究。"],
+        ["study-downloads","解读与保存","检查失败样本、秩或估计波动，另存结果。若需应用反演参数，请先保存原工程，再独立复算。"]
+    ].map(([target,title,description])=>({target,title,description,fallback:"study-status",state:"切换研究类型后，设计提示随之更新。引导不会提交任务。"})),
+    getState(i){
+        if(i!==3)return {};
+        const mode=$("study-mode").value;
+        if(mode==="inverse")return {target:"study-targets",description:"导入观测或手动设置目标，检查单位与权重。分开训练和留出数据，核对算法与迭代上限。"};
+        if(mode==="morris"||mode==="sobol")return {target:"study-samples",description:mode==="morris"?
+            "设置轨迹数、网格级数及随机种子。比较平均绝对基本效应和离散度。":"设置基样本数及种子。比较一阶和总效应，增大样本量后复核排序。"};
+        return {};
+    }
+};
+function switchGuide(config){
+    guide.destroy();guide=createWorkbenchOnboarding(config);
+    $("onboarding-open").onclick=()=>switchGuide(mixedGuide);
+    guide.start();
+}
+$("study-guide").onclick=()=>switchGuide(studyGuide);
+$("study-mode").addEventListener("change",()=>guide.refresh());

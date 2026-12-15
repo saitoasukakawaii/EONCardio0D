@@ -44,6 +44,9 @@ if(EON_WINDOWS_MULTISCALE_PAYLOAD)
 endif()
 
 set_target_properties(EONCardio0D-GUI eon-cardio0d eon-transient eon-smith2004 eon-tonini2025 eon-mynard2012 eon-valves2012 eon-bjordalsbakke PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${app_dir}")
+add_subdirectory(gui/plot)
+set_target_properties(eon-plot PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${app_dir}")
+configure_file("${CMAKE_CURRENT_BINARY_DIR}/gui/plot/Matplot++.txt" "${CMAKE_CURRENT_BINARY_DIR}/licenses/Matplot++.txt" COPYONLY)
 add_custom_target(windows-resources
   COMMAND "${CMAKE_COMMAND}"
     "-DAPP=${app_dir}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}"
@@ -52,11 +55,11 @@ add_custom_target(windows-resources
   COMMAND "${CMAKE_COMMAND}" "-DAPP=${app_dir}" "-DPAYLOAD=${EON_WINDOWS_MULTISCALE_PAYLOAD}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StageWindowsMultiscale.cmake"
   VERBATIM)
-add_dependencies(EONCardio0D-GUI windows-resources eon-cardio0d eon-transient eon-smith2004 eon-tonini2025 eon-mynard2012 eon-valves2012 eon-bjordalsbakke)
+add_dependencies(EONCardio0D-GUI eon-plot windows-resources eon-cardio0d eon-transient eon-smith2004 eon-tonini2025 eon-mynard2012 eon-valves2012 eon-bjordalsbakke)
 add_custom_target(windows-package
   COMMAND "${CMAKE_COMMAND}" -E chdir "${app_dir}/.."
           "${CMAKE_COMMAND}" -E tar cf EONCardio0D-windows-x64.zip --format=zip
-          EONCardio0D/EONCardio0D-GUI.exe EONCardio0D/eon-cardio0d.exe EONCardio0D/eon-transient.exe
+          EONCardio0D/EONCardio0D-GUI.exe EONCardio0D/eon-plot.exe EONCardio0D/eon-cardio0d.exe EONCardio0D/eon-transient.exe
           EONCardio0D/eon-smith2004.exe EONCardio0D/eon-tonini2025.exe EONCardio0D/eon-mynard2012.exe EONCardio0D/eon-valves2012.exe
           EONCardio0D/eon-bjordalsbakke.exe
           EONCardio0D/gui EONCardio0D/examples EONCardio0D/runtime

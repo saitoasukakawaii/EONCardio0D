@@ -1,11 +1,11 @@
 // A reading aid only: this module receives a read-only state snapshot. It has
 // no model, restore, compilation, submission, cancellation or download API.
 const STORAGE_KEY="eon-mixed-onboarding-v1";
-const labels=["选起点","看模型","做检查","运行","看结果","保存"];
+const mixedLabels=["选起点","看模型","做检查","运行","看结果","保存"];
 const $=id=>document.getElementById(id);
 const text=(element,value)=>{if(element.textContent!==value)element.textContent=value;};
 
-function remembered(){
+function remembered(STORAGE_KEY,labels){
     try{
         const value=JSON.parse(localStorage.getItem(STORAGE_KEY));
         if(value?.version===1&&Number.isInteger(value.step)&&value.step>=0&&value.step<labels.length)
@@ -60,7 +60,7 @@ function stepContent(index,s){
             (s.nodeCount?"当前画布已有 "+s.nodeCount+" 个模块，可直接沿用。":"当前画布为空，可载入算例或打开自己的工程。")};
     case 1:return {
         title:"看懂连接与参数",target:"workspace",secondary:["params","定位参数面板"],
-        description:"画布展示 0D 元件、1D 血管和它们的连接。点击模块，在参数面板查看数值；使用「适应画布」可以查看整个模型。0D 常用 mmHg、mL、s，1D 使用 SI 单位。",
+        description:"画布展示 0D 元件、1D 血管和它们的连接。单击模块查看公式，双击 1D 血管或血管树修改详细参数。0D 常用 mmHg、mL、s，1D 使用 SI 单位。",
         state:s.readOnly?"历史只读模式允许查看模块与波形，参数保持原值。":busy||"先确认连接方向、边界条件和参数单位，再进行计算。"};
     case 2:return {
         title:"检查当前工程",target:"check",secondary:["settings","定位求解设置"],
@@ -80,7 +80,7 @@ function stepContent(index,s){
     case 4:return {
         title:"阅读结果与诊断",target:s.hasResults?(s.periodicConverged!==null?"periodic-controls":"plot-controls"):
             s.running?"native-monitor":"status",fallback:"status",secondary:["status","定位任务状态"],
-        description:"计算后选择血管和变量，查看压力、流量与空间变化。请同时阅读任务状态、耦合诊断；周期算例还需要查看周期收敛情况。",
+        description:"计算后选择血管和变量，查看压力、流量与空间变化。点击「科研绘图与导出」保存图片。请同时阅读任务状态、耦合诊断；周期算例还需要查看周期收敛情况。",
         state:s.running?busy:s.hasResults?
             (s.periodicConverged===false?"当前周期结果未收敛，只能用于诊断；请检查误差和收支。":
             s.periodicConverged===true?"当前结果已达到设置的周期收敛条件，仍需检查守恒诊断和模型适用范围。":
@@ -97,7 +97,8 @@ function stepContent(index,s){
     }
 }
 
-export function createWorkbenchOnboarding({getState}){
+export function createWorkbenchOnboarding({getState=()=>({}),steps=null,key=STORAGE_KEY}){
+    const labels=steps?steps.map(s=>s.title):mixedLabels;
     const launcher=$("onboarding-open");
     if(!launcher)return {refresh(){},destroy(){}};
     const root=document.createElement("div");root.id="onboarding-layer";
@@ -122,9 +123,9 @@ export function createWorkbenchOnboarding({getState}){
         <div class="onboarding-bottom"><p>按步骤阅读，可随时退出或重开。</p><div><button id="onboarding-back" type="button">上一步</button><button id="onboarding-next" type="button">下一步</button></div></div>
       </section>
       <p id="onboarding-announcement" class="onboarding-sr-only" role="status"></p>`;
-    document.querySelector("header").after(root);
+    document.querySelector("header,body>nav").after(root);
     const card=$("onboarding-card"),invite=$("onboarding-invite"),spotlight=$("onboarding-spotlight"),title=$("onboarding-title");
-    let saved=remembered(),step=saved.completed?0:saved.step,active=false,frame=0,geometryFrame=0,destroyed=false,
+    let saved=remembered(key,labels),step=saved.completed?0:saved.step,active=false,frame=0,geometryFrame=0,destroyed=false,
         returnFocus=launcher,override=null,target=null,targetFallback=false,focusCleanup=null;
     const stepButtons=labels.map((label,index)=>{
         const li=document.createElement("li"),button=document.createElement("button");
@@ -136,9 +137,9 @@ export function createWorkbenchOnboarding({getState}){
     const resolve=selector=>selector?.startsWith("#")?document.querySelector(selector):$(selector);
     function save(completed=false){
         saved={version:1,step,dismissed:true,completed};
-        try{localStorage.setItem(STORAGE_KEY,JSON.stringify(saved));}catch{/* Visit-only fallback. */}
+        try{localStorage.setItem(key,JSON.stringify(saved));}catch{/* Visit-only fallback. */}
     }
-    function current(){return stepContent(step,getState(step));}
+    function current(){return steps?{...steps[step],...getState(step)}:stepContent(step,getState(step));}
     function locateTarget(candidate,focus=false){
         if(!shown(candidate))return;
         candidate.scrollIntoView({block:"start",inline:"nearest",behavior:"instant"});
@@ -196,7 +197,7 @@ export function createWorkbenchOnboarding({getState}){
         }else delete spotlight.dataset.target;
         text($("onboarding-target-message"),!target?"当前区域不可用，可继续阅读下一步。":
             !box?"目标暂不在可见区域，点击「定位当前操作」查看。":
-            targetFallback?"当前区域暂不可用，蓝框显示任务状态区；可继续阅读。":
+            targetFallback?"当前区域暂不可用，蓝框显示相关区域；可继续阅读。":
             target.matches(":disabled")?"蓝框标出的位置当前不可操作；请参考上方状态说明。":"蓝框标出当前介绍的位置，可直接操作工作台。");
     }
     function render(){
@@ -278,8 +279,8 @@ export function createWorkbenchOnboarding({getState}){
         const url=new URL(location.href);requested=url.searchParams.get("guide")==="1";
         if(requested){url.searchParams.delete("guide");history.replaceState(history.state,"",url);}
     }catch{/* Explicit launch still works without history access. */}
-    if(requested){step=0;start();}else invite.hidden=saved.dismissed||saved.completed;
-    return {refresh,destroy(){
+    if(requested){step=0;start();}else invite.hidden=!!steps||saved.dismissed||saved.completed;
+    return {refresh,start,destroy(){
         destroyed=true;active=false;cancelAnimationFrame(frame);cancelAnimationFrame(geometryFrame);observer.disconnect();resize.disconnect();focusCleanup?.();root.remove();
         window.removeEventListener("keydown",escape,true);window.removeEventListener("resize",refreshPosition);window.removeEventListener("scroll",refreshPosition,true);
         window.visualViewport?.removeEventListener("resize",refreshPosition);window.visualViewport?.removeEventListener("scroll",refreshPosition);

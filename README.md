@@ -12,6 +12,8 @@ EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先
 
 ## 拖拽式 0D 建模
 
+[图形工作台操作教程](gui/static/tutorials.html) · [新手引导、血管参数与 Matplot++ 构建](gui/README.md#新手引导与科研绘图)。启动后从首页进入交互教程。
+
 **Windows x64** 可从 [Windows 构建记录](https://github.com/saitoasukakawaii/EONCardio0D/actions/workflows/windows.yml) 下载便携包。完整解压后双击 `EONCardio0D-GUI.exe`。从源码构建时运行 `Build-Windows.cmd` 和 `Start-GUI.cmd`。[编译、离线依赖和运行说明](docs/windows.md)
 
 **Linux** 在仓库根目录运行 `make -j4 gui`，浏览器会打开本机建模页面。依赖安装见下方快速开始。

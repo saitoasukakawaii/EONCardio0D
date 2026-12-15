@@ -13,8 +13,15 @@ from urllib.parse import urlsplit
 
 from phase_inverse_tasks import Busy, TaskStore, JOB_LIMIT
 
+import plot_bridge
+
 STATIC = Path(__file__).resolve().parent / "static"
+
 STATIC_FILES = {
+    **{name + ".js": "text/javascript; charset=utf-8" for name in
+       ("research_plot", "figure_formats", "workbench_onboarding", "solver_guides")},
+    "workbench_onboarding.css": "text/css; charset=utf-8",
+    "research_tools.css": "text/css; charset=utf-8",
     "phase-inverse-run.html": "text/html; charset=utf-8",
     "phase-inverse-run.js": "text/javascript; charset=utf-8",
     "phase-inverse-job.css": "text/css; charset=utf-8",
@@ -99,6 +106,9 @@ class Handler(BaseHTTPRequestHandler):
             if name in STATIC_FILES:
                 self.reply(200, (STATIC / name).read_bytes(), STATIC_FILES[name])
                 return
+            if path == "/api/plot":
+                self.json(200, {"available": plot_bridge.executable(STATIC.parents[1]) is not None, "session": True})
+                return
             if path == "/api/session":
                 self.json(200, {"token": self.server.token, "workspace_id": self.server.store.workspace_id, "max_jobs": 32, "single_active": True})
                 return
@@ -120,7 +130,7 @@ class Handler(BaseHTTPRequestHandler):
             self.json(404, {"error": "unknown route"})
         except FileNotFoundError:
             self.json(404, {"error": "unknown original task or file"})
-        except (OSError, ValueError, TypeError, KeyError) as exc:
+        except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError) as exc:
             self.json(400, {"error": str(exc)})
 
     def do_POST(self):
@@ -128,6 +138,14 @@ class Handler(BaseHTTPRequestHandler):
             self.json(403, {"error": "local origin and session token required"})
             return
         try:
+            if self.target() == "/api/plot":
+                if self.headers.get_content_type() != "application/json":
+                    raise ValueError("application/json required")
+                data = json.loads(self.body(1048576))
+                if not isinstance(data, dict):
+                    raise ValueError("invalid plot")
+                self.json(200, plot_bridge.render(STATIC.parents[1], data))
+                return
             match = TASK_PATH.fullmatch(self.target())
             if not match:
                 self.json(404, {"error": "unknown route"})

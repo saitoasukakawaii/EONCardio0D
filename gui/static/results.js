@@ -1,3 +1,4 @@
+import {attachPlot} from "./research_plot.js";
 // Native summaries are computed on the original grid. Only the SVG preview
 // and cursor use the (potentially downsampled) common phase series.
 const groups = [
@@ -119,6 +120,10 @@ function graphView(container, series, xKey, lines, closure = null, paper = []) {
     dot.append(svg('title',{},'图 2a 估读 · '+fmt(t*1000,4)+' ms · '+fmt(p,4)+' mmHg'));
     chart.append(dot);
   }
+  const traces = ys.map((values,j)=>({name:lines[j],p:Array.from(values,(v,i)=>[x[i],v])}));
+  if(marks.length) traces.push({name:"图 2a 估读",p:marks.map(([t,p])=>[t,p]),discrete:true});
+  if(closure!==null) traces.push({name:"关闭时刻 "+fmt(closure*1000,6)+" ms",p:yRange.map(v=>[closure,v])});
+  attachPlot(chart,{title:label,xlabel:pv?"容积 (mL)":"时间 (s)",ylabel:unit(lines[0]),series:traces},container.previousElementSibling);
   const marker = svg('g', {visibility:'hidden'});
   const guide = svg('line', {y1:top,y2:bottom,class:'res-guide'});
   const points = lines.map((_,j) => svg('circle', {r:4,class:'res-point res-color'+j}));

@@ -14,15 +14,15 @@ ROOT = "EONCardio0D"
 LIMIT = 256 * 1024 * 1024
 EXPANDED = 1024 * 1024 * 1024
 FILES_LIMIT = 20000
-EXECUTABLES = {"START.sh", "bin/eon-cardio0d", "bin/eon-transient", "multiscale/eon-multiscale"}
-GUI_MODULES = ("server.py","transient_bridge.py","native_process.py","multiscale_bridge.py","parameter_study.py","suite_inverse.py","suite_medical.py")
+EXECUTABLES = {"START.sh", "bin/eon-plot", "bin/eon-cardio0d", "bin/eon-transient", "multiscale/eon-multiscale"}
+GUI_MODULES = ("server.py","plot_bridge.py","transient_bridge.py","native_process.py","multiscale_bridge.py","parameter_study.py","suite_inverse.py","suite_medical.py")
 REQUIRED = EXECUTABLES | {"gui/"+name for name in GUI_MODULES} | {
     "gui/static/home.html", "gui/static/index.html", "gui/static/transient.html",
     "gui/static/multiscale.html", "gui/static/suite.html", "gui/static/suite.js",
     "gui/static/suite_inverse.js", "gui/static/suite_medical.js",
     "gui/static/multiscale-catalog.json", "gui/static/multiscale-example.json",
     "multiscale/multiscale_graph.py", "examples/cvsim21-transient.json",
-    "build-environment.txt"
+    "licenses/Matplot++.txt", "gui/static/research_plot.js", "gui/static/figure_formats.js", "build-environment.txt"
 }
 START = """#!/bin/sh
 set -eu
@@ -64,7 +64,7 @@ def tracked_paths(root):
     return {name.decode("utf-8") for name in raw.split(b"\0") if name}
 
 
-def stage(source, coupling, cardio0d, cardio1d, legacy, transient, runner, dependency_receipt, archive):
+def stage(source, coupling, cardio0d, cardio1d, legacy, transient, runner, dependency_receipt, plotter, plot_license, archive):
     source,coupling,archive=Path(source).resolve(),Path(coupling).resolve(),Path(archive).absolute()
     require(not archive.exists() and not archive.is_symlink(),"candidate archive exists")
     revisions={"gui_cardio0d":git_head(source),"coupling":git_head(coupling),
@@ -111,7 +111,7 @@ def stage(source, coupling, cardio0d, cardio1d, legacy, transient, runner, depen
             ("experimental/transient-api/cases/rc.yaml","examples/transient/rc.yaml"),
             ("experimental/transient-api/cases/bound_feedback.yaml","examples/transient/bound_feedback.yaml")):
             copy(source/relative,dest,source)
-        for p,name in ((legacy,"bin/eon-cardio0d"),(transient,"bin/eon-transient"),(runner,"multiscale/eon-multiscale"),
+        for p,name in ((plotter,"bin/eon-plot"),(plot_license,"licenses/Matplot++.txt"),(legacy,"bin/eon-cardio0d"),(transient,"bin/eon-transient"),(runner,"multiscale/eon-multiscale"),
                        (dependency_receipt,"build-environment.txt")):
             copy(p,name)
         copy(coupling/"tools/multiscale_graph.py","multiscale/multiscale_graph.py",coupling)
@@ -219,10 +219,10 @@ def reopen(archive,destination):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    for name in ("source","coupling","cardio0d","cardio1d","legacy","transient","runner","dependency-receipt","archive"):
+    for name in ("source","coupling","cardio0d","cardio1d","legacy","transient","runner","dependency-receipt","plotter","plot-license","archive"):
         p.add_argument("--"+name,type=Path,required=True)
     a=p.parse_args()
-    print(json.dumps(stage(a.source,a.coupling,a.cardio0d,a.cardio1d,a.legacy,a.transient,a.runner,a.dependency_receipt,a.archive)))
+    print(json.dumps(stage(a.source,a.coupling,a.cardio0d,a.cardio1d,a.legacy,a.transient,a.runner,a.dependency_receipt,a.plotter,a.plot_license,a.archive)))
 
 
 if __name__=="__main__":main()

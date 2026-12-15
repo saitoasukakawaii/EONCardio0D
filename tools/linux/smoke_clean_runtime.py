@@ -102,7 +102,7 @@ def smoke(archive, output):
                     os.access(path, os.X_OK) == (relative in EXECUTABLES),
                     "ordinary installation bytes or permissions differ: " + relative)
         loaders = {}
-        for relative in ("bin/eon-cardio0d", "bin/eon-transient", "multiscale/eon-multiscale"):
+        for relative in ("bin/eon-plot","bin/eon-cardio0d", "bin/eon-transient", "multiscale/eon-multiscale"):
             check = subprocess.run(["ldd", str(root / relative)], env=env, text=True,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
             require(check.returncode == 0 and "not found" not in check.stdout,
@@ -141,6 +141,9 @@ def smoke(archive, output):
                     require(len(raw) <= limit, "oversized smoke response")
                     return raw
 
+                figure = parse(request("api/plot", {"limits": [0, 2, -1, 1], "series": [[[0, -1], [1, 0], [2, 1]]]}))
+                require(figure == {"engine": "Matplot++", "paths": [[[0, 400], [400, 200], [800, 0]]]},
+                        "packaged Matplot++ projection failed")
                 api = parse(request("api/multiscale"))
                 require(api["available"] and api["compiler_available"], "packaged mixed runtime unavailable")
                 graph = parse(request("multiscale-example.json"))

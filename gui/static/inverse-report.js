@@ -49,6 +49,13 @@ export function mountInverseReport(document) {
       section('训练与留出验证',['指标','数值'],metricNames.map((n,i)=>[n,report.metrics[i]]));
       section('局部高斯协方差',['参数',...report.names],report.covariance.map((v,i)=>[report.names[i],...v]));
       section('接受迭代',['迭代','目标函数'],report.trace);
+      if(report.trace.length && typeof window!=="undefined"){
+        const button=document.createElement("button");button.textContent="科研绘图与导出";
+        button.onclick=async()=>{const {openFigure}=await import("./research_plot.js");
+          if(token===generation)openFigure({localOnly:true,title:"EONOpt · 接受迭代",xlabel:"迭代",ylabel:"目标函数",
+            series:[{name:"目标函数",p:report.trace}]});};
+        output.append(button);
+      }
     }catch(error){if(token===generation)status.textContent='读取失败：'+error.message;}
   });
 }

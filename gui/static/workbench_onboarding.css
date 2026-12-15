@@ -1,21 +1,21 @@
 /* The guide highlights one real control without intercepting workbench input. */
-.flat-workbench #onboarding-open{color:#125b89;border-color:#96bad1;background:#f1f8fc;font-weight:600;white-space:nowrap}
+body #onboarding-open{color:#125b89;border-color:#96bad1;background:#f1f8fc;font-weight:600;white-space:nowrap}
 #onboarding-layer{--guide-ink:#233247;--guide-muted:#53667b;--guide-blue:#155d9a;font-size:13px;line-height:1.6;color:var(--guide-ink)}
 #onboarding-layer [hidden]{display:none!important}
 #onboarding-invite{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#f0f7fc;border-bottom:1px solid #c8deee;padding:12px 18px}
 #onboarding-invite .onboarding-invite-mark{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:50%;font-weight:700;color:#155d9a;border:1px solid #aac9e0;background:#fff}
 #onboarding-invite div{margin-right:auto}#onboarding-invite strong{font-size:14px}#onboarding-invite p{margin:1px 0;color:var(--guide-muted);font-size:12px}
-.flat-workbench #onboarding-start,.flat-workbench #onboarding-next{background:#155d9a;color:#fff;border-color:#155d9a;font-weight:600}
-.flat-workbench #onboarding-start:hover,.flat-workbench #onboarding-next:hover{background:#104d81;border-color:#104d81}
+body #onboarding-start,body #onboarding-next{background:#155d9a;color:#fff;border-color:#155d9a;font-weight:600}
+body #onboarding-start:hover,body #onboarding-next:hover{background:#104d81;border-color:#104d81}
 #onboarding-spotlight{position:fixed;z-index:1100;border:2px solid #1877b6;border-radius:5px;box-shadow:0 0 0 4px #d8eafaab;pointer-events:none}
 #onboarding-card{position:fixed;z-index:1101;display:flex;flex-direction:column;width:352px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);background:#fff;border:1px solid #bacede;border-top:3px solid #155d9a;border-radius:10px;box-shadow:0 12px 40px #18334b29;overflow:hidden}
 .onboarding-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px 6px;flex-shrink:0}
 #onboarding-progress{font-size:12px;font-weight:600;color:#155d9a;letter-spacing:.3px}
-.flat-workbench #onboarding-close{border-color:transparent;font-size:12px;padding:4px 5px;min-height:32px;color:var(--guide-muted)}
+body #onboarding-close{border-color:transparent;font-size:12px;padding:4px 5px;min-height:32px;color:var(--guide-muted)}
 .onboarding-steps{display:flex;justify-content:space-between;list-style:none;margin:4px 16px 9px;padding:0;gap:6px;flex-shrink:0}
 .onboarding-steps li{display:flex;flex:1;align-items:center;gap:6px}.onboarding-steps li:not(:last-child):after{content:"";height:1px;background:#d8e1e9;flex:1}
-.flat-workbench .onboarding-steps button{border-radius:50%;width:29px;height:29px;min-height:29px;padding:0;background:#f5f7fa;border-color:#d8e1e9;font-size:12px;color:#53667b}
-.flat-workbench .onboarding-steps button[aria-current=step]{color:#fff;background:#155d9a;border-color:#155d9a;font-weight:700}
+body #onboarding-layer .onboarding-steps button{border-radius:50%;width:29px;height:29px;min-height:29px;padding:0;background:#f5f7fa;border-color:#d8e1e9;font-size:12px;color:#53667b}
+body #onboarding-layer .onboarding-steps button[aria-current=step]{color:#fff;background:#155d9a;border-color:#155d9a;font-weight:700}
 .onboarding-content{padding:0 16px 6px;overflow-y:auto;min-height:0;overscroll-behavior:contain}
 #onboarding-title{font-size:19px;line-height:1.4;font-weight:650;letter-spacing:-.2px;margin:2px 0 10px;color:#233247}
 #onboarding-title:focus{outline:none}#onboarding-title:focus-visible{outline:2px solid #155d9a;outline-offset:3px;border-radius:2px}
@@ -24,11 +24,11 @@
 #onboarding-state[data-tone=ready]{background:#eef8f3;border-color:#389476;color:#23624b}
 #onboarding-state[data-tone=attention]{background:#fff8ec;border-color:#bb8030;color:#76501b}
 .onboarding-targets{display:flex;flex-wrap:wrap;gap:6px}
-.flat-workbench .onboarding-targets button{font-size:12px;min-height:34px;color:#155d9a;background:#fff;border-color:#b8cddd;padding:5px 8px}
+body .onboarding-targets button{font-size:12px;min-height:34px;color:#155d9a;background:#fff;border-color:#b8cddd;padding:5px 8px}
 #onboarding-target-message{font-size:11px;color:var(--guide-muted);line-height:1.5;margin:7px 0 3px}
 .onboarding-bottom{background:#fafcfe;border-top:1px solid #e1e8ef;padding:10px 16px 13px;flex-shrink:0}
 .onboarding-bottom p{margin:0 0 8px;font-size:11px;color:var(--guide-muted)}.onboarding-bottom>div{display:flex;justify-content:space-between;gap:10px}
-.flat-workbench .onboarding-bottom button{min-height:38px;padding:7px 16px;font-size:13px}
+body .onboarding-bottom button{min-height:38px;padding:7px 16px;font-size:13px}
 #onboarding-layer button:focus-visible{outline:2px solid #155d9a;outline-offset:3px}
 .onboarding-sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 @media(max-width:620px){
@@ -38,3 +38,5 @@
   #onboarding-title{font-size:17px}.onboarding-heading{padding-top:9px}.onboarding-bottom{padding-top:8px;padding-bottom:10px}
 }
 @media(prefers-reduced-motion:reduce){#onboarding-layer *,#onboarding-spotlight{scroll-behavior:auto;animation:none;transition:none}}
+
+:where(#onboarding-layer) button,#onboarding-open{font-family:inherit;cursor:pointer;border:1px solid #cedbe6;border-radius:5px;background:#fff;color:#244866;padding:5px 10px}#onboarding-layer button:disabled{opacity:.5}#onboarding-layer,#onboarding-layer *{box-sizing:border-box}#onboarding-layer button{height:auto}body #onboarding-layer .onboarding-steps button{padding:0;height:29px}

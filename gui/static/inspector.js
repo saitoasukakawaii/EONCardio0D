@@ -1,3 +1,4 @@
+import {modelReference} from "./model_reference.js";
 import {slots,slotName} from './channels.js';
 import {badge, nameOf, esc, icon} from './icons.js';
 
@@ -256,6 +257,7 @@ export function renderInspector(el, graph, id, onChange) {
   const panel = document.createElement('div');
   panel.className = 'in-panel';
   panel.innerHTML = parts.join('');
+  if(!settings) panel.querySelector('.in-heading-row').after(modelReference(t));
   el.replaceChildren(panel);
   panel.addEventListener('change', event => {
     const input = event.target;

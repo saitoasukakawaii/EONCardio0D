@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EONCardio · 工作台首页</title><link rel="icon" href="data:,"><link rel="stylesheet" href="home.css"><script type="module" src="home.js"></script></head>
 <body><header><strong>EONCardio <span>本地科研工作台</span></strong><span>0D / 1D / Coupling / EONOpt / Mesh / MedImage</span></header><main>
-<section class="intro"><h1>循环系统建模与联合计算</h1><p>选择工作台，或检查本地工程文件。所有计算由已配置的原生程序执行；首页不运行模型，也不上传文件。</p></section>
+<section class="intro"><h1>循环系统建模与联合计算</h1><p>选择工作台，或检查本地工程文件。所有计算由已配置的原生程序执行；首页不运行模型，也不上传文件。</p><a href="/tutorials.html">操作教程 · 从模型到科研图 →</a></section>
 <div class="workbenches">
 <article class="mixed"><h2>0D–1D 联合建模</h2><p>混合模块、血管树、周期与瞬态求解、守恒诊断、P–Q–A、参数研究及历史结果档案。</p><p class="cap" id="card-mixed">检查本地联合运行时…</p><div class="workbench-actions"><a href="/multiscale.html">进入 0D–1D 工作台</a><a class="guide-entry" href="/multiscale.html?guide=1"><span class="guide-label">第一次使用？</span><span class="guide-action">开始 6 步引导 <span aria-hidden="true">→</span></span></a></div></article>
-<article><h2>0D 循环系统</h2><p>集总网络、心腔、瓣膜、力学耦合与周期波形。</p><p class="cap" id="card-zero">检查本地运行时…</p><a href="/">进入 0D 工作台</a></article>
-<article><h2>瞬态与生理反馈</h2><p>固定时长计算、命名反馈及事件记录。可由 0D 画布传递网络。</p><p class="cap" id="card-transient">检查本地运行时…</p><a href="/transient.html">进入瞬态工作台</a></article>
-<article><h2>0D 周期参数反演</h2><p>编辑原生反演任务、四种优化后端、训练与留出观测、导出 JSON。</p><p class="cap">任务编辑 · 不自动执行求解</p><a href="/phase-inverse-job.html">编辑反演任务</a></article>
-<article><h2>参数反演报告</h2><p>只读查看本地 EONOpt 报告；联合参数研究在 0D–1D 工作台内。</p><p class="cap">只读工具 · 不要求求解器</p><a href="/inverse-report.html">查看反演报告</a></article>
-<article><h2>原生证据复核</h2><p>在本地检查报告清单及原始结果的长度、SHA-256 与完成元数据。</p><p class="cap">只读工具 · 不执行原生程序</p><a href="/evidence.html">打开证据复核</a></article>
-<article><h2>套件交接与发布证据</h2><p>原生 EONOpt 计划与 problem 摘要核对，EONMesh / EONMedImage 本机入口和 Windows 候选包证据检查。</p><p class="cap">独立工具 · 未核验项不视为通过</p><a href="/suite.html">进入套件交接页</a></article>
+<article><h2>0D 循环系统</h2><p>集总网络、心腔、瓣膜、力学耦合与周期波形。</p><p class="cap" id="card-zero">检查本地运行时…</p><a href="/">进入 0D 工作台</a> <a class="guide-entry" href="/?guide=1">新手引导 →</a></article>
+<article><h2>瞬态与生理反馈</h2><p>固定时长计算、命名反馈及事件记录。可由 0D 画布传递网络。</p><p class="cap" id="card-transient">检查本地运行时…</p><a href="/transient.html">进入瞬态工作台</a> <a class="guide-entry" href="/transient.html?guide=1">新手引导 →</a></article>
+<article><h2>0D 周期参数反演</h2><p>编辑原生反演任务、四种优化后端、训练与留出观测、导出 JSON。</p><p class="cap">任务编辑 · 不自动执行求解</p><a href="/phase-inverse-job.html">编辑反演任务</a> <a class="guide-entry" href="/phase-inverse-job.html?guide=1">新手引导 →</a></article>
+<article><h2>参数反演报告</h2><p>只读查看本地 EONOpt 报告；联合参数研究在 0D–1D 工作台内。</p><p class="cap">只读工具 · 不要求求解器</p><a href="/inverse-report.html">查看反演报告</a> <a class="guide-entry" href="/inverse-report.html?guide=1">新手引导 →</a></article>
+<article><h2>原生证据复核</h2><p>在本地检查报告清单及原始结果的长度、SHA-256 与完成元数据。</p><p class="cap">只读工具 · 不执行原生程序</p><a href="/evidence.html">打开证据复核</a> <a class="guide-entry" href="/evidence.html?guide=1">新手引导 →</a></article>
+<article><h2>套件交接与发布证据</h2><p>原生 EONOpt 计划与 problem 摘要核对，EONMesh / EONMedImage 本机入口和 Windows 候选包证据检查。</p><p class="cap">独立工具 · 未核验项不视为通过</p><a href="/suite.html">进入套件交接页</a> <a class="guide-entry" href="/suite.html?guide=1">新手引导 →</a></article>
 </div>
 <section class="panel"><h2>打开工程或识别档案</h2><p>支持直接交接 0D v1、原生 v2 及含布局的混合工程。其他已识别文件由目标工作台的导入入口读取；不自动转换物理模型。</p><label>本地 JSON / .eon <input id="home-file" type="file" accept=".json,.eon,application/json"></label><p id="file-status" role="status">请选择文件（最多 16 MiB；工程限额由目标工作台决定）。</p><button id="file-open" type="button" disabled>打开目标工作台</button></section>
 <section class="panel"><div class="section-title"><h2>本地能力检查</h2><button id="refresh-capabilities" type="button">重新检查</button></div><table><thead><tr><th>能力</th><th>当前状态</th></tr></thead><tbody id="capability-rows"></tbody></table><p id="capability-status" role="status"></p><p class="muted">“已配置”仅表示本机服务报告存在可用程序；不代表本次计算通过、Windows 发布验收或临床适用。未配置的工作台仍可打开编辑。</p></section>

@@ -4,6 +4,30 @@
 
 ![四腔心闭环与左室时变弹性](screenshots/editor.png)
 
+## 新手引导与科研绘图
+
+首页提供[分步教程](static/tutorials.html)。运行服务后打开 `/tutorials.html`，从算例进入对应引导。0D、瞬态与反馈、联合建模、周期反演编辑、任务提交、结果诊断、EONOpt 报告、套件交接和证据复核各自记录引导进度。联合工作台另有参数研究引导，随局部敏感性、反演、Morris、Sobol/Jansen 切换。单独的任务提交页使用 [本地原生反演服务](phase_inverse_server.py)。引导不代替运行和验收。
+
+- 选中模块可查看核心关系和参数含义。公式解释限定在标注的假设下，具体可选项及数值离散以求解器为准。
+- 在联合画布双击 1D 血管主体、按 Enter 或点击「血管详细参数」。单次提交一段，预览直径、截面积和网格长度，应用后可撤销。历史档案只读。应用会清除失效结果，请先保存。
+- 0D 波形与压力容积环、瞬态窗口、混合工作台曲线、原生反演散点均可在图旁打开「科研绘图与导出」。只读 EONOpt 报告对接受迭代记录提供纯浏览器制图。支持 PDF、EPS、SVG、EMF、TIF、PNG、JPG、WebP、GIF。GIF 为单帧，矢量文字编辑请选择 SVG。
+- 同一张图最多 32 条序列、20 万个点，其中独立散点最多 1 万个。打开导出时按统一坐标界限分批提交，不抽稀、不按横轴重排。单次请求上限 1 MiB、4 万点、12 秒，最多同时运行两个绘图进程。绘图出错时请缩短时间窗、减少通道或核对组件路径。
+
+### 源码构建绘图组件
+
+便携候选包内置绘图组件。源码环境在仓库根目录执行以下命令。
+
+```bash
+cmake -S gui/plot -B build-plot -DCMAKE_BUILD_TYPE=Release
+cmake --build build-plot --target eon-plot --config Release --parallel 3
+```
+
+[Matplot++](https://github.com/alandefreitas/matplotplusplus) 固定在 `2ccbb7ff86295bb4d3aca2938dce09ca3accb1ef`，首次配置校验归档 SHA-256。离线构建可增加 `-DFETCHCONTENT_SOURCE_DIR_EON_MATPLOT=/absolute/path/to/source` 指向同一修订。保留随包许可证。也可在启动前将 `EON_PLOT_EXE` 指向可信的可执行文件绝对路径。
+
+交互图保留游标与现有选择。导出预览调用 Matplot++ 的 figure、axes 和 plot 接口及自定义路径后端，浏览器在同一场景上绘制坐标、中文、图例并编码文件。无需安装 Gnuplot。仅当组件未配置时使用明确标注的浏览器模式。服务只接收数值界限和坐标，不接受命令、文件名或模型配置。
+
+运行 `python gui/test_research_tools.py` 需 PyYAML、Pillow、Playwright Chromium 和已构建的绘图组件。可用 `EON_TEST_BROWSER` 指向已安装的 Chromium，`EON_FIGURE_TEST_OUTPUT` 可指定已有目录保留九个测试文件。
+
 ## 启动
 
 **Windows x64** 完整解压便携包，双击 `EONCardio0D-GUI.exe`。也可以在源码根目录双击 `Start-GUI.cmd`，首次启动时自动编译。参见 [Windows 构建与运行](../docs/windows.md)。
