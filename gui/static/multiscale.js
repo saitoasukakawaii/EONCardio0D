@@ -1,4 +1,5 @@
 import {createCaseCampaign} from "./case_campaign.js";
+import {createWorkbenchOnboarding} from "./workbench_onboarding.js";
 import {prepareRetainedCase,prepareOfflineCase} from "./case_result_reopen.js";
 import {MAX_EVIDENCE_ZIP_BYTES} from "./native_evidence_zip.js";
 import {campaignJsonRequest} from "./case_recovery.js";
@@ -995,3 +996,12 @@ if(handoff){
 }else{restore(await fetchJson("multiscale-example.json"));if(homeError)status("首页工程未载入："+homeError);}
 await caseCampaign.recover();
 busy(false);
+createWorkbenchOnboarding({getState:step=>({
+    nodeCount:graph.nodes.length,readOnly:legacyReadOnly,running:!!job,checking,
+    loading:projectLoading,dragging,available,compilerAvailable,
+    checked:step===2&&!!compiled&&compiledSnapshot===physicalSnapshot(),
+    hasResults:(!$("plot-controls").hidden&&(fieldRows.length>0||lumpedRows.length>0))||(!$("periodic-controls").hidden&&periodicData!==null),
+    periodicConverged:periodicData?.converged??null,
+    offlineEvidence:!!$("offline-evidence-notice"),
+    evidenceAvailable:!!$("links").querySelector("a[download='native_evidence.zip']")
+})});
