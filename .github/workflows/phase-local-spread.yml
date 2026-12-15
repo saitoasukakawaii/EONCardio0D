@@ -2,6 +2,11 @@ name: Phase local spread
 on:
   pull_request:
     paths:
+      - 'experimental/phase-inverse-cli/run_job.py'
+      - 'gui/phase_inverse_tasks.py'
+      - 'gui/phase_inverse_server.py'
+      - 'gui/test_managed_bootstrap.py'
+      - 'gui/static/phase-inverse-run.*'
       - 'experimental/phase-inverse-cli/bootstrap_blocks.hpp'
       - 'experimental/phase-inverse-cli/local_spread.hpp'
       - 'experimental/phase-inverse-cli/main.cpp'
@@ -47,3 +52,9 @@ jobs:
           boot.bootstrap.intervals[0].median+=0.1;
           assert.throws(()=>inspectResult(job,boot));
           JS
+      - name: Managed cancellation and native checkpoint recovery
+        run: |
+          export EON_BOOTSTRAP_EXE="$PWD/build-spread/eon-phase-inverse"
+          export EON_BOOTSTRAP_JOB="$PWD/gui/static/job.json"
+          cd gui
+          python3 -m unittest -v test_phase_inverse_tasks test_managed_bootstrap

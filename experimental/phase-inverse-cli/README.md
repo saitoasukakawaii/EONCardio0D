@@ -361,3 +361,29 @@ of complete runs with multiple coordinates. Blue indicates positive
 correlation, orange negative. Constant coordinates give undefined
 entries. The exported diagnostics include the matrix in job order.
 These empirical associations can reflect priors, bounds and noise.
+
+## 06N · Managed bootstrap on localhost
+
+From the repository root run the loopback service with a private workspace
+and a CLI built with bootstrap support. Choose a timeout for the whole run.
+
+    python gui/phase_inverse_server.py --exe build-spread/eon-phase-inverse --workspace local-jobs --timeout 1800
+
+Open the printed loopback URL. Select the original JSON job and enable
+**并行 Bootstrap**. Enter the noise scale, count, seed and workers. Check
+the original observation weights first. The browser shows completed and
+restored samples separately. Reloading the page only queries the service.
+
+After cancellation, timeout or interruption, use **从检查点恢复** when
+at least one block exists. Only the worker count can change. The service
+checks the submitted bytes and executable digest and copies the committed
+prefix into a new job directory. The native CLI checks block integrity
+and run identity before reuse. The original task and its receipt remain
+available. Each new attempt uses one of the workspace's 32 task slots.
+If the first block was never committed, explicitly start a fresh job.
+After a service crash the existing manual stale-owner check still applies.
+
+Download submitted.json and result.json and open them on the result
+diagnostics page for percentile plots and correlations. Exit 2 may carry
+a converged baseline with incomplete bootstrap diagnostics. Cancelled
+tasks never publish partial stdout as result.json.
