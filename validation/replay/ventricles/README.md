@@ -63,3 +63,38 @@ g++ -O3 -std=c++17 -Iinclude validation/replay/ventricles/displacement.cpp build
 python3 validation/replay/ventricles/test.py
 python3 validation/replay/ventricles/units.py
 ```
+
+## 左室压力和容积能否由同一个参考容积解释
+
+从仓库根目录运行以下命令。脚本依赖 PyYAML，直接读取 [VAL 图线](../../val/readings.yaml)、[图 10 位移](kg.csv)和五份 YAML 配置，不执行闭环积分。
+
+```sh
+D=validation/replay/ventricles
+python3 -B "$D/test_pv_bounds.py"
+python3 -B "$D/pv_bounds.py" > pv-bounds.csv
+python3 -B "$D/pv_bounds.py" --samples > pv-samples.csv
+python3 -B "$D/pv_bounds.py" --dp 2 --dv 3 > pv-wide.csv
+```
+
+每个容积读数使用原相位。若有同相位压力读数，直接取值。否则 linear 使用线性插值，bracket 允许压力落在两侧读数之间，假设区间内没有超出端点的极值。两者均不外推。默认压力、容积读图容差分别为 ±1 mmHg、±2 mL，沿用 [KS 单点排查](../ks-followup/README.md)的扰动量级。这些人为设定的容差不代表统计置信区间，也未涵盖时间轴错位。
+
+按 YAML 中余弦激活计算 $E_i$。令 $s_i=10^6 A x_i$（mL），其中位移按图 10 线性插值。检验 $P_i=P_{ext}+E_i(V_i+k s_i-V_0)$。原生方程已在流量平衡中计入扫掠量，物理容积对应 $k=0$。另查加减一次扫掠量和任意常数倍率。对每个点有
+
+$$
+L_i=V_i-\delta V-(P_{max,i}+\delta P-P_{ext})/E_i,\qquad
+U_i=V_i+\delta V-(P_{min,i}-\delta P-P_{ext})/E_i.
+$$
+
+全部点相容要求 $\max_i(L_i+k s_i)\le V_0\le\min_i(U_i+k s_i)$。逐对求交 $(s_i-s_j)k\le U_j-L_i$ 即可得到允许自由选择参考容积时的全部可行倍率。无需设定倍率搜索范围。CSV 的 gap_ml 为公共下界超过上界的量。loo_fixed、loo_free_v0 和 loo_joint 仅在 k=0 行输出，分别统计逐个删除一个容积观测约束后，固定输入、放开参考容积、同时放开参考容积与倍率时可行的子集数。删除约束不改变压力和位移插值。
+
+| 输入，默认容差，bracket | 原配置 V0 相容点数 | k=0 公共下界 / 上界（mL） |
+|---|---:|---:|
+| KS 简化 | 10/21 | 30.97 / 6.48 |
+| KS 完整 | 12/29 | 45.10 / 6.69 |
+| KS 已校准诊断 | 27/29 | 7.03 / 6.58 |
+| Sharma 原始 | 16/19 | −0.57 / 2.75 |
+| Sharma 联合拟合 | 19/19 | −0.57 / 2.75 |
+
+KS 完整模型的下界来自 0.9625 s，上界来自 0.3409 s。即使将容差放宽到 ±2 mmHg、±3 mL，逐个删除任意一个容积约束，两种取压方式都没有同时满足剩余点的常数倍率与参考容积。校准后的 KS 结论对取压方式和容差敏感，不能据此选取新的扫掠倍率。
+
+Sharma 的线性插值区间为 −0.49 至 0.35 mL。两种取压方式均容纳 0 mL，放宽容差并删除任一单点仍排除 5 mL。原始与联合拟合输入的左室弹性时程相同，只有本项对照使用的参考容积不同。该结论仅约束压力与容积的代数关系。同步平移状态容积和参考容积会保持跨壁压不变，不能据此认定改变参考容积即可修复闭环峰压。原始论文验收保持不变。

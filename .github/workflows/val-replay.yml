@@ -2,6 +2,14 @@ name: Original VAL evidence integrity
 on:
   pull_request:
     paths:
+      - 'validation/replay/ventricles/*pv_bounds.py'
+      - 'validation/replay/ventricles/kg.csv'
+      - 'validation/replay/ks-motion/diagnostic.yaml'
+      - 'validation/val/readings.yaml'
+      - 'examples/ks_simple.yaml'
+      - 'examples/ks_full.yaml'
+      - 'examples/sharma.yaml'
+      - 'examples/joint_sharma.yaml'
       - 'validation/replay/audit.py'
       - 'validation/replay/test_val_replay.py'
       - 'validation/val/criteria.yaml'
@@ -37,6 +45,11 @@ jobs:
               assert criteria[case] == targets
           assert criteria["sharma_ranges"] == {k: list(v) for k, v in SHARMA_RANGES.items()}
           PY
+      - name: Check LV pressure and volume bounds
+        run: |
+          python3 -B validation/replay/ventricles/test_pv_bounds.py
+          python3 -B validation/replay/ventricles/pv_bounds.py --samples > pv-samples.csv
+          test "$(wc -l < pv-samples.csv)" -eq 235
       - name: Audit archive consistency without changing paper acceptance
         run: |
           python3 -B validation/replay/audit.py
