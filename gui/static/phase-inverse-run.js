@@ -50,8 +50,9 @@ function draw(){
             }
             if(j.parent)state.append(document.createElement("br"),"来源 "+j.parent);
             if(j.error)state.append(document.createElement("br"),j.error);
+            if(j.checkpoint_error)state.append(document.createElement("br"),"检查点文件异常，无法恢复");
             if(j.checkpointed&&["cancelled","failed","interrupted"].includes(j.state)){
-                const resume=button("从检查点恢复",()=>resumeJob(j));
+                const resume=button("从检查点恢复（"+j.checkpoint_samples+" 个样本待校验）",()=>resumeJob(j));
                 resume.disabled=busy||record?.pending||jobs.some(x=>active(x.state));
                 actions.append(resume);
             }

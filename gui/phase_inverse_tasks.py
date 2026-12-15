@@ -18,6 +18,7 @@ from run_job import (BACKENDS, JOB_LIMIT, REPORT_LIMIT, bounded_read, decode, di
 
 ID = re.compile(r"[0-9a-f]{32}")
 MAX_JOBS = 32
+BLOCK_WIDTH = 16  # bootstrap_blocks.hpp
 META_LIMIT = 65536
 RESULT_STATES = {"converged", "unconverged"}
 TERMINAL = RESULT_STATES | {"failed", "cancelled", "interrupted", "invalid_receipt"}
@@ -82,6 +83,23 @@ class TaskStore:
             require("parent" not in obj or ID.fullmatch(obj["parent"]), "invalid parent ID")
         return obj
 
+    def _blocks(self, path, total):
+        # Consider only committed filenames. Native Cache.load validates each
+        # checksum, run identity and coordinate before accepting its samples.
+        cache = path / "blocks"
+        if cache.is_symlink() or not cache.is_dir():
+            return
+        for start in range(0, total, BLOCK_WIDTH):
+            block = cache / f"bootstrap-{start}.block"
+            if block.is_symlink():
+                raise ValueError("invalid checkpoint link")
+            try:
+                size = block.stat().st_size
+            except FileNotFoundError:
+                continue
+            require(block.is_file() and 0 < size <= 32768, "invalid checkpoint file")
+            yield block, min(BLOCK_WIDTH, total-start)
+
     def _progress(self, path, total):
         log = path / "run" / "native.stderr.log"
         completed = restored = 0
@@ -91,7 +109,7 @@ class TaskStore:
             raw = b""
         for line in raw.splitlines():
             match = re.fullmatch(rb"bootstrap ([0-9]{1,4})/([0-9]{1,4}) (computed|restored)", line)
-            if not match or int(match[2]) != total or int(match[1]) != min(total, completed+16):
+            if not match or int(match[2]) != total or int(match[1]) != min(total, completed+BLOCK_WIDTH):
                 continue
             current = int(match[1])
             if match[3] == b"restored":
@@ -100,6 +118,18 @@ class TaskStore:
         return {"completed": completed, "restored": restored, "total": total}
 
     def _snapshot(self, job_id):
+        snap = self._task_state(job_id)
+        if "bootstrap" in snap and snap["state"] in {"cancelled", "failed", "interrupted"}:
+            try:
+                blocks = self._blocks(self._path(job_id), snap["bootstrap"]["count"])
+                snap["checkpoint_samples"] = sum(size for _, size in blocks)
+                snap["checkpointed"] = snap["checkpoint_samples"] > 0
+            except (OSError, ValueError):
+                # A damaged cache does not invalidate a cancellation receipt.
+                snap["checkpoint_error"] = True
+        return snap
+
+    def _task_state(self, job_id):
         path = self._path(job_id)
         if not path.exists():
             raise FileNotFoundError("unknown original task ID")
@@ -118,9 +148,7 @@ class TaskStore:
             return {**base, "state": "invalid_receipt"}
         if "bootstrap" in meta:
             base["progress"] = self._progress(path, meta["bootstrap"]["count"])
-            cache = path / "blocks"
-            first = cache / "bootstrap-0.block"
-            base["checkpointed"] = not cache.is_symlink() and not first.is_symlink() and first.is_file()
+            base["checkpointed"] = False
         if (run / "receipt.json").exists():
             try:
                 receipt = decode(self._read(run / "receipt.json", META_LIMIT))
@@ -207,12 +235,7 @@ class TaskStore:
                 source = self._path(parent)
                 require(self._metadata(source)["exe_sha256"] == extra["exe_sha256"],
                         "executable changed since original bootstrap")
-                cache = source / "blocks"
-                require(cache.is_dir() and not cache.is_symlink(), "missing checkpoint directory")
-                for start in range(0, bootstrap["count"], 16):
-                    block = cache / f"bootstrap-{start}.block"
-                    if not block.exists():
-                        break
+                for block, _ in self._blocks(source, bootstrap["count"]):
                     blocks[block.name] = self._read(block, 32768)
                 require(blocks, "no completed checkpoint to resume")
                 extra["parent"] = parent

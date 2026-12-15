@@ -376,11 +376,13 @@ restored samples separately. Reloading the page only queries the service.
 
 After cancellation, timeout or interruption, use **从检查点恢复** when
 at least one block exists. Only the worker count can change. The service
-checks the submitted bytes and executable digest and copies the committed
-prefix into a new job directory. The native CLI checks block integrity
+checks the submitted bytes and executable digest and copies all available
+blocks into a new job directory, including those after gaps. The recovery
+button counts candidate samples, including a short final block. Missing
+blocks are recomputed in draw order. The native CLI checks block integrity
 and run identity before reuse. The original task and its receipt remain
 available. Each new attempt uses one of the workspace's 32 task slots.
-If the first block was never committed, explicitly start a fresh job.
+If no blocks were committed, explicitly start a fresh job.
 After a service crash the existing manual stale-owner check still applies.
 
 Download submitted.json and result.json and open them on the result
