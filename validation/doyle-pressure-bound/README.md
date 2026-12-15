@@ -49,3 +49,6 @@ historical 26/27 result or establish clinical validity.
 
 [06E joint inventory envelope](JOINT.md) varies Cp, series resistance
 and inventory while also enforcing COl and Ppa summary bands.
+
+[06F continuous filling constraint](DYNAMICS.md) derives an inventory-independent
+Pp ceiling and checks the 24 remaining cell/slice pairs with periodic dynamics.
