@@ -436,6 +436,10 @@ class EditorTest(unittest.TestCase):
             p.click("#run")
         s = reply.value.json()["summary"]
         self.assertEqual(s["required_stable_cycles"], 3)
+        p.click("#open-logs")
+        self.assertIn("容积漂移",p.inner_text("#job-logs .jl-lines"))
+        self.assertFalse(p.locator("#job-logs .jl-error").count())
+        p.click('#job-logs [data-action="close"]')
         p.wait_for_selector(".res-trace", state="attached")
         self.assertIn(f'连续达标 {s["stable_cycles"]} 拍（需 3 拍）', p.inner_text("#result-info"))
         p.click("#collapse")

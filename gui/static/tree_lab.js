@@ -1,3 +1,4 @@
+import {beginRun} from "./run_logs.js";
 import {inspectNetwork,parameterLabels,geometrySummary} from "./network_editor.js";
 import {openFigure} from "./research_plot.js";
 
@@ -139,6 +140,7 @@ export function treeLab(node,settings,catalog,post,apply){
     };
     $("#tree-solve").onclick=async()=>{
         invalidate();
+        const trace=beginRun("1D 波形",node.id+" · "+ports.length+" 个外端口");
         const controls=[...dlg.querySelectorAll("button,input,textarea,select")].slice(1);
         try{
             const body=request();controls.forEach(e=>e.disabled=true);msg.textContent="原生求解中…";
@@ -147,6 +149,7 @@ export function treeLab(node,settings,catalog,post,apply){
             const [header,...lines]=csv.trim().split(/\r?\n/),cols=header.split(","),values=lines.map(s=>s.split(",").map(Number));
             const peak=values.reduce((a,row)=>Math.max(a,Math.abs(row[2])),0);
             msg.textContent="完成 "+values.length+" 个区间 · 最大区间容积余差 "+peak.toExponential(3)+" m³ · 图中时间为区间中点，压力和流量为区间均值";
+            trace.finish(msg.textContent);
             const save=document.createElement("button");save.textContent="端口 CSV";save.onclick=()=>download(csv,node.id+"-ports.csv");out.append(save);
             for(const [offset,title] of [[3,"压力 (Pa)"],[4,"流量 (m³/s)"]]){
                 const series=[];
@@ -156,7 +159,7 @@ export function treeLab(node,settings,catalog,post,apply){
                     b.onclick=()=>openFigure({title:node.id+" · "+title,xlabel:"时间 (s)",ylabel:title,series:series.slice(i,i+32)});out.append(b);
                 }
             }
-        }catch(e){msg.textContent=e.message;}finally{controls.forEach(e=>e.disabled=false);}
+        }catch(e){trace.error(e);msg.textContent=e.message;}finally{controls.forEach(e=>e.disabled=false);}
     };
     $("button").onclick=()=>dlg.close();dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal();
 }

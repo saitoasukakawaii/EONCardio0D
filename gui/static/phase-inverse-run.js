@@ -1,3 +1,4 @@
+import {logJob,logEvent} from "./run_logs.js";
 import {parseJob,LIMIT} from "./phase_inverse_job.js";
 const $=id=>document.getElementById(id);
 const active=s=>s==="running"||s==="cancelling";
@@ -31,6 +32,7 @@ function button(text,fn){
 function draw(){
     const root=$("jobs");root.replaceChildren();
     for(const j of [...jobs].sort((a,b)=>(b.submitted_at??0)-(a.submitted_at??0))){
+        logJob("原生反演",j);
         const tr=document.createElement("tr");cell(tr,j.job_id);cell(tr,j.backend);
         cell(tr,j.submitted_at?new Date(j.submitted_at*1000).toLocaleString():"");
         const state=cell(tr,names[j.state]??j.state);if(j.error)state.title=j.error;
@@ -45,7 +47,7 @@ async function refresh(){
     if(!session||refreshing)return;
     refreshing=true;controls();
     try{jobs=(await (await request("/api/jobs")).json()).jobs;draw();}
-    catch(e){message("读取任务失败；请刷新或重启本机服务后重新连接："+e.message);}
+    catch(e){logEvent("原生反演",e,"error");message("读取任务失败；请刷新或重启本机服务后重新连接："+e.message);}
     finally{refreshing=false;controls();}
 }
 async function sha(raw){
@@ -70,7 +72,7 @@ async function submit(){
         if(j.job_id!==id||j.job_sha256!==hash)throw Error("服务返回的任务身份不一致");
         save({id,sha:hash,pending:false});
         message("已接收原任务："+(names[j.state]??j.state));
-    }catch(e){message("未确认提交成功："+e.message+"。若存在待核对 ID，请先按原 ID 查询；不要新建替代作业。");}
+    }catch(e){logEvent("原生反演",e,"error");message("未确认提交成功："+e.message+"。若存在待核对 ID，请先按原 ID 查询；不要新建替代作业。");}
     finally{busy=false;await refresh();draw();}
 }
 async function reconnect(){
@@ -91,7 +93,7 @@ async function cancelJob(id){
     busy=true;draw();
     try{const j=await (await request("/api/jobs/"+id+"/cancel",{method:"POST",body:""})).json();
         message("服务返回状态："+(names[j.state]??j.state)+"。以最终收据为准。");
-    }catch(e){message("取消状态未确认："+e.message+"；请刷新原任务。");}
+    }catch(e){logEvent("原生反演",e,"error");message("取消状态未确认："+e.message+"；请刷新原任务。");}
     finally{busy=false;await refresh();draw();}
 }
 async function download(id,name){
@@ -101,7 +103,7 @@ async function download(id,name){
         const response=await request("/api/jobs/"+id+"/files/"+name);
         const url=URL.createObjectURL(await response.blob()),a=document.createElement("a");
         a.href=url;a.download=id+"-"+name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-    }catch(e){message("文件未发布或核验失败："+e.message);}
+    }catch(e){logEvent("原生反演",e,"error");message("文件未发布或核验失败："+e.message);}
     finally{busy=false;draw();}
 }
 $("job").onchange=controls;$("submit").onclick=submit;$("reconnect").onclick=reconnect;$("refresh").onclick=refresh;
@@ -117,7 +119,7 @@ async function connect(){
         if(record&&(!/^[a-f0-9]{32}$/.test(record.id)||!/^[a-f0-9]{64}$/.test(record.sha)||typeof record.pending!=="boolean"))throw Error("本标签页任务记录无效；不会启动新作业");
         session=s;message(record?.pending?"上次提交状态未确认，请按原 ID 核对。":"已连接本机服务；等待明确操作。");
         await refresh();
-    }catch(e){message("无法连接或恢复本机服务："+e.message);}
+    }catch(e){logEvent("原生反演",e,"error");message("无法连接或恢复本机服务："+e.message);}
     controls();
 }
 connect();

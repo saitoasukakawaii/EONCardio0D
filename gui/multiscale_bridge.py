@@ -293,7 +293,7 @@ class Jobs:
 
     def snapshot(self,j):
         d={k:j[k] for k in ("id","status","progress","error")}
-        for k in ("diagnostic","stage","failure_location","campaign_receipt"):
+        for k in ("diagnostic","stage","failure_location","campaign_receipt","warning"):
             if k in j:d[k]=j[k]
         if j["status"]=="failed" and "diagnostic_topology" in j:d["diagnostic_topology"]=j["diagnostic_topology"]
         if j["status"]=="completed":
@@ -445,12 +445,23 @@ class Jobs:
                 raise RuntimeError("Output exceeds 64 MiB")
         if j["cancel"].is_set():raise InterruptedError("cancelled")
         p=subprocess.Popen([str(a) for a in argv],cwd=root,stdin=subprocess.DEVNULL,
-                           stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+                           stdout=subprocess.PIPE,stderr=subprocess.PIPE,
                            creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
         # Native kernels can emit very large diagnostic streams. Drain
         # continuously, retain only a bounded error tail, and recognize
         # complete progress lines. The output budget covers actual files.
         capture={"tail":b"","error":None,"full":bytearray()}
+        # Drain concurrently so even a full stderr pipe cannot stall stdout.
+        # Only stdout participates in the progress / version protocol.
+        def drain_errors():
+            try:
+                while True:
+                    chunk=p.stderr.read1(8192)
+                    if not chunk:break
+                    capture["stderr"]=(capture["stderr"]+chunk)[-8192:]
+            except Exception as exc:
+                capture["error"]=str(exc)
+        capture["stderr"]=b""
         def drain():
             pending=b""
             try:
@@ -479,24 +490,29 @@ class Jobs:
                             update["diagnostic"]=diag
                         self.change(j,**update)
             except Exception as e:capture["error"]=str(e)
-        reader=threading.Thread(target=drain,daemon=True);reader.start()
+        readers=[threading.Thread(target=fn,daemon=True) for fn in (drain,drain_errors)]
+        for reader in readers:reader.start()
         try:
             while p.poll() is None:
                 if j["cancel"].is_set():raise InterruptedError("cancelled")
                 if time.monotonic()>deadline:raise RuntimeError("Simulation timed out")
                 if capture["error"]:raise RuntimeError("Native output reader failed")
                 budget();time.sleep(.1)
-            reader.join(timeout=5)
-            if reader.is_alive() or capture["error"]:raise RuntimeError("Native output reader failed to finish")
+            for reader in readers:reader.join(timeout=5)
+            if any(reader.is_alive() for reader in readers) or capture["error"]:raise RuntimeError("Native output reader failed to finish")
             if j["cancel"].is_set():raise InterruptedError("cancelled")
+            error=capture["stderr"].decode("utf-8",errors="replace").strip()[-2000:]
             if p.returncode:
-                raise RuntimeError(capture["tail"].decode("utf-8",errors="replace")[-2000:] or "Native process exited "+str(p.returncode))
+                raise RuntimeError(error or capture["tail"].decode("utf-8",errors="replace")[-2000:] or "Native process exited "+str(p.returncode))
+            if error:self.change(j,warning=error)
             budget()
             if full_output:return bytes(capture["full"])
         finally:
             if p.poll() is None:p.kill()
-            p.wait();reader.join(timeout=5)
-            if not reader.is_alive():p.stdout.close()
+            p.wait()
+            for reader,stream in zip(readers,(p.stdout,p.stderr)):
+                reader.join(timeout=5)
+                if not reader.is_alive():stream.close()
 
     @staticmethod
     def completed_files(root,periodic):

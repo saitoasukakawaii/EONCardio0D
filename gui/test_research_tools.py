@@ -197,6 +197,42 @@ class ResearchTools(unittest.TestCase):
         p.click("#tree-lab")
         expect(lab.get_by_label("distal M", exact=True)).to_have_value("20")
 
+    def test_separate_run_and_error_channels(self):
+        p = self.page
+        p.goto(self.origin + "/multiscale.html")
+        p.locator("#preset").select_option("imported_tree")
+        p.click("#example")
+        p.locator(".node.network > b").click()
+        p.click("#tree-lab")
+        lab = p.locator(".artery-lab")
+        lab.get_by_label("n1 波形").fill("0,0\\n0,1")
+        p.click("#tree-solve")
+        lab.get_by_role("button", name="关闭").click()
+        p.click("#open-logs")
+        logs = p.locator("#job-logs")
+        expect(logs.locator(".jl-lines")).to_contain_text("严格递增")
+        expect(logs.locator(".jl-lines")).not_to_contain_text("个外端口")
+        with p.expect_download() as result:
+            logs.locator('[data-action="save"]').click()
+        self.assertTrue(result.value.suggested_filename.startswith("EON-error-"))
+        self.assertNotIn("个外端口", result.value.path().read_text())
+        logs.locator('[data-view="run"]').click()
+        expect(logs.locator(".jl-lines")).to_contain_text("个外端口")
+        expect(logs.locator(".jl-lines")).not_to_contain_text("严格递增")
+        logs.locator('[data-action="clear"]').click()
+        logs.locator('[data-view="error"]').click()
+        expect(logs.locator(".jl-lines")).to_contain_text("严格递增")
+        logs.locator('[data-action="close"]').click()
+        p.evaluate("""async () => {
+            const {logJob,logEvent}=await import('/run_logs.js');
+            for(let i=0;i<2;i++)logJob('0D', {id:'test',status:'completed',warning:'limit reached'});
+            logEvent("source","<img src=x>","error");
+        }""")
+        p.click("#open-logs")
+        expect(logs.locator(".jl-lines img")).to_have_count(0)
+        logs.locator('[data-view="run"]').click()
+        expect(logs.locator(".jl-warn")).to_have_count(1)
+
     def test_guides_do_not_submit(self):
         p = self.page
         posts = []

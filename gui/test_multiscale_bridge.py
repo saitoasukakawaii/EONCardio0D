@@ -286,6 +286,23 @@ class BridgeTests(unittest.TestCase):
             self.assertIn("periodic_previous.csv",Jobs.completed_files(p,True)[0])
             with self.assertRaises(RuntimeError):Jobs.completed_files(p,False)
 
+    def test_split_console_and_failure_tail(self):
+        import threading
+        with tempfile.TemporaryDirectory() as d:
+            jobs=Jobs(BoundedSemaphore(1))
+            self.addCleanup(jobs.close)
+            state={"root":Path(d),"cancel":threading.Event(),"progress":"running"}
+            code="import sys;sys.stderr.write('x'*2000000+'\\nprogress 9/9\\nwarning\\n');print('version')"
+            raw=jobs.process(state,[sys.executable,"-c",code],time.monotonic()+15,full_output=True)
+            self.assertEqual(raw.strip(),b"version")
+            self.assertEqual(state["progress"],"running")
+            self.assertLessEqual(len(state["warning"]),2000)
+            self.assertTrue(state["warning"].endswith("warning"))
+            code="import sys;print('progress 1/2');sys.exit('solver failed')"
+            with self.assertRaisesRegex(RuntimeError,"^solver failed$"):
+                jobs.process(state,[sys.executable,"-c",code],time.monotonic()+10)
+            self.assertEqual(state["progress"],"progress 1/2")
+
     def test_verbose_native_console_is_bounded(self):
         import threading
         with tempfile.TemporaryDirectory() as d:

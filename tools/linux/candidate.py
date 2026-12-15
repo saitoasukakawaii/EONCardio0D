@@ -114,6 +114,9 @@ def stage(source, coupling, cardio0d, cardio1d, legacy, transient, runner, depen
         for p,name in ((plotter,"bin/eon-plot"),(plot_license,"licenses/Matplot++.txt"),(legacy,"bin/eon-cardio0d"),(transient,"bin/eon-transient"),(runner,"multiscale/eon-multiscale"),
                        (dependency_receipt,"build-environment.txt")):
             copy(p,name)
+        spdlog_license = Path(legacy).parent/"licenses/spdlog.txt"
+        if spdlog_license.is_file():
+            copy(spdlog_license,"licenses/spdlog.txt")
         copy(coupling/"tools/multiscale_graph.py","multiscale/multiscale_graph.py",coupling)
         (root/"START.sh").write_text(START,encoding="utf-8")
         # ZIP records the staged Unix modes. copyfile/write_text otherwise

@@ -1,3 +1,4 @@
+import {logEvent} from "./run_logs.js";
 import {openFigure} from "./research_plot.js";
 // Real native model study, no browser-side physics or optimizer.
 const PARAMETERS={R:["R"],RL:["R","L"],Valve:["R"],C:["C"],Chamber:["Ep","Ea"],
@@ -275,7 +276,7 @@ export function createStudyWorkbench({submit,plot,resetPlot,applyGraph,fetchJson
                 study.design={samples,seed,levels};
             }
             state("提交原生参数研究…");await submit(source,study);
-        }catch(e){state("研究提交失败："+e.message);}
+        }catch(e){logEvent("参数研究",e,"error");state("研究提交失败："+e.message);}
     };
     function plotReport(){
         if(!report||GLOBAL.has(report.mode))return;

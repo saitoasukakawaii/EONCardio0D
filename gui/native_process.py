@@ -46,7 +46,7 @@ def check_output_budget(root, maximum, max_entries=MAX_ENTRIES):
 
 
 def run_bounded(argv, *, cwd, timeout=90, output_limit=65 * 1024 * 1024,
-                console_limit=MAX_CONSOLE):
+                console_limit=MAX_CONSOLE, gui_log=False):
     """Return the exact CLI streams/exit code, or fail before publishing results.
 
     stdout and stderr each have a byte budget. This bridge launches the native
@@ -61,6 +61,7 @@ def run_bounded(argv, *, cwd, timeout=90, output_limit=65 * 1024 * 1024,
         child = subprocess.Popen(
             [str(a) for a in argv], cwd=cwd, stdin=subprocess.DEVNULL,
             stdout=stdout, stderr=stderr,
+            env={**os.environ, "EON_GUI_LOG": "1"} if gui_log else None,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         try:
             while True:

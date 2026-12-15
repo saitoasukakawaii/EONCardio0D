@@ -1,3 +1,4 @@
+import {logEvent,logJob} from "./run_logs.js";
 // Only approved registry IDs can reach the loopback inverse controller.
 // Polling reads status; it never replays a mutation after a lost response.
 const $=id=>document.getElementById(id);
@@ -20,6 +21,7 @@ function render(){
     if([...select.options].some(o=>o.value===old))select.value=old;
     const task=selected(),last=task?.last,native=last?.ok?last.native:null,status=native?.status;
     const active=server?.active,blocked=pending||refreshing||!!active||uncertain||!server?.available||!task;
+    if(task&&last)logJob("登记反演",{id:task.id,state:last.ok?"completed":"failed",stage:last.action,error:last.error});
     select.disabled=pending||refreshing||!!active;
     summary.replaceChildren();result.replaceChildren();
     $("inverse-native-download").disabled=true;
@@ -54,7 +56,7 @@ async function refresh(){
     if(pending||refreshing)return;
     refreshing=true;render();
     try{server=await request();uncertain=false;}
-    catch(e){uncertain=true;}
+    catch(e){logEvent("登记反演",e,"error");uncertain=true;}
     finally{refreshing=false;render();}
     if(timer)clearTimeout(timer);timer=null;
     if(server?.active||uncertain)timer=setTimeout(refresh,2000);
@@ -63,9 +65,10 @@ async function perform(action){
     const task=selected();
     if(!task||$("inverse-native-"+action).disabled)return;
     if(["prepare","run","retry","recover-audit"].includes(action)&&!window.confirm("执行登记任务 "+task.label+" 的 "+action+"？\n批准计划："+task.plan_sha256+"\n累计回调保留上限："+task.max_total_model_callbacks+"\n只作用于原登记任务；不自动重试或取消。"))return;
+    logEvent("登记反演",action,"info",task.id);
     pending=true;render();
     try{await request("POST",{task_id:task.id,action,plan_sha256:task.plan_sha256});}
-    catch(e){uncertain=true;}
+    catch(e){logEvent("登记反演",e,"error");uncertain=true;}
     finally{pending=false;await refresh();}
 }
 for(const a of actions)$("inverse-native-"+a).onclick=()=>perform(a);

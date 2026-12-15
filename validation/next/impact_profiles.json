@@ -43,6 +43,21 @@
       "receipt": "validation/literature-refresh/frost-loop/impact-review.md",
       "historical_ci": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49212020198",
       "frost_ci": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49212020417"
+    },
+    {
+      "id": "rk4-chamber-stage-and-native-log",
+      "hashes": {
+        "src/main.cpp": "a1a00ec55ff4d0fdc8fd000de7eea62eb73dc9c4",
+        "CMakeLists.txt": "4e7b495bec85993802a346f0a13973b8104e6362",
+        "Makefile": "14dacd463bd8c424afaf4390dce7d634a1a2a8ff",
+        "include/eoncardio0d/cardio.hpp": "3bb3bab1ae6afcee6cfbd7362c9fdc3fcb321d13",
+        "src/config.cpp": "d8d232d610a3c48c1f0075b7dce4930615cd0590",
+        "src/network.cpp": "05861a517dbe9c0444891781e26e733787e7f9f9",
+        "src/rk4.cpp": "d500a70eff75446e50ea448e500733757d3917e9"
+      },
+      "scope": "Stage-local viscous closure, junction balance and unilateral inertial valves on RK4. Optional spdlog diagnostics. Four short baseline comparisons matched. Historical thresholds and classifications unchanged.",
+      "reviewed_base": "750c9727e4357c7713e7b1f9cd8caaf794aa9368",
+      "receipt": "validation/next/rk4-impact-review.md"
     }
   ]
 }

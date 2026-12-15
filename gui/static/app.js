@@ -1,3 +1,4 @@
+import {beginRun,logEvent} from "./run_logs.js";
 import {takeProject} from "./home_router.js";
 import {groups,labels,badge,icon,esc,card,nameOf} from './icons.js';
 import {fromConfig,toConfig,issues,updateNode} from './model.js';
@@ -390,16 +391,21 @@ function invalidate() {
 $('toggle').onclick = $('collapse').onclick = () => showResults($('plot').hidden,innerWidth<680);
 $('expand').onclick = () => showResults(true,!$('results').classList.contains('full'));
 $('run').onclick = async () => {
-  if (running || !ready()) return;
+  if(running)return;
+  if(!ready()){logEvent("0D 检查",problems.join("\n"),"error");return;}
   if(feedbackNodes(graph).length){$('transient').click();return;}
   invalidate();
   const stamp = version;
+  const trace=beginRun("0D 周期","开始计算 · "+graph.nodes.length+" 个模块");
   running = $('run').disabled = true;
   $('run').querySelector('span').textContent = '计算中…';
   $('result-info').textContent = 'C++ 求解中…';
   try {
     const data = await api('run',{config:toConfig(graph)});
+    for(const line of data.native_log||[])trace.info(line);
+    if(data.warning)trace.warn(data.warning);
     if (stamp!==version) {
+      trace.warn("工程已变化，未应用旧结果");
       $('result-info').textContent = '模型已更改，请重新运行';
       return;
     }
@@ -408,10 +414,12 @@ $('run').onclick = async () => {
     const streak = Number.isInteger(s.stable_cycles) && Number.isInteger(s.required_stable_cycles)
       ? ` · 连续达标 ${s.stable_cycles} 拍（需 ${s.required_stable_cycles} 拍）` : '';
     $('result-info').textContent = `第 ${s.cycles} 拍 · ${s.converged?'已收敛':'未收敛'}` + streak;
+    trace.finish($('result-info').textContent+' · 容积漂移 '+s.volume_max_drift_ml+' mL',!s.converged);
     showResults(true,innerWidth<680);
     cleanup = renderResults($('plot'),result,graph);
     if (!s.converged) toast('达到最大心搏数，尚未收敛。显示最后一拍结果。');
   } catch(error) {
+    trace.error(error);
     $('result-info').textContent = '运行失败';
     toast(error.message);
   } finally {

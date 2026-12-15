@@ -1,10 +1,11 @@
+import {logEvent} from "./run_logs.js";
 import {BACKENDS,OPTION_KEYS,LIMIT,parseStrictJSON,validateModel,modelOf,validateJob,exportJob,switchBackend,exampleJob,parseJob} from "./phase_inverse_job.js";
 
 const $=id=>document.getElementById(id), PAGE_SIZE=25;
 const kinds=["resistance","compliance","reference_volume"], observables=["volume","pressure","flow","transport"];
 const labels={native_adjoint:"原生伴随投影梯度",eonopt_pattern:"EONOpt 有界模式搜索",eonopt_trust:"EONOpt 显式 Jacobian 信赖域",eonopt_matrix_free_trust:"EONOpt Matrix-free 信赖域"};
 let job=exampleJob(),page=0,modelDirty=false,dirty=false,generation=0,loading=false;
-function status(text,state="pending"){$("status").textContent=text;$("status").dataset.state=state;}
+function status(text,state="pending"){if(state!=="pending")logEvent("反演配置",text,state==="error"?"error":"info");$("status").textContent=text;$("status").dataset.state=state;}
 function backend(){return job.backend??"native_adjoint";}
 function nodeNames(){return job.nodes;}
 function branchNames(){return job.branches.map(b=>b.name);}

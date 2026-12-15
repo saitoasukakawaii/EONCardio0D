@@ -454,11 +454,14 @@ class ModelServer(ThreadingHTTPServer):
             path.write_text(as_yaml(cfg), encoding="utf-8")
             proc = transient_bridge.native_process.run_bounded(
                 [str(self.exe), str(path), "--out", folder], cwd=folder,
-                timeout=90, output_limit=MAX_CSV+MAX_REQUEST)
+                timeout=90, output_limit=MAX_CSV+MAX_REQUEST, gui_log=True)
+            lines = proc.stderr.decode("utf-8", errors="replace").splitlines()
+            native_log = [s[8:][:512] for s in lines if s.startswith("EON_RUN ")][:16]
+            other = "\n".join(s for s in lines if not s.startswith("EON_RUN ")).strip()
             if os.name == "nt" and (proc.returncode & 0xffffffff) in (0xc0000135, 0xc000007b):
                 raise RuntimeError("Windows 无法加载求解器，请检查依赖 DLL 和程序架构")
             if proc.returncode not in (0, 2):
-                raise ValueError(proc.stderr.decode("utf-8", errors="replace").strip()[:2000]
+                raise ValueError(other[:2000]
                                  or "求解器计算失败")
             summary = json.loads(proc.stdout)
             if summary.get("converged") != (proc.returncode == 0):
@@ -484,7 +487,8 @@ class ModelServer(ThreadingHTTPServer):
                                     sum(map(len, self.results.values())) + len(raw) > MAX_CSV):
                 del self.results[next(iter(self.results))]
             self.results[link] = raw
-        return dict(summary=summary, series=series, csv=link, closure=window or None)
+        return dict(summary=summary, series=series, csv=link, closure=window or None,
+                    native_log=native_log, warning=other[:1000])
 
 
 class Handler(BaseHTTPRequestHandler):
