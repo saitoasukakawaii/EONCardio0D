@@ -112,6 +112,36 @@ class Managed(unittest.TestCase):
                 server.shutdown()
                 thread.join(3)
 
+    def test_sparse_recovery(self):
+        with patch("phase_inverse_tasks.run_job") as native:
+            self.store.submit(A, RAW, OPTS)
+            self.store.thread.join(3)
+            cache = self.store.root/A/"blocks"
+            cache.mkdir()
+            (cache/"bootstrap-0.block.part-orphan").mkdir()
+            (cache/"bootstrap-112.block").write_bytes(b"outside")
+            self.assertFalse(self.store.status(A)["checkpointed"])
+            with self.assertRaises(ValueError):
+                self.store.resume(B, A, 2)
+            expected = {"bootstrap-16.block": b"middle", "bootstrap-96.block": b"tail"}
+            for name, data in expected.items():
+                (cache/name).write_bytes(data)
+            self.assertEqual(self.store.status(A)["checkpoint_samples"], 20)
+            self.store.resume(B, A, 2)
+            self.store.thread.join(3)
+            copied = self.store.root/B/"blocks"
+            self.assertEqual({f.name: f.read_bytes() for f in copied.iterdir()}, expected)
+            self.assertFalse((cache/"bootstrap-0.block").exists())
+            bad = cache/"bootstrap-64.block"
+            for data in (b"", b"x"*32769):
+                bad.write_bytes(data)
+                self.assertTrue(self.store.status(A)["checkpoint_error"])
+                self.assertFalse(self.store.status(A)["checkpointed"])
+                with self.assertRaises(ValueError):
+                    self.store.resume(C, A, 2)
+                self.assertFalse((self.store.root/C).exists())
+            self.assertEqual(native.call_count, 2)
+
     @unittest.skipUnless(os.getenv("EON_BOOTSTRAP_EXE"), "requires native CLI")
     def test_real_resume(self):
         raw = Path(os.environ["EON_BOOTSTRAP_JOB"]).read_bytes()
@@ -119,15 +149,15 @@ class Managed(unittest.TestCase):
         self.store.submit(A, raw, OPTS)
         self.store.thread.join(30)
         original = self.store.file(A, "result.json")
-        # Simulate loss of the final receipt and last two committed blocks.
+        # Simulate loss of the final receipt and first and one interior block.
         path = self.store.root/A
         (path/"run/receipt.json").unlink()
-        for k in (80, 96):
+        for k in (0, 48):
             (path/f"blocks/bootstrap-{k}.block").unlink()
         self.assertEqual(self.store.status(A)["state"], "interrupted")
         self.store.resume(B, A, 2)
         self.store.thread.join(30)
-        self.assertEqual(self.store.status(B)["progress"]["restored"], 80)
+        self.assertEqual(self.store.status(B)["progress"]["restored"], 68)
         self.assertEqual(self.store.file(B, "result.json"), original)
 
 
