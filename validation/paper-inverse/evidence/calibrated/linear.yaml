@@ -1,0 +1,25 @@
+# Exploratory calibration. R6 estimated from nominal SBP, DBP and SV.
+title: Varanis - linear - EONOpt calibrated R6
+integrator: rk4
+hr: 75
+steps_per_cycle: 3200
+max_cycles: 37
+min_cycles: 37
+tol: 1.0e-4
+modules:
+  - {type: C, name: AO, C: 0.23346161637717344, Vinit: 16.60192246381356}
+  - {type: C, name: SYS, C: 1.46, Vinit: 102.9592}
+  - {type: C, name: RA, C: 20, Vinit: 66.6}
+  - {type: Chamber, name: RV, Ep: 0.03, Ea: 0.328, activation: cosine, start: 0, rise: 0.2, fall: 0.2, Pactive: 24, Vinit: 105.52}
+  - {type: C, name: PA, C: 0.09, Vinit: 1.2078}
+  - {type: C, name: PUL, C: 2.67, Vinit: 35.778}
+  - {type: C, name: LA, C: 46.7, Vinit: 527.71}
+  - {type: Chamber, name: LV, Ep: 0.1, Ea: 1.375, activation: cosine, start: 0, rise: 0.2, fall: 0.2, Pactive: 50, Vinit: 112.76}
+  - {type: Valve, name: AV, from: LV, to: AO, R: 0.083751}
+  - {type: RL, name: Qsa, from: AO, to: SYS, R: 0.0675, L: 0.0008251, Qinit: 8.88}
+  - {type: RL, name: Qsv, from: SYS, to: RA, R: 1.0, L: 0.0036, Qinit: 67.34}
+  - {type: Valve, name: TV, from: RA, to: RV, R: 0.003751}
+  - {type: Valve, name: PValve, from: RV, to: PA, R: 0.021251}
+  - {type: RL, name: Qpa, from: PA, to: PUL, R: 0.03374537309265137, L: 0.0007501, Qinit: 0.786}
+  - {type: RL, name: Qpv, from: PUL, to: LA, R: 0.1013, L: 0.00308, Qinit: 23.84}
+  - {type: Valve, name: MV, from: LA, to: LV, R: 0.003751}

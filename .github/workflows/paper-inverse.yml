@@ -1,0 +1,33 @@
+name: EONOpt paper calibration
+on:
+  pull_request:
+    paths:
+      - 'validation/paper-inverse/**'
+      - '.github/workflows/paper-inverse.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  calibrate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: saitoasukakawaii/EONOpt
+          ref: cad3900fa161e78d46e95d7e233c1cfa7fb87fab
+          path: upstream-eonopt
+          persist-credentials: false
+      - run: python3 -B validation/paper-inverse/test_inverse.py
+      - run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - name: Fit and verify native traces on separate grids
+        run: bash validation/paper-inverse/run.sh upstream-eonopt results/calibration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-inverse
+          path: results/calibration
+          if-no-files-found: warn
