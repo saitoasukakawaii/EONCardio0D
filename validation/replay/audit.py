@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 import math
+import sys
 from pathlib import Path
 
 
@@ -34,6 +35,86 @@ def number(value):
 
 def close(a, b):
     return math.isclose(number(a), number(b), rel_tol=1e-8, abs_tol=1e-10)
+
+
+# Independent transcription of validation/val/criteria.yaml. Keep the offline
+# audit standard-library only and separate from the verdict generator.
+PEAK_LIMIT = 5
+CURVE_LIMIT = 10
+KS_TARGETS = {
+    "ks_simple": dict(P_LV_max=117.4, Q_AV_max=920.8, Q_MV_max=744.6,
+                      Q_PValve_max=695.5, Q_TV_max=665.5),
+    "ks_full": dict(P_LV_max=102.7, Q_AV_max=1183.6, Q_MV_max=851.4,
+                    Q_PValve_max=879.4, Q_TV_max=911.4, KG_left_min_mm=-29.1),
+}
+SHARMA_RANGES = {"P_LV_max": (115, 120), "AV_net_mL": (51.7, 85.7), "PP_AO": (33.2, 52.4)}
+
+
+def val_replay(directory):
+    """Rebuild the 28 original decisions and isolate archived scalar changes."""
+    def rows(name, keys, group=None):
+        with (directory / name).open(encoding="utf-8-sig", newline="") as stream:
+            result = {}
+            for row in csv.DictReader(stream):
+                if group and row["group"] != group:
+                    continue
+                key = tuple(row[k] for k in keys)
+                require(key not in result, ("duplicate", name, key))
+                result[key] = row
+            return result
+
+    metrics = rows("literature/metrics.csv", ["case"])
+    curves = rows("curves.csv", ["case", "channel"])
+    paper = rows("acceptance.csv", ["case", "metric"], "paper")
+    counts, changes = {}, []
+
+    def check(case, name, value, lo, hi):
+        key = case, name
+        require(key in paper, ("missing", key))
+        row = paper.pop(key)
+        passed = lo <= value <= hi
+        require(number(row["lower"]) == lo and number(row["upper"]) == hi
+                and math.isclose(number(row["value"]), value, rel_tol=1e-12, abs_tol=1e-12)
+                and row["status"] == ("PASS" if passed else "FAIL"), key)
+        counts[case] += int(passed)
+
+    for case in (*KS_TARGETS, "sharma"):
+        counts[case] = 0
+        base = metrics[case,]
+        half = metrics[case+"_half_dt",]
+        ks = case in KS_TARGETS
+        require(base["beat"] == ("11" if ks else "30") and half["beat"] == base["beat"]
+                and base["norm"] == half["norm"] == "peak"
+                and number(base["dt_s"]) == 2*number(half["dt_s"]) > 0, case)
+        variants = [("half_dt", half)]
+        if ks:
+            require(base["periodic"] in ("False", "True"), case)
+            check(case, "nonperiodic_beat11", int(base["periodic"] == "False"), 0, 0)
+            later = metrics[case+"_extended",]
+            require(int(later["beat"]) > 11 and later["periodic"] == "True"
+                    and later["norm"] == "peak" and number(later["dt_s"]) == number(base["dt_s"]), case)
+            variants.append(("extended", later))
+        for name in KS_TARGETS[case] if ks else SHARMA_RANGES:
+            x = number(base[name])
+            if ks:
+                target = KS_TARGETS[case][name]
+                radius = PEAK_LIMIT*abs(target)/100
+                lo, hi = target-radius, target+radius
+                check(case, name+"_error_pct", 100*abs(x/target-1), 0, PEAK_LIMIT)
+            else:
+                lo, hi = SHARMA_RANGES[name]
+                check(case, name, x, lo, hi)
+            for kind, variant in variants:
+                y = number(variant[name])
+                changes.append(dict(case=case, metric=name, variant=kind, beat=int(variant["beat"]),
+                                    baseline=x, comparison=y, delta=y-x, lower=lo, upper=hi,
+                                    baseline_gap=max(0, lo-x, x-hi), comparison_gap=max(0, lo-y, y-hi)))
+        for channel in ("P_LV", "V_LV", "Q_AV", "PV_phase"):
+            score = number(curves[case, channel]["nrmse_pct"])
+            require(score >= 0, (case, channel))
+            check(case, channel+"_nrmse_pct", score, 0, CURVE_LIMIT)
+    require(not paper, ("unexpected paper metrics", list(paper)))
+    return counts, changes
 
 
 def example_matches(canonical, published):
@@ -188,13 +269,15 @@ def followups():
                 0<=number(r["max_pressure"])<=.05 and 0<=number(r["expm_max"])<1e-6
                 and abs(number(r["radau_ms"])-number(r["native_ms"]))<=.1,r["case"])
     old=next(r for r in base if r["case"]=="original")
-    with (ROOT.parent/"val/evidence/acceptance.csv").open(encoding="utf-8") as f:
-        paper=[r for r in csv.DictReader(f) if r["group"]=="paper"]
-    require(len(paper)==28 and sum(r["case"]=="sharma" and r["status"]=="PASS"
-                                   for r in paper)==int(old["old7"]), "VAL cross-check")
-    print("Original KS 2006a and Sharma VAL:",sum(r["status"]=="PASS" for r in paper),
-          "/28. Sharma mitral NRMSE %:",round(number(old["MV_pct"]),3))
-    return all(r["status"]=="PASS" for r in paper) and bool(int(old["mitral_ok"]))
+    counts, changes = val_replay(ROOT.parent/"val/evidence")
+    require(counts["sharma"] == int(old["old7"]), "VAL cross-check")
+    print("Original KS 2006a and Sharma VAL:", sum(counts.values()),
+          "/28", counts, "Sharma mitral NRMSE %:", round(number(old["MV_pct"]), 3))
+    for kind in ("half_dt", "extended"):
+        failed = [r for r in changes if r["variant"] == kind and r["baseline_gap"] > 0]
+        print(kind, "scalar misses remaining:", sum(r["comparison_gap"] > 0 for r in failed),
+              "/", len(failed))
+    return sum(counts.values()) == 28 and bool(int(old["mitral_ok"]))
 
 
 def verified():
@@ -407,7 +490,17 @@ def comparisons():
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--strict", action="store_true", help="also require every KS, AF, printed R6 and Fig. 4 target plus the baseline Sharma sinus, mitral and original VAL screens")
+    p.add_argument("--val-csv", action="store_true",
+                   help="check original VAL only and write scalar sensitivity CSV to stdout")
     args = p.parse_args()
+    if args.val_csv:
+        if args.strict:
+            p.error("--strict requires the full audit and cannot be combined with --val-csv")
+        _, changes = val_replay(ROOT.parent/"val/evidence")
+        writer = csv.DictWriter(sys.stdout, fieldnames=list(changes[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(changes)
+        raise SystemExit(0)
     areas = verified()
     print("Mynard area:", areas)
     matched = comparisons()

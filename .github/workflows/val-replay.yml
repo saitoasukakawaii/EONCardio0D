@@ -1,0 +1,44 @@
+name: Original VAL evidence integrity
+on:
+  pull_request:
+    paths:
+      - 'validation/replay/audit.py'
+      - 'validation/replay/test_val_replay.py'
+      - 'validation/val/criteria.yaml'
+      - 'validation/val/evidence/acceptance.csv'
+      - 'validation/val/evidence/curves.csv'
+      - 'validation/val/evidence/literature/metrics.csv'
+      - '.github/workflows/val-replay.yml'
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -B validation/replay/test_val_replay.py
+      - name: Compare independent limits with the original criteria
+        run: |
+          python3 -m pip install PyYAML==6.0.2
+          cd validation/replay
+          python3 -B - <<'PY'
+          import yaml
+          from audit import ROOT, KS_TARGETS, SHARMA_RANGES, PEAK_LIMIT, CURVE_LIMIT
+          criteria = yaml.safe_load((ROOT.parent/"val/criteria.yaml").read_text())["literature"]
+          assert criteria["peak_error_pct"] == PEAK_LIMIT
+          assert criteria["curve_nrmse_pct"] == CURVE_LIMIT
+          for case, targets in KS_TARGETS.items():
+              assert criteria[case] == targets
+          assert criteria["sharma_ranges"] == {k: list(v) for k, v in SHARMA_RANGES.items()}
+          PY
+      - name: Audit archive consistency without changing paper acceptance
+        run: |
+          python3 -B validation/replay/audit.py
+          python3 -B validation/replay/audit.py --val-csv > val-sensitivity.csv
+          test "$(wc -l < val-sensitivity.csv)" -eq 26
