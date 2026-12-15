@@ -34,6 +34,25 @@ function checkSpread(job,report,coordinates){
         "局部标准差与拟合状态不一致");
     return {status,sigma:u.sigma,data,augmented,sd:u.sd_z};
 }
+// Pearson r of paired bootstrap coordinates, independent of marginal sorting.
+// Scale before centering to keep the sums finite even for very wide bounds.
+export function bootstrapCorrelation(samples){
+    const columns=samples[0].map((_,j)=>{
+        const values=samples.map(row=>row[j]);
+        const scale=Math.max(...values.map(Math.abs));
+        if(!scale||values.every(v=>v===values[0]))return null;
+        const offsets=values.map(v=>v/scale-values[0]/scale);
+        const mean=offsets.reduce((s,x)=>s+x,0)/offsets.length;
+        const centered=offsets.map(x=>x-mean);
+        const norm=Math.hypot(...centered);
+        return norm?centered.map(x=>x/norm):null;
+    });
+    return columns.map((a,i)=>columns.map((b,j)=>{
+        if(!a||!b)return null;
+        if(i===j)return 1;
+        return Math.min(1,Math.max(-1,a.reduce((s,x,k)=>s+x*b[k],0)));
+    }));
+}
 function checkBootstrap(report,spread,coords){
     const b=report.bootstrap;
     if(b===undefined)return null;
@@ -68,7 +87,7 @@ function checkBootstrap(report,spread,coords){
             close(entry.upper,upper)&&entry.bound_hits===hits,"区间与重采样坐标不一致："+c.name);
         return {lower,median,upper,bound_hits:hits};
     });
-    return {...info,intervals};
+    return {...info,intervals,correlation:bootstrapCorrelation(b.samples)};
 }
 function fittedModel(job,report){
     const m=report.fitted_model;

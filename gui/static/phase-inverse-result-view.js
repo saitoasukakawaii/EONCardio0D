@@ -51,6 +51,38 @@ function renderRows(){
     $("page").textContent=(page+1)+" / "+pages;
     $("prev").disabled=page===0;$("next").disabled=page>=pages-1;
 }
+function renderCorrelation(root,matrix){
+    const labels=result.coordinates.map((v,i)=>(i+1)+" · "+v.kind+" / "+v.name+" · "+v.phase);
+    const pane=document.createElement("div"),table=document.createElement("table");
+    pane.className="scroll bootstrap-heat";pane.append(table);root.append(pane);
+    const caption=table.createCaption();
+    caption.textContent="Bootstrap 参数相关性 · Pearson r";
+    const head=table.createTHead().insertRow();
+    function heading(row,label,scope,title){
+        const th=document.createElement("th");
+        th.textContent=label;th.scope=scope;th.title=title;row.append(th);
+    }
+    heading(head,"坐标 z","col","参数编号对应上方区间");
+    labels.forEach((label,j)=>heading(head,String(j+1),"col",label));
+    const body=table.createTBody();
+    matrix.forEach((values,i)=>{
+        const tr=body.insertRow();
+        heading(tr,(i+1)+" · "+result.coordinates[i].name,"row",labels[i]);
+        values.forEach((r,j)=>{
+            const cell=tr.insertCell();
+            cell.textContent=r===null?"—":r.toFixed(2);
+            cell.title=labels[i]+" × "+labels[j]+" · "+(r===null?"零方差":r.toPrecision(6));
+            if(r!==null){
+                const base=r<0?[177,68,14]:[12,90,139];
+                cell.style.backgroundColor="rgb("+base.map(c=>Math.round(255-(255-c)*Math.abs(r))).join(",")+")";
+                cell.style.color=Math.abs(r)>.70?"white":"#142436";
+            }
+        });
+    });
+    const note=document.createElement("p");
+    note.textContent="蓝色为正相关，橙色为负相关，颜色越深表示绝对值越大。横轴编号对应上方变量。零方差显示为 —。边界和先验可能影响相关性。";
+    root.append(note);
+}
 function renderBootstrap(){
     const b=result.bootstrap,root=$("bootstrap");
     root.replaceChildren();root.hidden=!b;
@@ -79,6 +111,7 @@ function renderBootstrap(){
         }
         add("p","拟合 "+fmt(c.z)+" · 中位数 "+fmt(v.median)+" · 区间 ["+fmt(v.lower)+", "+fmt(v.upper)+"] · 触界 "+v.bound_hits+" 次");
     });
+    if(b.correlation.length>1)renderCorrelation(root,b.correlation);
 }
 function render(){
     renderBootstrap();

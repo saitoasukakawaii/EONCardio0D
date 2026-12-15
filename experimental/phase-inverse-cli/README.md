@@ -326,3 +326,38 @@ An ineligible baseline or first nonstationary/unconverged refit ends
 with exit 2, null intervals and the successful prefix only. Invalid input,
 numerical exceptions or I/O errors exit 1. Ordinary fit and sensitivity
 modes remain separate and do not resample.
+
+## 06M · Parallel refits, progress and recovery
+
+    eon-phase-inverse --bootstrap phase-inverse-job.json 0.02 500 61012 4 bootstrap-state > bootstrap.json
+
+After the seed, optionally supply 1–16 workers and then a private
+checkpoint directory. Omit the directory to run without persistence.
+Omit both for the original quiet serial interface. With a worker count,
+stderr reports completed blocks, for example `bootstrap 32/500 restored`
+or `bootstrap 48/500 computed`. Only the final report goes to stdout.
+
+Rerun the same command after interruption. The baseline is recomputed.
+Workers may change. The controller generates noise in the original
+order even for reused blocks, runs isolated fits on disjoint slots and
+collects them in sample order. A failure discards subsequent results
+from that block. No partially computed block is committed. Up to 16
+refits per interruption can need recomputation. Parallelism applies
+only to refits, bounded by the 16-sample block size.
+
+Use a fresh directory per job and only one process per directory.
+Completed blocks are closed and renamed within that directory. An
+interrupted staging directory is ignored. Checksums cover the block
+contents and a run identifier derived from job bytes, baseline report
+(including sigma), seed, count and format version. Mismatched or
+damaged committed blocks fail closed. For recovery use the same build
+and environment. Checksums detect accidental changes, do not authenticate
+files and do not identify the executable. Store checkpoints as private
+simulation data. This is process interruption recovery, without a
+power-loss durability guarantee.
+
+The result viewer computes Pearson correlations from paired z samples
+of complete runs with multiple coordinates. Blue indicates positive
+correlation, orange negative. Constant coordinates give undefined
+entries. The exported diagnostics include the matrix in job order.
+These empirical associations can reflect priors, bounds and noise.

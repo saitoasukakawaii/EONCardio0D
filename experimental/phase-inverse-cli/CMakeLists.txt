@@ -32,6 +32,8 @@ else()
   endif()
 endif()
 add_executable(eon-phase-inverse main.cpp)
+find_package(Threads REQUIRED)
+target_link_libraries(eon-phase-inverse PRIVATE Threads::Threads)
 target_compile_features(eon-phase-inverse PRIVATE cxx_std_17)
 target_include_directories(eon-phase-inverse PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/../phase-inverse/include"
