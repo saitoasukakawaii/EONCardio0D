@@ -1,0 +1,34 @@
+name: Pulsatile 0D Windkessel
+on:
+  pull_request:
+    paths:
+      - 'validation/pulsatile-wk/**'
+      - '.github/workflows/pulsatile-wk.yml'
+      - 'src/network.cpp'
+      - 'src/rk4.cpp'
+      - 'include/eoncardio0d/transient.hpp'
+      - 'include/eoncardio0d/cardio.hpp'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect frozen traces and test inversion
+        run: python3 -B validation/pulsatile-wk/test_replay.py
+      - name: Run only active rectangular-pulse cases
+        shell: bash
+        run: |
+          D=validation/pulsatile-wk
+          g++ -O2 -std=c++17 -Wall -Wextra -Iinclude "$D/native.cpp" src/{network,rk4,mynard,coronary}.cpp -o wk
+          python3 -B "$D/replay.py" ./wk evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pulsatile-wk
+          path: evidence
