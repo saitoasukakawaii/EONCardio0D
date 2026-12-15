@@ -103,7 +103,7 @@ class CandidateTest(unittest.TestCase):
             subprocess.run(["git","-C",str(root),"-c","user.name=fixture","-c","user.email=fixture@example.invalid","commit","-q","--allow-empty","-m","fixture"],check=True)
         put(source,"examples/private-local.json",b"never package this")
         put(source,"gui/static/untracked.js",b"never package this either")
-        bins=[put(self.root,n) for n in ("legacy","transient","runner","environment")]
+        bins=[put(self.root,n) for n in ("legacy","transient","runner","environment","plotter","license")]
         actual=stage(source,coupling,zero,one,*bins,self.archive)
         # Exercise the documented ordinary installation path without the
         # custom reopener or chmod. No fixture executable is ever launched.

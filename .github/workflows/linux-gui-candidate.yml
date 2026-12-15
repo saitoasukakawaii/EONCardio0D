@@ -95,6 +95,12 @@ jobs:
           python -B tools/release/test_native_evidence.py
           python -B tools/release/test_standalone_smoke.py
           python -B tools/release/test_internal_delivery.py
+      - name: Build and verify pinned Matplot++ paths and nine export formats
+        run: |
+          cmake -S gui/plot -B build-plot -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O1 -DNDEBUG"
+          cmake --build build-plot --target eon-plot --parallel 3
+          python -m pip install Pillow
+          python gui/test_research_tools.py
       - name: Build current 0D and transient binaries
         run: |
           cmake -S experimental/transient-api -B build-linux-legacy -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DEON_FETCH_DEPS=OFF
@@ -115,7 +121,7 @@ jobs:
             c++ --version
             gfortran --version
             dpkg-query -W -f='${Package}\t${Version}\n' libeigen3-dev libfftw3-dev libyaml-cpp-dev libjsoncpp-dev gfortran libc6 libstdc++6
-            for binary in build-linux-legacy/legacy/eon-cardio0d build-linux-legacy/eon-transient build-linux-mixed/eon-multiscale; do
+            for binary in build-plot/eon-plot build-linux-legacy/legacy/eon-cardio0d build-linux-legacy/eon-transient build-linux-mixed/eon-multiscale; do
               echo "$binary"
               ldd "$binary"
             done
@@ -127,7 +133,7 @@ jobs:
             --cardio0d upstream-cardio0d --cardio1d upstream-cardio1d \
             --legacy build-linux-legacy/legacy/eon-cardio0d --transient build-linux-legacy/eon-transient \
             --runner build-linux-mixed/eon-multiscale --dependency-receipt build-environment.txt \
-            --archive eon-cardio-linux-candidate.zip
+            --plotter build-plot/eon-plot --plot-license build-plot/Matplot++.txt --archive eon-cardio-linux-candidate.zip
       - name: Relocated browser smoke and exact candidate binding
         run: |
           python -B tools/release/verify_source_lock.py --receipt source-lock-receipt.json

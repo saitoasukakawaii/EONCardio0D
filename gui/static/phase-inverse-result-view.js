@@ -1,3 +1,4 @@
+import {attachPlot} from "./research_plot.js";
 import {parseJob,LIMIT} from "./phase_inverse_job.js";
 import {inspectResult,parseReport,REPORT_LIMIT} from "./phase_inverse_result.js";
 const $=id=>document.getElementById(id);
@@ -40,6 +41,8 @@ function renderPlot(){
             const t=svg("title",{});t.textContent=r.id+" / "+r.phase+" / "+fmt(v);c.append(t);root.append(c);
         }
     }
+    attachPlot(root,{title:data[0].name+" · "+data[0].role,xlabel:"时间 (s)",ylabel:data[0].kind+" ("+data[0].unit+")",
+        series:["target","predicted"].map((k,i)=>({name:i?"预测":"观测",discrete:true,p:data.map(r=>[r.time_s,r[k]])}))});
 }
 function renderRows(){
     const data=chosen(),pages=Math.ceil(data.length/25);page=Math.max(0,Math.min(page,pages-1));

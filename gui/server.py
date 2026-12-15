@@ -65,6 +65,9 @@ def locate_solver(root, launcher, windows):
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])).resolve()
 LAUNCHER = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
 STATIC = ROOT / "gui/static"
+_plot_spec = importlib.util.spec_from_file_location("eon_plot_bridge", Path(__file__).with_name("plot_bridge.py"))
+plot_bridge = importlib.util.module_from_spec(_plot_spec)
+_plot_spec.loader.exec_module(plot_bridge)
 EXAMPLES = {p.stem: p for p in sorted((ROOT / "examples").glob("*.yaml"))}
 # Only publish the explicitly verified circuits. Scripts and literature
 # protocols under validation/ are not standalone fixed-rate models.
@@ -435,6 +438,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local():
             return self.reply({"error": "仅允许本机同源访问"}, 403)
         path = urlsplit(self.path).path
+        if path == "/api/plot":
+            return self.reply({"available": plot_bridge.executable(ROOT) is not None})
         if path == "/api/suite/medical-mesh":
             return self.reply(self.server.suite_medical.snapshot())
         if path == "/api/suite/inverse":
@@ -502,6 +507,8 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length), object_pairs_hook=unique)
             if not isinstance(body, dict):
                 raise ValueError("请求格式错误")
+            if self.path == "/api/plot":
+                return self.reply(plot_bridge.render(ROOT, body))
             if self.path == "/api/suite/medical-mesh":
                 return self.reply(self.server.suite_medical.start(body),202)
             if self.path == "/api/suite/inverse":

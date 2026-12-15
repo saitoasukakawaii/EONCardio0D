@@ -64,6 +64,10 @@ function inspectNetworkWithJunctionPolicy(node,settings,catalog,junctionPolicy){
     for(const v of c.network)for(const [k,j] of [["inlet",v.sn],["outletType",v.tn]])requireValid(terminals.has("n"+j)?v[k]==="external":!Object.hasOwn(v,k),"血管 "+v.label+" 的原生边界标记不匹配");
     return {vessels,terminals,internal,nodeIds:ids};
 }
+export function inspectNetworkForView(node,settings,catalog,legacyView){
+    return legacyView?inspectNetworkWithJunctionPolicy(node,settings,catalog,historicalJunctionsReadOnly):inspectNetwork(node,settings,catalog);
+}
+
 export function inspectNetwork(node,settings,catalog){
     return inspectNetworkWithJunctionPolicy(node,settings,catalog,requireConservativeJunctions);
 }
@@ -155,7 +159,7 @@ export function renderNetworkEditor(container,node,settings,catalog,{selectedLab
     const ns="http://www.w3.org/2000/svg",svg=(tag,attrs)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e;};
     const intro=el("p","封装血管树 · 原生端口编号与参考方向；箭头不代表计算流向。");container.append(intro);
     let info;
-    try{info=legacyView?inspectNetworkWithJunctionPolicy(node,settings,catalog,historicalJunctionsReadOnly):inspectNetwork(node,settings,catalog);}catch(e){const p=el("p","内部编辑不可用："+e.message+"。原始配置保留，请修复全局设置或重新导入。");p.setAttribute("role","alert");container.append(p);return;}
+    try{info=inspectNetworkForView(node,settings,catalog,legacyView);}catch(e){const p=el("p","内部编辑不可用："+e.message+"。原始配置保留，请修复全局设置或重新导入。");p.setAttribute("role","alert");container.append(p);return;}
     const chosen=info.vessels.find(v=>v.label===selectedLabel)??info.vessels[0];
     const layout=treeLayout(info),viewport=el("div");viewport.className="tree-preview";
     const diagram=svg("svg",{width:layout.width,height:layout.height,viewBox:"0 0 "+layout.width+" "+layout.height,role:"img","aria-label":"血管树参考拓扑"});

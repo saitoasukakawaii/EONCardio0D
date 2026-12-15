@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EONCardio · 从模型到科研图</title><link rel="stylesheet" href="home.css"></head>
+<body><header><strong>EONCardio <span>操作教程</span></strong><a href="home.html" style="color:white">返回首页</a></header>
+<main>
+<section class="intro"><h1>从模型到科研图</h1>
+<p>先用内置算例确认软件环境，再复制工程开展研究。蓝框标出当前操作。引导不会替你运行或保存，按 Esc 退出后可继续。</p>
+<nav><a href="#zero">0D 周期</a> · <a href="#vessel">1D 与耦合</a> · <a href="#transient">瞬态与反馈</a> · <a href="#inverse">反演</a> · <a href="#study">参数研究</a> · <a href="#figures">制图</a> · <a href="#audit">复核</a></nav>
+</section>
+<section class="panel" id="zero"><h2>01　从四腔心模型读取一拍</h2>
+<ol><li><a href="index.html?guide=1">打开 0D 引导</a>。载入内置四腔心闭环，点选一个心腔，查看右侧 E(t) = Ep + Ea · a(t)。Ep 是基础弹性，Ea 是激活幅度，激活曲线决定收缩时间。</li>
+<li>在仿真设置核对心率 HR、每拍步数 N 和收敛要求。例如 HR = 60 bpm，N = 800，名义步长为 60 / (HR · N) = 0.00125 s。先用默认配置运行。</li>
+<li>确认周期误差达到设置要求。切换到压力容积环，横轴为容积，纵轴为压力。轨迹按时间顺序连接。选取同一心腔的最大与最小容积，两者之差是该拍的容积变化量。</li>
+<li>练习单因素比较时，先保存基线工程。只修改一项参数，再检查收敛、时间分辨率和守恒。不要将未收敛末拍当作稳态。</li></ol></section>
+<section class="panel" id="vessel"><h2>02　修改单段动脉，再练习血管树</h2>
+<ol><li><a href="multiscale.html?guide=1">进入联合工作台</a>，选择「单段血管」并载入。沿入口到出口核对压力边界与连接。单击查看公式，双击血管主体或聚焦后按 Enter，端口按钮仍用于连线。</li>
+<li>示例长度 L = 0.1 m，参考半径 R0 = 0.003 m，名义单元长度 Δx = L/M。把 M 从 20 改为 40，预览应从 5 mm 变为 2.5 mm，直径仍为 6 mm。先取消验证原值，再应用一次并练习撤销。</li>
+<li>用「封装血管树」练习选择内部血管。一次修改一段，按起止节点确认方向。渐缩动脉的 Rp、Rd 是近远端半径，RCR 的同名参数是阻力。1D 的 E、Pd 或 Pinit 用 Pa，1 mmHg 约为 133.322 Pa。</li>
+<li>应用后重新检查拓扑与时间步，确认求解器可用后运行。对比同一位置和时刻的压力、流量与截面积。检查接口收支，再用不同网格和时间步复核差异。</li>
+<li>需要周期结果时，载入「四腔心自动周期收敛」。检查连续达标拍数、最差通道误差和质量收支，保留原生证据 ZIP。</li></ol></section>
+<section class="panel" id="transient"><h2>03　区分输出、积分和反馈采样</h2>
+<ol><li><a href="transient.html?guide=1">打开瞬态引导</a>，选择 Hybrid BE / BDF2 并载入 mixed 示例，或从 0D 画布转入网络。固定时长试验包含初始状态。</li>
+<li>输出频率 128 Hz 对应约 7.8125 ms 的采样间隔。命名反馈另设控制间隔和积分步长上限。传感器填节点原名，核对增益、延迟和目标参数，再运行。</li>
+<li>选 CVSim-21 时，先关闭倾斜保存基线，再开启倾斜。若按 10 s 开始、4 s 过渡、30 s 保持和 4 s 回落设置，可用 60 s 窗口观察恢复。比较同一时段的事件表与波形。</li></ol></section>
+<section class="panel" id="inverse"><h2>04　用训练与留出观测完成反演</h2>
+<ol><li><a href="phase-inverse-job.html?guide=1">编辑周期反演任务</a>，从内置任务开始，检查分相时间、开放支路、变量尺度及边界。阻力和顺应性使用 p = p₀ exp(scale · z)，参考容积使用 V = V₀ + scale · z。</li>
+<li>观测绑定相位和步号。分开训练和留出数据，核对权重、后端和预算。检查通过后导出任务 JSON。</li>
+<li>在已单独启动的本机原生反演服务中打开「新手引导」，显式提交任务并记录 ID。重连时先核对原 ID，避免重复计算。</li>
+<li><a href="phase-inverse-result.html?guide=1">配对原任务与原生报告</a>。比较观测和预测散点，检查边界、投影梯度、秩和留出误差。独立 EONOpt 的 inverse_report.json 使用<a href="inverse-report.html?guide=1">只读报告查看器</a>。局部协方差不能证明全局唯一性。</li></ol></section>
+<section class="panel" id="study"><h2>05　选择合适的参数研究</h2>
+<p>在联合工作台取得受支持的基准结果后，展开「参数敏感性 / 参数反演」，点击「参数研究引导」。先选择参数和响应通道，确认对象与单位。</p>
+<ul><li>局部敏感性可先比较两种扰动步长下的导数方向和幅度。</li><li>反演时先导出观测模板，以 SI 单位填写数值与不确定度。拟合后保留独立工况复核。</li>
+<li>Morris 用于筛选。Sobol/Jansen 用于比较一阶和总效应。记录参数范围、独立性假设、种子、样本量和预算，检查排名是否稳定。灰色选项需相应运行时。</li></ul></section>
+<section class="panel" id="figures"><h2>06　导出论文或汇报图片</h2>
+<p>在结果区选好通道或时间窗，点击「科研绘图与导出」。核对引擎、采样点数、图例和坐标单位。展开「编辑图题、坐标轴和图例」，修改文字后移开焦点即可预览，再选择格式下载。文字修改只影响本次图片，不改变数据或换算单位。离散观测保留独立点，压力容积环保留时间顺序。</p>
+<table><thead><tr><th>用途</th><th>格式</th><th>选择依据</th></tr></thead><tbody>
+<tr><td>编辑图中文字</td><td>SVG</td><td>保留文字与曲线，接收电脑需有可用中文字体。</td></tr>
+<tr><td>排版或办公文档</td><td>PDF、EPS、EMF</td><td>曲线为矢量，文字由字形掩膜绘制，不可作为文本搜索。EPS 为单页，EMF 可用于 Windows 办公文档。</td></tr>
+<tr><td>无损位图</td><td>PNG、TIF</td><td>选择 1、2 或 3 倍宽度，分别为 1000、2000、3000 像素。TIF 为无压缩 RGB。</td></tr>
+<tr><td>分享或网页</td><td>JPG、WebP、GIF</td><td>JPG 与 WebP 使用浏览器编码。GIF 为 256 色静态单帧。</td></tr></tbody></table>
+<p>例如按 150 mm 宽排版，300 dpi 需要至少 1772 像素，可选择 2 倍。图片不能替代原始数据。若缺少绘图组件，预览会显示浏览器本地绘图。独立 EONOpt 报告始终在浏览器内制图。</p></section>
+<section class="panel" id="audit"><h2>07　移交前复核</h2>
+<p><a href="suite.html?guide=1">套件交接</a>用于核对 EONOpt 计划与问题、影像来源、网格和血管网络。<a href="evidence.html?guide=1">证据复核</a>可打开原生 ZIP 检查清单、字节数和摘要。文件完整性、数值收敛和模型适用性需要分别确认。</p>
+<p>建议一起归档原工程、输入配置、软件版本、求解日志、结果 CSV、原始证据及图片。此工具用于内部科研，示例仅用于熟悉操作。</p></section>
+</main></body></html>

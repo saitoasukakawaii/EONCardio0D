@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EONCardio · 原生反演结果诊断</title><link rel="stylesheet" href="phase-inverse-job.css">
-<script type="module" src="phase-inverse-result-view.js"></script></head><body>
+<script type="module" src="phase-inverse-result-view.js"></script><link rel="stylesheet" href="research_tools.css"><link rel="stylesheet" href="workbench_onboarding.css"><script type="module" src="solver_guides.js" data-guide="phase-inverse-result"></script></head><body>
 <header><nav><a href="home.html">软件首页</a> · <a href="phase-inverse-job.html">反演任务编辑</a></nav><h1>原生 0D 反演结果诊断</h1><p>同时导入原始任务 JSON 和实际 CLI 报告；重算可核对的代数关系，不执行或认证求解。</p></header>
 <main><section class="panel"><div class="toolbar"><label>原始任务 <input type="file" id="job" accept=".json"></label><label>原生结果 <input type="file" id="report" accept=".json"></label><button type="button" id="inspect">核对并显示</button></div><p id="status" role="status">等待导入两个文件。</p></section>
 <section class="panel" id="results" hidden><h2>原生终止与损失</h2><pre id="summary"></pre><h2>变量与投影梯度</h2><div class="scroll"><table><thead><tr><th>类型/目标</th><th>相位</th><th>z</th><th>梯度</th><th>投影梯度</th><th>边界</th></tr></thead><tbody id="variables"></tbody></table></div>

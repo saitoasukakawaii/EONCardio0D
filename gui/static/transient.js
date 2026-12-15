@@ -1,3 +1,4 @@
+import {attachPlot} from "./research_plot.js";
 const $=id=>document.getElementById(id);
 let profile=null,available=false,running=false,result=null,view=null;
 const msg=t=>$("message").textContent=t;
@@ -159,6 +160,7 @@ function plot(){
   el.append(svg("text",{x:64,y:14},k+" ("+unit+")"),svg("text",{x:792,y:297,"text-anchor":"end"},"时间 (s)"));
   el.append(svg("polyline",{points:ids.map(i=>X(t[i])+","+Y(y[i])).join(" "),class:"trace"}));
   const cursor=svg("line",{y1:24,y2:262,visibility:"hidden",class:"cursor"});el.append(cursor);
+  attachPlot(el,{title:"瞬态波形 · "+k,xlabel:"时间 (s)",ylabel:unit,series:[{name:k,p:ids.map(i=>[t[i],y[i]])}]});
   view={ids,t,y,X,lo,hi,k,unit,cursor};$("readout").textContent=k+" · "+format(min+pad)+" – "+format(max-pad)+" "+unit;
 }
 $("plot").onpointermove=e=>{
