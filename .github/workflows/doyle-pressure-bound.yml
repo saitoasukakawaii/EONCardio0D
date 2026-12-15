@@ -37,6 +37,10 @@ jobs:
       - run: python validation/doyle-pressure-bound/design.py perturbation.json > design.json
         env:
           OPENBLAS_NUM_THREADS: '1'
+      - run: python validation/doyle-pressure-bound/regularization_checks.py
+      - run: python validation/doyle-pressure-bound/regularization.py perturbation.json design.json > regularization.json
+        env:
+          OPENBLAS_NUM_THREADS: '1'
       - uses: actions/upload-artifact@v4
         with:
           name: doyle-pressure-bound
@@ -47,4 +51,5 @@ jobs:
             filling.json
             perturbation.json
             design.json
+            regularization.json
           if-no-files-found: error

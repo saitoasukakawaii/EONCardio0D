@@ -61,3 +61,6 @@ two perturbation objectives at 5 L and profiles the Rpv/Cd ambiguity.
 
 [06I observation design](DESIGN.md) compares seven signals and their
 pairs, with bounded refits on matched synthetic data.
+
+[06J regularized inversion](REGULARIZATION.md) compares two shrinkage scales,
+bound hits and interval coverage under matched synthetic noise.

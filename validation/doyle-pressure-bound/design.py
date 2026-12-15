@@ -90,14 +90,16 @@ def load_points(receipt):
     return points
 
 
-def refit(log_data, names):
+def refit(log_data, names, *, penalty=0.):
+    if not np.isfinite(penalty) or penalty < 0:
+        raise ValueError("invalid ridge weight")
     keep = indices(names)
     def residual(z):
         return np.log(observe(z)[keep])-log_data[keep]
 
     attempts = []
     for seed in (np.zeros(7), np.array([.02, .03, -.05, -.04, .10, -.12, -.06])):
-        fit = minimize(lambda x: np.sum(residual(x)**2), seed, method="SLSQP",
+        fit = minimize(lambda x: np.sum(residual(x)**2)+penalty*(x @ x), seed, method="SLSQP",
                        bounds=list(zip(LO, HI)), options={"maxiter": 250, "ftol": 1e-12})
         if not fit.success:
             raise ArithmeticError((names, fit.message))
