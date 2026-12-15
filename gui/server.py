@@ -314,6 +314,89 @@ def chart_data(raw, steps, window=None):
     return cols
 
 
+def tree_wave(jobs, body):
+    """Accept only the in-memory, external-terminal subset. Never pass native file options."""
+    def check(ok, reason="无效的血管树或波形"):
+        if not ok:
+            raise ValueError(reason)
+
+    def number(value):
+        return type(value) in (int, float) and math.isfinite(value)
+
+    check(set(body) == {"duration", "steps", "config", "waves"})
+    duration, steps, config, waves = (body[k] for k in ("duration", "steps", "config", "waves"))
+    check(number(duration) and 0 < duration <= 60 and type(steps) is int and 1 <= steps <= 10000)
+    check(isinstance(config, dict) and set(config) == {"network", "blood", "solver"})
+    vessels, blood, solver = config["network"], config["blood"], config["solver"]
+    check(isinstance(blood, dict) and set(blood) == {"rho", "mu", "sigma"} and blood["sigma"] == .5
+          and all(number(x) and x > 0 for x in blood.values()))
+    check(isinstance(solver, dict) and set(solver) == {"Period", "Ccfl", "couplingConservativeJunctions"}
+          and solver["couplingConservativeJunctions"] is True and number(solver["Period"]) and solver["Period"] > 0
+          and number(solver["Ccfl"]) and 0 < solver["Ccfl"] <= 1)
+    check(isinstance(vessels, list) and 1 <= len(vessels) <= 256)
+    names, nodes, cells = set(), {}, 0
+    for v in vessels:
+        check(isinstance(v, dict) and isinstance(v.get("label"), str) and
+              re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]{0,63}", v["label"]) and v["label"] not in names)
+        names.add(v["label"])
+        keys = {"label", "sn", "tn", "M", "L", "h0", "E"}
+        if "vesselType" in v:
+            check(v["vesselType"] == "vein" and v.get("Pd", 0) == 0)
+            keys.update({"vesselType", "R0", "Pinit"})
+            if "Pd" in v:
+                keys.add("Pd")
+        elif "Rp" in v:
+            check(v.get("wellBalancedArtery") is True)
+            keys.update({"Rp", "Rd", "Pd", "wellBalancedArtery"})
+        else:
+            keys.update({"R0", "Pd"})
+        check(set(v) - {"inlet", "outletType"} == keys)
+        for key in keys - {"label", "vesselType", "wellBalancedArtery"}:
+            check(number(v[key]) and (key == "Pd" or v[key] > 0))
+        check(type(v["M"]) is int and 2 <= v["M"] <= 4000 and v["sn"] != v["tn"])
+        cells += v["M"]
+        for end, flag in [("sn", "inlet"), ("tn", "outletType")]:
+            check(type(v[end]) is int and 1 <= v[end] <= 2*len(vessels))
+            nodes.setdefault(v[end], []).append(v.get(flag, ""))
+            check(flag not in v or v[flag] == "external")
+    check(cells <= 100000 and sorted(nodes) == list(range(1, len(nodes)+1)))
+    terminals = {k for k, ends in nodes.items() if len(ends) == 1}
+    for k, ends in nodes.items():
+        check(ends == (["external"] if k in terminals else [""]*len(ends)))
+    check(isinstance(waves, list) and len(waves) == len(terminals) and 1 <= len(waves) <= 64
+          and steps*len(waves) <= 100000, "每个外端口需要一条波形，输出总量上限为 10 万个端口采样")
+    for w in waves:
+        check(isinstance(w, dict) and set(w) == {"node", "kind", "samples"} and
+              type(w["node"]) is int and w["node"] in terminals and w["kind"] in ("pressure", "flow"))
+        terminals.remove(w["node"])
+        samples = w["samples"]
+        check(isinstance(samples, list) and len(samples) >= 2)
+        last = -1
+        for pair in samples:
+            check(isinstance(pair, list) and len(pair) == 2 and all(number(x) for x in pair) and pair[0] > last)
+            last = pair[0]
+        check(samples[0][0] == 0 and last >= duration, "边界数据须覆盖整个时段")
+    if not jobs.available:
+        raise ValueError("需要含波形功能的原生多尺度运行时")
+    if not jobs.slot.acquire(blocking=False):
+        raise ValueError("已有计算正在运行")
+    try:
+        with TemporaryDirectory(prefix="eon-tree-") as folder:
+            root = Path(folder)
+            (root/"waves.json").write_text(json.dumps(body, allow_nan=False), encoding="utf-8")
+            child = transient_bridge.native_process.run_bounded(
+                [str(jobs.runner), "--tree-wave"], cwd=root, timeout=60, output_limit=12*1024*1024)
+            if child.returncode or not (root/"ports.csv").is_file():
+                raise ValueError("1D 波形求解失败，检查边界和运行时版本 " + child.stderr.decode("utf-8", "replace")[:500])
+            raw = (root/"ports.csv").read_text(encoding="ascii")
+            rows = list(csv.reader(io.StringIO(raw)))
+            check(len(rows) == steps+1 and all(len(row) == 3+2*len(waves) and
+                  all(math.isfinite(float(x)) for x in row) for row in rows[1:]), "原生端口结果无效")
+            return {"csv": raw}
+    finally:
+        jobs.slot.release()
+
+
 class ModelServer(ThreadingHTTPServer):
     # On Windows SO_REUSEADDR permits two active listeners on the same port.
     allow_reuse_address = os.name != "nt"
@@ -513,6 +596,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(self.server.suite_medical.start(body),202)
             if self.path == "/api/suite/inverse":
                 return self.reply(self.server.suite_inverse.start(body),202)
+            if self.path == "/api/multiscale/tree-wave":
+                return self.reply(tree_wave(self.server.mixed_jobs, body))
             if self.path == "/api/multiscale/parse-network":
                 if set(body)!={"text"} or not isinstance(body["text"],str):raise ValueError("Native network requires text")
                 return self.reply({"config":parse_native_network(body["text"])})

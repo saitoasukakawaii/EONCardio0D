@@ -61,6 +61,18 @@ class EditorTest(unittest.TestCase):
             self.page.click(selector)
         return event.value.path().read_text(encoding="utf-8")
 
+    def test_display_name(self):
+        p = self.page
+        original = self.download("#save")
+        p.locator(".drawflow-node").filter(has_text="肺静脉").first.click()
+        p.fill("#display-name", "肺静脉 <左>")
+        p.locator("#display-name").blur()
+        self.assertIn("肺静脉 <左>", p.inner_text(".in-heading-row"))
+        self.assertEqual(self.download("#save"), original)
+        self.assertEqual(p.locator(".tile strong", has_text="肺静脉 <左>").count(), 1)
+        p.click("#undo")
+        self.assertEqual(p.locator(".tile strong", has_text="肺静脉 <左>").count(), 0)
+
     def test_channels(self):
         p = self.page
         self.assertEqual(p.locator('.period-pin').count(),4)

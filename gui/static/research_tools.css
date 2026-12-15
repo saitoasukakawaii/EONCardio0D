@@ -30,3 +30,33 @@ body #library #onboarding-open{height:27px;width:auto;font-size:12px;padding:3px
 body :is(.wave-plots,#joint-profile)>.research-open{justify-self:start;grid-row:2}
 @media(max-width:720px){body :is(.wave-plots,#joint-profile)>.research-open{grid-row:auto}}
 @media print{.research-open,#onboarding-open,#onboarding-layer{display:none!important}}
+
+body .artery-lab .artery-grid{overflow:auto;max-height:32vh;margin:9px 0}
+body .artery-grid table{width:100%;border-collapse:collapse;font-size:13px}
+body .artery-grid :is(td,th){text-align:left;padding:6px;white-space:nowrap;border-bottom:1px solid #d4e3eb}
+body .artery-grid :is(th,td:first-child){position:sticky;background:#edf4fa;left:0}
+body .artery-grid th{top:0;left:auto;z-index:1}
+body .artery-grid tr.current td{background:#def5ec}
+body .artery-grid input{width:100px;min-width:80px}
+body .artery-ports{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:10px;margin:12px 0}
+body .artery-ports fieldset{min-width:0;border:1px solid #bcd2df;border-radius:8px}
+body .artery-ports textarea{display:block;box-sizing:border-box;width:100%;margin:7px 0;font:13px/1.5 monospace}
+body .artery-lab input[type=file]{max-width:100%}
+body .artery-lab [role=status]{color:#17587e;overflow-wrap:anywhere}
+body .artery-lab :is(#tree-commit,#tree-solve){background:#146965;color:white}
+
+body .figure-tools{border-top:1px solid #d5e1ec;padding-top:10px;margin-top:10px}
+body .figure-options,body .figure-album{display:flex;align-items:end;gap:7px 12px;flex-wrap:wrap;margin:8px 0}
+body .figure-options label{display:grid;gap:3px;font-size:13px}
+body .figure-options input[type=number]{width:90px}
+body .figure-options input[type=color]{padding:2px;width:65px}
+body .figure-options input[type=checkbox]{margin:0}
+body .figure-series{max-height:180px;overflow:auto;border-block:1px solid #dbe4eb}
+body .figure-marks{margin:10px 0;line-height:1.7}
+body .figure-marks input[type=number]{width:130px}
+body .figure-album button{font-size:12px;min-height:25px;overflow-wrap:anywhere;background:#e5f3f4}
+body .figure-tools output{font-size:13px;color:#135368}
+
+#study-preflight,#study-fit-summary:not(:empty){padding:9px 12px;background:#eef7f8;border-left:3px solid #197571;line-height:1.65;overflow-wrap:anywhere}
+#study-params tr.study-invalid td{background:#ffe9de}
+#study-percent{max-width:90px}

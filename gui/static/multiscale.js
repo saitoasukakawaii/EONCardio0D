@@ -1,3 +1,4 @@
+import {treeLab} from "./tree_lab.js";
 import {vesselDetails} from "./vessel_details.js";
 import {modelReference} from "./model_reference.js";
 import {attachPlot} from "./research_plot.js";
@@ -397,6 +398,23 @@ function inspector(){
             const details=document.createElement("button");details.id="vessel-details-open";details.type="button";
             details.textContent="血管详细参数";details.disabled=operationLocked();details.onclick=()=>openVessel(n);
             $("params").prepend(details);
+            if(n.type==="Network1D"){
+                const tree=document.createElement("button");
+                tree.type="button";tree.id="tree-lab";tree.className="research-open";
+                tree.textContent="动脉树编辑与波形";tree.disabled=editingLocked();
+                tree.onclick=()=>{
+                    if(editingLocked())return;
+                    const before=physicalIdentity(graph);
+                    try{
+                        treeLab(n,graph.settings,catalog,post,next=>{
+                            if(editingLocked()||lookup(n.id)!==n||physicalIdentity(graph)!==before)throw Error("工程已变化，请重新打开动脉树");
+                            graph=restoreGraph({...graph,nodes:graph.nodes.map(v=>v===n?next:v)},catalog);
+                            invalidate("编辑动脉树 "+n.id);render();status("血管树已更新，请重新检查拓扑。");
+                        });
+                    }catch(e){status(e.message);}
+                };
+                $("params").prepend(tree);
+            }
         }
     }
     $("remove").disabled=!n||editingLocked();

@@ -177,11 +177,13 @@ jobs:
           { pacman -Q; printf "\nPinned source dependencies\n"; cat native-source-dependencies.txt; printf "\nNative C++ compatibility flags\n-include cstdint\nCMAKE_CXX_STANDARD=17\nCMAKE_CXX_STANDARD_REQUIRED=ON\n1D targets request C++20\n"; } > native-dependency-packages.txt
           cygpath -w /ucrt64/bin > ucrt-bin.txt
           ./build-mixed-win/eon-multiscale.exe --coupling-options-version
-          python gui/artery/check_wave.py build-mixed-win/eon-multiscale.exe
       - name: Stage actual native PE dependencies
         shell: pwsh
         run: |
           $prefix = (Get-Content ucrt-bin.txt -Raw).Trim()
+          $env:PATH = "$prefix;" + $env:PATH
+          python gui/artery/check_wave.py build-mixed-win/eon-multiscale.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tools/windows/stage_native_candidate.py --runner build-mixed-win/eon-multiscale.exe `
             --compiler coupling/tools/multiscale_graph.py --prefix-bin "$prefix" `
             --objdump "$prefix/objdump.exe" --package-receipt native-dependency-packages.txt `

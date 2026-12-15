@@ -121,7 +121,7 @@ Network::Network(Config config) : cfg_(std::move(config)) {
             const double T = 60/cfg_.hr;
             for (double x : {u.tau1, u.tau2, u.m1, u.m2, u.kappa})
                 require(finite(x) && x > 0, "Invalid Hill or septal parameter at " + u.name);
-            require(cfg_.rk4 && u.pext == 0 && u.start >= 0 && u.start < T &&
+            require(cfg_.rk4 && u.s == 0 && u.slope == 0 && u.pext == 0 && u.start >= 0 && u.start < T &&
                     finite(u.ks) && u.ks >= 0 && finite(u.mu_av) && u.mu_av >= 0,
                     "Mynard chambers need RK4, valid onset and nonnegative Ks and muAV: " + u.name);
             hill_norm_[i] = detail::peak_hill(T, u);

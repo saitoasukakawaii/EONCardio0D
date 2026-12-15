@@ -709,6 +709,18 @@ void viscous_rk4() {
         return std::abs(1.2*std::log(10/y.p[0])+.02*(10-y.p[0])-1);
     };
     check(error(8)>14*error(16) && error(32)<1e-8,"viscous RK4 refinement");
+    auto valve=parse_config(R"({"hr":60,"integrator":"rk4","modules":[
+        {"type":"Pressure","name":"A","P":0},
+        {"type":"Pressure","name":"B","P":2},
+        {"type":"Valve","name":"V","from":"A","to":"B","R":1,"L":1,"Qinit":1}]})");
+    const Network gated(valve);
+    auto y=gated.initial();
+    for(int i=1;i<=80;++i) {
+        y=gated.step(.01*i,.01,y);
+        if(i==10)near(y.q[0],3*std::exp(-.1)-2);
+        check(y.q[0]>=0 && y.qmean[0]>=0,"inertial valve reverse flow");
+    }
+    near(y.q[0],0);
 }
 } // namespace
 

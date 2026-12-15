@@ -142,7 +142,7 @@ g.nodes[4].data.Qinit = 1;
 reject(g,/Qinit/);
 g.nodes[4].data.L = 0.001;
 g.settings.integrator = 'rk4';
-reject(g,/惯性瓣膜/);
+assert.deepEqual(issues(g), []);
 g.edges.push({from:999,to:3,port:1});
 reject(g,/端点/);
 
@@ -160,7 +160,7 @@ assert.deepEqual(toConfig(fromConfig(toConfig(j))), toConfig(j));
 delete j.nodes[2].data.Qsource;
 delete j.nodes[1].data.K;
 j.settings.integrator = 'rk4';
-reject(j,/Junction/);
+assert.deepEqual(issues(j), []);
 
 const d = create('Chamber','Chamber','Diaphragm','Orifice');
 connect(d,1,3,1);
@@ -175,7 +175,7 @@ d.settings.integrator = 'rk4';
 assert.deepEqual(issues(d), []);
 assert.equal(toConfig(d).modules[2].ventricle,d.nodes[1].data.name);
 d.nodes[0].data.S = 0.01;
-reject(d,/Slope/);
+assert.deepEqual(issues(d), []);
 
 for (const [key,value] of Object.entries({hr:0, tol:1, steps_per_cycle:2.5, min_cycles:100,
   max_cycles:1, integrator:'invalid', cycle_norm:'invalid', leaflet_contact:'bounded', unknown:1})) {

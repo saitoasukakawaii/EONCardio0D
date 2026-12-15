@@ -43,8 +43,13 @@ State Network::rk_step(double time, double h, const State& old) const {
             if (u.pactive>0)
                 y.p[i] += u.pactive*((E[i]-u.ep)/u.ea);
         }
-        cardiac_pressure(y,E);
+        // Project before any pressure law reads an inertial flow.
+        for (std::size_t j=0; j<links_.size(); ++j)
+            if (cfg_.branches[j].valve && cfg_.branches[j].l>0)
+                y.q[j]=std::max(y.q[j],0.);
         auto rates = [&] {
+            // Junction/viscous pressures may feed a Mynard chamber through R.
+            cardiac_pressure(y,E);
             std::fill(dy.v.begin(),dy.v.end(),0.);
             std::fill(dy.motion.begin(),dy.motion.end(),0.);
             if (!layers_.empty()) coronary_flow(y);
@@ -99,7 +104,6 @@ State Network::rk_step(double time, double h, const State& old) const {
                     q = e.cq*std::sqrt(std::max(0.0,dp));
                 } else if (e.l > 0) {
                     // A unilateral inertial valve sticks at zero until forward forcing resumes.
-                    if (e.valve) q = std::max(q,0.);
                     dy.q[j] = (dp - (e.r + e.k*std::abs(q))*q)/e.l;
                     if (e.valve && q == 0) dy.q[j] = std::max(dy.q[j],0.);
                 } else {

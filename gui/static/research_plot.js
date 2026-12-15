@@ -1,3 +1,4 @@
+import {stroke,editor,annotations} from "./figure_editor.js";
 import {formats,svgView,encodeFigure} from "./figure_formats.js";
 
 const colors=["#1764a8","#c35420","#087958","#824cb0","#995b02","#ae346c","#137c92","#344663"];
@@ -45,41 +46,50 @@ async function project(series,limits,signal,localOnly){
     return {engine:"Matplot++",paths};
 }
 
-function compose({title,xlabel,ylabel,series},[a,b,c,d],coords){
-    const paths=[],labels=[],ink="#23384d",grid="#dbe4eb";
-    const pen=(xy,color=ink,size=1.4)=>paths.push({xy,color,size});
+function compose({title,xlabel,ylabel,series,marks,font,titleSize,axisSize,tickSize,legendSize,nx,ny,digits,grid,gridColor},[a,b,c,d],coords){
+    const paths=[],labels=[],ink="#23384d";
+    const pen=(xy,color=ink,size=1.4)=>{
+        if(paths.length>=40000)throw Error("虚线段过多，请使用实线或减少采样");
+        paths.push({xy,color,size});
+    };
     const ctx=document.createElement("canvas").getContext("2d");
     function label(value,x,y,size=16,anchor="start",width=800){
         const text=String(value);
-        ctx.font=size+"px sans-serif";
+        ctx.font=size+"px "+font;
         const fit=Math.min(1,width/Math.max(1,ctx.measureText(text).width));
-        labels.push({text,x,y,size:size*fit,color:ink,anchor});
+        labels.push({font,text,x,y,size:size*fit,color:ink,anchor});
     }
-    const fmt=n=>String(+n.toPrecision(6));
-    label(title,115,34,23);
-    label(ylabel,115,65,15);
-    for(let i=0;i<=5;i++){
-        const x=115+i*160,y=480-i*80;
-        pen([[115,y],[915,y]],grid,1);
-        pen([[x,80],[x,480]],grid,1);
-        label(fmt(a+(b-a)*i/5),x,505,15,"middle",144);
-        label(fmt(c+(d-c)*i/5),103,y+5,15,"end",96);
+    const fmt=n=>String(+n.toPrecision(digits));
+    label(title,115,34,titleSize);
+    label(ylabel,115,65,axisSize);
+    for(let i=0;i<=nx;i++){
+        const x=115+i*800/nx;
+        if(grid)pen([[x,80],[x,480]],gridColor,1);
+        pen([[x,480],[x,486]]);
+        label(fmt(a+(b-a)*i/nx),x,507,tickSize,"middle",760/nx);
+    }
+    for(let i=0;i<=ny;i++){
+        const y=480-i*400/ny;
+        if(grid)pen([[115,y],[915,y]],gridColor,1);
+        pen([[109,y],[115,y]]);
+        label(fmt(c+(d-c)*i/ny),103,y+5,tickSize,"end",96);
     }
     pen([[115,80],[115,480],[915,480]]);
-    label(xlabel,515,537,17,"middle");
+    label(xlabel,515,537,axisSize,"middle");
     for(const [i,s] of series.entries()){
-        const color=colors[i%colors.length],xy=coords[i].map(([x,y])=>[115+x,80+y]);
+        const color=s.color,xy=coords[i].map(([x,y])=>[115+x,80+y]);
         const lx=115+410*(i%2),ly=568+Math.floor(i/2)*27;
         if(s.discrete||xy.length===1){
             const r=3+i%4;
-            const point=(x,y)=>pen([[x-r,y],[x,y-r],[x+r,y],[x,y+r],[x-r,y]],color,1.8);
+            const point=(x,y)=>pen([[x-r,y],[x,y-r],[x+r,y],[x,y+r],[x-r,y]],color,s.width);
             for(const [x,y] of xy)point(x,y);
             point(lx+15,ly-5);
         }else{
-            pen(xy,color,2.2);pen([[lx,ly-5],[lx+30,ly-5]],color,2.5);
+            stroke(pen,xy,s);stroke(pen,[[lx,ly-5],[lx+30,ly-5]],s);
         }
-        label(s.name,lx+42,ly,16,"start",355);
+        label(s.name,lx+42,ly,legendSize,"start",355);
     }
+    annotations(marks,[a,b,c,d],pen,label);
     return {width:1000,height:565+Math.ceil(series.length/2)*27,paths,labels};
 }
 
@@ -100,8 +110,9 @@ export async function openFigure(spec){
         const limits=range(spec.series);
         const {engine,paths}=await project(spec.series,limits,controller.signal,spec.localOnly);
         if(!dialog.open)return;
-        // Edit a local copy of labels only, leaving model data and identifiers intact.
-        const draft={...spec,series:spec.series.map(s=>({...s}))};
+        const draft={...spec,font:"sans-serif",titleSize:23,axisSize:16,tickSize:15,legendSize:16,
+            grid:true,gridColor:"#dbe4eb",nx:5,ny:5,digits:6,marks:[],
+            series:spec.series.map((s,i)=>({...s,color:colors[i%colors.length],width:s.discrete?1.8:2.2,pattern:"实线"}))};
         const preview=dialog.querySelector(".research-preview");
         let scene;
         function refresh(){
@@ -117,6 +128,10 @@ export async function openFigure(spec){
         field("图题",draft,"title");field("横轴与单位",draft,"xlabel");field("纵轴与单位",draft,"ylabel");
         draft.series.forEach((s,i)=>field("图例 "+(i+1),s,"name"));
         refresh();
+        editor(dialog,draft,limits,refresh,()=>scene,()=>draft.series.map((s,i)=>{
+            const title=[draft.title,s.name].filter(Boolean).join(" · ");
+            return {title,scene:compose({...draft,title,series:[s]},limits,[paths[i]])};
+        }));
         function describe(){
             scale.disabled=["svg","pdf","eps","emf"].includes(format.value);
             status.textContent=engine+" · "+paths.reduce((n,p)=>n+p.length,0)+" 个采样点 · "+
