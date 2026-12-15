@@ -8,6 +8,33 @@ function download(text,name){
     a.download=name;a.href=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 }
+function showSummary(out,id,body,csv,summary){
+    const grid=document.createElement("div"),table=document.createElement("table");
+    grid.className="artery-grid";
+    table.setAttribute("aria-label","试算端口统计");
+    const header=table.createTHead().insertRow();
+    for(const label of ["端口","给定量","平均压力 (Pa)","平均轴向流量 (m³/s)","轴向净体积 (m³)","给定量最大绝对偏差"]){
+        const th=document.createElement("th");th.scope="col";th.textContent=label;header.append(th);
+    }
+    const rows=table.createTBody();
+    for(const p of summary.ports){
+        const row=rows.insertRow(),pressure=p.prescribed==="pressure";
+        const values=[p.port+(p.end==="inlet"?" 入口":" 出口"),pressure?"压力":"流量",
+            p.mean_pressure_pa.toPrecision(7),p.mean_axial_flow_m3_s.toExponential(5),
+            p.axial_volume_m3.toExponential(5),p.max_abs_imposed_mean_error_si.toExponential(3)+(pressure?" Pa":" m³/s")];
+        for(const value of values)row.insertCell().textContent=value;
+    }
+    grid.append(table);
+    const note=document.createElement("p");
+    note.textContent="全程均值按时间加权。轴向正值表示入口流入、出口流出。偏差逐区间对比给定波形的积分均值，仅供诊断。"+
+        "容积余差代数和 "+summary.signed_residual_m3.toExponential(3)+" m³，绝对值之和 "+
+        summary.sum_abs_interval_residual_m3.toExponential(3)+" m³。";
+    const report=document.createElement("button");
+    report.textContent="下载试算报告 (JSON)";
+    report.onclick=()=>download(JSON.stringify({schema:"eon.tree-wave.v1",tree:id,request:body,summary,csv}),id+"-wave-report.json");
+    out.append(grid,note,report);
+}
+
 export function samples(text,duration,scale){
     const lines=text.trim().split(/\r?\n/);
     if(/^time_s\s*,\s*value$/i.test(lines[0]))lines.shift();
@@ -144,10 +171,15 @@ export function treeLab(node,settings,catalog,post,apply){
         const controls=[...dlg.querySelectorAll("button,input,textarea,select")].slice(1);
         try{
             const body=request();controls.forEach(e=>e.disabled=true);msg.textContent="原生求解中…";
-            const {csv}=await post("/api/multiscale/tree-wave",body);
-            if(!dlg.open||JSON.stringify(body)!==JSON.stringify(request()))return;
+            const {csv,summary}=await post("/api/multiscale/tree-wave",body);
+            if(!dlg.open||JSON.stringify(body)!==JSON.stringify(request())){
+                trace.finish("试算窗口已关闭或草稿已变更，未展示结果",true);return;
+            }
+            if(!summary||summary.intervals!==body.steps||summary.ports?.length!==ports.length)
+                throw Error("缺少端口统计，请核对工作台与运行时版本");
             const [header,...lines]=csv.trim().split(/\r?\n/),cols=header.split(","),values=lines.map(s=>s.split(",").map(Number));
-            const peak=values.reduce((a,row)=>Math.max(a,Math.abs(row[2])),0);
+            const peak=summary.peak_abs_interval_residual_m3;
+            showSummary(out,node.id,body,csv,summary);
             msg.textContent="完成 "+values.length+" 个区间 · 最大区间容积余差 "+peak.toExponential(3)+" m³ · 图中时间为区间中点，压力和流量为区间均值";
             trace.finish(msg.textContent);
             const save=document.createElement("button");save.textContent="端口 CSV";save.onclick=()=>download(csv,node.id+"-ports.csv");out.append(save);
@@ -159,7 +191,7 @@ export function treeLab(node,settings,catalog,post,apply){
                     b.onclick=()=>openFigure({title:node.id+" · "+title,xlabel:"时间 (s)",ylabel:title,series:series.slice(i,i+32)});out.append(b);
                 }
             }
-        }catch(e){trace.error(e);msg.textContent=e.message;}finally{controls.forEach(e=>e.disabled=false);}
+        }catch(e){out.replaceChildren();trace.error(e);msg.textContent=e.message;}finally{controls.forEach(e=>e.disabled=false);}
     };
     $("button").onclick=()=>dlg.close();dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal();
 }
