@@ -107,8 +107,9 @@ jobs:
           cmake --build build-linux-legacy --target eon-cardio0d eon-transient --parallel 2
       - name: Build pinned native mixed executable
         run: |
-          cmake -S coupling -B build-linux-mixed -DCMAKE_BUILD_TYPE=Release -DEON_CARDIO1D_SOURCE_DIR="$PWD/upstream-cardio1d" -DEON_CARDIO0D_SOURCE_DIR="$PWD/upstream-cardio0d" -DHREATS_NATIVE=OFF -DHREATS_STRICT_FP=ON -DUSE_OpenMP=OFF -DEONCARDIO1D_ALLOW_FETCH_DEPS=OFF
+          cmake -S gui/artery -B build-linux-mixed -DCMAKE_BUILD_TYPE=Release -DEON_CARDIO1D_SOURCE_DIR="$PWD/upstream-cardio1d" -DEON_CARDIO0D_SOURCE_DIR="$PWD/upstream-cardio0d" -DHREATS_NATIVE=OFF -DHREATS_STRICT_FP=ON -DUSE_OpenMP=OFF -DEONCARDIO1D_ALLOW_FETCH_DEPS=OFF
           cmake --build build-linux-mixed --target eon-multiscale --parallel 2
+          python gui/artery/check_wave.py build-linux-mixed/eon-multiscale
       - name: Record actual dependency and loader inventory
         run: |
           set -euo pipefail

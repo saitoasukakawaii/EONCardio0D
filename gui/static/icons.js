@@ -79,7 +79,7 @@ export function nameOf(m) {
 export const color = type => ['rose','violet','blue','teal','feedback'][groups.findIndex(g => g.includes(type))] ?? 'blue';
 export const badge = type => `<span class="badge ${color(type)}">${icon(type,22)}</span>`;
 const cardTypes = new Map([['Chamber','E(t)'],['Pressure','P'],['Diaphragm','膈膜'],['MynardHeart','Mynard'],['MynardValve','A(t)']]);
-export function card(m) {
+export function card(m,displayName) {
   return `<div class="tile" title="${esc(m.name)} · ${esc(m.type)}">${badge(m.type)}
-    <span><strong>${esc(nameOf(m))}</strong><small>${esc(m.name)} · ${esc(cardTypes.get(m.type) ?? m.type)}</small></span></div>`;
+    <span><strong>${esc(displayName||nameOf(m))}</strong><small>${esc(m.name)} · ${esc(cardTypes.get(m.type) ?? m.type)}</small></span></div>`;
 }

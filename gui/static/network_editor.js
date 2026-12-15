@@ -169,6 +169,10 @@ export function renderNetworkEditor(container,node,settings,catalog,{selectedLab
         const path=svg("line",{x1:a.x+dx/length*10,y1:a.y+dy/length*10,x2:b.x-dx/length*12,y2:b.y-dy/length*12,stroke:v===chosen?"#8b48b5":"#556b83","stroke-width":v===chosen?4:2,"marker-end":"url(#tree-arrow)"});
         const title=svg("title",{});title.textContent=v.label+" · n"+v.sn+" → n"+v.tn;path.append(title);diagram.append(path);
         const label=svg("text",{x:(a.x+b.x)/2,y:(a.y+b.y)/2-7,"text-anchor":"middle","font-size":10,fill:"#273b50"});label.textContent=v.label.length>18?v.label.slice(0,16)+"…":v.label;diagram.append(label);
+        for(const part of [path,label]){
+            part.style.cursor="pointer";
+            part.onclick=()=>{if(!disabled||legacyView)onSelect(v.label);};
+        }
     }
     for(const j of info.nodeIds){const p=layout.positions.get(j),terminal=info.terminals.has("n"+j);diagram.append(svg("circle",{cx:p.x,cy:p.y,r:8,fill:terminal?"#fff1eb":"#e3efff",stroke:terminal?"#a75c38":"#557b9b","stroke-width":terminal?2:1}));const text=svg("text",{x:p.x,y:p.y+23,"text-anchor":"middle","font-size":11,fill:"#273b50"});text.textContent="n"+j;diagram.append(text);}
     viewport.append(diagram);container.append(viewport);

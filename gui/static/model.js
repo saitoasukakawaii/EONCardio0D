@@ -144,13 +144,11 @@ function checkModule(m, s, fail) {
     optional.push('L');
     if (!(m.R > 0 || m.L > 0)) fail('R 或 L 至少有一个应为正数');
     if (!m.L && m.Qinit) fail('L 为零时 Qinit 必须为零');
-    if (rk4 && m.L > 0) fail('惯性瓣膜需要 backward_euler');
   }
   if (t === 'Chamber') {
     fields.push('activation');
     optional.push('V0');
     if (m.activation !== 'mynard') optional.push('Pext','S','Slope');
-    if (rk4 && (m.S || m.Slope)) fail('rk4 要求 S 和 Slope 为零');
     const T = 60/s.hr;
     if (m.activation === 'mynard') {
       required.push('start','tau1','tau2','m1','m2','Ks','kappa','muAV');
@@ -177,7 +175,6 @@ function checkModule(m, s, fail) {
     if (m.Pactive && (!rk4 || !(m.Ea>0))) fail('主动压源要求 RK4 且 Ea 大于零');
   }
   if (t === 'Junction') optional.push('Qsource');
-  if (t === 'Junction' && rk4) fail('Junction 需要 backward_euler');
   if (['Orifice','Leaflet','Diaphragm','MynardHeart','MynardValve','Bed','CoronaryLayer'].includes(t) && !rk4) fail(t + ' 需要 rk4');
   if (t === 'Leaflet') optional.push('min_deg');
   if (t === 'Leaflet' && !((m.min_deg ?? 0) < m.max_deg && m.max_deg <= m.ref_deg && m.ref_deg <= 90 && Math.cos(m.ref_deg*Math.PI/180) < 1))

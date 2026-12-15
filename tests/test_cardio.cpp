@@ -679,7 +679,36 @@ void invalid_inputs() {
     rejects([&] { (void)Network(cfg); }, "orifice with backward Euler");
     cfg.rk4 = true;
     cfg.nodes[0].s = 0.1;
-    rejects([&] { (void)Network(cfg); }, "viscoelastic storage with RK4");
+    auto state=Network(cfg).initial();
+    near(state.p[0],6-.1*state.q[0]);
+    cfg.nodes[0].s = -1;
+    rejects([&] { (void)Network(cfg); }, "negative viscosity");
+}
+
+void viscous_rk4() {
+    auto cfg=parse_config(R"({"hr":60,"integrator":"rk4","modules":[
+        {"type":"C","name":"A","C":1,"Vinit":13},
+        {"type":"Junction","name":"J"},
+        {"type":"Pressure","name":"B","P":0},
+        {"type":"R","name":"r1","from":"A","to":"J","R":0.4},
+        {"type":"R","name":"r2","from":"J","to":"B","R":0.6}]})");
+    cfg.nodes[0].s=.2;
+    cfg.nodes[0].slope=.01;
+    const Network net(cfg);
+    auto error=[&](int n) {
+        auto y=net.initial();
+        near(y.p[0],10);
+        double loss=0;
+        for (int i=1;i<=n;++i) {
+            y=net.step(double(i)/n,1./n,y);
+            near(y.q[0],y.q[1]);
+            near(y.p[0],y.v[0]-(.2+.01*y.p[0])*y.q[0]);
+            loss+=y.qmean[0]/n;
+        }
+        near(y.v[0]+loss,13);
+        return std::abs(1.2*std::log(10/y.p[0])+.02*(10-y.p[0])-1);
+    };
+    check(error(8)>14*error(16) && error(32)<1e-8,"viscous RK4 refinement");
 }
 } // namespace
 
@@ -710,6 +739,7 @@ int main(int argc, char** argv) {
     run("periodic cosine activation", cosine_pulse);
     run("beatwise relative L2", relative_l2);
     run("consecutive periodic returns", consecutive_cycles);
+    run("RK4 viscous constraints",viscous_rk4);
     run("RK4 orifice", orifice);
     run("leaflet contacts and backflow", leaflet);
     run("RK4 contact geometry", contact_geometry);

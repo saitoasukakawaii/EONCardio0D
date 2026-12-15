@@ -47,3 +47,6 @@
 .in-preview text { font-size: 10.5px; fill: #64748b; }
 .in-pair { color: #b32557; background: #fff2f7; overflow-wrap: anywhere; }
 .in-pair b { color: #981547; }
+
+.display-alias {display:grid;gap:5px;color:#146262;margin:0 0 12px;font-weight:600}
+.display-alias input {width:100%;min-width:0;padding:7px;border-radius:6px;border:1px solid #80b5b2}

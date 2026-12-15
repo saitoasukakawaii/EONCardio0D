@@ -178,7 +178,7 @@ export function renderInspector(el, graph, id, onChange) {
   } else {
     const combined = ['RC','RCL','RLC'].includes(t);
     const header = `<div class="in-heading-row">${badge(t)}
-        <strong>${esc(nameOf(data))}</strong><span class="in-kind">${esc(t)}</span></div>`;
+        <strong>${esc(graph.nodes.find(n=>n.id===id)?.displayName||nameOf(data))}</strong><span class="in-kind">${esc(t)}</span></div>`;
     parts.push(header);
     section('', combined ? ['name','from'] : ['name']);
     if (t === 'Chamber') {
@@ -192,7 +192,7 @@ export function renderInspector(el, graph, id, onChange) {
           note('图中仅显示自由壁弹性。心室的 muAV 应为零。请连接到四腔耦合模块的对应端口。'));
       } else {
         section('容积与外压', ['Vinit','V0','Pext']);
-        section('黏性参数', ['S','Slope'], note('使用 RK4 时，S 和 Slope 均须为零。'));
+        section('黏性参数', ['S','Slope'], note('黏性压差 = (S + Slope × P) × dV/dt。RK4 每个子步联立求压。两项为零时关闭黏性。'));
       }
     } else if (t === 'MynardHeart') {
       const rows = slots(t).map((slot,i) => {
@@ -251,7 +251,7 @@ export function renderInspector(el, graph, id, onChange) {
       const state = keys.includes('C') ? ['Vinit','V0','Pext'] : [];
       if (inertia) state.push('Qinit');
       if (state.length) section('初值与边界', state);
-      if (t === 'Valve') parts.push(note('L 为零时，初始流量须为零。带惯性的瓣膜需使用后向欧拉。'));
+      if (t === 'Valve') parts.push(note('L 为零时，初始流量须为零。RK4 对惯性瓣膜限制反向流量，须用细步长核对关闭时刻。'));
     }
   }
   const panel = document.createElement('div');
@@ -306,7 +306,7 @@ export function renderInspector(el, graph, id, onChange) {
     input.value = current(key) ?? '';
     if (settings) panel.querySelector('.in-timing').innerHTML = derived();
     else {
-      panel.querySelector('.in-heading-row strong').textContent = nameOf(data);
+      panel.querySelector('.in-heading-row strong').textContent = graph.nodes.find(n=>n.id===id)?.displayName||nameOf(data);
       if (t === 'Chamber') panel.querySelector('.in-pulse').innerHTML = preview(data,hr);
     }
     onChange(next, key === 'activation' || key === 'integrator');

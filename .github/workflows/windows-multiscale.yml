@@ -159,7 +159,7 @@ jobs:
           # GCC 16 defaults to C++20; the pinned 0D parser uses the C++17
           # filesystem u8string contract. Set an explicit baseline, while
           # allowing 1D and mixed targets to request cxx_std_20 themselves.
-          cmake -S coupling -B build-mixed-win -G Ninja \
+          cmake -S gui/artery -B build-mixed-win -G Ninja \
             -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
             -DCMAKE_CXX_STANDARD=17 -DCMAKE_CXX_STANDARD_REQUIRED=ON \
             -DEON_CARDIO1D_SOURCE_DIR="$(cygpath -m "$PWD/upstream-cardio1d")" \
@@ -177,6 +177,7 @@ jobs:
           { pacman -Q; printf "\nPinned source dependencies\n"; cat native-source-dependencies.txt; printf "\nNative C++ compatibility flags\n-include cstdint\nCMAKE_CXX_STANDARD=17\nCMAKE_CXX_STANDARD_REQUIRED=ON\n1D targets request C++20\n"; } > native-dependency-packages.txt
           cygpath -w /ucrt64/bin > ucrt-bin.txt
           ./build-mixed-win/eon-multiscale.exe --coupling-options-version
+          python gui/artery/check_wave.py build-mixed-win/eon-multiscale.exe
       - name: Stage actual native PE dependencies
         shell: pwsh
         run: |

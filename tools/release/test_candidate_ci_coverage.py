@@ -74,6 +74,7 @@ def staging_inputs():
             add(node.value)
 
     add("gui/plot")
+    add("gui/artery")
     add("cmake")
     add("include")
     add("src")

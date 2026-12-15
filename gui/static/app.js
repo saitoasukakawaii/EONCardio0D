@@ -1,5 +1,5 @@
 import {takeProject} from "./home_router.js";
-import {groups,labels,badge,icon,esc,card} from './icons.js';
+import {groups,labels,badge,icon,esc,card,nameOf} from './icons.js';
 import {fromConfig,toConfig,issues,updateNode} from './model.js';
 import {layout} from './layout.js';
 import {addModule,byId,clone,empty,restore,serialize} from './project.js';
@@ -161,7 +161,7 @@ function inspect(reset=true) {
       // Preserve the clicked node and the next field's focus during blur.
       if (!editSettings) {
         const tile = $('node-'+active.id).querySelector('.drawflow_content_node');
-        tile.innerHTML = card(next);
+        tile.innerHTML = card(next,active.displayName);
         canvas.syncControlPorts(active.id);
       }
       // Keep input elements stable across ordinary scalar changes, even on
@@ -172,6 +172,26 @@ function inspect(reset=true) {
         fields.querySelector('[name="'+name+'"]')?.focus({preventScroll:true});
       }
     });
+    if(!editSettings){
+      const label=document.createElement('label'), input=document.createElement('input');
+      label.className='display-alias';
+      label.textContent='显示名称';
+      input.maxLength=80;input.id='display-name';input.value=active.displayName||'';
+      input.placeholder=nameOf(active.data);
+      label.title='可输入中文。留空恢复默认名称。只保存到 .eon 工程，不影响求解标识或连线。';
+      label.append(input);
+      fields.querySelector('.in-heading-row').after(label);
+      input.onchange=event=>{
+        event.stopPropagation();
+        const value=input.value.trim();
+        if(value===(active.displayName||''))return;
+        checkpoint();
+        if(value)active.displayName=value;else delete active.displayName;
+        fields.querySelector('.in-heading-row strong').textContent=value||nameOf(active.data);
+        $('node-'+active.id).querySelector('.drawflow_content_node').innerHTML=card(active.data,value);
+        status();
+      };
+    }
   } else {
     const target = edge && byId(graph,edge.to).data;
     const coupling = edge && mechanical(target.type);
