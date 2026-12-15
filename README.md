@@ -4,6 +4,8 @@ EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先
 
 [已验证的示例](examples/verified/README.md) · [纯 0D 文献复现结果](validation/replay/README.md) · [29 项研究的来源与适用条件](validation/replay/sources.md)
 
+[脉动 Windkessel 纯 0D 复算和参数反演](validation/pulsatile-wk/README.md)包括方波解析对照、半正弦原表差异和可离线复核的原始波形。
+
 可从 `examples/verified/shi_hose_2009.yaml` 开始，查看与 Physiome 逐点核对过的四腔闭环。`regazzoni.yaml` 对应 svZeroDSolver 的双 Hill 算例，另有 7 个稳态血管网络。Smith 2004、Mynard 2012 的六组单瓣面积对照与 [Bjørdalsbakke 体循环六组正向算例](validation/replay/forward-expansion/README.md)使用专用 C++ 程序。Bjørdalsbakke 式（11）含附加流量项，须用 `eon-bjordalsbakke` 运行。按[示例说明](examples/verified/README.md)执行 `make -j4 paper-examples` 构建。Windows 包已包含对应可执行程序。带参数矛盾、需校准或统计偏差超限的结果另列在验证目录。
 
 **新增可运行模型**　[CVSim 六分室静息](examples/verified/cvsim6.yaml)在同一心率和起搏时钟下与 MIT-LCP 原生程序逐点对照。固定节律的 18 条波形和 6 个流量积分通过，见[时钟差异排查](validation/replay/cvsim6/)。[Sharma 联合拟合](examples/joint_sharma.yaml)用于同时观察窦压、二尖瓣流量和左室压容环，单独列在探索模型中。[文献算例进展](validation/replay/README.md)区分原表复现和参数假设。
