@@ -55,3 +55,6 @@ Pp ceiling and checks the 24 remaining cell/slice pairs with periodic dynamics.
 
 [06G filling-law sensitivity](FILLING.md) compares changes in Rpv, Cd
 and phase duration with and without recalibrating vascular and systolic parameters.
+
+[06H minimum changes and identifiability](PERTURBATION.md) compares
+two perturbation objectives at 5 L and profiles the Rpv/Cd ambiguity.
