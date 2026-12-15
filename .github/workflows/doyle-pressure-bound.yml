@@ -18,8 +18,12 @@ jobs:
       - run: python3 -m unittest discover -s validation/doyle-pressure-bound -v
       - run: python3 validation/doyle-pressure-bound/bound.py | tee bound.json
         shell: bash
+      - run: python3 validation/doyle-pressure-bound/joint.py | tee joint.json
+        shell: bash
       - uses: actions/upload-artifact@v4
         with:
           name: doyle-pressure-bound
-          path: bound.json
+          path: |
+            bound.json
+            joint.json
           if-no-files-found: error

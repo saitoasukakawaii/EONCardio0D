@@ -46,3 +46,6 @@ Sparse diagnostic samples need not satisfy the identity. Changing Cp,
 R, the period, gates, inventory or allowing reverse flow requires a
 new analysis. This does not identify a publication error, change the
 historical 26/27 result or establish clinical validity.
+
+[06E joint inventory envelope](JOINT.md) varies Cp, series resistance
+and inventory while also enforcing COl and Ppa summary bands.
