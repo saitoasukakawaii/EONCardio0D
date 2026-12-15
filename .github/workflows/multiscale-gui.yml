@@ -62,6 +62,18 @@ jobs:
       - run: python3 -m pip install pyyaml==6.0.3 playwright==1.56.0
       - run: python3 -m playwright install --with-deps chromium
         timeout-minutes: 10
+      - name: Beginner guide interactions and responsive screenshots
+        run: python3 gui/test_onboarding_browser.py
+        env:
+          EON_ONBOARDING_SCREENSHOTS: onboarding-screenshots
+      - name: Retain synthetic walkthrough screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: onboarding-screenshots
+          path: onboarding-screenshots/*.png
+          if-no-files-found: ignore
+          retention-days: 14
       - run: python3 gui/test_multiscale_bridge.py
       - run: python3 gui/test_suite_inverse.py
       - run: python3 gui/test_suite_medical.py
@@ -135,6 +147,7 @@ jobs:
       - run: node gui/test_waveform_compare.mjs
       - run: node --check gui/static/waveform_workbench.js
       - run: node --check gui/static/multiscale.js
+      - run: node --check gui/static/workbench_onboarding.js
       - run: python3 coupling/tools/multiscale_graph.py --catalog > /tmp/catalog.json
       - run: python3 -c 'import json; assert json.load(open("/tmp/catalog.json"))==json.load(open("gui/static/multiscale-catalog.json"))'
       - run: python3 coupling/tools/multiscale_graph.py gui/static/multiscale-example.json --out /tmp/manifest.json
