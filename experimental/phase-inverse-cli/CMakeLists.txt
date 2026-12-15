@@ -90,3 +90,8 @@ if(BUILD_TESTING)
     "${CMAKE_CURRENT_SOURCE_DIR}/test_backends.py"
     "$<TARGET_FILE:eon-phase-inverse>" "${EON_PHASE_CLI_EONOPT}")
 endif()
+if(BUILD_TESTING)
+  add_test(NAME phase_inverse_spread COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/test_spread.py"
+    "$<TARGET_FILE:eon-phase-inverse>" "${CMAKE_CURRENT_SOURCE_DIR}/example.yaml")
+endif()

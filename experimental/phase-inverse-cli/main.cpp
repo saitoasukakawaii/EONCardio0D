@@ -1,3 +1,4 @@
+#include "local_spread.hpp"
 #include <eoncardio0d/experimental/phase_inverse.hpp>
 #include <eoncardio0d/experimental/phase_inverse_diagnostics.hpp>
 #include <cstdint>
@@ -536,7 +537,7 @@ Json::Value fitted_model(const Job& job,const Config& c){
 // Explicit diagnostic mode. The evaluation point is the job's initial
 // coordinate vector, not a newly optimized fit. Priors and holdouts are
 // excluded from the data Jacobian; no dense work is hidden in matrix-free fit.
-Json::Value sensitivity_report(const Job& job){
+Json::Value sensitivity_report(const Job& job, Matrix* weighted=nullptr){
     const std::size_t m=job.data.terms.size(),n=job.variables.size();
     if(m==0||m>64)fail("sensitivity","requires 1-64 training observations");
     std::uint64_t samples=0;
@@ -590,6 +591,7 @@ Json::Value sensitivity_report(const Job& job){
     out["variables"]=variables;out["training_observations"]=rows;out["weighted_jacobian"]=matrix;
     out["data_rank"]=rank_json(result.rank);out["relative_cutoff"]=RankOptions{}.relative_cutoff;
     out["absolute_cutoff"]=RankOptions{}.absolute_cutoff;
+    if(weighted)*weighted=result.weighted_jacobian;
     out["adjoint_batches"]=integer_json((m+15)/16);
     return out;
 }
@@ -622,15 +624,15 @@ std::size_t profile_index(const char* token){
         fail("profile","expected unsigned zero-based coordinate index");
     return index;
 }
-double profile_number(const char* token){
+double profile_number(const char* token,const char* mode="profile"){
     const std::string s(token);
-    if(s.empty()||s.size()>128)fail("profile","invalid numeric token");
+    if(s.empty()||s.size()>128)fail(mode,"invalid numeric token");
     std::istringstream input(s);
     input.imbue(std::locale::classic());
     double value=0.;
     input>>std::noskipws>>value;
     if(!input||!input.eof()||!std::isfinite(value))
-        fail("profile","expected finite decimal number");
+        fail(mode,"expected finite decimal number");
     return value;
 }
 
@@ -766,16 +768,51 @@ Json::Value profile_report(const Job& job,std::size_t index,double sigma,const V
     return out;
 }
 
+// Explicit post-fit pass only. Keep ordinary reports and optimizer counters unchanged.
+Json::Value spread_report(Job job,const UnifiedFit& fit,double sigma){
+    Json::Value out(Json::objectValue);
+    out["sigma"]=sigma;
+    out["sd_z"]=Json::Value();
+    if(!fit.converged||!fit.stationary){
+        out["status"]="not_converged";
+        return out;
+    }
+    Vector penalty;
+    bool boundary=false;
+    for(std::size_t i=0;i<job.variables.size();++i){
+        auto& v=job.variables[i];
+        v.initial=fit.coordinates.at(i);
+        boundary=boundary||v.initial<=v.lower||v.initial>=v.upper;
+        penalty.push_back(v.penalty);
+    }
+    Matrix weighted;
+    const auto diagnostic=sensitivity_report(job,&weighted);
+    const auto r=local_spread::triangular(weighted,penalty);
+    const auto augmented=sensitivity_rank(r);
+    out["penalties"]=vector_json(penalty);
+    out["data_rank"]=diagnostic["data_rank"];
+    out["augmented_rank"]=rank_json(augmented);
+    out["adjoint_batches"]=diagnostic["adjoint_batches"];
+    if(boundary)out["status"]="active_bound";
+    else if(augmented.rank!=penalty.size())out["status"]="rank_deficient";
+    else{
+        out["status"]="local_gaussian";
+        out["sd_z"]=vector_json(local_spread::marginal(r,sigma));
+    }
+    return out;
+}
+
 } // namespace
 
 int main(int argc,char** argv){
     try{
+        const bool spread=argc==4&&std::string(argv[1])=="--uncertainty";
         const bool sensitivity=argc==3&&std::string(argv[1])=="--sensitivity";
         const bool profile=argc>=2&&std::string(argv[1])=="--profile";
-        if((profile&&(argc<7||argc>14))||(!profile&&argc!=2&&!sensitivity))
-            throw std::invalid_argument("Usage: eon-phase-inverse JOB.yaml | --capabilities | --sensitivity JOB.yaml | --profile JOB.yaml INDEX SIGMA Z0 Z1 [Z...]");
+        if((profile&&(argc<7||argc>14))||(!profile&&argc!=2&&!sensitivity&&!spread))
+            throw std::invalid_argument("Usage: eon-phase-inverse JOB.yaml | --capabilities | --sensitivity JOB.yaml | --uncertainty JOB.yaml SIGMA | --profile JOB.yaml INDEX SIGMA Z0 Z1 [Z...]");
         if(argc==2&&std::string(argv[1])=="--capabilities"){print_json(capabilities());return 0;}
-        const auto docs=YAML::LoadAll(read_job(argv[(sensitivity||profile)?2:1]));
+        const auto docs=YAML::LoadAll(read_job(argv[(sensitivity||profile||spread)?2:1]));
         if(docs.size()!=1)throw std::invalid_argument("Expected exactly one YAML document");
         const auto job=decode(docs.front());
         if(sensitivity){print_json(sensitivity_report(job));return 0;}
@@ -786,8 +823,13 @@ int main(int argc,char** argv){
             print_json(report);
             return report["complete"].asBool()?0:2;
         }
+        const double sigma=spread?profile_number(argv[3],"uncertainty"):1.;
+        if(spread&&(!(sigma>0.)||job.data.terms.size()>64||job.backend=="eonopt_matrix_free_trust"))
+            fail("uncertainty","requires positive sigma, at most 64 training rows and an explicit backend");
         const auto fit=fit_job(job);
-        print_json(fit_report(job,fit));
+        auto report=fit_report(job,fit);
+        if(spread)report["local_uncertainty"]=spread_report(job,fit,sigma);
+        print_json(report);
         return fit.converged?0:2;
     }catch(const std::exception& e){
         std::cerr<<"phase inverse: "<<e.what()<<'\n';return 1;
