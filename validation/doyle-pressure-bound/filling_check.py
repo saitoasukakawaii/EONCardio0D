@@ -2,7 +2,7 @@
 import numpy as np
 
 
-def integrate(x, filling, inventory_ml, steps=1000):
+def integrate(x, filling, inventory_ml, steps=1000, *, observations=False):
     rc, cls, cp, series = x
     rpv, cd, d = filling
     resistance = .06*np.array([1., 21.7*np.exp(rc), 2.9*series, rpv])
@@ -38,6 +38,9 @@ def integrate(x, filling, inventory_ml, steps=1000):
             edv = v[0]
         p = (grid-offset)/c
         flows = -(p @ incidence)*g
+        if j == 0 and observations:
+            extra = [p[-1, 0], flows[0, 3]*.06, p[0, 3], p[-1, 3],
+                     p[0, 2], d*.78, p[0, 0]]
         if grid.min() <= 0 or flows.min() < -1e-6:
             raise ArithmeticError("nonphysical discrete orbit")
         np.testing.assert_allclose(grid.sum(axis=1), inventory_ml, rtol=0, atol=1e-6)
@@ -47,5 +50,6 @@ def integrate(x, filling, inventory_ml, steps=1000):
     np.testing.assert_allclose(v[:4], start, rtol=0, atol=1e-6)
     high, low = np.max(arterial), np.min(arterial)
     sv = integrals[2]/1000
-    return np.array([high, low, .3*high+.7*low, integrals[0]/.78, integrals[1]/.78,
+    summary = np.array([high, low, .3*high+.7*low, integrals[0]/.78, integrals[1]/.78,
                      sv*60/.78, sv, edv/1000])
+    return (summary, np.array(extra)) if observations else summary

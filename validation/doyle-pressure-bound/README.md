@@ -58,3 +58,6 @@ and phase duration with and without recalibrating vascular and systolic paramete
 
 [06H minimum changes and identifiability](PERTURBATION.md) compares
 two perturbation objectives at 5 L and profiles the Rpv/Cd ambiguity.
+
+[06I observation design](DESIGN.md) compares seven signals and their
+pairs, with bounded refits on matched synthetic data.
