@@ -1,0 +1,37 @@
+name: Phase local spread
+on:
+  pull_request:
+    paths:
+      - 'experimental/phase-inverse-cli/local_spread.hpp'
+      - 'experimental/phase-inverse-cli/main.cpp'
+      - 'experimental/phase-inverse-cli/test_spread.py'
+      - 'gui/static/phase_inverse_result.js'
+      - 'gui/static/phase-inverse-editor.js'
+      - '.github/workflows/phase-local-spread.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  spread:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libyaml-cpp-dev libjsoncpp-dev
+      - run: cmake -S experimental/phase-inverse-cli -B build-spread -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build-spread --parallel 2
+      - run: ctest --test-dir build-spread --output-on-failure
+      - run: |
+          cd gui/static
+          node --experimental-default-type=module --input-type=module -e 'import {exampleJob} from "./phase_inverse_job.js"; console.log(JSON.stringify(exampleJob()))' > job.json
+          ../../build-spread/eon-phase-inverse --uncertainty job.json 0.2 > result.json
+          node --experimental-default-type=module --input-type=module <<'JS'
+          import {readFileSync} from "node:fs";
+          import assert from "node:assert/strict";
+          import {inspectResult} from "./phase_inverse_result.js";
+          const load=file=>JSON.parse(readFileSync(file,"utf8"));
+          const job=load("job.json"),report=load("result.json");
+          assert.equal(inspectResult(job,report).spread.status,"local_gaussian");
+          report.local_uncertainty.sd_z=[-1];
+          assert.throws(()=>inspectResult(job,report));
+          JS

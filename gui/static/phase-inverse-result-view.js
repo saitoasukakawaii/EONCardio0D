@@ -53,8 +53,14 @@ function renderRows(){
 }
 function render(){
     $("summary").textContent=JSON.stringify(Object.fromEntries(["backend","status","converged","stationary","evaluations","projected_gradient_inf","data_loss","regularization_loss"].map(k=>[k,result[k]])),null,2);
-    $("rank").textContent=result.rank===null?"未提供数据秩；不可推断可辨识性。":JSON.stringify(result.rank,null,2);
-    for(const v of result.coordinates)row($("variables"),[v.kind+"/"+v.name,v.phase,v.z,v.gradient,v.projected,v.at_bound?"已触界":"内部"]);
+    const u=result.spread;
+    const labels={not_converged:"拟合未收敛",active_bound:"存在触界变量",rank_deficient:"加入先验后仍秩亏",
+        local_gaussian:"局部高斯近似，未计入边界截断和正则化偏差"};
+    $("spread-summary").textContent=u?labels[u.status]+(u.data?"。加权噪声 σ = "+fmt(u.sigma)+
+        "，数据秩 "+u.data.rank+"，加入先验后的秩 "+u.augmented.rank+"。":"。"):"未请求局部标准差。";
+    const rank=u?.data??result.rank;
+    $("rank").textContent=rank===null?"未提供数据秩；不可推断可辨识性。":JSON.stringify(rank,null,2);
+    for(const [i,v] of result.coordinates.entries())row($("variables"),[v.kind+"/"+v.name,v.phase,v.z,v.gradient,v.projected,v.at_bound?"已触界":"内部",u?.sd?.[i]??"—"]);
     result.groups.forEach((g,i)=>{
         row($("groups"),[g.role,g.kind+"/"+g.name,g.unit,g.count,g.bias,g.mae,g.rmse,g.max_abs]);
         const o=document.createElement("option");o.value=String(i);o.textContent=g.role+" / "+g.kind+" / "+g.name+" ("+g.unit+")";$("group").append(o);

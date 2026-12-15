@@ -267,3 +267,30 @@ without numerical solves, and applies the review to the existing DYN-03
 actual reports with no additional profile optimization. One small native
 sensitivity diagnostic at the fitted quadratic point checks the correlation
 against the analytic information matrix on both platforms.
+
+## 06K · Opt-in regularization and fitted local spread
+
+    eon-phase-inverse --uncertainty phase-inverse-job.json 0.02 > report.json
+
+Use the same positive sigma in the 0D phase job editor and command.
+For weighted residual standard deviation sigma and independent Gaussian
+prior SD tau in z coordinates, the editor can explicitly set each
+penalty to (sigma/tau)^2. Prior centers stay unchanged. The native fit
+uses the job penalties exactly as supplied. Sigma sets the report scale
+and never changes a fit. Per-variable penalties remain editable.
+
+The additional post-fit adjoint pass uses training data only, with the
+same work limits as --sensitivity (up to 64 rows). Matrix-free jobs
+are excluded. No ordinary invocation requests this pass. The result
+viewer displays data and augmented ranks separately. Local SDs are
+sigma times the square roots of the diagonal of the inverse of
+Jᵀ W J + diag(penalty), computed using Givens QR and triangular solves.
+They are withheld for nonstationary or unconverged fits, exact active
+bounds or insufficient augmented rank. A prior may supply missing
+directions without making them identifiable from observations.
+
+This is a local approximation in the native z coordinates. Native jobs
+use weighted prediction differences. The 06J experiment used log
+observations and source-relative shifts. Do not transfer its numerical
+penalties without reconciling units and transforms. Boundary truncation,
+shrinkage bias and nonlinear coverage are not modeled.

@@ -17,6 +17,23 @@ function checkRank(rank,n,m){
     return {rank:rank.rank,nullity:rank.nullity,singular_values:rank.singular_values.slice(),
         cutoff:rank.cutoff,full_column_condition:rank.full_column_condition};
 }
+function checkSpread(job,report,coordinates){
+    const u=report.local_uncertainty,n=coordinates.length;
+    if(u===undefined)return null;
+    require(u&&num(u.sigma)&&u.sigma>0&&report.backend!=="eonopt_matrix_free_trust","不支持的局部不确定性报告");
+    if(!report.converged){
+        require(u.status==="not_converged"&&u.sd_z===null,"未收敛时不得报告标准差");
+        return {status:u.status};
+    }
+    const count=job.observations.filter(o=>o.role==="training").length;
+    const data=checkRank(u.data_rank,n,count),augmented=checkRank(u.augmented_rank,n,n);
+    require(data&&augmented&&count<=64&&equal(u.penalties,job.variables.map(v=>v.penalty)),"局部秩或惩罚系数不匹配");
+    const status=coordinates.some(c=>c.at_bound)?"active_bound":augmented.rank<n?"rank_deficient":"local_gaussian";
+    require(u.status===status&&(status==="local_gaussian"?
+        Array.isArray(u.sd_z)&&u.sd_z.length===n&&u.sd_z.every(x=>num(x)&&x>0):u.sd_z===null),
+        "局部标准差与拟合状态不一致");
+    return {status,sigma:u.sigma,data,augmented,sd:u.sd_z};
+}
 function fittedModel(job,report){
     const m=report.fitted_model;
     validateModel(m);
@@ -95,7 +112,7 @@ export function inspectResult(job,report){
     fittedModel(job,report);
     const rank=checkRank(report.optimizer?.training_data_rank,n,job.observations.filter(o=>o.role==="training").length);
     require(backend!=="eonopt_matrix_free_trust"||rank===null,"矩阵自由报告不得虚构秩");
-    return {status:report.status,converged:report.converged,stationary:report.stationary,
+    return {spread:checkSpread(job,report,coordinates),status:report.status,converged:report.converged,stationary:report.stationary,
         backend,evaluations:report.evaluations,projected_gradient_inf:report.projected_gradient_inf,
         data_loss:loss,regularization_loss:regularization,coordinates,rank,rows,groups:[...groups.values()]};
 }

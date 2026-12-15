@@ -24,6 +24,16 @@
 </section>
 <section class="panel"><div class="toolbar heading"><h2>反演变量</h2><button id="add-variable" type="button">添加变量</button></div>
 <p>R、C 采用基准物理值乘 exp(scale·z)，参考容积采用基准值加 scale·z；边界、初值和先验均在坐标 z 中定义。</p>
+<details><summary>正则化与局部不确定性</summary>
+<p>假设各训练观测的标准差为 σ / √权重，坐标 z 的先验标准差为 τ。统一惩罚系数为 (σ / τ)²。保留各变量的先验中心。不同量纲请先设置权重。</p>
+<div class="toolbar">
+<label>加权噪声 σ <input id="noise-sd" type="number" min="0" step="any" placeholder="正数"></label>
+<label>先验尺度 τ <input id="prior-sd" type="number" min="0" step="any" placeholder="正数"></label>
+<button id="apply-ridge" type="button">覆盖全部变量的惩罚系数</button>
+</div>
+<p id="ridge-preview" aria-live="polite"></p>
+<p>导出任务后，在原生程序中运行下列命令，再将任务和报告导入结果诊断页。σ 与 τ 仅用于计算，任务只保存惩罚系数。限显式后端和最多 64 条训练观测。</p>
+<pre id="spread-command"></pre></details>
 <div class="scroll"><table><thead><tr><th>类型</th><th>目标</th><th>相位</th><th>尺度</th><th>下界</th><th>上界</th><th>初值</th><th>先验</th><th>惩罚</th><th>操作</th></tr></thead><tbody id="variables"></tbody></table></div>
 </section>
 <section class="panel"><div class="toolbar heading"><h2>观测</h2><button id="add-observation" type="button">添加观测</button></div>

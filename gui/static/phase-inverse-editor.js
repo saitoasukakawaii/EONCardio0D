@@ -79,6 +79,7 @@ function drawBackend(){
     drawOptions();drawObservations();counts();
 }
 function load(newJob){
+    $("noise-sd").value="";$("prior-sd").value="";previewPenalty();
     job=newJob;page=0;modelDirty=false;dirty=false;
     $("model").value=JSON.stringify(modelOf(job),null,2);$("model-status").textContent="已应用当前模型。";
     drawVariables();drawBackend();check();
@@ -129,3 +130,20 @@ $("job-file").onchange=async()=>{
     finally{if(token===generation){loading=false;$("job-file").disabled=false;$("job-file").value="";}}
 };
 load(job);
+
+function previewPenalty(){
+    const sigma=$("noise-sd").valueAsNumber,tau=$("prior-sd").valueAsNumber;
+    const value=(sigma/tau)**2,valid=sigma>0&&tau>0&&value>0&&Number.isFinite(value);
+    $("apply-ridge").disabled=!valid;
+    $("ridge-preview").textContent=valid?"拟写入的惩罚系数 "+value:"请输入两个可计算的正数。";
+    $("spread-command").textContent="eon-phase-inverse --uncertainty phase-inverse-job.json "+(sigma>0?sigma:"SIGMA")+" > report.json";
+    return valid?value:null;
+}
+$("noise-sd").oninput=$("prior-sd").oninput=previewPenalty;
+$("apply-ridge").onclick=()=>{
+    const penalty=previewPenalty();
+    if(penalty===null||loading||!job.variables.length)return;
+    if(!window.confirm("将 "+job.variables.length+" 个变量的惩罚系数统一改为 "+penalty+"？"))return;
+    for(const v of job.variables)v.penalty=penalty;
+    drawVariables();changed();check();
+};
