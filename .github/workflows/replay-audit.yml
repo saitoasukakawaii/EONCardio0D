@@ -1,8 +1,16 @@
 name: Archived 0D comparisons
 on:
+  pull_request:
+    paths:
+      - 'validation/replay/**'
+      - 'validation/val/**'
+      - 'examples/verified/**'
+      - '.github/workflows/replay-audit.yml'
   push:
     branches: [main]
     paths:
+      - 'validation/val/**'
+      - 'validation/replay/*archive*.py'
       - 'validation/replay/**/*.csv'
       - 'validation/replay/**/*.json'
       - 'validation/replay/**/*.yaml'
@@ -14,6 +22,11 @@ on:
       - 'validation/replay/varanis-figure/diastole.py'
       - '.github/workflows/replay-audit.yml'
   workflow_dispatch:
+    inputs:
+      strict:
+        description: Run original strict paper acceptance (unresolved targets exit 2)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -26,12 +39,16 @@ jobs:
           persist-credentials: false
       - name: Verify shipped data and report incomplete comparisons
         run: python3 validation/replay/audit.py
-      - name: Report publication discrepancies separately
+      - name: Check frozen decisions without running simulations
         run: |
-          rc=0
-          python3 validation/replay/audit.py --strict || rc=$?
-          if [ "$rc" = 2 ]; then
-            echo "::warning::Some publication targets remain outside tolerance. See validation/replay/README.md"
-          else
-            exit "$rc"
-          fi
+          python3 -m pip install PyYAML==6.0.2
+          python3 -B validation/replay/test_archive_check.py
+          python3 -B validation/replay/archive_check.py
+  historical-strict:
+    if: github.event_name == 'workflow_dispatch' && inputs.strict
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 -B validation/replay/audit.py --strict

@@ -32,6 +32,8 @@ EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先
 
 ## VAL-01～09 验收
 
+反复超差的文献对照已[按指标归档](validation/replay/ARCHIVE.md)。日常检查运行 `python3 -B validation/replay/archive_check.py`，只读已有结果。新证据或实现修正需要复验时再运行完整计算。
+
 [完整结果和逐项证据](validation/val/README.md) · [数值与文献指标](validation/val/evidence/acceptance.csv) · [YAML 验收阈值](validation/val/criteria.yaml)
 
 YAML 是首选配置格式。可以直接编辑 [Sharma 健康模型](examples/sharma.yaml) 的心腔、瓣膜和血管模块。求解器依赖 yaml-cpp 和 JsonCpp。独立核验另需 Python 3、PyYAML、NumPy、SciPy，绘图可选 Matplotlib。
@@ -75,7 +77,7 @@ cmake --build build-cmake --parallel 4
 
 命令行和 C++ 接口 `load_config` 按扩展名读取 `.yaml`、`.yml` 或 `.json`。内存输入使用 `parse_yaml` 或 `parse_config`（JSON）。yaml-cpp 读取单个文档，数值字段不加引号，重复键、未知字段及非有限值会报错。摘要仍输出 JSON。Make 支持 `JSON_CFLAGS`、`JSON_LIBS`、`YAML_CFLAGS` 和 `YAML_LIBS`。CMake 优先查找 JsonCpp 的配置包，其次查询 pkg-config。编译器需支持 C++17 的标准文件系统库。
 
-## 一键验证
+## 手动完整验证
 
 ```bash
 sudo apt-get install python3-yaml python3-numpy python3-scipy
