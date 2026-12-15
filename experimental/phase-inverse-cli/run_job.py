@@ -115,7 +115,35 @@ def controlled_process(command, cwd, stdout_path, stderr_path, timeout, cancel=N
                     proc.wait()
 
 
-def run_job(exe, source, output, timeout, cancel=None):
+def bootstrap_options(value):
+    require(isinstance(value, dict) and set(value) == {"sigma", "count", "seed", "workers"},
+            "expected sigma, count, seed and workers")
+    for key, upper, lower in (("workers", 16, 1), ("seed", 4294967295, 0), ("count", 2000, 100)):
+        require(type(value[key]) is int and lower <= value[key] <= upper, "invalid bootstrap "+key)
+    sigma = value["sigma"]
+    require(type(sigma) in (float, int) and 0 < sigma <= sys.float_info.max, "invalid bootstrap sigma")
+    return {**value, "sigma": float(sigma)}
+
+
+def check_bootstrap(result, options, code):
+    b = result.get("bootstrap")
+    require(isinstance(b, dict) and b.get("method") == "parametric_percentile_z"
+            and b.get("requested") == options["count"] and b.get("sigma") == options["sigma"]
+            and b.get("seed") == options["seed"] and isinstance(b.get("samples"), list),
+            "bootstrap identity mismatch")
+    n = len(b["samples"])
+    if code == 0:
+        require(b.get("status") == "complete" and n == options["count"]
+                and isinstance(b.get("intervals"), list) and b["intervals"],
+                "incomplete bootstrap result")
+    else:
+        require(b.get("intervals") is None and (
+            (b.get("status") == "baseline_unavailable" and n == 0) or
+            (b.get("status") == "refit_failed" and result["converged"] and n < options["count"])),
+            "invalid bootstrap failure status")
+
+
+def run_job(exe, source, output, timeout, cancel=None, *, bootstrap=None, expected_exe=None):
     exe = exe.resolve(strict=True)
     require(exe.is_file(), "native executable must be a file")
     require(1 <= timeout <= 3600, "timeout must be 1–3600 seconds")
@@ -133,6 +161,10 @@ def run_job(exe, source, output, timeout, cancel=None):
                "executable_sha256": None, "capabilities": None}
     try:
         receipt["executable_sha256"] = file_digest(exe)
+        if bootstrap is not None:
+            bootstrap = bootstrap_options(bootstrap)
+            receipt["bootstrap"] = bootstrap
+            require(receipt["executable_sha256"] == expected_exe, "bootstrap executable changed")
         write_atomic(output / "job.json", raw)
         cap_path = output / "capabilities.stdout"
         cap_code = controlled_process([str(exe), "--capabilities"], output, cap_path,
@@ -144,18 +176,31 @@ def run_job(exe, source, output, timeout, cancel=None):
                 and isinstance(caps.get("backends"), dict)
                 and caps["backends"].get(backend) is True, "requested backend is not available")
         receipt["capabilities"] = caps
-        code = controlled_process([str(exe), str(output / "job.json")], output,
+        command = [str(exe), str(output / "job.json")]
+        if bootstrap is not None:
+            cache = output.parent / "blocks"
+            require(not cache.is_symlink(), "invalid checkpoint directory")
+            command = [str(exe), "--bootstrap", str(output / "job.json"),
+                       repr(bootstrap["sigma"]), str(bootstrap["count"]), str(bootstrap["seed"]),
+                       str(bootstrap["workers"]), "../blocks"]
+        code = controlled_process(command, output,
                                   output / "native.stdout.tmp", output / "native.stderr.log",
                                   timeout, cancel)
         receipt["exit_code"] = code
-        require(code in (0, 2), "native execution failed")
+        if code not in (0, 2):
+            detail = bounded_read(output / "native.stderr.log", REPORT_LIMIT).decode("utf8", "replace")
+            raise ValueError("native execution failed: "+detail[-512:].strip())
         data = bounded_read(output / "native.stdout.tmp", REPORT_LIMIT)
         result = decode(data)
         require(isinstance(result, dict) and result.get("schema_version") == 1
                 and result.get("backend") == backend and type(result.get("converged")) is bool
-                and result["converged"] == (code == 0)
+                and (result["converged"] == (code == 0) or (bootstrap is not None and code == 2))
                 and (result.get("status") == "converged") == result["converged"],
                 "native exit/report mismatch")
+        if bootstrap is not None:
+            check_bootstrap(result, bootstrap, code)
+            if code == 2:
+                receipt["error"] = result["bootstrap"]["status"]
         require(file_digest(exe) == receipt["executable_sha256"]
                 and digest(bounded_read(output / "job.json", JOB_LIMIT)) == receipt["job_sha256"],
                 "executable or staged input changed during execution")

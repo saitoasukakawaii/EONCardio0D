@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 from phase_inverse_tasks import Busy, TaskStore, JOB_LIMIT
 
+from run_job import decode, bootstrap_options
 import plot_bridge
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -32,7 +33,7 @@ STATIC_FILES = {
     "phase-inverse-result-view.js": "text/javascript; charset=utf-8",
     "phase_inverse_result.js": "text/javascript; charset=utf-8",
 }
-TASK_PATH = re.compile(r"/api/jobs/([0-9a-f]{32})(?:/(cancel|files/([a-z.]+)))?")
+TASK_PATH = re.compile(r"/api/jobs/([0-9a-f]{32})(?:/(cancel|resume|bootstrap|files/([a-z.]+)))?")
 
 
 class LocalServer(ThreadingHTTPServer):
@@ -151,11 +152,25 @@ class Handler(BaseHTTPRequestHandler):
                 self.json(404, {"error": "unknown route"})
                 return
             job_id, action, filename = match.groups()
-            if action is None:
+            if action == "resume":
+                if self.headers.get_content_type() != "application/json":
+                    raise ValueError("application/json required")
+                obj = decode(self.body(512))
+                if not isinstance(obj, dict) or set(obj) != {"parent", "workers"}:
+                    raise ValueError("expected parent ID and workers")
+                self.json(200, self.server.store.resume(job_id, obj["parent"], obj["workers"]))
+                return
+            if action in (None, "bootstrap"):
                 if self.headers.get_content_type() != "application/json":
                     raise ValueError("application/json required")
                 raw = self.body(JOB_LIMIT)
-                self.json(200, self.server.store.submit(job_id, raw))
+                options = None
+                if action == "bootstrap":
+                    configs = self.headers.get_all("X-EON-Bootstrap") or []
+                    if len(configs) != 1 or len(configs[0]) > 512:
+                        raise ValueError("expected one bootstrap configuration")
+                    options = bootstrap_options(decode(configs[0].encode("ascii")))
+                self.json(200, self.server.store.submit(job_id, raw, options))
                 return
             if action == "cancel":
                 self.body(0)

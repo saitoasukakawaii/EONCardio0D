@@ -6,9 +6,18 @@
 <h1>本地原生 0D 反演任务</h1><p>只连接当前本机服务，固定使用启动时选定的原生程序和工作目录。一次仅运行一个作业；不会自动重算或恢复中断的优化器。</p></header>
 <main><section class="panel"><h2>明确提交</h2><div class="toolbar"><label>原生 JSON 任务 <input type="file" id="job" accept=".json,application/json"></label>
 <button id="submit" type="button" disabled>检查并启动新作业</button><button id="reconnect" type="button" disabled>按原 ID 核对</button></div>
+<p><label><input id="bootstrap" type="checkbox"> 并行 Bootstrap · 估计非线性参数区间</label></p>
+<fieldset id="sampling" hidden><legend>重采样设置</legend>
+<div class="toolbar">
+<label>加权噪声 σ <input type="number" id="sigma" step="any" min="0" placeholder="正数" required></label>
+<label>样本数 <input type="number" id="count" min="100" max="2000" value="500" required></label>
+<label>随机种子 <input type="number" id="seed" min="0" max="4294967295" value="61012" required></label>
+<label>工作线程 <input type="number" id="workers" min="1" max="16" value="4" required></label>
+</div><p>观测标准差为 σ / √权重。最多 16 个变量和 64 条训练观测，需显式后端。每 16 次拟合保存进度，最后一组可少于 16 次。长作业请在启动服务时调整 --timeout。</p></fieldset>
 <p>若提交响应丢失，先核对原 ID。仅当服务明确返回该 ID 不存在时，才允许使用同一文件和 ID 再提交；未知状态不会自动启动。</p>
 <p id="status" role="status">正在连接本机服务…</p><p id="current"></p></section>
 <section class="panel"><h2>持久化任务记录</h2><div class="toolbar"><button id="refresh" type="button" disabled>刷新</button></div>
 <div class="scroll"><table><thead><tr><th>原始作业 ID</th><th>后端</th><th>提交时间</th><th>状态</th><th>操作</th><th>已发布文件</th></tr></thead><tbody id="jobs"></tbody></table></div>
-<p>取消请求只针对当前服务实际持有的原生子进程。已完成作业不回滚。退出 2 为未收敛诊断，不是成功拟合。服务重启后的中断任务不会被自动重新提交。</p>
+<p>取消请求只针对当前服务实际持有的原生子进程。已完成作业不回滚。退出 2 表示未收敛或重采样未完成，可查看诊断。服务重启后的中断任务不会被自动重新提交。</p>
+<p>取消或中断后，可从已保存的完整分组恢复。恢复沿用原任务和随机种子，允许调整线程数，另存为新作业。原记录和文件将保留。</p>
 <p>下载任务与结果后在原生结果诊断中核对。文件摘要是本地一致性证据，不代表临床验证。</p></section></main></body></html>
