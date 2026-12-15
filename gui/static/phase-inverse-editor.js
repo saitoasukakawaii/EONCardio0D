@@ -138,6 +138,7 @@ function previewPenalty(){
     $("ridge-preview").textContent=valid?"拟写入的惩罚系数 "+value:"请输入两个可计算的正数。";
     $("spread-command").textContent="eon-phase-inverse --uncertainty phase-inverse-job.json "+(sigma>0?sigma:"SIGMA")+" > report.json";
     $("bootstrap-command").textContent="eon-phase-inverse --bootstrap phase-inverse-job.json "+(sigma>0?sigma:"SIGMA")+" 500 61012 > bootstrap.json";
+    $("resume-command").textContent="eon-phase-inverse --bootstrap phase-inverse-job.json "+(sigma>0?sigma:"SIGMA")+" 500 61012 4 bootstrap-state > bootstrap.json";
     return valid?value:null;
 }
 $("noise-sd").oninput=$("prior-sd").oninput=previewPenalty;

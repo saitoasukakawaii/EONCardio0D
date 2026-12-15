@@ -7,3 +7,8 @@
 #bootstrap{margin:1rem 0;padding:1rem;border:1px solid #cedce5;border-radius:.6rem}
 #bootstrap p{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #bootstrap-command{white-space:pre-wrap;overflow-wrap:anywhere}
+#resume-command{white-space:pre-wrap;overflow-wrap:anywhere}
+.bootstrap-heat table{min-width:0;border-collapse:separate;border-spacing:2px}
+.bootstrap-heat caption{text-align:left;padding:.75rem 0;font-size:1.12rem;font-weight:650}
+.bootstrap-heat td,.bootstrap-heat th{text-align:center;font-variant-numeric:tabular-nums;padding:.6rem;min-width:3.6rem}
+.bootstrap-heat th[scope=row]{position:sticky;left:0;background:#f4f7fa;text-align:left;max-width:15rem;overflow-wrap:anywhere;white-space:normal}
