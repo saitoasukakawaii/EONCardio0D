@@ -20,3 +20,15 @@ class FillingTest(unittest.TestCase):
         self.assertLess(float(limits()["Pp_ceiling_mmHg"]), ceiling)
         self.assertGreater(limits()["Pp_ceiling_mmHg"], F("12.1212"))
         self.assertEqual(limits()["Pp_required_mmHg"], F("12.35"))
+
+
+class VariableFillingTest(unittest.TestCase):
+    def test_defaults_and_perturbations(self):
+        self.assertEqual(limits(), limits(F("1.2"), F(".028"), F(".7")))
+        for args in ({"cd": F(".0224")}, {"rpv": F("1.44")}, {"d": F(".56")}):
+            self.assertGreater(limits(**args)["Pp_ceiling_mmHg"], F("12.35"))
+
+    def test_invalid_filling(self):
+        for args in ({"d": 0}, {"d": 1}, {"cd": 0}, {"rpv": -1}):
+            with self.assertRaises(ValueError):
+                limits(**args)
