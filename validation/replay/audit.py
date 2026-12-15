@@ -39,6 +39,8 @@ def close(a, b):
 
 # Independent transcription of validation/val/criteria.yaml. Keep the offline
 # audit standard-library only and separate from the verdict generator.
+PEAK_LIMIT = 5
+CURVE_LIMIT = 10
 KS_TARGETS = {
     "ks_simple": dict(P_LV_max=117.4, Q_AV_max=920.8, Q_MV_max=744.6,
                       Q_PValve_max=695.5, Q_TV_max=665.5),
@@ -96,9 +98,9 @@ def val_replay(directory):
             x = number(base[name])
             if ks:
                 target = KS_TARGETS[case][name]
-                radius = .05*abs(target)
+                radius = PEAK_LIMIT*abs(target)/100
                 lo, hi = target-radius, target+radius
-                check(case, name+"_error_pct", 100*abs(x/target-1), 0, 5)
+                check(case, name+"_error_pct", 100*abs(x/target-1), 0, PEAK_LIMIT)
             else:
                 lo, hi = SHARMA_RANGES[name]
                 check(case, name, x, lo, hi)
@@ -110,7 +112,7 @@ def val_replay(directory):
         for channel in ("P_LV", "V_LV", "Q_AV", "PV_phase"):
             score = number(curves[case, channel]["nrmse_pct"])
             require(score >= 0, (case, channel))
-            check(case, channel+"_nrmse_pct", score, 0, 10)
+            check(case, channel+"_nrmse_pct", score, 0, CURVE_LIMIT)
     require(not paper, ("unexpected paper metrics", list(paper)))
     return counts, changes
 
