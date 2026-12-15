@@ -33,7 +33,9 @@
 </div>
 <p id="ridge-preview" aria-live="polite"></p>
 <p>导出任务后，在原生程序中运行下列命令，再将任务和报告导入结果诊断页。σ 与 τ 仅用于计算，任务只保存惩罚系数。限显式后端和最多 64 条训练观测。</p>
-<pre id="spread-command"></pre></details>
+<pre id="spread-command"></pre>
+<p>非线性区间可选用参数化 Bootstrap，最多 16 个变量。以下示例按相同 σ 重拟合 500 次，种子为 61012。运行时间随次数增长，结果页会核对样本并显示区间。</p>
+<pre id="bootstrap-command"></pre></details>
 <div class="scroll"><table><thead><tr><th>类型</th><th>目标</th><th>相位</th><th>尺度</th><th>下界</th><th>上界</th><th>初值</th><th>先验</th><th>惩罚</th><th>操作</th></tr></thead><tbody id="variables"></tbody></table></div>
 </section>
 <section class="panel"><div class="toolbar heading"><h2>观测</h2><button id="add-observation" type="button">添加观测</button></div>

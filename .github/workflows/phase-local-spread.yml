@@ -5,6 +5,7 @@ on:
       - 'experimental/phase-inverse-cli/local_spread.hpp'
       - 'experimental/phase-inverse-cli/main.cpp'
       - 'experimental/phase-inverse-cli/test_spread.py'
+      - 'experimental/phase-inverse-cli/test_bootstrap.py'
       - 'gui/static/phase_inverse_result.js'
       - 'gui/static/phase-inverse-editor.js'
       - '.github/workflows/phase-local-spread.yml'
@@ -25,6 +26,7 @@ jobs:
           cd gui/static
           node --experimental-default-type=module --input-type=module -e 'import {exampleJob} from "./phase_inverse_job.js"; console.log(JSON.stringify(exampleJob()))' > job.json
           ../../build-spread/eon-phase-inverse --uncertainty job.json 0.2 > result.json
+          ../../build-spread/eon-phase-inverse --bootstrap job.json 0.02 100 61012 > bootstrap.json
           node --experimental-default-type=module --input-type=module <<'JS'
           import {readFileSync} from "node:fs";
           import assert from "node:assert/strict";
@@ -34,4 +36,8 @@ jobs:
           assert.equal(inspectResult(job,report).spread.status,"local_gaussian");
           report.local_uncertainty.sd_z=[-1];
           assert.throws(()=>inspectResult(job,report));
+          const boot=load("bootstrap.json");
+          assert.equal(inspectResult(job,boot).bootstrap.completed,100);
+          boot.bootstrap.intervals[0].median+=0.1;
+          assert.throws(()=>inspectResult(job,boot));
           JS

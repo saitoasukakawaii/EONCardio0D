@@ -5,7 +5,7 @@
 <header><nav><a href="home.html">软件首页</a> · <a href="phase-inverse-job.html">反演任务编辑</a></nav><h1>原生 0D 反演结果诊断</h1><p>同时导入原始任务 JSON 和实际 CLI 报告；重算可核对的代数关系，不执行或认证求解。</p></header>
 <main><section class="panel"><div class="toolbar"><label>原始任务 <input type="file" id="job" accept=".json"></label><label>原生结果 <input type="file" id="report" accept=".json"></label><button type="button" id="inspect">核对并显示</button></div><p id="status" role="status">等待导入两个文件。</p></section>
 <section class="panel" id="results" hidden><h2>原生终止与损失</h2><pre id="summary"></pre><h2>变量与投影梯度</h2><div class="scroll"><table><thead><tr><th>类型/目标</th><th>相位</th><th>z</th><th>梯度</th><th>投影梯度</th><th>边界</th><th>局部标准差（z）</th></tr></thead><tbody id="variables"></tbody></table></div>
-<p id="spread-summary"></p><h2>局部数据秩</h2><pre id="rank"></pre><p>秩仅是原生局部训练数据灵敏度诊断，不表示全局唯一性、参数置信区间或临床有效性。缺失时不推断。</p>
+<p id="spread-summary"></p><div id="bootstrap" hidden></div><h2>局部数据秩</h2><pre id="rank"></pre><p>秩仅是原生局部训练数据灵敏度诊断，不表示全局唯一性、参数置信区间或临床有效性。缺失时不推断。</p>
 <h2>分组误差</h2><div class="scroll"><table><thead><tr><th>角色</th><th>物理量/目标</th><th>单位</th><th>数目</th><th>Bias</th><th>MAE</th><th>RMSE</th><th>Max abs</th></tr></thead><tbody id="groups"></tbody></table></div>
 <h2>原生采样点</h2><label>观测组 <select id="group"></select></label><p>只绘制离散采样点；相位切换两侧可有相同时间，未插值。</p>
 <svg id="plot" viewBox="0 0 720 220" width="100%" aria-label="观测值与预测值离散散点图"></svg><p>蓝圆：目标；橙圆：预测。</p>
