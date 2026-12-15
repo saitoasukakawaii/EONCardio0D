@@ -43,6 +43,22 @@
       "receipt": "validation/literature-refresh/frost-loop/impact-review.md",
       "historical_ci": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49212020198",
       "frost_ci": "https://github.com/saitoasukakawaii/EONCardio0D/actions/runs/49212020417"
+    },
+    {
+      "id": "frost-replay-documentation",
+      "hashes": {
+        "src/main.cpp": "4b2739107a507058881c9b2050fb5a8732a633e7",
+        "CMakeLists.txt": "279a468ae6f40ed20277df4c420d492658fd7eff",
+        "Makefile": "14dacd463bd8c424afaf4390dce7d634a1a2a8ff",
+        "include/eoncardio0d/cardio.hpp": "3bb3bab1ae6afcee6cfbd7362c9fdc3fcb321d13",
+        "src/config.cpp": "d8d232d610a3c48c1f0075b7dce4930615cd0590",
+        "src/network.cpp": "e94ed057a8f28a20f41d9516883630e5ac5ea176",
+        "src/rk4.cpp": "4d350b82fea74e60bca393d5c0f390ffe5c3acda",
+        "validation/replay/README.md": "ab47e45f2c050e5e4ca058096cd7f063ba5c4ed1",
+        "validation/replay/ventricles/README.md": "036243585c51532512e183c9054cead0de7eca92"
+      },
+      "scope": "Same seven build and solver blobs as frost-mixed-cosine. Two additional Markdown reports cover original VAL and LV pressure-volume bounds and timing. No registered reference data or model input changed.",
+      "reviewed_eon_head": "bf932ede7eacd8c1d237d0aa3fbb7202a2cb0a28"
     }
   ]
 }
