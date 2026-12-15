@@ -503,7 +503,11 @@ class Jobs:
             if j["cancel"].is_set():raise InterruptedError("cancelled")
             error=capture["stderr"].decode("utf-8",errors="replace").strip()[-2000:]
             if p.returncode:
-                raise RuntimeError(error or capture["tail"].decode("utf-8",errors="replace")[-2000:] or "Native process exited "+str(p.returncode))
+                # Some legacy tools print errors on stdout. Exclude known
+                # telemetry even when they provide no failure detail.
+                tail=capture["tail"].decode("utf-8",errors="replace").splitlines()
+                detail="\n".join(line for line in tail if not line.startswith(("progress ","eon_diag "))).strip()
+                raise RuntimeError(error or detail[-2000:] or "Native process exited "+str(p.returncode))
             if error:self.change(j,warning=error)
             budget()
             if full_output:return bytes(capture["full"])

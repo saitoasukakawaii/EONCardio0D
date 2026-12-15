@@ -84,6 +84,7 @@ async function reconnect(){
         save({...record,pending:false});
         message("原任务已找到："+(names[j.state]??j.state)+"。没有重新提交。");
     }catch(e){
+        logEvent("原生反演",e,"error",record.id);
         if(e.status===404&&record.pending){retry=true;message("本工作目录确认不存在该 ID；可明确重试同一文件与 ID，不会自动提交。");}
         else message("原任务仍未核对："+e.message+"；不会自动重试。");
     }finally{busy=false;await refresh();draw();}

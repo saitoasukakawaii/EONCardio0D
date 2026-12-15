@@ -302,6 +302,9 @@ class BridgeTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,"^solver failed$"):
                 jobs.process(state,[sys.executable,"-c",code],time.monotonic()+10)
             self.assertEqual(state["progress"],"progress 1/2")
+            code="print('progress 2/3');raise SystemExit(7)"
+            with self.assertRaisesRegex(RuntimeError,"^Native process exited 7$"):
+                jobs.process(state,[sys.executable,"-c",code],time.monotonic()+10)
 
     def test_verbose_native_console_is_bounded(self):
         import threading

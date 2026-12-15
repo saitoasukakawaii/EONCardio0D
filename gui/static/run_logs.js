@@ -33,14 +33,18 @@ export function logJob(source,job){
     const key=source+"/"+id,prev=last.get(key)||{};
     const stage=job.stage||"",progress=job.progress||"",error=job.error||"";
     const warning=job.warning||"",diag=job.diagnostic;
-    const failed=["failed","interrupted","invalid_receipt"].includes(state);
+    const failed=["failed","interrupted","invalid_receipt","expired","service_changed"].includes(state);
+    const status=({queued:"已排队",running:"运行中",completed:"完成",failed:"失败",interrupted:"已中断",
+        cancelled:"已取消",cancelling:"请求取消中",converged:"已收敛",unconverged:"未收敛",
+        invalid_receipt:"收据无效",expired:"已过期",service_changed:"服务实例已变化"})[state]||state;
+    const outcome=job.summary?.converged===false?"未收敛":job.summary?.converged===true?"已收敛":"";
     if(prev.state!==state||prev.stage!==stage||prev.progress!==progress){
         const values=diag?Object.entries(diag).filter(([,v])=>typeof v==="number").map(([k,v])=>k+"="+v).join(" "):"";
-        if(!failed)logEvent(source,[state,stage,progress!==state?progress:"",values].filter(Boolean).join(" · "),
+        if(!failed)logEvent(source,[status,stage,progress!==state?progress:"",outcome,values].filter(Boolean).join(" · "),
             ["unconverged","cancelled"].includes(state)||job.summary?.converged===false?"warn":"info",id);
     }
-    if((failed||error)&&(prev.state!==state||prev.error!==error))
-        logEvent(source,[state,stage,error].filter(Boolean).join(" · "),state==="cancelled"?"warn":"error",id);
+    if((failed||error)&&(prev.state!==state||prev.error!==error||prev.stage!==stage))
+        logEvent(source,[status,stage,error].filter(Boolean).join(" · "),state==="cancelled"?"warn":"error",id);
     if(warning&&prev.warning!==warning)logEvent(source,warning,"warn",id);
     last.set(key,{state,stage,progress,error,warning});
     if(last.size>128)last.delete(last.keys().next().value);
