@@ -59,6 +59,11 @@ class ResearchTools(unittest.TestCase):
         dialog = page.locator(".research-dialog")
         expect(dialog.locator("p")).to_contain_text("Matplot++")
         expect(dialog.locator("svg")).to_be_visible()
+        dialog.locator("summary").click()
+        dialog.get_by_label("图例 1", exact=True).fill("曲线 <A> & B")
+        dialog.get_by_label("图例 1", exact=True).blur()
+        dialog.locator("summary").click()
+        expect(dialog.locator("svg")).to_contain_text("曲线 <A> & B")
         for ext in ("pdf", "eps", "svg", "emf", "tif", "png", "jpg", "webp", "gif"):
             dialog.locator("select").first.select_option(ext)
             with page.expect_download(timeout=15000) as pending:
@@ -86,6 +91,7 @@ class ResearchTools(unittest.TestCase):
             elif ext == "svg":
                 root = ET.fromstring(raw)
                 self.assertIn("压力 · Test", list(root.itertext()))
+                self.assertIn("曲线 <A> & B", list(root.itertext()))
                 self.assertGreater(len(root.findall("{*}polyline")), 12)
             else:
                 with Image.open(dest) as image:

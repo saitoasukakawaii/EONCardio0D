@@ -87,7 +87,7 @@ export async function openFigure(spec){
     const dialog=document.createElement("dialog"),controller=new AbortController();
     dialog.className="research-dialog";dialog.setAttribute("aria-label","科研绘图与导出");
     dialog.innerHTML='<div class="research-row"><strong>科研绘图与导出</strong><button type="button" autofocus>关闭</button></div>'+
-        '<p role="status">正在生成图形…</p><div class="research-preview"></div>'+
+        '<p role="status">正在生成图形…</p><div class="research-preview"></div><details><summary>编辑图题、坐标轴和图例</summary><div class="research-fields"></div></details>'+
         '<div class="research-row"><label>图片格式 <select aria-label="图片格式"></select></label>'+
         '<label>位图倍率 <select aria-label="位图倍率"><option>1</option><option selected>2</option><option>3</option></select></label>'+
         '<button type="button" class="research-save" disabled>下载图片</button></div>';
@@ -100,8 +100,23 @@ export async function openFigure(spec){
         const limits=range(spec.series);
         const {engine,paths}=await project(spec.series,limits,controller.signal,spec.localOnly);
         if(!dialog.open)return;
-        const scene=compose(spec,limits,paths);
-        dialog.querySelector(".research-preview").append(svgView(scene));
+        // Edit a local copy of labels only, leaving model data and identifiers intact.
+        const draft={...spec,series:spec.series.map(s=>({...s}))};
+        const preview=dialog.querySelector(".research-preview");
+        let scene;
+        function refresh(){
+            scene=compose(draft,limits,paths);
+            preview.replaceChildren(svgView(scene));
+        }
+        function field(title,owner,key){
+            const label=document.createElement("label"),input=document.createElement("input");
+            label.textContent=title;input.type="text";input.maxLength=160;input.value=owner[key];
+            input.onchange=()=>{owner[key]=input.value.trim();refresh();};
+            label.append(input);dialog.querySelector(".research-fields").append(label);
+        }
+        field("图题",draft,"title");field("横轴与单位",draft,"xlabel");field("纵轴与单位",draft,"ylabel");
+        draft.series.forEach((s,i)=>field("图例 "+(i+1),s,"name"));
+        refresh();
         function describe(){
             scale.disabled=["svg","pdf","eps","emf"].includes(format.value);
             status.textContent=engine+" · "+paths.reduce((n,p)=>n+p.length,0)+" 个采样点 · "+
@@ -115,7 +130,7 @@ export async function openFigure(spec){
                 const ext=format.value,file=await encodeFigure(scene,ext,Number(scale.value));
                 if(!dialog.open)return;
                 const a=document.createElement("a");
-                a.href=URL.createObjectURL(file);a.download="EON-"+spec.title.slice(0,64).replace(/[\\/:*?"<>|]/g,"-")+"."+ext;
+                a.href=URL.createObjectURL(file);a.download="EON-"+(draft.title||"figure").slice(0,64).replace(/[\\/:*?"<>|]/g,"-")+"."+ext;
                 a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
             }catch(error){status.textContent=error.message;}
             finally{save.disabled=false;}

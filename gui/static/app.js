@@ -401,7 +401,7 @@ $('run').onclick = async () => {
 };
 
 window.addEventListener('keydown',e => {
-  if ($('manual').open) return;
+  if (document.querySelector('dialog[open]') || e.target.closest('#onboarding-layer')) return;
   if (e.key==='Escape') {
     $('warnings').hidden = true;
     showResults(false);

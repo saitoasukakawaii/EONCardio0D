@@ -396,6 +396,13 @@ class EditorTest(unittest.TestCase):
         self.assertIn('心输出量',p.inner_text('.res-metrics'))
         p.click('#expand')
         self.assertTrue(p.is_visible('#results.full'))
+        p.locator('.research-open').click()
+        p.locator('.research-preview svg').wait_for()
+        self.assertGreater(p.locator('.research-dialog').bounding_box()['width'], 700)
+        p.keyboard.press('Delete')
+        self.assertEqual(self.counts(), (10, 10))
+        p.keyboard.press('Escape')
+        self.assertTrue(p.is_visible('#results.full'))
         p.keyboard.press('Escape')
         self.assertTrue(p.is_hidden('#plot'))
 

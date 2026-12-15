@@ -4,7 +4,7 @@ body .research-open,body #vessel-details-open{border:1px solid #95b7cf;backgroun
 body .research-open[hidden],body .research-dialog [hidden]{display:none!important}
 body .research-open:hover,body #vessel-details-open:hover{background:#e3f1ff}
 body .res-tools{flex-wrap:wrap}
-body .research-dialog{width:min(940px,95vw);max-height:94vh;overflow:auto;color:#1d354b;background:#fff;border:1px solid #bccfdd;border-radius:12px;padding:20px;box-shadow:0 16px 64px #12294140;font:14px/1.6 system-ui,sans-serif;box-sizing:border-box}
+body .research-dialog{width:min(940px,95vw);max-width:95vw;max-height:94vh;overflow:auto;color:#1d354b;background:#fff;border:1px solid #bccfdd;border-radius:12px;padding:20px;box-shadow:0 16px 64px #12294140;font:14px/1.6 system-ui,sans-serif;box-sizing:border-box}
 body .research-dialog::backdrop{background:#12294173}
 body .research-dialog strong{font-size:18px;overflow-wrap:anywhere}
 body .research-dialog p{background:#f0f6fa;color:#395970;padding:8px 12px;margin:12px 0;border-radius:5px}
@@ -15,6 +15,10 @@ body .research-dialog button,body .research-dialog select,body .research-dialog 
 body .research-dialog button{cursor:pointer}
 body .research-dialog button.research-save{background:#155d99;color:white;border-color:#155d99;padding:6px 18px}
 body .research-dialog button:disabled{opacity:.5;cursor:default}
+body .research-dialog details{padding:6px 10px;background:#f5f8fb;margin:6px 0 12px;border:1px solid #d3e2eb;border-radius:6px}
+body .research-dialog summary{cursor:pointer;font-weight:600;color:#155d99}
+body .research-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:8px 15px;max-height:25vh;overflow:auto;padding:8px 0}
+body .research-fields input{display:block;width:100%;margin:2px 0}
 body .research-preview svg{display:block;width:100%;height:auto;max-height:62vh;margin:8px auto 16px}
 body #vessel-details{width:min(720px,95vw)}
 body .vessel-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px 20px}
