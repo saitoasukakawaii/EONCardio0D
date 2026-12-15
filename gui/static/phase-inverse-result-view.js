@@ -51,7 +51,37 @@ function renderRows(){
     $("page").textContent=(page+1)+" / "+pages;
     $("prev").disabled=page===0;$("next").disabled=page>=pages-1;
 }
+function renderBootstrap(){
+    const b=result.bootstrap,root=$("bootstrap");
+    root.replaceChildren();root.hidden=!b;
+    if(!b)return;
+    function add(tag,text){
+        const el=document.createElement(tag);el.textContent=text;root.append(el);return el;
+    }
+    add("h2","参数化 Bootstrap · 坐标 z");
+    add("p","完成 "+b.completed+" / "+b.requested+" 次 · 随机种子 "+b.seed+" · 加权噪声 σ = "+fmt(b.sigma));
+    if(!b.intervals){
+        add("p",b.status==="baseline_unavailable"?"基准拟合未满足重采样条件，未生成区间。":
+            "第 "+(b.completed+1)+" 次拟合未通过，已停止计算并隐藏区间。");
+        return;
+    }
+    add("p","浅灰为参数允许范围，蓝线为 95% 百分位区间，圆点为中位数，橙色竖线为原始拟合值。触界或正则化可能影响覆盖率。");
+    b.intervals.forEach((v,i)=>{
+        const c=result.coordinates[i];
+        add("strong",(i+1)+" · "+c.kind+" / "+c.name+" · "+c.phase);
+        const track=add("div","");track.className="bootstrap-track";track.setAttribute("aria-hidden","true");
+        const pct=x=>100*(x-c.lower)/(c.upper-c.lower);
+        for(const [name,value] of [["band",v.lower],["median",v.median],["estimate",c.z]]){
+            const mark=document.createElement("span");mark.className=name;
+            mark.style.left=pct(value)+"%";
+            if(name==="band")mark.style.width=(pct(v.upper)-pct(v.lower))+"%";
+            track.append(mark);
+        }
+        add("p","拟合 "+fmt(c.z)+" · 中位数 "+fmt(v.median)+" · 区间 ["+fmt(v.lower)+", "+fmt(v.upper)+"] · 触界 "+v.bound_hits+" 次");
+    });
+}
 function render(){
+    renderBootstrap();
     $("summary").textContent=JSON.stringify(Object.fromEntries(["backend","status","converged","stationary","evaluations","projected_gradient_inf","data_loss","regularization_loss"].map(k=>[k,result[k]])),null,2);
     const u=result.spread;
     const labels={not_converged:"拟合未收敛",active_bound:"存在触界变量",rank_deficient:"加入先验后仍秩亏",

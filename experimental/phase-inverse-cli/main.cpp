@@ -14,6 +14,7 @@
 #include <fstream>
 #include <iostream>
 #include <locale>
+#include <random>
 #include <sstream>
 #include <set>
 #include <string>
@@ -802,15 +803,96 @@ Json::Value spread_report(Job job,const UnifiedFit& fit,double sigma){
     return out;
 }
 
+unsigned bootstrap_integer(const char* token){
+    const std::string s(token);
+    unsigned value=0;
+    const auto p=std::from_chars(s.data(),s.data()+s.size(),value);
+    if(s.empty()||p.ec!=std::errc{}||p.ptr!=s.data()+s.size())
+        fail("bootstrap","expected unsigned decimal count and seed");
+    return value;
+}
+
+double percentile(const Vector& sorted,double probability){
+    const double index=probability*static_cast<double>(sorted.size()-1);
+    const auto i=static_cast<std::size_t>(index);
+    const double t=index-static_cast<double>(i);
+    return (1.-t)*sorted.at(i)+t*sorted.at(i+1);
+}
+
+Json::Value bootstrap_report(const Job& job,const Json::Value& baseline,
+                             double sigma,unsigned repeats,unsigned seed){
+    Json::Value result(Json::objectValue),samples(Json::arrayValue);
+    result["method"]="parametric_percentile_z";
+    result["seed"]=seed;
+    result["requested"]=repeats;
+    result["sigma"]=sigma;
+    result["samples"]=samples;
+    result["intervals"]=Json::Value();
+    if(baseline["local_uncertainty"]["status"].asString()!="local_gaussian"){
+        result["status"]="baseline_unavailable";
+        return result;
+    }
+
+    // Use the original estimator (including starts, bounds and penalties).
+    // Do not draw for holdouts or inert training observations.
+    std::mt19937 rng(seed);
+    const auto uniform=[&](){return (static_cast<double>(rng())+.5)/4294967296.;};
+    Job trial=job;
+    const auto n=job.variables.size();
+    std::vector<Vector> columns(n);
+    for(unsigned k=0;k<repeats;++k){
+        std::size_t training=0;
+        for(Json::ArrayIndex i=0;i<trial.observations.size();++i){
+            auto& row=trial.observations[i];
+            if(!row.training)continue;
+            auto& term=trial.data.terms.at(training++);
+            if(term.weight==0.)continue;
+            const double radius=std::sqrt(-2.*std::log(uniform()));
+            const double noise=radius*std::cos(6.2831853071795864769*uniform());
+            const double sd=sigma/std::sqrt(term.weight);
+            const double target=baseline["observations"][i]["predicted"].asDouble()+sd*noise;
+            if(!(sd>0.)||!std::isfinite(target))fail("bootstrap","invalid generated target");
+            row.term.target=term.target=target;
+        }
+        const auto fit=fit_job(trial);
+        if(!fit.converged||!fit.stationary){
+            result["status"]="refit_failed";
+            result["failure_status"]=fit.status;
+            result["samples"]=std::move(samples);
+            return result;
+        }
+        samples.append(vector_json(fit.coordinates));
+        for(std::size_t j=0;j<n;++j)columns[j].push_back(fit.coordinates.at(j));
+    }
+    Json::Value intervals(Json::arrayValue);
+    for(std::size_t j=0;j<n;++j){
+        auto& col=columns[j];
+        const auto& v=job.variables[j];
+        std::sort(col.begin(),col.end());
+        Json::Value entry(Json::objectValue);
+        entry["lower"]=percentile(col,.025);
+        entry["median"]=percentile(col,.5);
+        entry["upper"]=percentile(col,.975);
+        entry["bound_hits"]=static_cast<unsigned>(std::count(col.begin(),col.end(),v.lower)
+                                               +std::count(col.begin(),col.end(),v.upper));
+        intervals.append(entry);
+    }
+    result["samples"]=std::move(samples);
+    result["intervals"]=std::move(intervals);
+    result["status"]="complete";
+    return result;
+}
+
 } // namespace
 
 int main(int argc,char** argv){
     try{
-        const bool spread=argc==4&&std::string(argv[1])=="--uncertainty";
+        const bool bootstrap=argc==6&&std::string(argv[1])=="--bootstrap";
+        const bool spread=bootstrap||(argc==4&&std::string(argv[1])=="--uncertainty");
         const bool sensitivity=argc==3&&std::string(argv[1])=="--sensitivity";
         const bool profile=argc>=2&&std::string(argv[1])=="--profile";
         if((profile&&(argc<7||argc>14))||(!profile&&argc!=2&&!sensitivity&&!spread))
-            throw std::invalid_argument("Usage: eon-phase-inverse JOB.yaml | --capabilities | --sensitivity JOB.yaml | --uncertainty JOB.yaml SIGMA | --profile JOB.yaml INDEX SIGMA Z0 Z1 [Z...]");
+            throw std::invalid_argument("Usage: eon-phase-inverse JOB.yaml | --capabilities | --sensitivity JOB.yaml | --uncertainty JOB.yaml SIGMA | --bootstrap JOB.yaml SIGMA COUNT SEED | --profile JOB.yaml INDEX SIGMA Z0 Z1 [Z...]");
         if(argc==2&&std::string(argv[1])=="--capabilities"){print_json(capabilities());return 0;}
         const auto docs=YAML::LoadAll(read_job(argv[(sensitivity||profile||spread)?2:1]));
         if(docs.size()!=1)throw std::invalid_argument("Expected exactly one YAML document");
@@ -826,10 +908,18 @@ int main(int argc,char** argv){
         const double sigma=spread?profile_number(argv[3],"uncertainty"):1.;
         if(spread&&(!(sigma>0.)||job.data.terms.size()>64||job.backend=="eonopt_matrix_free_trust"))
             fail("uncertainty","requires positive sigma, at most 64 training rows and an explicit backend");
+        const unsigned repeats=bootstrap?bootstrap_integer(argv[4]):0;
+        const unsigned seed=bootstrap?bootstrap_integer(argv[5]):0;
+        if(bootstrap&&(repeats<100||repeats>2000||job.variables.size()>16||
+                      std::none_of(job.data.terms.begin(),job.data.terms.end(),
+                                   [](const ObjectiveTerm& t){return t.weight>0.;})))
+            fail("bootstrap","requires 100-2000 draws, at most 16 variables and positive training weight");
         const auto fit=fit_job(job);
         auto report=fit_report(job,fit);
         if(spread)report["local_uncertainty"]=spread_report(job,fit,sigma);
+        if(bootstrap)report["bootstrap"]=bootstrap_report(job,report,sigma,repeats,seed);
         print_json(report);
+        if(bootstrap)return report["bootstrap"]["status"].asString()=="complete"?0:2;
         return fit.converged?0:2;
     }catch(const std::exception& e){
         std::cerr<<"phase inverse: "<<e.what()<<'\n';return 1;
