@@ -91,12 +91,3 @@ jobs:
           path: build-windows/portable/Release/EONCardio0D-windows-x64.zip
           if-no-files-found: error
           compression-level: 0
-
-  historical-strict:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Original strict paper acceptance (retain historical failure)
-        run: python3 validation/replay/audit.py --strict

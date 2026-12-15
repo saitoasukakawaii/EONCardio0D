@@ -17,6 +17,78 @@ function checkRank(rank,n,m){
     return {rank:rank.rank,nullity:rank.nullity,singular_values:rank.singular_values.slice(),
         cutoff:rank.cutoff,full_column_condition:rank.full_column_condition};
 }
+function checkSpread(job,report,coordinates){
+    const u=report.local_uncertainty,n=coordinates.length;
+    if(u===undefined)return null;
+    require(u&&num(u.sigma)&&u.sigma>0&&report.backend!=="eonopt_matrix_free_trust","不支持的局部不确定性报告");
+    if(!report.converged){
+        require(u.status==="not_converged"&&u.sd_z===null,"未收敛时不得报告标准差");
+        return {status:u.status};
+    }
+    const count=job.observations.filter(o=>o.role==="training").length;
+    const data=checkRank(u.data_rank,n,count),augmented=checkRank(u.augmented_rank,n,n);
+    require(data&&augmented&&count<=64&&equal(u.penalties,job.variables.map(v=>v.penalty)),"局部秩或惩罚系数不匹配");
+    const status=coordinates.some(c=>c.at_bound)?"active_bound":augmented.rank<n?"rank_deficient":"local_gaussian";
+    require(u.status===status&&(status==="local_gaussian"?
+        Array.isArray(u.sd_z)&&u.sd_z.length===n&&u.sd_z.every(x=>num(x)&&x>0):u.sd_z===null),
+        "局部标准差与拟合状态不一致");
+    return {status,sigma:u.sigma,data,augmented,sd:u.sd_z};
+}
+// Pearson r of paired bootstrap coordinates, independent of marginal sorting.
+// Scale before centering to keep the sums finite even for very wide bounds.
+export function bootstrapCorrelation(samples){
+    const columns=samples[0].map((_,j)=>{
+        const values=samples.map(row=>row[j]);
+        const scale=Math.max(...values.map(Math.abs));
+        if(!scale||values.every(v=>v===values[0]))return null;
+        const offsets=values.map(v=>v/scale-values[0]/scale);
+        const mean=offsets.reduce((s,x)=>s+x,0)/offsets.length;
+        const centered=offsets.map(x=>x-mean);
+        const norm=Math.hypot(...centered);
+        return norm?centered.map(x=>x/norm):null;
+    });
+    return columns.map((a,i)=>columns.map((b,j)=>{
+        if(!a||!b)return null;
+        if(i===j)return 1;
+        return Math.min(1,Math.max(-1,a.reduce((s,x,k)=>s+x*b[k],0)));
+    }));
+}
+function checkBootstrap(report,spread,coords){
+    const b=report.bootstrap;
+    if(b===undefined)return null;
+    require(b&&spread&&b.method==="parametric_percentile_z"&&coords.length<=16&&
+        Number.isInteger(b.requested)&&b.requested>=100&&b.requested<=2000&&
+        Number.isInteger(b.seed)&&b.seed>=0&&b.seed<=4294967295&&
+        b.sigma===report.local_uncertainty.sigma&&Array.isArray(b.samples)&&b.samples.length<=b.requested,
+        "重采样配置无效");
+    for(const sample of b.samples){
+        require(Array.isArray(sample)&&sample.length===coords.length&&sample.every((x,j)=>
+            num(x)&&x>=coords[j].lower&&x<=coords[j].upper),"重采样坐标维数错误或超界");
+    }
+    const completed=b.samples.length;
+    const status=spread.status!=="local_gaussian"?"baseline_unavailable":
+        completed===b.requested?"complete":"refit_failed";
+    require(status===b.status&&(status!=="baseline_unavailable"||!completed),"重采样状态不一致");
+    const info={status,completed,requested:b.requested,seed:b.seed,sigma:b.sigma};
+    if(status!=="complete"){
+        require(b.intervals===null,"未完成的重采样不能报告区间");
+        return info;
+    }
+    require(Array.isArray(b.intervals)&&b.intervals.length===coords.length,"区间数量不匹配");
+    const intervals=coords.map((c,j)=>{
+        const col=b.samples.map(row=>row[j]).sort((x,y)=>x-y);
+        const quantile=p=>{
+            const a=p*(completed-1),i=Math.floor(a),t=a-i;
+            return (1-t)*col[i]+t*col[i+1];
+        };
+        const lower=quantile(.025),median=quantile(.5),upper=quantile(.975);
+        const hits=col.filter(x=>x===c.lower||x===c.upper).length,entry=b.intervals[j];
+        require(entry&&close(entry.lower,lower)&&close(entry.median,median)&&
+            close(entry.upper,upper)&&entry.bound_hits===hits,"区间与重采样坐标不一致："+c.name);
+        return {lower,median,upper,bound_hits:hits};
+    });
+    return {...info,intervals,correlation:bootstrapCorrelation(b.samples)};
+}
 function fittedModel(job,report){
     const m=report.fitted_model;
     validateModel(m);
@@ -95,7 +167,8 @@ export function inspectResult(job,report){
     fittedModel(job,report);
     const rank=checkRank(report.optimizer?.training_data_rank,n,job.observations.filter(o=>o.role==="training").length);
     require(backend!=="eonopt_matrix_free_trust"||rank===null,"矩阵自由报告不得虚构秩");
-    return {status:report.status,converged:report.converged,stationary:report.stationary,
+    const spread=checkSpread(job,report,coordinates);
+    return {spread,bootstrap:checkBootstrap(report,spread,coordinates),status:report.status,converged:report.converged,stationary:report.stationary,
         backend,evaluations:report.evaluations,projected_gradient_inf:report.projected_gradient_inf,
         data_loss:loss,regularization_loss:regularization,coordinates,rank,rows,groups:[...groups.values()]};
 }

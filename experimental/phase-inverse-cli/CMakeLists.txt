@@ -32,6 +32,8 @@ else()
   endif()
 endif()
 add_executable(eon-phase-inverse main.cpp)
+find_package(Threads REQUIRED)
+target_link_libraries(eon-phase-inverse PRIVATE Threads::Threads)
 target_compile_features(eon-phase-inverse PRIVATE cxx_std_17)
 target_include_directories(eon-phase-inverse PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/../phase-inverse/include"
@@ -89,4 +91,12 @@ if(BUILD_TESTING)
   add_test(NAME phase_inverse_backends COMMAND "${Python3_EXECUTABLE}" -B
     "${CMAKE_CURRENT_SOURCE_DIR}/test_backends.py"
     "$<TARGET_FILE:eon-phase-inverse>" "${EON_PHASE_CLI_EONOPT}")
+endif()
+if(BUILD_TESTING)
+  add_test(NAME phase_inverse_bootstrap COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/test_bootstrap.py"
+    "$<TARGET_FILE:eon-phase-inverse>" "${CMAKE_CURRENT_SOURCE_DIR}/example.yaml")
+  add_test(NAME phase_inverse_spread COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/test_spread.py"
+    "$<TARGET_FILE:eon-phase-inverse>" "${CMAKE_CURRENT_SOURCE_DIR}/example.yaml")
 endif()

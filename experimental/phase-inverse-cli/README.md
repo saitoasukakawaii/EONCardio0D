@@ -267,3 +267,125 @@ without numerical solves, and applies the review to the existing DYN-03
 actual reports with no additional profile optimization. One small native
 sensitivity diagnostic at the fitted quadratic point checks the correlation
 against the analytic information matrix on both platforms.
+
+## 06K · Opt-in regularization and fitted local spread
+
+    eon-phase-inverse --uncertainty phase-inverse-job.json 0.02 > report.json
+
+Use the same positive sigma in the 0D phase job editor and command.
+For weighted residual standard deviation sigma and independent Gaussian
+prior SD tau in z coordinates, the editor can explicitly set each
+penalty to (sigma/tau)^2. Prior centers stay unchanged. The native fit
+uses the job penalties exactly as supplied. Sigma sets the report scale
+and never changes a fit. Per-variable penalties remain editable.
+
+The additional post-fit adjoint pass uses training data only, with the
+same work limits as --sensitivity (up to 64 rows). Matrix-free jobs
+are excluded. No ordinary invocation requests this pass. The result
+viewer displays data and augmented ranks separately. Local SDs are
+sigma times the square roots of the diagonal of the inverse of
+Jᵀ W J + diag(penalty), computed using Givens QR and triangular solves.
+They are withheld for nonstationary or unconverged fits, exact active
+bounds or insufficient augmented rank. A prior may supply missing
+directions without making them identifiable from observations.
+
+This is a local approximation in the native z coordinates. Native jobs
+use weighted prediction differences. The 06J experiment used log
+observations and source-relative shifts. Do not transfer its numerical
+penalties without reconciling units and transforms. Boundary truncation,
+shrinkage bias and nonlinear coverage are not modeled.
+
+## 06L · Nonlinear parametric bootstrap
+
+    eon-phase-inverse --bootstrap phase-inverse-job.json 0.02 500 61012 > bootstrap.json
+
+Arguments after the job are the known weighted noise SD, number of
+refits (100–2000), and unsigned 32-bit seed. Cost grows with the number
+of refits. The baseline uses the same restrictions as --uncertainty,
+with at most 16 coordinates and at least one positive training weight.
+Use the same units and weights as the fit. The 500 draws here illustrate
+the interface and give limited precision in the tails.
+
+Each positive-weight training target is its fitted prediction plus
+independent Gaussian noise with SD sigma/sqrt(weight). Draws follow job
+order using MT19937, two open-unit midpoint uniforms per Box–Muller
+cosine draw. Holdouts and zero weights consume no draws. Every nonlinear
+fit reuses the original backend, starts, priors, penalties and bounds.
+Cross-platform math and optimizer rounding can vary.
+
+The ordinary fit and local uncertainty fields accompany the bootstrap
+samples. Marginal 2.5%, 50% and 97.5% percentiles interpolate sorted
+z values at (N−1)p. Exact bound hits are counted. Load the original job
+and bootstrap report together on the native result page. It recalculates
+the quantiles from samples and shows each interval on its coordinate box.
+The shaded range describes estimator variability under this noise model.
+No simultaneous, bias-corrected, global-identification or clinical coverage
+claim is made. Regularization and active bounds can distort coverage.
+
+An ineligible baseline or first nonstationary/unconverged refit ends
+with exit 2, null intervals and the successful prefix only. Invalid input,
+numerical exceptions or I/O errors exit 1. Ordinary fit and sensitivity
+modes remain separate and do not resample.
+
+## 06M · Parallel refits, progress and recovery
+
+    eon-phase-inverse --bootstrap phase-inverse-job.json 0.02 500 61012 4 bootstrap-state > bootstrap.json
+
+After the seed, optionally supply 1–16 workers and then a private
+checkpoint directory. Omit the directory to run without persistence.
+Omit both for the original quiet serial interface. With a worker count,
+stderr reports completed blocks, for example `bootstrap 32/500 restored`
+or `bootstrap 48/500 computed`. Only the final report goes to stdout.
+
+Rerun the same command after interruption. The baseline is recomputed.
+Workers may change. The controller generates noise in the original
+order even for reused blocks, runs isolated fits on disjoint slots and
+collects them in sample order. A failure discards subsequent results
+from that block. No partially computed block is committed. Up to 16
+refits per interruption can need recomputation. Parallelism applies
+only to refits, bounded by the 16-sample block size.
+
+Use a fresh directory per job and only one process per directory.
+Completed blocks are closed and renamed within that directory. An
+interrupted staging directory is ignored. Checksums cover the block
+contents and a run identifier derived from job bytes, baseline report
+(including sigma), seed, count and format version. Mismatched or
+damaged committed blocks fail closed. For recovery use the same build
+and environment. Checksums detect accidental changes, do not authenticate
+files and do not identify the executable. Store checkpoints as private
+simulation data. This is process interruption recovery, without a
+power-loss durability guarantee.
+
+The result viewer computes Pearson correlations from paired z samples
+of complete runs with multiple coordinates. Blue indicates positive
+correlation, orange negative. Constant coordinates give undefined
+entries. The exported diagnostics include the matrix in job order.
+These empirical associations can reflect priors, bounds and noise.
+
+## 06N · Managed bootstrap on localhost
+
+From the repository root run the loopback service with a private workspace
+and a CLI built with bootstrap support. Choose a timeout for the whole run.
+
+    python gui/phase_inverse_server.py --exe build-spread/eon-phase-inverse --workspace local-jobs --timeout 1800
+
+Open the printed loopback URL. Select the original JSON job and enable
+**并行 Bootstrap**. Enter the noise scale, count, seed and workers. Check
+the original observation weights first. The browser shows completed and
+restored samples separately. Reloading the page only queries the service.
+
+After cancellation, timeout or interruption, use **从检查点恢复** when
+at least one block exists. Only the worker count can change. The service
+checks the submitted bytes and executable digest and copies all available
+blocks into a new job directory, including those after gaps. The recovery
+button counts candidate samples, including a short final block. Missing
+blocks are recomputed in draw order. The native CLI checks block integrity
+and run identity before reuse. The original task and its receipt remain
+available. Each new attempt uses one of the workspace's 32 task slots.
+If no blocks were committed, explicitly start a fresh job.
+After a service crash the existing manual stale-owner check still applies.
+
+Download submitted.json and result.json and open them on the result
+diagnostics page for percentile plots and correlations. Exit 2 may carry
+a converged baseline with incomplete bootstrap diagnostics. Cancelled
+tasks never publish partial stdout as result.json.

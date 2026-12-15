@@ -1,3 +1,5 @@
+#include "bootstrap_blocks.hpp"
+#include "local_spread.hpp"
 #include <eoncardio0d/experimental/phase_inverse.hpp>
 #include <eoncardio0d/experimental/phase_inverse_diagnostics.hpp>
 #include <cstdint>
@@ -13,6 +15,7 @@
 #include <fstream>
 #include <iostream>
 #include <locale>
+#include <random>
 #include <sstream>
 #include <set>
 #include <string>
@@ -536,7 +539,7 @@ Json::Value fitted_model(const Job& job,const Config& c){
 // Explicit diagnostic mode. The evaluation point is the job's initial
 // coordinate vector, not a newly optimized fit. Priors and holdouts are
 // excluded from the data Jacobian; no dense work is hidden in matrix-free fit.
-Json::Value sensitivity_report(const Job& job){
+Json::Value sensitivity_report(const Job& job, Matrix* weighted=nullptr){
     const std::size_t m=job.data.terms.size(),n=job.variables.size();
     if(m==0||m>64)fail("sensitivity","requires 1-64 training observations");
     std::uint64_t samples=0;
@@ -590,6 +593,7 @@ Json::Value sensitivity_report(const Job& job){
     out["variables"]=variables;out["training_observations"]=rows;out["weighted_jacobian"]=matrix;
     out["data_rank"]=rank_json(result.rank);out["relative_cutoff"]=RankOptions{}.relative_cutoff;
     out["absolute_cutoff"]=RankOptions{}.absolute_cutoff;
+    if(weighted)*weighted=result.weighted_jacobian;
     out["adjoint_batches"]=integer_json((m+15)/16);
     return out;
 }
@@ -622,15 +626,15 @@ std::size_t profile_index(const char* token){
         fail("profile","expected unsigned zero-based coordinate index");
     return index;
 }
-double profile_number(const char* token){
+double profile_number(const char* token,const char* mode="profile"){
     const std::string s(token);
-    if(s.empty()||s.size()>128)fail("profile","invalid numeric token");
+    if(s.empty()||s.size()>128)fail(mode,"invalid numeric token");
     std::istringstream input(s);
     input.imbue(std::locale::classic());
     double value=0.;
     input>>std::noskipws>>value;
     if(!input||!input.eof()||!std::isfinite(value))
-        fail("profile","expected finite decimal number");
+        fail(mode,"expected finite decimal number");
     return value;
 }
 
@@ -766,16 +770,165 @@ Json::Value profile_report(const Job& job,std::size_t index,double sigma,const V
     return out;
 }
 
+// Explicit post-fit pass only. Keep ordinary reports and optimizer counters unchanged.
+Json::Value spread_report(Job job,const UnifiedFit& fit,double sigma){
+    Json::Value out(Json::objectValue);
+    out["sigma"]=sigma;
+    out["sd_z"]=Json::Value();
+    if(!fit.converged||!fit.stationary){
+        out["status"]="not_converged";
+        return out;
+    }
+    Vector penalty;
+    bool boundary=false;
+    for(std::size_t i=0;i<job.variables.size();++i){
+        auto& v=job.variables[i];
+        v.initial=fit.coordinates.at(i);
+        boundary=boundary||v.initial<=v.lower||v.initial>=v.upper;
+        penalty.push_back(v.penalty);
+    }
+    Matrix weighted;
+    const auto diagnostic=sensitivity_report(job,&weighted);
+    const auto r=local_spread::triangular(weighted,penalty);
+    const auto augmented=sensitivity_rank(r);
+    out["penalties"]=vector_json(penalty);
+    out["data_rank"]=diagnostic["data_rank"];
+    out["augmented_rank"]=rank_json(augmented);
+    out["adjoint_batches"]=diagnostic["adjoint_batches"];
+    if(boundary)out["status"]="active_bound";
+    else if(augmented.rank!=penalty.size())out["status"]="rank_deficient";
+    else{
+        out["status"]="local_gaussian";
+        out["sd_z"]=vector_json(local_spread::marginal(r,sigma));
+    }
+    return out;
+}
+
+unsigned bootstrap_integer(const char* token){
+    const std::string s(token);
+    unsigned value=0;
+    const auto p=std::from_chars(s.data(),s.data()+s.size(),value);
+    if(s.empty()||p.ec!=std::errc{}||p.ptr!=s.data()+s.size())
+        fail("bootstrap","expected unsigned decimal count and seed");
+    return value;
+}
+
+double percentile(const Vector& sorted,double probability){
+    const double index=probability*static_cast<double>(sorted.size()-1);
+    const auto i=static_cast<std::size_t>(index);
+    const double t=index-static_cast<double>(i);
+    return (1.-t)*sorted.at(i)+t*sorted.at(i+1);
+}
+
+Json::Value bootstrap_report(const Job& job,const Json::Value& baseline,
+                             double sigma,unsigned repeats,unsigned seed,unsigned workers,
+                             const bootstrap_blocks::Cache& cache,bool progress){
+    Json::Value result(Json::objectValue),samples(Json::arrayValue);
+    result["method"]="parametric_percentile_z";
+    result["seed"]=seed;
+    result["requested"]=repeats;
+    result["sigma"]=sigma;
+    result["samples"]=samples;
+    result["intervals"]=Json::Value();
+    if(baseline["local_uncertainty"]["status"].asString()!="local_gaussian"){
+        result["status"]="baseline_unavailable";
+        return result;
+    }
+
+    // Use the original estimator (including starts, bounds and penalties).
+    // Do not draw for holdouts or inert training observations.
+    using namespace bootstrap_blocks;
+    std::mt19937 rng(seed);
+    const auto uniform=[&](){return (static_cast<double>(rng())+.5)/4294967296.;};
+    const auto n=job.variables.size();
+    std::vector<Vector> columns(n);
+    if(!cache.directory.empty())fs::create_directories(cache.directory);
+    for(unsigned first=0;first<repeats;first+=width){
+        const unsigned count=std::min(width,repeats-first);
+        Block samples_z(count);
+        const bool reused=cache.load(first,samples_z,n);
+        // Advance the same random stream even across reused blocks.
+        Block targets(count);
+        for(auto& draw:targets){
+            for(Json::ArrayIndex i=0;i<job.observations.size();++i){
+                const auto& row=job.observations[i];
+                if(!row.training||row.term.weight==0.)continue;
+                const double radius=std::sqrt(-2.*std::log(uniform()));
+                const double noise=radius*std::cos(6.2831853071795864769*uniform());
+                const double sd=sigma/std::sqrt(row.term.weight);
+                const double target=baseline["observations"][i]["predicted"].asDouble()+sd*noise;
+                if(!(sd>0.)||!std::isfinite(target))fail("bootstrap","invalid generated target");
+                draw.push_back(target);
+            }
+        }
+        std::vector<std::string> failures(count);
+        std::vector<std::exception_ptr> errors(count);
+        if(!reused)parallel(count,workers,[&](unsigned k){
+            try{
+                Job trial=job;
+                std::size_t training=0,draw=0;
+                for(auto& row:trial.observations){
+                    if(!row.training)continue;
+                    auto& term=trial.data.terms.at(training++);
+                    if(term.weight>0.)row.term.target=term.target=targets[k].at(draw++);
+                }
+                auto fit=fit_job(trial);
+                if(!fit.converged||!fit.stationary)failures[k]=fit.status;
+                else samples_z[k]=std::move(fit.coordinates);
+            }catch(...){errors[k]=std::current_exception();}
+        });
+        for(unsigned k=0;k<count;++k){
+            if(errors[k])std::rethrow_exception(errors[k]);
+            if(!failures[k].empty()){
+                result["status"]="refit_failed";
+                result["failure_status"]=failures[k];
+                result["samples"]=std::move(samples);
+                return result;
+            }
+            for(std::size_t j=0;j<n;++j){
+                const double value=samples_z[k].at(j);
+                const auto& v=job.variables[j];
+                if(!(value>=v.lower&&value<=v.upper))fail("bootstrap","out-of-bounds sample");
+                columns[j].push_back(value);
+            }
+            samples.append(vector_json(samples_z[k]));
+        }
+        if(!reused)cache.save(first,samples_z);
+        if(progress)std::cerr<<"bootstrap "<<(first+count)<<"/"<<repeats
+                             <<(reused?" restored":" computed")<<'\n';
+    }
+    Json::Value intervals(Json::arrayValue);
+    for(std::size_t j=0;j<n;++j){
+        auto& col=columns[j];
+        const auto& v=job.variables[j];
+        std::sort(col.begin(),col.end());
+        Json::Value entry(Json::objectValue);
+        entry["lower"]=percentile(col,.025);
+        entry["median"]=percentile(col,.5);
+        entry["upper"]=percentile(col,.975);
+        entry["bound_hits"]=static_cast<unsigned>(std::count(col.begin(),col.end(),v.lower)
+                                               +std::count(col.begin(),col.end(),v.upper));
+        intervals.append(entry);
+    }
+    result["samples"]=std::move(samples);
+    result["intervals"]=std::move(intervals);
+    result["status"]="complete";
+    return result;
+}
+
 } // namespace
 
 int main(int argc,char** argv){
     try{
+        const bool bootstrap=argc>=6&&argc<=8&&std::string(argv[1])=="--bootstrap";
+        const bool spread=bootstrap||(argc==4&&std::string(argv[1])=="--uncertainty");
         const bool sensitivity=argc==3&&std::string(argv[1])=="--sensitivity";
         const bool profile=argc>=2&&std::string(argv[1])=="--profile";
-        if((profile&&(argc<7||argc>14))||(!profile&&argc!=2&&!sensitivity))
-            throw std::invalid_argument("Usage: eon-phase-inverse JOB.yaml | --capabilities | --sensitivity JOB.yaml | --profile JOB.yaml INDEX SIGMA Z0 Z1 [Z...]");
+        if((profile&&(argc<7||argc>14))||(!profile&&argc!=2&&!sensitivity&&!spread))
+            throw std::invalid_argument("Usage: eon-phase-inverse JOB.yaml | --capabilities | --sensitivity JOB.yaml | --uncertainty JOB.yaml SIGMA | --bootstrap JOB.yaml SIGMA COUNT SEED [WORKERS [DIRECTORY]] | --profile JOB.yaml INDEX SIGMA Z0 Z1 [Z...]");
         if(argc==2&&std::string(argv[1])=="--capabilities"){print_json(capabilities());return 0;}
-        const auto docs=YAML::LoadAll(read_job(argv[(sensitivity||profile)?2:1]));
+        const auto input=read_job(argv[(sensitivity||profile||spread)?2:1]);
+        const auto docs=YAML::LoadAll(input);
         if(docs.size()!=1)throw std::invalid_argument("Expected exactly one YAML document");
         const auto job=decode(docs.front());
         if(sensitivity){print_json(sensitivity_report(job));return 0;}
@@ -786,8 +939,36 @@ int main(int argc,char** argv){
             print_json(report);
             return report["complete"].asBool()?0:2;
         }
+        const double sigma=spread?profile_number(argv[3],"uncertainty"):1.;
+        if(spread&&(!(sigma>0.)||job.data.terms.size()>64||job.backend=="eonopt_matrix_free_trust"))
+            fail("uncertainty","requires positive sigma, at most 64 training rows and an explicit backend");
+        const unsigned repeats=bootstrap?bootstrap_integer(argv[4]):0;
+        const unsigned seed=bootstrap?bootstrap_integer(argv[5]):0;
+        const unsigned workers=bootstrap&&argc>=7?bootstrap_integer(argv[6]):1;
+        if(workers<1||workers>16)fail("bootstrap","workers must be 1-16");
+        if(bootstrap&&argc==8&&!*argv[7])fail("bootstrap","empty checkpoint directory");
+        if(bootstrap&&(repeats<100||repeats>2000||job.variables.size()>16||
+                      std::none_of(job.data.terms.begin(),job.data.terms.end(),
+                                   [](const ObjectiveTerm& t){return t.weight>0.;})))
+            fail("bootstrap","requires 100-2000 draws, at most 16 variables and positive training weight");
         const auto fit=fit_job(job);
-        print_json(fit_report(job,fit));
+        auto report=fit_report(job,fit);
+        if(spread)report["local_uncertainty"]=spread_report(job,fit,sigma);
+        if(bootstrap){
+            bootstrap_blocks::Cache cache{};
+            if(argc==8){
+                cache.directory=std::filesystem::u8path(argv[7]);
+                Json::StreamWriterBuilder writer;
+                writer["precision"]=17;
+                std::ostringstream key;
+                key<<"eon-bootstrap-v1/"<<seed<<'/'<<repeats<<'/'<<input.size()<<'/'
+                   <<input<<Json::writeString(writer,report);
+                cache.identity=bootstrap_blocks::checksum(key.str());
+            }
+            report["bootstrap"]=bootstrap_report(job,report,sigma,repeats,seed,workers,cache,argc>=7);
+        }
+        print_json(report);
+        if(bootstrap)return report["bootstrap"]["status"].asString()=="complete"?0:2;
         return fit.converged?0:2;
     }catch(const std::exception& e){
         std::cerr<<"phase inverse: "<<e.what()<<'\n';return 1;
