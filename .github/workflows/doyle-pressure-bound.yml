@@ -27,6 +27,9 @@ jobs:
       - run: python validation/doyle-pressure-bound/dynamics.py > dynamics.json
         env:
           OPENBLAS_NUM_THREADS: '1'
+      - run: python validation/doyle-pressure-bound/filling.py > filling.json
+        env:
+          OPENBLAS_NUM_THREADS: '1'
       - uses: actions/upload-artifact@v4
         with:
           name: doyle-pressure-bound
@@ -34,4 +37,5 @@ jobs:
             bound.json
             joint.json
             dynamics.json
+            filling.json
           if-no-files-found: error

@@ -21,20 +21,27 @@ KEYS = ("PAs", "PAd", "PAmean", "Ppa", "Pp", "COl", "SVl", "LVEDV")
 GOAL = np.array([TARGET[k] for k in KEYS])
 
 
-def model(x):
+DEFAULT_FILLING = (1.2, .028, .7)
+
+
+def model(x, filling=DEFAULT_FILLING):
     p = parameters("failing")
     p["R"][1] *= np.exp(x[0])
     p["Cs"][0] *= np.exp(x[1])
     p["C"][2] *= x[2]
     p["R"][2:4] *= x[3]
+    p["R"][4], p["Cd"][0], d = filling
+    if not (p["R"][4] > 0 and p["Cd"][0] > 0 and 0 < d < 1):
+        raise ValueError("invalid filling parameters")
     return p
 
 
-def orbit(x, liters):
+def orbit(x, liters, filling=DEFAULT_FILLING):
     """Integrate pulmonary pressure alongside the four affine volume states."""
-    p = model(x)
+    p = model(x, filling)
+    d = filling[2]
     maps = []
-    for systole, fraction in ((False, .7), (True, .3)):
+    for systole, fraction in ((False, d), (True, 1-d)):
         a = np.zeros((6, 6))
         a[:5, :5] = matrix(p, systole)
         a[5, 3:5] = np.array([1., -p["V0"][2]])/p["C"][2]
@@ -75,13 +82,14 @@ def search(cp, r, liters):
     return min(runs, key=lambda item: item[0])[1], [v for v, _ in runs]
 
 
-def replay(x, liters):
+def replay(x, liters, filling=DEFAULT_FILLING):
     """Explicit branch flows and DOP853, including both sides of the switch."""
-    values, start = orbit(x, liters)
-    p = model(x)
+    values, start = orbit(x, liters, filling)
+    p = model(x, filling)
+    d = filling[2]
     y = np.r_[start, np.zeros(5)]
     peak, trough, min_flow, min_volume, drift = -np.inf, np.inf, np.inf, np.inf, 0.
-    for systole, fraction in ((False, .7), (True, .3)):
+    for systole, fraction in ((False, d), (True, 1-d)):
         def rhs(t, state):
             dv, obs = flow(p, systole, state[:4])
             weight = 1-t/dt if systole else t/dt
@@ -105,12 +113,12 @@ def replay(x, liters):
     closure = max(abs(y[:4]-start))
     pa, pp, co = y[4:7]/p["T"]
     incoming, outgoing = y[7:]/y[6]
-    window = limits()
+    window = limits(*(F(str(v)) for v in filling))
     if (outgoing < float(window["outflow_moment_min"])-1e-9 or
             incoming > float(window["inflow_moment_max"])+1e-9):
         raise ArithmeticError("moment inequality violated")
-    predicted = ((edv-y[8])/p["Cd"][0]+p["R"][4]*co/.7
-                 + .3*(y[7]-y[8])/p["C"][2])
+    predicted = ((edv-y[8])/p["Cd"][0]+p["R"][4]*co/d
+                 + (1-d)*(y[7]-y[8])/p["C"][2])
     np.testing.assert_allclose(predicted, pp, rtol=0, atol=1e-8)
     rebuilt = np.array([peak, trough, .3*peak+.7*trough, pa, pp, co, y[6], edv])
     np.testing.assert_allclose(rebuilt, values, rtol=1e-8, atol=1e-10)
