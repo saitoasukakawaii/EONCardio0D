@@ -132,7 +132,7 @@ def summary(rows, v0, k):
                 gap_ml=max(0., max(lo)-min(hi)))
 
 
-def run(dp=1., dv=2., samples=False):
+def inputs():
     readings = yaml.safe_load((ROOT/"validation/val/readings.yaml").read_text(encoding="utf8"))
     with (HERE/"kg.csv").open(newline="", encoding="utf8") as f:
         kg = series([((finite(r["x"])-315)/1247, (331-finite(r["y"]))*0.03/664)
@@ -142,8 +142,13 @@ def run(dp=1., dv=2., samples=False):
     for name, case in cases.items():
         path = HERE.parent/"ks-motion/diagnostic.yaml" if name == "diagnostic" else ROOT/f"examples/{name}.yaml"
         cfg = yaml.safe_load(path.read_text(encoding="utf8"))
+        yield name, case, readings[case], cfg, kg
+
+
+def run(dp=1., dv=2., samples=False):
+    for name, case, obs, cfg, kg in inputs():
         for mode in ("linear", "bracket"):
-            rows, v0 = compare(readings[case], cfg, kg, mode, dp, dv)
+            rows, v0 = compare(obs, cfg, kg, mode, dp, dv)
             meta = dict(model=name, mode=mode, dp_mmhg=dp, dv_ml=dv)
             if samples:
                 for row in rows:
