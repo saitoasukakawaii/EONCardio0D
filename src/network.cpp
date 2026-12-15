@@ -92,12 +92,22 @@ Network::Network(Config config) : cfg_(std::move(config)) {
     require(n > 0 && n <= Vec{}.max_size()/n, "Invalid network size");
     require(finite(cfg_.hr) && cfg_.hr > 0 && finite(60/cfg_.hr), "Invalid heart rate");
     std::unordered_map<std::string, std::size_t> index;
+    if (cfg_.cuff_protocol) cfg_.cuff_protocol->validate();
+    bool has_cuff = false;
     hill_norm_.resize(n, 1.0);
     std::vector<std::size_t> connected;
     std::vector<std::vector<std::size_t>> adjacent(n);
     for (std::size_t i = 0; i < n; ++i) {
         const auto& u = cfg_.nodes[i];
         check_name(u.name);
+        if (u.cuff_wall) {
+            has_cuff = true;
+            u.cuff_wall->validate();
+            require(cfg_.rk4 && cfg_.cuff_protocol && u.activation == Activation::passive &&
+                    u.s == 0 && u.slope == 0 && u.beta == 0 && u.v0 > 0 &&
+                    u.vinit > 0 && u.vinit/u.v0 < u.cuff_wall->limit(),
+                    "CuffSegment requires RK4, Cuff and valid volumes: " + u.name);
+        }
         require(index.emplace(u.name, i).second, "Duplicate pressure node: " + u.name);
         for (double x : {u.ep, u.ea, u.vinit, u.v0, u.pext, u.s, u.slope})
             require(finite(x), "Nonfinite parameter at " + u.name);
@@ -170,6 +180,7 @@ Network::Network(Config config) : cfg_(std::move(config)) {
             connected.push_back(i);
         }
     }
+    require(!cfg_.cuff_protocol || has_cuff, "Cuff requires at least one CuffSegment");
     std::unordered_set<std::string> names;
     for (const auto& e : cfg_.branches) {
         check_name(e.name);
@@ -213,6 +224,10 @@ Network::Network(Config config) : cfg_(std::move(config)) {
                 (e.l > 0 || e.dynamic_valve || e.qinit == 0) && (!e.valve || e.qinit >= 0),
                 "Invalid coefficients or initial flow on " + e.name);
         const auto a = index.at(e.from), b = index.at(e.to);
+        if (e.cuff_resistor)
+            require(cfg_.nodes[a].cuff_wall.has_value() != cfg_.nodes[b].cuff_wall.has_value() &&
+                    e.r > 0 && !e.valve && e.k == 0 && e.l == 0,
+                    "Cuff resistor requires one cuff endpoint and pure resistance");
         if (cfg_.nodes[a].activation == Activation::junction ||
             cfg_.nodes[b].activation == Activation::junction)
             require(e.l == 0 && !e.valve && e.r > 0, "Junction requires positive static R branches");

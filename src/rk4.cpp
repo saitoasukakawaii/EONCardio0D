@@ -18,6 +18,8 @@ State Network::rk_step(double time, double h, const State& old) const {
     }
     const auto evaluate = [&](double t, State& y) {
         auto E = elastance(t);
+        const double cuff_p = cfg_.cuff_protocol ?
+            cfg_.cuff_protocol->pressure(t, cuff_displacement(cfg_, y.v)) : 0.;
         State dy;
         dy.v.resize(y.v.size());
         dy.q.resize(y.q.size());
@@ -25,6 +27,15 @@ State Network::rk_step(double time, double h, const State& old) const {
         for (std::size_t i = 0; i < y.v.size(); ++i) {
             const auto& u = cfg_.nodes[i];
             const double v=y.v[i]-u.v0;
+            if (u.cuff_wall) {
+                const auto& wall = *u.cuff_wall;
+                const double r = y.v[i]/u.v0;
+                if (!(r > 0 && r < wall.limit()))
+                    throw std::domain_error("Cuff wall outside volume domain at " + u.name + ". Reduce dt.");
+                y.p[i] = u.pext + wall.transmission*cuff_p + wall.pressure(r);
+                E[i] = wall.derivative(r)/u.v0;
+                continue;
+            }
             y.p[i] = u.pext + E[i]*v;
             if (u.activation == Activation::cosine_exp || u.activation == Activation::mixed_cosine) {
                 // Mixed pressure law, not a linear time-varying elastance.
@@ -61,6 +72,13 @@ State Network::rk_step(double time, double h, const State& old) const {
                 double& q = y.q[j];
                 if (!layers_.empty() && coronary_leg_[j]) {
                     // T17-T19 already evaluated with this stage’s tissue pressure.
+                } else if (e.cuff_resistor) {
+                    const auto i = cfg_.nodes[a].cuff_wall ? a : b;
+                    const double ratio = y.v[i]/cfg_.nodes[i].vinit;
+                    const double conductance = ratio*ratio/e.r;
+                    if (h*(E[a]+E[b])*conductance > 2.785293563)
+                        throw std::runtime_error("Unresolved cuff resistance at " + e.name + ". Reduce dt.");
+                    q = dp * conductance;
                 } else if (e.dynamic_valve) {
                     // T12-T15, in CGS. Evolve q, not q/A. The Bernoulli loss
                     // permits signed closing flow and has a closed-contact limit.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <eon/cuff.hpp>
 #include <cstddef>
 #include <filesystem>
 #include <optional>
@@ -25,6 +26,7 @@ struct Node {
     double qsource = 0; // Junction only, signed external supply (mL/s)
     // Mixed exponential-passive/linear-active chamber (RK4 only). ep=A*B, ea=Ees.
     double passive_amplitude = 0, passive_exponent = 0, transition = 0, relaxation = 0;
+    std::optional<cuff::Wall> cuff_wall{}; // V0 is volume at zero transmural pressure
 };
 
 struct MynardHeart {
@@ -51,6 +53,7 @@ struct Branch {
     std::optional<MynardValve> dynamic_valve{};
     std::optional<Bed> bed{};
     double min_angle = 0;  // Leaflet lower stop in radians, also the initial angle
+    bool cuff_resistor = false; // R specified at initial segment volume
 };
 
 struct Diaphragm {
@@ -80,7 +83,18 @@ struct Config {
     std::vector<MynardHeart> hearts;
     std::vector<CoronaryLayer> coronary;  // use add_coronary_layer to expand the ports too
     int stable_cycles = 1; // required consecutive phase-matched passes
+    std::optional<cuff::Protocol> cuff_protocol{};
 };
+
+// Weighted volume change seen by a shared bladder, relative to initialization.
+inline double cuff_displacement(const Config& cfg, const std::vector<double>& volumes) {
+    double ml = 0;
+    for (std::size_t i = 0; i < cfg.nodes.size(); ++i) {
+        const auto& n = cfg.nodes[i];
+        if (n.cuff_wall) ml += n.cuff_wall->transmission * (volumes.at(i) - n.vinit);
+    }
+    return ml;
+}
 
 // YAML and JSON composites are expanded before they reach the numerical kernel.
 void add_coronary_layer(Config& cfg, const CoronaryLayer& layer);

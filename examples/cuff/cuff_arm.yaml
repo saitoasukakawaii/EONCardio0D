@@ -1,0 +1,10 @@
+title: Synthetic brachial compression and release
+hr: 60
+integrator: rk4
+steps_per_cycle: 4000
+max_cycles: 8
+modules:
+  - {type: Cuff, start_s: 1, inflate_s: 2, hold_s: 1, deflate_s: 3, peak_mmhg: 150, air_ml: 180}
+  - {type: Pressure, name: upstream, P: 100}
+  - {type: CuffSegment, name: brachial, from: upstream, to: downstream, V0: 0.45, Pinit: 95, R: 5, a: 0.04, b: 0.02, transmission: 1}
+  - {type: Pressure, name: downstream, P: 90}
