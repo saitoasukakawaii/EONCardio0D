@@ -1,8 +1,9 @@
-#include <eoncardio0d/cardio.hpp>
+#include <eoncardio0d/core.hpp>
 
-#include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <string_view>
+#include <unordered_map>
 
 namespace eon::cardio {
 namespace {
@@ -16,19 +17,29 @@ void validate(const CoronaryLayer& d) {
         if (!(v > 0 && std::isfinite(v)))
             throw std::invalid_argument("Nonpositive coronary parameter: " + d.name);
 }
+Node storage(const std::string& name, double c, double volume, double ptm) {
+    Node u;
+    u.name = name;
+    u.ep = 1/c;
+    u.vinit = volume;
+    u.pext = ptm - volume/c;
+    return u;
+}
+
+// The layer owns both pressure laws. An edit to a generated node alone would
+// otherwise disappear when coronary_flow() overwrites its pressure.
+void check_storage(const Node& u, const Node& expected) {
+    if (u.activation != Activation::passive || u.cuff_wall || u.beta != 0 ||
+        u.s != 0 || u.slope != 0 || u.v0 != 0 || u.ep != expected.ep ||
+        u.vinit != expected.vinit || u.pext != expected.pext)
+        throw std::invalid_argument("Inconsistent coronary storage: " + u.name);
+}
 } // namespace
 
 void add_coronary_layer(Config& cfg, const CoronaryLayer& d) {
     validate(d);
-    Node a, v;
-    a.name = d.name+".a";
-    v.name = d.name+".v";
-    a.ep = 1/d.c1;
-    v.ep = 1/d.c2;
-    a.vinit = d.v1;
-    v.vinit = d.v2;
-    a.pext = d.ptm1 - d.v1/d.c1;
-    v.pext = d.ptm2 - d.v2/d.c2;
+    const Node a = storage(d.name+".a", d.c1, d.v1, d.ptm1);
+    const Node v = storage(d.name+".v", d.c2, d.v2, d.ptm2);
     cfg.nodes.push_back(a);
     cfg.nodes.push_back(v);
     cfg.branches.push_back({d.name+".in", d.from, a.name, d.r1});
@@ -42,29 +53,37 @@ void Network::prepare_coronary() {
     if (!cfg_.rk4) throw std::invalid_argument("CoronaryLayer requires rk4");
     coronary_leg_.resize(links_.size());
     std::vector<bool> internal(cfg_.nodes.size());
+    // Model construction has already validated unique names and all endpoints.
+    std::unordered_map<std::string_view, std::size_t> edges, hearts;
+    for (std::size_t j=0; j<links_.size(); ++j) edges.emplace(cfg_.branches[j].name, j);
+    for (std::size_t j=0; j<cfg_.hearts.size(); ++j) hearts.emplace(cfg_.hearts[j].name, j);
     for (const auto& d : cfg_.coronary) {
         validate(d);
-        auto heart = std::find_if(cfg_.hearts.begin(),cfg_.hearts.end(),
-            [&](const auto& h){ return h.name == d.heart; });
-        if (heart == cfg_.hearts.end())
+        const auto heart = hearts.find(d.heart);
+        if (heart == hearts.end())
             throw std::invalid_argument("Unknown coronary heart: " + d.heart);
-        auto leg = [&](const std::string& suffix, const std::string& from, const std::string& to) {
-            for (std::size_t j=0; j<links_.size(); ++j) {
+        auto leg = [&](const std::string& suffix, const std::string& from,
+                       const std::string& to, double resistance) {
+            const auto found = edges.find(d.name+suffix);
+            if (found != edges.end()) {
+                const auto j = found->second;
                 const auto& e = cfg_.branches[j];
-                if (e.name == d.name+suffix && e.from == from && e.to == to && !coronary_leg_[j]
-                    && e.l == 0 && e.k == 0 && e.r > 0 && !e.valve) {
+                if (e.from == from && e.to == to && !coronary_leg_[j] &&
+                    e.l == 0 && e.k == 0 && e.r == resistance && !e.valve && !e.cuff_resistor) {
                     coronary_leg_[j] = true;
                     return j;
                 }
             }
             throw std::invalid_argument("Invalid coronary connection: " + d.name+suffix);
         };
-        const auto in = leg(".in",d.from,d.name+".a");
-        const auto mid = leg(".mid",d.name+".a",d.name+".v");
-        const auto out = leg(".out",d.name+".v",d.to);
+        const auto in = leg(".in",d.from,d.name+".a",d.r1);
+        const auto mid = leg(".mid",d.name+".a",d.name+".v",d.rm);
+        const auto out = leg(".out",d.name+".v",d.to,d.r2);
         const auto [a,v] = links_[mid];
+        check_storage(cfg_.nodes[a], storage(d.name+".a", d.c1, d.v1, d.ptm1));
+        check_storage(cfg_.nodes[v], storage(d.name+".v", d.c2, d.v2, d.ptm2));
         internal[a] = internal[v] = true;
-        layers_.push_back({static_cast<std::size_t>(heart-cfg_.hearts.begin()),a,v,in,mid,out});
+        layers_.push_back({heart->second,a,v,in,mid,out});
     }
     // Neither a hidden third port nor a direct feedback into the ventricular
     // pressure equations is part of this two-port reduction.
@@ -78,6 +97,9 @@ void Network::prepare_coronary() {
     for (std::size_t j=0; j<links_.size(); ++j)
         if (!coronary_leg_[j] && (internal[links_[j].from] || internal[links_[j].to]))
             throw std::invalid_argument("Coronary internal nodes cannot have additional ports");
+    for (const auto& pair : kg_links_)
+        if (internal[pair.from] || internal[pair.to])
+            throw std::invalid_argument("Coronary internal nodes cannot move a diaphragm");
 }
 
 void Network::coronary_flow(State& y) const {

@@ -3,9 +3,9 @@ on:
   push:
     branches: [main]
     paths:
-      - 'src/simulation.cpp'
-      - 'src/config.cpp'
-      - 'src/main.cpp'
+      - 'src/**'
+      - 'include/eoncardio0d/core.hpp'
+      - 'include/eon/cuff.hpp'
       - 'include/eoncardio0d/cardio.hpp'
       - 'validation/replay/ks2006b/healthy.yaml'
       - 'validation/replay/ks-regurgitation/stopping.py'

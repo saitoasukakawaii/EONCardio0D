@@ -13,7 +13,7 @@ ROOT=HERE.parents[2]
 SOURCE=ROOT/"src/rk4.cpp"
 ORIGINAL="(y.p[b]-y.p[a])*pa_per_mmhg*d.area"
 VARIANT="(y.p[a]-y.p[b])*pa_per_mmhg*d.area"
-EXPECTED_BLOB="6254151c7ec92a5f376d4808e8d26370f5dd9b07"
+EXPECTED_BLOB="fc936e9c638b5ea4d080bf04847c07f6e1f9bd84"
 def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 def csv_rows(path):
     with path.open(newline="",encoding="utf-8") as f: return list(csv.DictReader(f))
@@ -28,7 +28,7 @@ def build(out):
     flags=subprocess.check_output(["pkg-config","--cflags","--libs","jsoncpp","yaml-cpp"],text=True).split()
     exe=out/"ks-conjugate"
     cmd=["c++","-std=c++17","-O3","-I"+str(ROOT/"include"),"-I"+str(ROOT/"src"),
-         *[str(ROOT/"src"/name) for name in ["main.cpp","network.cpp","config.cpp","simulation.cpp","mynard.cpp","coronary.cpp"]],
+         *[str(path) for path in sorted(SOURCE.parent.glob("*.cpp")) if path != SOURCE],
          str(changed),*flags,"-o",str(exe)]
     subprocess.run(cmd,check=True)
     return exe,cmd,sha(changed)

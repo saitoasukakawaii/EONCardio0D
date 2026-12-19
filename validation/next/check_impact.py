@@ -10,7 +10,12 @@ def match_profile(report, profiles, hash_file=git_hash):
     actual = {p for paths in report["changed"].values() for p in paths}
     for profile in profiles:
         expected = profile["hashes"]
-        if actual == set(expected) and all(hash_file(p) == h for p, h in expected.items()):
+        # The original registry predates the split into solver and adapters.
+        # New implementation files must be pinned too, without rebasing the archive.
+        extra = profile.get("additional_sources", {})
+        if (actual == set(expected) and
+                all(hash_file(p) == h for p, h in expected.items()) and
+                all(hash_file(p) == h for p, h in extra.items())):
             return profile["id"]
     return None
 

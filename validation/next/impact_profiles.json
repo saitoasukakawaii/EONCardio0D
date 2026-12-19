@@ -109,6 +109,43 @@
       "scope": "Opt-in cuff RK4 and transient CLI. Four two-cycle comparisons matched. No reclassification.",
       "reviewed_base": "c0bc32cd84452443c955c084ec110c107826c5c1",
       "receipt": "validation/next/cuff-impact-review.md"
+    },
+    {
+      "id": "core-and-adapters",
+      "hashes": {
+        "CMakeLists.txt": "577bae58f76e64a812837b93ab30f1e36fc3e4c4",
+        "Makefile": "aff06fddc44324a47bba7ff8df9d829d5e0bac26",
+        "include/eoncardio0d/cardio.hpp": "d84b06fc87d218529c14f3bebe6c8e9818ec95f6",
+        "src/config.cpp": "462673394e3ecef05f98aef99b5f73145b675129",
+        "src/coronary.cpp": "afae4d7d84cb4dbe37154bbcd8ed033330bdc711",
+        "src/main.cpp": "dd335a9582d54643d8867240ec342e0568838189",
+        "src/mynard.cpp": "1f1a8d685b1526054c151ec3442fe6ae792edeff",
+        "src/mynard.hpp": "329b5ae8de9f2540dabf1d2613a7e9cb3741ec2b",
+        "src/network.cpp": "7e3c0f7f101a1c80e55b7125fd631ad04d963d83",
+        "src/rk4.cpp": "fc936e9c638b5ea4d080bf04847c07f6e1f9bd84",
+        "src/simulation.cpp": "a3829d524eabbd702e913091bb21e231e2e5df7c",
+        "validation/replay/README.md": "ab47e45f2c050e5e4ca058096cd7f063ba5c4ed1",
+        "validation/replay/ks-diagnosis/diagnose.py": "aaca20bfd50d9b9380e7b0a4bded863ecd31e468",
+        "validation/replay/mynard-followup/README.md": "6aec34ddd673576526a8a3d91745b60981f4b1dd",
+        "validation/replay/ventricles/README.md": "036243585c51532512e183c9054cead0de7eca92"
+      },
+      "additional_sources": {
+        "include/eon/cuff.hpp": "7305793989107b2248081422d99109c95c464e35",
+        "include/eoncardio0d/core.hpp": "2e722a77630677ca0ee646979f9680b86f3b4484",
+        "include/eoncardio0d/diagnostics.hpp": "5f1e15d24667af83c2c30e69d834cf967f2a14dc",
+        "include/eoncardio0d/transient.hpp": "144a150fbc1011da0c415452143afe5643235c08",
+        "src/branch_laws.hpp": "eba6dfd470914a2284ef02abc0ca0efaa26ccf7c",
+        "src/cli_output.cpp": "22ee8910be42844a64f16d5d124a45bc5ac122f8",
+        "src/cli_output.hpp": "2ac1d8d9633b49703df21a49025cede09b718524",
+        "src/config_document.cpp": "9298ac9ba75db619100164733a9c993812461af2",
+        "src/config_document.hpp": "5099696756dbae65663fb11ea0ad1affd494aaed",
+        "src/model.cpp": "4636c9ae98e0cf4e81f49093710f300b91b9b854",
+        "src/replacement.cpp": "85d47824ef8bc7825677b06ed22ab003979a06b8",
+        "src/stepper.hpp": "de47d390f87c24d48fd147d7b686b8d0b74ec5a7"
+      },
+      "scope": "Review of parser isolation, shared branch laws, model and restart checks, boundary accounting and reusable integration buffers. Compared 38 CLI configurations with the pinned base on MSVC. Verified the numerical suite on GCC. Historical inputs, reference evidence, thresholds and classifications are unchanged.",
+      "reviewed_base": "f7b6626fcbb5312e84d9032d8e1c4be82cd4736e",
+      "receipt": "docs/architecture.md"
     }
   ]
 }

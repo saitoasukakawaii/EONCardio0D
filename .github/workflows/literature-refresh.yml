@@ -4,9 +4,9 @@ on:
     paths:
       - 'validation/literature-refresh/**'
       - 'include/eoncardio0d/cardio.hpp'
-      - 'src/config.cpp'
-      - 'src/network.cpp'
-      - 'src/rk4.cpp'
+      - 'src/**'
+      - 'include/eoncardio0d/core.hpp'
+      - 'include/eon/cuff.hpp'
       - '.github/workflows/literature-refresh.yml'
   workflow_dispatch:
 permissions:

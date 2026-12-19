@@ -45,7 +45,8 @@ $$
 D=validation/replay/mynard-followup
 O=build/mynard-followup
 mkdir -p "$O"
-g++ -std=c++17 -O3 -Iinclude "$D/drive.cpp" src/network.cpp src/rk4.cpp src/mynard.cpp src/coronary.cpp -o "$O/drive"
+make -j4 core
+g++ -std=c++17 -O3 -Iinclude "$D/drive.cpp" build/libeoncardio0d_core.a -o "$O/drive"
 "$O/drive" < validation/replay/mynard2012/fig4.csv > "$O/native.csv"
 python3 "$D/score.py" "$O/native.csv" "$O"
 diff "$D/metrics.csv" "$O/metrics.csv"

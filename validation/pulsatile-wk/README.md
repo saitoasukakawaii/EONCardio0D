@@ -34,6 +34,7 @@ python3 validation/pulsatile-wk/identify.py 112.19567646 80.39171510 96 1 --comp
 ```bash
 D=validation/pulsatile-wk
 python3 -B "$D/test_replay.py"
-g++ -O2 -std=c++17 -Iinclude "$D/native.cpp" src/{network,rk4,mynard,coronary}.cpp -o wk
+make -j4 core
+g++ -O2 -std=c++17 -Iinclude "$D/native.cpp" build/libeoncardio0d_core.a -o wk
 python3 -B "$D/replay.py" ./wk results/wk
 ```

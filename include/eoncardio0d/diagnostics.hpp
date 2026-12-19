@@ -1,6 +1,6 @@
 #pragma once
 
-#include <eoncardio0d/cardio.hpp>
+#include <eoncardio0d/core.hpp>
 
 #include <algorithm>
 #include <cmath>

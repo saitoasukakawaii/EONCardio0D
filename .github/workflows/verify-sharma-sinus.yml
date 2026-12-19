@@ -11,8 +11,9 @@ on:
       - 'validation/replay/sharma-sinus/cross.csv'
       - 'validation/replay/sharma-sinus/waves.csv'
       - 'validation/val/stiff.py'
-      - 'src/rk4.cpp'
-      - 'src/network.cpp'
+      - 'src/**'
+      - 'include/eoncardio0d/core.hpp'
+      - 'include/eon/cuff.hpp'
       - 'gui/server.py'
       - '.github/workflows/verify-sharma-sinus.yml'
   workflow_dispatch:

@@ -37,9 +37,9 @@ jobs:
       - name: Configure
         run: cmake -S . -B build-next -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
       - name: Compile targeted native and diagnostics binaries
-        run: cmake --build build-next --config Release --target eon-cardio0d test_diagnostics test_transient --parallel 2
-      - name: Run new C++ diagnostics test
-        run: ctest --test-dir build-next -C Release -R '^cardio_(diagnostics|transient)$' --output-on-failure
+        run: cmake --build build-next --config Release --target eon-cardio0d test_diagnostics test_transient test_model test_config --parallel 2
+      - name: Run model, parser, integration and CLI tests
+        run: ctest --test-dir build-next -C Release -R '^(cardio_(diagnostics|transient|model|config)|cli_contract)$' --output-on-failure
       - name: Check default output invariance and optional diagnostics
         run: python validation/next/smoke_diagnostics.py --build build-next --out results/next-smoke
       - name: Verify archived evidence inventory (no expensive rerun)

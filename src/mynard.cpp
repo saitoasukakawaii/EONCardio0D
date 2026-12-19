@@ -1,5 +1,7 @@
 // Mynard & Smolich (2015), 0D elements only. DOI 10.1007/s10439-015-1313-8.
 #include "mynard.hpp"
+#include "branch_laws.hpp"
+#include "stepper.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -29,37 +31,11 @@ double peak_hill(double T, const Node& c) {
     return peak;
 }
 
-Flux flux(const Branch& e, double pa, double pb, double theta, bool bounded) {
-    const double dp = pa-pb;
-    if (e.bed) {
-        // T16. Only the conductance is clipped. Backflow remains possible.
-        const auto& b = *e.bed;
-        const double x = pa-b.pext-b.pzf;
-        if (x <= 0) return {0,0,0};
-        const double c = 1/(b.r0*(b.ptm0-b.pzf));
-        return {dp*x*c, (dp+x)*c, -x*c};
-    }
-    if (e.cq > 0) {
-        double a = e.cq;
-        if (e.kp > 0) {
-            const double x = bounded ? std::clamp(theta,e.min_angle,e.stop) : theta;
-            const double ratio = (1-std::cos(x))/(1-std::cos(e.reference));
-            a *= ratio*ratio;
-        } else if (dp <= 0) return {0,0,0};
-        const double g = a/(2*std::sqrt(std::max(std::abs(dp),1e-16)));
-        return {a*std::copysign(std::sqrt(std::abs(dp)),dp), g, -g};
-    }
-    if (e.valve && dp <= 0) return {0,0,0};
-    const double q = e.k == 0 ? dp/e.r : dp/(0.5*e.r +
-        std::hypot(0.5*e.r,std::sqrt(e.k)*std::sqrt(std::abs(dp))));
-    const double g = 1/(e.r + 2*e.k*std::abs(q));
-    return {q, g, -g};
-}
 } // namespace detail
 
 // Simultaneously enforce T5-T8 at each RK stage, including dependence of
 // instantaneous net outflows on pressure. No lagged atrial inflow or p*.
-void Network::cardiac_pressure(State& y, const std::vector<double>& efw) const {
+void Network::cardiac_pressure(State& y, detail::Stepper& work) const {
     const auto n = cardiac_.size();
     if (!n) return;
     y.ppc.resize(cfg_.hearts.size());
@@ -70,7 +46,18 @@ void Network::cardiac_pressure(State& y, const std::vector<double>& efw) const {
         y.ppc[g] = d.kpc == 0 ? 0 : d.kpc*std::exp((v-d.vpc0)/d.phi);
         if (!std::isfinite(y.ppc[g])) throw std::runtime_error("Pericardial pressure overflow: "+d.name);
     }
-    std::vector<double> out(n), deriv(n*n), jac(n*n), rhs(n), scale(n), base(n);
+    const auto& efw = work.elastance;
+    auto& heart = work.heart;
+    heart.pressure.resize(n);
+    auto& jac = heart.pressure.jac;
+    auto& rhs = heart.pressure.rhs;
+    auto& out = heart.out;
+    auto& deriv = heart.deriv;
+    auto& base = heart.base;
+    auto& correction = heart.correction;
+    out.resize(n);
+    deriv.resize(n*n);
+    base.resize(n);
     const auto assemble = [&]() {
         std::fill(out.begin(),out.end(),0);
         std::fill(deriv.begin(),deriv.end(),0);
@@ -84,7 +71,7 @@ void Network::cardiac_pressure(State& y, const std::vector<double>& efw) const {
             if (ia >= n && ib >= n) continue;
             // Inertial flows are differential states, held fixed within this solve.
             const auto f = e.l > 0 || e.dynamic_valve ? detail::Flux{y.q[j],0,0} :
-                detail::flux(e,y.p[a],y.p[b],angle,cfg_.bounded_leaflet);
+                detail::algebraic_flux(cfg_, y, j, a, b, angle);
             auto add = [&](std::size_t i, double sign) {
                 if (i >= n) return;
                 out[i] += sign*f.q;
@@ -119,8 +106,8 @@ void Network::cardiac_pressure(State& y, const std::vector<double>& efw) const {
     double norm = assemble();
     for (int iter=0; norm > 1e-10; ++iter) {
         if (iter == 24) throw std::runtime_error("Mynard chamber pressure iteration limit");
-        detail::linear_solve(jac,rhs,scale);
-        const auto correction = rhs;
+        detail::linear_solve(jac,rhs,heart.pressure.scale);
+        correction = rhs;
         for (std::size_t i=0; i<n; ++i) base[i] = y.p[cardiac_[i]];
         double alpha = 1;
         for (;;) {

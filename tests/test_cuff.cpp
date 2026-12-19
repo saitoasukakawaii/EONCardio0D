@@ -1,3 +1,4 @@
+#include <eoncardio0d/cardio.hpp>
 #include <eoncardio0d/transient.hpp>
 #include <iostream>
 
@@ -10,7 +11,11 @@ template<class F> void rejects(F f) {
     throw std::runtime_error("invalid cuff setting accepted");
 }
 
+#ifdef _WIN32
+int wmain(int argc, wchar_t** argv) try {
+#else
 int main(int argc, char** argv) try {
+#endif
     require(argc == 2,"examples directory required");
     const std::filesystem::path examples = argv[1];
     auto cfg = load_config(examples/"cuff_arm.yaml");
