@@ -5,9 +5,9 @@ on:
       - 'validation/literature-refresh/frost-loop/**'
       - '.github/workflows/frost-loop.yml'
       - 'include/eoncardio0d/cardio.hpp'
-      - 'src/network.cpp'
-      - 'src/rk4.cpp'
-      - 'src/config.cpp'
+      - 'src/**'
+      - 'include/eoncardio0d/core.hpp'
+      - 'include/eon/cuff.hpp'
   workflow_dispatch:
 permissions:
   contents: read

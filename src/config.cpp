@@ -1,66 +1,12 @@
 #include <eoncardio0d/cardio.hpp>
-#include <json/json.h>
-#include <yaml-cpp/yaml.h>
 
-#include <charconv>
-#include <cctype>
+#include "config_document.hpp"
 
-#include <algorithm>
 #include <cmath>
-#include <fstream>
-#include <initializer_list>
-#include <memory>
-#include <sstream>
-#include <stdexcept>
-#include <utility>
 
 namespace eon::cardio {
 namespace {
-
-// JsonCpp allows implicit conversions. Check the actual JSON types instead.
-struct Object {
-    const Json::Value& data;
-    std::string location;
-
-    [[noreturn]] void fail(const std::string& reason) const {
-        throw std::invalid_argument(location + ": " + reason);
-    }
-
-    void fields(std::initializer_list<const char*> keys) const {
-        if (!data.isObject()) fail("expected an object");
-        for (const auto& key : data.getMemberNames()) {
-            if (std::find(keys.begin(), keys.end(), key) == keys.end())
-                fail("unknown field '" + key + "'");
-        }
-    }
-
-    std::string text(const char* key) const {
-        if (!data.isObject() || !data[key].isString())
-            fail(std::string(key) + " must be a string");
-        auto s = data[key].asString();
-        if (s.empty() || s.find('\0') != std::string::npos)
-            fail(std::string(key) + " must be nonempty without NUL characters");
-        return s;
-    }
-
-    double number(const char* key) const {
-        if (!data[key].isNumeric() || !std::isfinite(data[key].asDouble()))
-            fail(std::string(key) + " must be a finite number");
-        return data[key].asDouble();
-    }
-
-    double optional(const char* key) const {
-        return data.isMember(key) ? number(key) : 0.0;
-    }
-
-    int count(const char* key, int fallback, int minimum = 2) const {
-        if (!data.isMember(key)) return fallback;
-        const auto& v = data[key];
-        if (!v.isInt() || v.type() == Json::realValue || v.asInt() < minimum)
-            fail(std::string(key) + " must be an integer >= " + std::to_string(minimum));
-        return v.asInt();
-    }
-};
+using detail::Object;
 
 void expand(Config& cfg, const Object& m) {
     const auto type = m.text("type");
@@ -275,68 +221,23 @@ void expand(Config& cfg, const Object& m) {
     cfg.branches.push_back(b);
 }
 
-// One schema for both encodings. Only the top-level modules sequence may
-// introduce nesting. This also bounds alias traversal in YAML documents.
-Json::Value yaml_map(const YAML::Node& map, bool top) {
-    if (!map.IsMap()) throw std::invalid_argument("expected a YAML mapping");
-    Json::Value result(Json::objectValue);
-    for (const auto& pair : map) {
-        if (!pair.first.IsScalar()) throw std::invalid_argument("expected a scalar key");
-        const auto key = pair.first.Scalar();
-        const auto& v = pair.second;
-        auto fail = [&](const std::string& reason) {
-            throw std::invalid_argument("YAML line " + std::to_string(pair.first.Mark().line+1)
-                                        + ", " + key + ": " + reason);
-        };
-        if (result.isMember(key)) fail("duplicate key");
-        if (top && key == "modules") {
-            if (!v.IsSequence()) fail("expected a sequence");
-            auto& modules = result[key] = Json::Value(Json::arrayValue);
-            for (const auto& entry : v) modules.append(yaml_map(entry, false));
-            continue;
-        }
-        if (!v.IsScalar()) fail("expected a scalar");
-        const auto& raw = v.Scalar();
-        if (key == "name" || key == "title" || key == "type" || key == "activation" ||
-            key == "from" || key == "to" || key == "atrium" || key == "ventricle" ||
-            key == "heart" || key == "wall" ||
-            key == "la" || key == "lv" || key == "ra" || key == "rv" ||
-            key == "integrator" || key == "cycle_norm" || key == "leaflet_contact") {
-            result[key] = raw;
-        } else if (v.Tag() == "!" || v.Tag() == "tag:yaml.org,2002:str") {
-            fail("expected an unquoted number");
-        } else if (key == "steps_per_cycle" || key == "max_cycles" || key == "min_cycles" || key == "stable_cycles") {
-            int x = 0;
-            const auto end = raw.data()+raw.size();
-            const auto parsed = std::from_chars(raw.data(), end, x);
-            if (parsed.ec != std::errc{} || parsed.ptr != end) fail("expected a decimal integer");
-            result[key] = x;
-        } else {
-            const double x = v.as<double>();
-            if (!std::isfinite(x)) fail("expected a finite number");
-            result[key] = x;
-        }
-    }
-    return result;
-}
-
-Config decode(const Json::Value& root) {
-    const Object top{root, "configuration"};
-    top.fields({"title","hr","steps_per_cycle","max_cycles","tol","modules","integrator","min_cycles","stable_cycles","cycle_norm","leaflet_contact"});
+Config decode(const detail::ConfigDocument& doc) {
+    const Object& top = doc.top;
+    top.fields({"title","hr","steps_per_cycle","max_cycles","tol","integrator","min_cycles","stable_cycles","cycle_norm","leaflet_contact"});
     Config cfg;
-    if (root.isMember("title")) cfg.title = top.text("title");
-    if (root.isMember("integrator")) {
+    if (top.has("title")) cfg.title = top.text("title");
+    if (top.has("integrator")) {
         const auto method = top.text("integrator");
         if (method != "rk4" && method != "backward_euler") top.fail("unknown integrator");
         cfg.rk4 = method == "rk4";
     }
-    if (root.isMember("leaflet_contact")) {
+    if (top.has("leaflet_contact")) {
         const auto mode = top.text("leaflet_contact");
         if (mode != "bounded" && mode != "end_step") top.fail("unknown leaflet_contact");
         if (!cfg.rk4) top.fail("leaflet_contact requires rk4");
         cfg.bounded_leaflet = mode == "bounded";
     }
-    if (root.isMember("cycle_norm")) {
+    if (top.has("cycle_norm")) {
         const auto norm = top.text("cycle_norm");
         if (norm != "peak" && norm != "relative_l2") top.fail("unknown cycle_norm");
         cfg.relative_l2 = norm == "relative_l2";
@@ -348,98 +249,22 @@ Config decode(const Json::Value& root) {
     cfg.stable_cycles = top.count("stable_cycles", cfg.stable_cycles, 1);
     if (cfg.stable_cycles >= cfg.max_cycles)
         top.fail("stable_cycles must be smaller than max_cycles");
-    if (root.isMember("tol")) cfg.tol = top.number("tol");
+    if (top.has("tol")) cfg.tol = top.number("tol");
     if (cfg.hr <= 0 || !(0 < cfg.tol && cfg.tol < 1))
         top.fail("require hr > 0 and 0 < tol < 1");
-    const auto& modules = top.data["modules"];
-    if (!modules.isArray() || modules.empty()) top.fail("modules must be a nonempty array");
-    for (Json::ArrayIndex i = 0; i < modules.size(); ++i)
-        expand(cfg, {modules[i], "modules[" + std::to_string(i) + "]"});
+    if (doc.modules.empty()) top.fail("modules must be a nonempty array");
+    for (const auto& module : doc.modules) expand(cfg, module);
     return cfg;
 }
 
 } // namespace
 
 Config parse_config(const std::string& json) {
-    Json::CharReaderBuilder settings;
-    Json::CharReaderBuilder::strictMode(&settings.settings_);
-    settings["collectComments"] = false;
-    settings["stackLimit"] = 32;
-    std::unique_ptr<Json::CharReader> reader(settings.newCharReader());
-    Json::Value root;
-    Json::String error;
-    if (json.find('\0') != std::string::npos ||
-        !reader->parse(json.data(), json.data() + json.size(), &root, &error))
-        throw std::invalid_argument("invalid JSON: " + error);
-
-    return decode(root);
+    return decode(detail::read_json(json));
 }
 
 Config parse_yaml(const std::string& yaml) {
-    if (yaml.find('\0') != std::string::npos) throw std::invalid_argument("NUL in YAML");
-    try {
-        const auto docs = YAML::LoadAll(yaml);
-        if (docs.size() != 1) throw std::invalid_argument("expected exactly one YAML document");
-        return decode(yaml_map(docs.front(), true));
-    } catch (const YAML::Exception& e) {
-        throw std::invalid_argument(std::string("invalid YAML: ") + e.what());
-    }
-}
-
-Config load_config(const std::filesystem::path& path) {
-    std::ifstream input(path, std::ios::binary);
-    if (!input) throw std::runtime_error("cannot open " + path.u8string());
-    std::ostringstream contents;
-    contents << input.rdbuf();
-    if (!contents || input.bad()) throw std::runtime_error("cannot read " + path.u8string());
-    auto ext = path.extension().u8string();
-    std::transform(ext.begin(), ext.end(), ext.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    try {
-        if (ext == ".yaml" || ext == ".yml") return parse_yaml(contents.str());
-        return parse_config(contents.str());
-    } catch (const std::invalid_argument& e) {
-        throw std::invalid_argument(path.u8string() + ": " + e.what());
-    }
-}
-
-void replace_rcr_with_r(Config& cfg, const std::string& bed, const std::string& reservoir) {
-    // Work on a copy so a failed replacement never mutates the caller's model.
-    Config next = cfg;
-    auto find = [](auto& list, const std::string& key) {
-        auto match = [&](const auto& item) { return item.name == key; };
-        if (std::count_if(list.begin(), list.end(), match) != 1)
-            throw std::invalid_argument("expected exactly one '" + key + "'");
-        return std::find_if(list.begin(), list.end(), match);
-    };
-    auto removed = find(next.nodes, bed);
-    auto target = find(next.nodes, reservoir);
-    auto in = find(next.branches, bed + ".in");
-    auto out = find(next.branches, bed + ".out");
-    auto plain_r = [](const Branch& b) {
-        return b.r > 0 && b.l == 0 && b.k == 0 && b.qinit == 0 && !b.valve;
-    };
-    if (removed == target || removed->activation != Activation::passive ||
-        target->activation == Activation::junction || target->activation == Activation::pressure ||
-        target->activation == Activation::mynard ||
-         !plain_r(*in) || !plain_r(*out) ||
-        in->to != bed || out->from != bed || in->from == bed || out->to == bed ||
-        in->from == out->to)
-        throw std::invalid_argument("invalid RCR replacement for '" + bed + "'");
-    for (auto it = next.branches.begin(); it != next.branches.end(); ++it) {
-        if (it->name == bed || (it != in && it != out && (it->from == bed || it->to == bed)))
-            throw std::invalid_argument("RCR branch conflict at '" + bed + "'");
-    }
-    target->vinit += removed->vinit;
-    target->v0 += removed->v0;
-    in->name = bed;
-    in->to = out->to;
-    in->r += out->r;
-    if (!std::isfinite(in->r) || !std::isfinite(target->vinit) || !std::isfinite(target->v0))
-        throw std::invalid_argument("RCR replacement overflow");
-    next.nodes.erase(removed);
-    next.branches.erase(out);
-    cfg = std::move(next);
+    return decode(detail::read_yaml(yaml));
 }
 
 } // namespace eon::cardio

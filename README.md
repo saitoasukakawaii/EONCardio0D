@@ -169,7 +169,9 @@ RK4 对导通的线性电阻支路检查局部稳定条件。若提示超过限�
 
 ## C++ 接口
 
-将仓库作为 CMake 子目录引入后，链接 `EON::Cardio0D`。完整 API 见 [cardio.hpp](include/eoncardio0d/cardio.hpp)。
+直接用 C++ 组网时，包含 [core.hpp](include/eoncardio0d/core.hpp) 并链接 `EON::Core`。只构建核心可运行 `make -j4 test-core` 或给 CMake 传入 `-DEON_CORE_ONLY=ON`。此模式无需 yaml-cpp、JsonCpp 和 Python。参见[组网示例](examples/compose.cpp)和[架构审查、迁移与验证记录](docs/architecture.md)。
+
+读取 YAML 或 JSON 时，包含 [cardio.hpp](include/eoncardio0d/cardio.hpp) 并链接完整库 `EON::Cardio0D`。这个头文件也提供全部核心接口。
 
 ```cpp
 #include <eoncardio0d/cardio.hpp>
@@ -186,12 +188,12 @@ int main() {
 
 ## 求解方法
 
-- [config.cpp](src/config.cpp) 检查 YAML 或 JSON，将复合模块展开为储血节点和输运支路。另记录成组心腔、冠脉层等模块的耦合关系。
+- [config_document.cpp](src/config_document.cpp) 读取 YAML 和 JSON。[config.cpp](src/config.cpp) 按字段类型解析模块并展开网络。[model.cpp](src/model.cpp) 对文件输入和直接组网执行相同的网络检查，建立端口与状态索引。
 - [network.cpp](src/network.cpp) 实现一致初始化、后向欧拉离散、局部消元、解析切线和压力 Newton 迭代。节点守恒采用容积增量，等容收缩时心室可在零流量下升压。
 - [mynard.cpp](src/mynard.cpp) 在 RK4 每个子阶段求解四腔压力与瞬时流量的代数约束。[coronary.cpp](src/coronary.cpp) 用同一子阶段的心包压和心室压更新冠脉各层。
 - [rk4.cpp](src/rk4.cpp) 在顶层设置 `"integrator":"rk4"` 时对容积、惯性流量与机械状态显式积分。普通心腔的黏性压力满足 P = P弹性 + (S + Slope × P) dV/dt。初始化、每个子阶段与步末用阻尼 Newton 同时求解黏性心腔压力和 Junction 流量平衡。负有效黏性、非物理解支或不收敛会报错。惯性单向 Valve 在零流量处施加单侧约束，开闭事件附近可能降阶。需要足够小的步长以解析瓣膜接触和刚性振动。
 - [simulation.cpp](src/simulation.cpp) 比较相邻两搏同相位的压力、容积、流量和机械状态。`cycle_norm` 默认 `peak`，各通道最大绝对差除以当前拍绝对峰值与 1 中的较大者。选 `relative_l2` 时用通道差的 L² 范数除以当前通道 L² 范数，分母下限为 1e−12。从第 2 拍开始，所有通道的最大误差低于 `tol` 时累计一次，超差或等于容差则清零。达到 `min_cycles`（默认 2）且连续达标次数达到 `stable_cycles`（默认 1）时停止。要求 `1 <= stable_cycles < max_cycles`。例如 `min_cycles: 11`、`max_cycles: 30`、`stable_cycles: 3` 最早可在第 11 拍结束。输出 JSON 中的 `stable_cycles` 和 `required_stable_cycles` 分别为实际连续次数和要求次数。达到总拍数上限但未满足连续次数时保存最后一拍，命令行返回 2。
-- [main.cpp](src/main.cpp) 处理命令行、波形和摘要文件。
+- [main.cpp](src/main.cpp) 处理命令行和退出码。[cli_output.cpp](src/cli_output.cpp) 写入波形和摘要。含指定压力或非零 `Qsource` 的周期模型会输出累计的 `boundary_net_ml`。
 
 默认后向欧拉（`backward_euler`）对储血节点和输运支路分别使用以下方程，其中 B 的每一列在起点取 +1，在终点取 −1。
 

@@ -2,3 +2,8 @@
 *.cpp text eol=lf
 *.cmake text eol=lf
 *.png binary
+# These archived CSVs have CRLF Git blobs. Keep their exact evidence bytes
+# even when git hash-object runs on a checkout with core.autocrlf=true.
+validation/replay/forward-expansion/results/metrics.csv -text
+validation/replay/forward-expansion/results/reference.csv -text
+validation/replay/mynard-diagnosis/results/metrics.csv -text

@@ -64,6 +64,8 @@ cmake --build build-windows --config Release --target gui
 
 ## 跨平台浮点回归
 
+KS 简化例还存在收敛判定差异。使用 MSVC 19.35 严格浮点构建，以每拍 10000 步延长至 60 拍，旧版与重构版的 `Q_AV` 终拍相对峰值误差均为 0.02533，高于 0.001 的阈值。GCC 13.3 的同一算例在第 21 拍达标。完整数值验收请连同编译器与退出码一起记录，见[架构审查](architecture.md)。
+
 MSVC 19.44 在默认与严格浮点模式下，对 KS 简化例第 11 拍均得到 56.45311423 mL 的主动脉瓣净流出量。Linux GCC 得到 56.45289680 mL。两者相差约 0.00021743 mL。这个算例采用平方根孔口律，跨瓣压差接近零时对微小扰动敏感。以下试验用于评估差异量级，无法唯一确定误差来自哪一条浮点指令。
 
 对原始 `examples/ks_simple.json` 每次只改一个数值，分别用 `math.nextafter(value, math.inf)` 和 `math.nextafter(value, -math.inf)` 移动到相邻的双精度数。测试字段为 LV.Ea、LV.Vinit、RA.Vinit、LA.Vinit、RV.Ea、AV.CQ、TV.CQ、AO.C、AO.R、SA.C、PA.R、PAT.R、SV.C 和 PV.R。Linux 28 个扰动输出的净流出量范围为 56.452897 至 56.453215 mL，其中 9 个超出原 ±0.0001 mL 回归窗口。仅将 RV.Ea 增大一个浮点刻度，净流出量就变化了约 0.000319 mL。

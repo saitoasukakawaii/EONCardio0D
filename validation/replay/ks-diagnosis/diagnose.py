@@ -51,7 +51,7 @@ def build_eq14():
     path = OUT / 'rk4_eq14.cpp'
     path.write_bytes(alt)
     print('RK4 source / alternative', hashlib.sha256(src).hexdigest(), hashlib.sha256(alt).hexdigest())
-    subprocess.run(['c++', '-std=c++17', '-O3', '-Isrc', '-Iinclude', 'build/main.o', path,
+    subprocess.run(['c++', '-std=c++17', '-O3', '-Isrc', '-Iinclude', 'build/main.o', 'build/cli_output.o', path,
                     'build/libeoncardio0d.a', '-ljsoncpp', '-lyaml-cpp', '-o', EQ14], check=True)
 
 

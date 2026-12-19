@@ -4,8 +4,10 @@ on:
     paths:
       - 'validation/pulsatile-wk/**'
       - '.github/workflows/pulsatile-wk.yml'
-      - 'src/network.cpp'
-      - 'src/rk4.cpp'
+      - 'Makefile'
+      - 'src/**'
+      - 'include/eoncardio0d/core.hpp'
+      - 'include/eon/cuff.hpp'
       - 'include/eoncardio0d/transient.hpp'
       - 'include/eoncardio0d/cardio.hpp'
   workflow_dispatch:
@@ -25,7 +27,8 @@ jobs:
         shell: bash
         run: |
           D=validation/pulsatile-wk
-          g++ -O2 -std=c++17 -Wall -Wextra -Iinclude "$D/native.cpp" src/{network,rk4,mynard,coronary}.cpp -o wk
+          make -j4 test-core
+          g++ -O2 -std=c++17 -Wall -Wextra -Iinclude "$D/native.cpp" build/libeoncardio0d_core.a -o wk
           python3 -B "$D/replay.py" ./wk evidence
       - uses: actions/upload-artifact@v4
         if: always()

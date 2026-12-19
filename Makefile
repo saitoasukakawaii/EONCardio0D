@@ -6,12 +6,16 @@ YAML_CFLAGS ?= $(shell pkg-config --cflags yaml-cpp)
 YAML_LIBS ?= $(shell pkg-config --libs yaml-cpp)
 BUILD ?= build
 LIB := $(BUILD)/libeoncardio0d.a
-OBJ := $(addprefix $(BUILD)/,network.o mynard.o coronary.o rk4.o config.o simulation.o)
+CORE_LIB := $(BUILD)/libeoncardio0d_core.a
+CORE_OBJ := $(addprefix $(BUILD)/,model.o replacement.o network.o mynard.o coronary.o rk4.o simulation.o)
+OBJ := $(CORE_OBJ) $(BUILD)/config.o $(BUILD)/config_document.o
+CLI_OBJ := $(BUILD)/main.o $(BUILD)/cli_output.o
 BIN := $(BUILD)/eon-cardio0d
-TEST := $(BUILD)/test_cardio
+CORE_TESTS := $(addprefix $(BUILD)/,test_model test_transient test_diagnostics)
+TESTS := $(addprefix $(BUILD)/,test_cardio test_config test_cuff)
 
 .DEFAULT_GOAL := all
-.PHONY: all test paper-examples
+.PHONY: all core test-core test paper-examples
 
 paper-examples: $(BUILD)/eon-smith2004 $(BUILD)/eon-tonini2025 $(BUILD)/eon-mynard2012 $(BUILD)/eon-valves2012 $(BUILD)/eon-bjordalsbakke
 
@@ -34,33 +38,49 @@ all: $(LIB) $(BIN) $(BUILD)/compose_cardio
 $(BUILD):
 	mkdir -p $@
 
-$(BUILD)/%.o: src/%.cpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) -Iinclude $(JSON_CFLAGS) $(YAML_CFLAGS) $(CXXFLAGS) -std=c++17 -MMD -MP -c $< -o $@
+# Only format adapters need the corresponding third-party headers.
+$(BUILD)/config_document.o: private FORMAT_CFLAGS = $(JSON_CFLAGS) $(YAML_CFLAGS)
+$(BUILD)/cli_output.o: private FORMAT_CFLAGS = $(JSON_CFLAGS)
 
-$(BUILD)/test_cardio.o: tests/test_cardio.cpp | $(BUILD)
+$(BUILD)/%.o: src/%.cpp | $(BUILD)
+	$(CXX) $(CPPFLAGS) -Iinclude $(FORMAT_CFLAGS) $(CXXFLAGS) -std=c++17 -MMD -MP -c $< -o $@
+
+$(BUILD)/test_%.o: tests/test_%.cpp | $(BUILD)
 	$(CXX) $(CPPFLAGS) -Iinclude $(CXXFLAGS) -std=c++17 -MMD -MP -c $< -o $@
+
+$(CORE_LIB): $(CORE_OBJ)
+	$(AR) rcs $@ $^
 
 $(LIB): $(OBJ)
 	$(AR) rcs $@ $^
 
-$(BIN): $(BUILD)/main.o $(LIB)
+$(BIN): $(CLI_OBJ) $(LIB)
 	$(CXX) $(LDFLAGS) $^ $(JSON_LIBS) $(YAML_LIBS) $(LDLIBS) -o $@
 
-$(TEST): $(BUILD)/test_cardio.o $(LIB)
+$(TESTS): %: %.o $(LIB)
 	$(CXX) $(LDFLAGS) $^ $(JSON_LIBS) $(YAML_LIBS) $(LDLIBS) -o $@
 
-$(BUILD)/compose_cardio: examples/compose.cpp $(LIB)
-	$(CXX) $(CPPFLAGS) -Iinclude $(CXXFLAGS) -std=c++17 $(LDFLAGS) $^ $(JSON_LIBS) $(YAML_LIBS) $(LDLIBS) -o $@
+$(CORE_TESTS): %: %.o $(CORE_LIB)
+	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
-$(BUILD)/test_diagnostics: tests/test_diagnostics.cpp include/eoncardio0d/diagnostics.hpp include/eoncardio0d/cardio.hpp | $(BUILD)
-	$(CXX) $(CPPFLAGS) -Iinclude $(CXXFLAGS) -std=c++17 $(LDFLAGS) $< -o $@
+$(BUILD)/compose_cardio: examples/compose.cpp $(CORE_LIB)
+	$(CXX) $(CPPFLAGS) -Iinclude $(CXXFLAGS) -std=c++17 $(LDFLAGS) $^ $(LDLIBS) -o $@
 
-test: $(TEST) $(BIN) $(BUILD)/compose_cardio $(BUILD)/test_diagnostics
+core: $(CORE_LIB) $(BUILD)/compose_cardio
+
+test-core: core $(CORE_TESTS)
+	$(BUILD)/test_model
+	$(BUILD)/test_transient
 	$(BUILD)/test_diagnostics
-	$(TEST) examples
 	$(BUILD)/compose_cardio
 
--include $(OBJ:.o=.d) $(BUILD)/main.d $(BUILD)/test_cardio.d
+test: test-core $(TESTS) $(BIN)
+	$(BUILD)/test_config
+	$(BUILD)/test_cardio examples
+	$(BUILD)/test_cuff examples/cuff
+	python3 -B tests/test_cli.py $(BIN)
+
+-include $(OBJ:.o=.d) $(CLI_OBJ:.o=.d) $(addsuffix .d,$(CORE_TESTS) $(TESTS))
 
 .PHONY: validate validate-numerical
 validate: test

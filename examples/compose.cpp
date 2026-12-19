@@ -1,6 +1,6 @@
 // Compose the mixed example directly in C++ without a configuration file.
 // Ports are ordinary node names. Connect the modules before constructing Network.
-#include <eoncardio0d/cardio.hpp>
+#include <eoncardio0d/core.hpp>
 
 #include <algorithm>
 #include <cmath>
