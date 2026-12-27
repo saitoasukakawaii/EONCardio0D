@@ -1,10 +1,34 @@
 # EONCardio0D
 
-[上臂与腕部袖带加压模型](docs/cuff.md)支持单支、双支共享气囊和完整充放气瞬态输出。
-
 EONCardio0D 是一个 C++17 纯 0D 心血管集总参数网络求解器。优先用 YAML（兼容 JSON）指定血管、心腔和瓣膜，也可以直接在 C++ 中组装子循环。仓库提供静态库、命令行程序、十三套内置闭环配置和四套肺循环开环配置，求解时无需 Python。
 
 [已验证的示例](examples/verified/README.md) · [纯 0D 文献复现结果](validation/replay/README.md) · [29 项研究的来源与适用条件](validation/replay/sources.md)
+
+## 模型功能与近期文献复算
+
+| 入口 | 可核查的结果 |
+|---|---|
+| [周期波形、三元 Windkessel 初值与等径血管](docs/periodic-boundaries.md) | 两套画布算例和[独立解析对照](validation/literature-refresh/periodic-boundaries/)，检查入口末压的初值残留 |
+| [规定流量源与双储腔](validation/literature-refresh/ozturk2022/transfer/) | 支路波形可双向输运，四条文献曲线与合成负载的 96 组解析解对照 |
+| [心腔压容功与净输运](validation/literature-refresh/pressure-volume/) | 在「P–V 环」查看，或用 `--pv-work` 导出实际拍初、有向路径功及收敛后的闭合修正和环功 |
+| [机械能收支](docs/energy.md) | `--energy` 按实际积分阶段核对储能、驱动、损耗与边界功。单列后向欧拉的数值耗散及[隔膜界面功](validation/literature-refresh/regazzoni2022/interfaces.md) |
+| [局部狭窄和冠脉三层](docs/coronary.md) | 在画布打开 75% 缩径模型，或运行[四档条件重建](validation/literature-refresh/cabg2025/compact/)。RK4 可独立细分每个输出间隔，`eon-trace phases` 支持相位与反流积分 |
+| [Avanzolini 1988 与 Drost 2025](validation/literature-refresh/cabg2025/) | 双心室表 III 有 29/30 项满足工程差限。图 13 下排 4/4 组均流及 3/4 组波形达参考线。保留 90% 组、固定阻力及主动脉压力替换的差异 |
+| [外部采样、输运和压容功](docs/trace-diagnostics.md) | `eon-trace` 逐行读取 CSV，分别计算时间均值、样本均值、过零前后积分及开放路径功 |
+| [一次性输入与 Thiel 2026](validation/literature-refresh/thiel2026/) | [合成时程](validation/literature-refresh/thiel2026/bolus.json)含一次 10 ms 注入。图 3 的 127 组独立输入中，95 组稳定，32 组右房容积越界，保留与读图结果的差异 |
+| [固定时长与解析压力律](docs/fixed-duration.md) | 胸压、傅里叶弹性和叠加被动压的心房模型，含 [YAML 示例](validation/literature-refresh/kung2014/source_A1.yaml)和[瓣膜及文件精度比较](validation/literature-refresh/kung2014/source-results.md) |
+| [上臂与腕部袖带加压模型](docs/cuff.md) | 单支、双支共享气囊和完整充放气瞬态输出 |
+| [Kung 2014 的 Fontan 运动闭环](validation/literature-refresh/kung2014/) | 表 3 对照中 108/108 项达到工程阈值，81/108 项在印刷精度内。B 组 6 MET 有[负弹性区间](validation/literature-refresh/kung2014/#负弹性必须单列) |
+| [Zenker 2007 的平均循环与压力反馈](validation/literature-refresh/zenker2007/) | 两种稳态、一小时容量变化、四幅图的 279 个读数及负压区 |
+| [容量与收缩系数的反演](validation/literature-refresh/zenker2007/inference/) | 两次模拟压力观测下 28 组分布、图 5 和图 6 的 16 个面板与 7 个多解例子 |
+| [加入外周阻力的三参数反演](validation/literature-refresh/zenker2007/resistance/) | 图 7 投影、先验和网格敏感性，以及相同压力对应[不同流量的构造](validation/literature-refresh/zenker2007/resistance/limits.md) |
+| [Curcio 2020 平均循环与回填](validation/literature-refresh/curcio2020/) | 复算四组参数，图 2–4 的 11/12 条实线符合读图限值。第 4 组心率超出反馈上界。另有[439 个观测点及参数扰动](validation/literature-refresh/curcio2020/observations.md)与起始误差控制 |
+| [Rosalia 2021 可变顺应性腔室](validation/literature-refresh/rosalia2021/) | 分离液体压缩和腔壁变形。九组瞬态、含气条件下的储量修正和三组小扰动等效网络均有独立对照 |
+| [Ozturk 2022 图表复核](validation/literature-refresh/ozturk2022/) | 30 条矢量路径和 23 项表图对照。保留容积偏移、非闭合压容路径、采样偏差与三组半正弦假设不符的结果 |
+| [Regazzoni 2022 能量与流向](validation/literature-refresh/regazzoni2022/) | 图 4 的 28 条曲线还原了四项日功。表 3 两种开阀解释均未还原分项。单列同图反推与稳定周期的区别 |
+| [Tlałka 2026 下身负压试验](validation/literature-refresh/tlalka2026/) | 常规 0D 网络核对机械部分。含延迟的独立程序满足 134/135 个模拟窗均值的误差限，另附[损失差异](validation/literature-refresh/tlalka2026/loss.md) |
+
+## 其他示例与复现记录
 
 [脉动 Windkessel 纯 0D 复算和参数反演](validation/pulsatile-wk/README.md)包括方波解析对照、半正弦原表差异和可离线复核的原始波形。
 
@@ -151,11 +175,13 @@ python3 -B validation/literature/run.py --independent
 | Diaphragm | atrium, ventricle, mass, area, Ke, Kf, Ksta, Kstv | 成对心腔的 KG 膈位移和等量反向容积变化，仅 RK4 |
 | RC | from, to, C, Vinit, R | 在入口 from 创建储血节点，出口接 R |
 | RCL / RLC | from, to, C, Vinit, R, L | 在入口 from 创建储血节点，出口接 RL |
+| UniformVessel | from, to, length_m, radius_m, wall_m, young_pa, density_kg_m3, viscosity_pa_s, Pinit | 根据 SI 几何和材料参数展开为 RCL。可选 Pref、Pext、Qinit，见[单位约定](docs/periodic-boundaries.md) |
 | RCR | from, to, Rp, C, Vinit, Rd | 两电阻之间的储血节点名为 name，支路名以 .in 和 .out 结尾 |
+| FlowSource | from, to | 规定两节点间流量，必须配置同名 `transfer` 波形。可反向，独立于压差 |
 | Pressure | P | 定压边界，单位 mmHg，无储血状态，可作开环入口或出口 |
 | Junction | name, Qsource | 无储血节点，Qsource 默认为 0，正值注入、负值抽出。后向欧拉或 RK4，静态正阻力支路可含 K |
 
-开环示例见 [Lechuga #4](validation/lechuga/cases/ph4.yaml)。定压边界可写为 `{type: Pressure, name: RA, P: 6}`。CSV 保留定压边界与分叉节点的零容积占位列，GUI 不给这些节点绘制 P–V 环。`boundary_net_ml` 表示从起始时刻累计至末拍的边界净流入量。`volume_max_drift_ml` 表示储血容积变化扣除边界交换后的最大绝对余差。RK4 用各子阶段加权流量，后向欧拉用步末流量。
+开环示例见 [Lechuga #4](validation/lechuga/cases/ph4.yaml)。定压边界可写为 `{type: Pressure, name: RA, P: 6}`。可在顶层 `boundaries` 添加周期压力、节点供流、支路输运、注入与附加外压，见[波形格式](docs/periodic-boundaries.md)。CSV 保留压力边界与分叉节点的零容积占位列，GUI 不给这些节点绘制 P–V 环。`boundary_net_ml` 表示从起始时刻累计至末拍的边界净流入量。`volume_max_drift_ml` 表示储血容积变化扣除边界交换后的最大绝对余差。RK4 用各子阶段加权流量。后向欧拉对规定输运及绝对时间注入逐段精确积分，其他流量采用子步右端值。一次性输入见[固定时长说明](docs/fixed-duration.md#一次性输入)。
 
 各模块均需 `type`、`name`。储血节点可指定零压容积 `V0` 和恒定外压 `Pext`，默认均为零。Mynard 心腔的外压由心包方程给定，保持 `Pext` 为零。惯性支路可指定 `Qinit`。每份顺应性只登记一次。以主动脉分叉为例，先建一个 AO 的 C，再用两条 RL 分别连接上半身和下半身。若创建两个以 AO 为入口的 RCL，程序会报告重复储血节点。
 
@@ -208,7 +234,7 @@ $$
 
 每个时间步先用新时刻压力消去容积增量和支路流量，再通过全局节点守恒求解压力。单向瓣使用含历史惯性项的驱动力 $z=\Delta P+LQ^n/h$，在 $z\leq 0$ 时关闭。无惯性瓣退化为按压差开启。压力系统使用带缩放选主元的稠密直接解法，适合小型闭环。
 
-RK4 波形中 `Theta_rad_`、`Omega_rad_s_` 为瓣叶角度和角速度，`KG_m_`、`KG_m_s_` 为位移和速度。`Q_` 是步末值，`Mean_Q_` 是四阶段加权的步内平均流量，流量积分请使用后一列。摘要中的正向量、反向量均为非负值，二者之差为净量。详见[动力学公式和单位](validation/literature/README.md)。
+RK4 波形中 `Theta_rad_`、`Omega_rad_s_` 为瓣叶角度和角速度，`KG_m_`、`KG_m_s_` 为位移和速度。`Q_` 是步末值。RK4 和有周期波形的后向欧拉还提供 `Mean_Q_` 步内平均流量，求净输运量时优先用这一列。摘要中的正向量、反向量均为非负值，二者之差为净量。详见[动力学公式和单位](validation/literature/README.md)。
 
 ## 验证范围
 

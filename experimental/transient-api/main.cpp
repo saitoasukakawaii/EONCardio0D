@@ -181,7 +181,8 @@ Request load(const fs::path& file){
 }
 void quote(std::ostream& f,const std::string& s){
     static constexpr char hex[]="0123456789abcdef";
-    f<<'"';for(unsigned char x:s){
+    f<<'"';for(char c:s){
+        const auto x=static_cast<unsigned char>(c);
         if(x=='"'||x=='\\')f<<'\\'<<static_cast<char>(x);
         else if(x<32)f<<"\\u00"<<hex[x>>4]<<hex[x&15];
         else f<<static_cast<char>(x);

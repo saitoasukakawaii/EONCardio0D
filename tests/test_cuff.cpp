@@ -51,6 +51,22 @@ int main(int argc, char** argv) try {
     auto off = simulate_transient(control,{{4,16000,{}}});
     require(std::abs(off.samples.back().state.q[1]-2)<1e-10,"uncoupled control");
 
+    // Deliberately narrow synthetic command, entirely before the first
+    // midpoint stage. Compare against stepping to all four absolute knots.
+    auto pulse = cfg;
+    pulse.cuff_protocol = eon::cuff::Protocol{2e-5,1e-5,1e-5,1e-5,50,0};
+    for (bool driven : {false,true}) {
+        if (driven) pulse.boundaries.push_back({"upstream",BoundaryKind::pressure,
+            {{0,100},{2.5e-5,101},{4e-5,100},{1,100}}});
+        const auto coarse = simulate_transient(pulse,{{2e-4,1,{}}});
+        const auto split = simulate_transient(pulse,{{2e-5,1,{}},{1e-5,driven?2u:1u,{}},
+                                                     {1e-5,1,{}},{1e-5,1,{}},{1.5e-4,1,{}}});
+        const double v_end=coarse.samples.back().state.v[1];
+        require(v_end < coarse.initial.v[1]-1e-4,"cuff command between output samples missed");
+        require(std::abs(v_end-split.samples.back().state.v[1])<1e-10,"cuff knot stepping");
+        require(coarse.volume_max_residual_ml<1e-12,"cuff substep balance");
+    }
+
     const auto wrist = load_config(examples/"cuff_wrist.yaml");
     auto v = Network(wrist).initial().v;
     v[2] += .1;

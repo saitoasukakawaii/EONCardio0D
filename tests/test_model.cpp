@@ -4,6 +4,7 @@
 #include <iostream>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 namespace {
 using namespace eon::cardio;
@@ -111,6 +112,22 @@ Config heart() {
     return cfg;
 }
 
+void prescribed_atrium() {
+    auto cfg = heart();
+    cfg.hr = 60;
+    cfg.nodes[0].ks = .001;
+    cfg.nodes.push_back({"AO", Activation::passive, 2, 0, 125});
+    cfg.branches = {{"assist","LA","AO"}};
+    cfg.branches[0].prescribed_flow = true;
+    cfg.boundaries = {{"assist",BoundaryKind::transfer,{{0,8},{.25,12},{1,8}}}};
+    const Network net(cfg);
+    const auto y = net.step(.25, .25, net.initial());
+    const double la = .8*(y.v[0]*(1-.001*12)+y.p[1]/4);
+    if (!(y.p[4]>y.p[0] && y.q[0]==12 && std::abs(y.p[0]-la)<1e-9 &&
+          std::abs(y.v[0]-97.5)<1e-10 && std::abs(y.v[4]-127.5)<1e-10))
+        throw std::runtime_error("Prescribed transfer and atrial pressure disagree");
+}
+
 void cuff_and_heart() {
     auto cfg = heart();
     cfg.nodes[2].ks = 0.001;
@@ -128,6 +145,89 @@ void cuff_and_heart() {
     const double lv = 0.8*(y.v[2]*(1-0.001*q) + y.p[3]/4);
     if (!(y.v[4] > 1.01 && std::abs(q-y.q[0]) < 1e-10 && std::abs(lv-y.p[2]) < 1e-9))
         throw std::runtime_error("Cuff flow and Mynard pressure disagree");
+}
+
+void ventricular_drive() {
+    Config cfg;
+    cfg.hr = 60;
+    cfg.rk4 = true;
+    cfg.nodes = {{"LV", Activation::cosine, .1, .8, 100}, {"A", Activation::pressure},
+                 {"V", Activation::pressure}};
+    cfg.nodes[0].rise = cfg.nodes[0].fall = .25;
+    cfg.nodes[0].pactive = 20;
+    cfg.nodes[1].pext = 30;
+    cfg.nodes[2].pext = 5;
+    // Deliberately declare the drive valve last.
+    CoronaryLayer layer{"bed","A","V","","",.75,7,.03,.09,3,8,10,4,50,40,20};
+    layer.drive = VentricularDrive{"LV","AV",.08};
+    add_coronary_layer(cfg,layer);
+    cfg.branches.push_back({"AV","LV","A",.1,0,0,0,true});
+    auto alt = cfg;
+    std::swap(alt.branches.front(),alt.branches.back());
+    for (double l : {0.,.002}) {
+        cfg.branches.back().l = alt.branches.front().l = l;
+        for (bool fixed : {false,true}) {
+            cfg.coronary[0].fixed_resistance = alt.coronary[0].fixed_resistance = fixed;
+            Network net(cfg), other(alt);
+            auto a = net.initial(), b = other.initial();
+            bool eject = false;
+            for (int i=1; i<=2000; ++i) {
+                const double t = .0005*i;
+                a = net.step(t,.0005,a);
+                b = other.step(t,.0005,b);
+                eject = eject || a.q[3]>0;
+                const double act = t<.5 ? .5*(1.-std::cos(4*std::acos(-1.)*t)) : 0.;
+                const double pim = .75*(a.p[0]-.08*a.q[3])+7*(.1+.8*act);
+                const double pressure = pim+10+(a.v[3]-3)/.03;
+                const double mid = fixed ? 40. : 40*(.75*std::pow(3/a.v[3],2)+.25*std::pow(8/a.v[4],2));
+                if (std::abs(a.p[3]-pressure)>1.e-11 || std::abs(a.p[3]-b.p[3])>1.e-11 ||
+                    std::abs(a.q[1]-(a.p[3]-a.p[4])/mid)>1.e-11)
+                    throw std::runtime_error("Wrong phase, tissue pressure or layer resistance");
+            }
+            if (!eject) throw std::runtime_error("Drive valve never opened");
+        }
+    }
+    // Both the cavity and the arterial attachment are solved pressures.
+    // A quadratic outlet and a viscous source must read the same trial
+    // pressures and flows as the tissue-pressure calculation.
+    auto coupled = cfg;
+    coupled.nodes[0].s = .003;
+    coupled.nodes[0].slope = .00001;
+    coupled.nodes[1] = {"A",Activation::passive,.1,0,300,0,0,.009};
+    coupled.coronary[0].fixed_resistance = false;
+    coupled.branches.back().l = 0;
+    coupled.branches.back().k = .0002;
+    coupled.rk4_substeps = 4;
+    Network viscous(coupled);
+    auto y = viscous.initial();
+    bool ejected = false;
+    for (int i=1; i<=500; ++i) {
+        const double t = .002*i;
+        y = viscous.step(t,.002,y);
+        const double a = t<.5 ? .5*(1.-std::cos(4*std::acos(-1.)*t)) : 0.;
+        const double e = .1+.8*a, q = y.q[3];
+        const double p = 20*a+e*y.v[0]-(.003+.00001*y.p[0])*q;
+        const double art = .1*y.v[1]+.009*(q-y.q[0]);
+        const double bed = .75*(p-.08*q)+7*e+10+(y.v[3]-3)/.03;
+        if (std::abs(y.p[0]-p)>2.e-10 || std::abs(y.p[1]-art)>2.e-10 ||
+            std::abs(y.p[3]-bed)>2.e-10 || q<0 ||
+            std::abs(std::max(0.,p-art)-q*(.1+.0002*q))>4.e-10)
+            throw std::runtime_error("Viscous coronary drive mismatch");
+        ejected = ejected || q>0;
+    }
+    if (!ejected) throw std::runtime_error("Quadratic outlet never opened");
+    auto bad = cfg;
+    bad.coronary[0].heart = "H";
+    rejects("dual coronary drive",[&]{ (void)Network(bad); });
+    bad = cfg;
+    bad.coronary[0].drive->source_resistance = .2;
+    rejects("resistance above valve total",[&]{ (void)Network(bad); });
+    bad = cfg;
+    bad.coronary[0].drive->outlet = "bed.in";
+    rejects("wrong drive outlet",[&]{ (void)Network(bad); });
+    bad = cfg;
+    bad.coronary[0].drive->ventricle = "V";
+    rejects("pressure as elastance",[&]{ (void)Network(bad); });
 }
 
 void coronary_ports() {
@@ -154,8 +254,10 @@ int main() try {
     direct_assembly();
     restart();
     mechanics();
+    prescribed_atrium();
     cuff_and_heart();
     coronary_ports();
+    ventricular_drive();
     std::cout << "Model construction, state transfer and mechanical constraints passed\n";
 } catch (const std::exception& e) {
     std::cerr << e.what() << '\n';

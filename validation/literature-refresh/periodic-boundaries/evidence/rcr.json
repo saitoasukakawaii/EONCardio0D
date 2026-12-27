@@ -1,0 +1,1182 @@
+{
+  "source": "https://doi.org/10.1007/s10439-021-02796-x",
+  "scope": "Synthetic linear three-element Windkessel with prescribed flow and distal pressure",
+  "grid": [
+    {
+      "tau_over_T": 0.5,
+      "method": "backward_euler",
+      "steps": 32,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 0.560227725012453,
+        "Q_wk.in": 7.105427357601002e-15,
+        "P_outlet": 0.0,
+        "P_wk": 0.560227725012453,
+        "V_wk": 0.14005693125311502,
+        "Q_wk.out": 0.2801138625062265,
+        "inlet_step_ml": 2.220446049250313e-16,
+        "inventory_ml": 4.690692279041286e-15
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 2.7755575615628914e-17,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 5.218048215738236e-15,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "backward_euler",
+      "steps": 64,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 0.28576759313312294,
+        "Q_wk.in": 7.105427357601002e-15,
+        "P_outlet": 0.0,
+        "P_wk": 0.28576759313312294,
+        "V_wk": 0.07144189828328074,
+        "Q_wk.out": 0.14288379656656147,
+        "inlet_step_ml": 1.1102230246251565e-16,
+        "inventory_ml": 3.913536161803677e-15
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 2.7755575615628914e-17,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 6.661338147750939e-15,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "backward_euler",
+      "steps": 128,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 0.14434351251616562,
+        "Q_wk.in": 7.105427357601002e-15,
+        "P_outlet": 0.0,
+        "P_wk": 0.14434351251616562,
+        "V_wk": 0.036085878129041404,
+        "Q_wk.out": 0.07217175625808281,
+        "inlet_step_ml": 5.551115123125783e-17,
+        "inventory_ml": 6.598888102615774e-15
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 2.7755575615628914e-17,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 3.9968028886505635e-15,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "backward_euler",
+      "steps": 31,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 0.5362928548632269,
+        "Q_wk.in": 1.0658141036401503e-14,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 0.5362928548632269,
+        "V_wk": 0.13407321371580672,
+        "Q_wk.out": 0.26814642743161254,
+        "inlet_step_ml": 4.440892098500626e-16,
+        "inventory_ml": 3.885780586188048e-15
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 2.7755575615628914e-17,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 6.772360450213455e-15,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "backward_euler",
+      "steps": 67,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 0.2712922526497259,
+        "Q_wk.in": 1.1546319456101628e-14,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 0.2712922526497259,
+        "V_wk": 0.06782306316243236,
+        "Q_wk.out": 0.13564612632486384,
+        "inlet_step_ml": 1.942890293094024e-16,
+        "inventory_ml": 2.7478019859472624e-15
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 2.7755575615628914e-17,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 2.2794266474335245e-15,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "backward_euler",
+      "steps": 127,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 0.14299238555872051,
+        "Q_wk.in": 1.0658141036401503e-14,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 0.14299238555872051,
+        "V_wk": 0.035748096389681905,
+        "Q_wk.out": 0.07149619277936026,
+        "inlet_step_ml": 1.942890293094024e-16,
+        "inventory_ml": 7.105427357601002e-15
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 2.7755575615628914e-17,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 9.2148511043888e-15,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "rk4",
+      "steps": 32,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 2.5006240029767923e-06,
+        "Q_wk.in": 0.0,
+        "P_outlet": 0.0,
+        "P_wk": 2.5006240029767923e-06,
+        "V_wk": 6.251560016323765e-07,
+        "Q_wk.out": 1.2503120014883962e-06,
+        "inlet_step_ml": 0.0,
+        "inventory_ml": 3.219646771412954e-15
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 2.7755575615628914e-17,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 2.3314683517128287e-15,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "rk4",
+      "steps": 64,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 1.522671091436223e-07,
+        "Q_wk.in": 0.0,
+        "P_outlet": 0.0,
+        "P_wk": 1.522671091436223e-07,
+        "V_wk": 3.806677817408399e-08,
+        "Q_wk.out": 7.613355457181115e-08,
+        "inlet_step_ml": 0.0,
+        "inventory_ml": 5.259681579161679e-15
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 2.7755575615628914e-17,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 3.552713678800501e-15,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "rk4",
+      "steps": 128,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 9.39353483886407e-09,
+        "Q_wk.in": 0.0,
+        "P_outlet": 0.0,
+        "P_wk": 9.39353483886407e-09,
+        "V_wk": 2.3483845978944373e-09,
+        "Q_wk.out": 4.696767419432035e-09,
+        "inlet_step_ml": 0.0,
+        "inventory_ml": 8.881784197001252e-15
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 2.7755575615628914e-17,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 1.199040866595169e-14,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "rk4",
+      "steps": 31,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 2.6631795755349685e-06,
+        "Q_wk.in": 4.551914400963142e-15,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 2.6631795790876822e-06,
+        "V_wk": 6.657948947719206e-07,
+        "Q_wk.out": 1.3315897886556627e-06,
+        "inlet_step_ml": 3.885780586188048e-16,
+        "inventory_ml": 2.220446049250313e-15
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 2.7755575615628914e-17,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 5.329070518200751e-15,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "rk4",
+      "steps": 67,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 1.2168825591629684e-07,
+        "Q_wk.in": 3.3861802251067274e-15,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 1.2168825591629684e-07,
+        "V_wk": 3.042206486725263e-08,
+        "Q_wk.out": 6.084412884632684e-08,
+        "inlet_step_ml": 1.942890293094024e-16,
+        "inventory_ml": 4.440892098500626e-15
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 2.7755575615628914e-17,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 4.440892098500626e-15,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "rk4",
+      "steps": 127,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 9.545974677394042e-09,
+        "Q_wk.in": 3.9968028886505635e-15,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 9.545974677394042e-09,
+        "V_wk": 2.3864945575269303e-09,
+        "Q_wk.out": 4.772987338697021e-09,
+        "inlet_step_ml": 1.942890293094024e-16,
+        "inventory_ml": 1.0658141036401503e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 2.7755575615628914e-17,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 1.0436096431476471e-14,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "backward_euler",
+      "steps": 32,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 0.11358915861350027,
+        "Q_wk.in": 7.105427357601002e-15,
+        "P_outlet": 0.0,
+        "P_wk": 0.11358915861350027,
+        "V_wk": 0.1703837379202433,
+        "Q_wk.out": 0.05679457930674925,
+        "inlet_step_ml": 2.220446049250313e-16,
+        "inventory_ml": 6.661338147750939e-15
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 4.440892098500626e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 1.2878587085651816e-14,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "backward_euler",
+      "steps": 64,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 0.056969518326958735,
+        "Q_wk.in": 7.105427357601002e-15,
+        "P_outlet": 0.0,
+        "P_wk": 0.056969518326958735,
+        "V_wk": 0.08545427749043455,
+        "Q_wk.out": 0.02848475916347848,
+        "inlet_step_ml": 1.1102230246251565e-16,
+        "inventory_ml": 1.2656542480726785e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 4.440892098500626e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 1.2656542480726785e-14,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "backward_euler",
+      "steps": 128,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 0.028528729556569488,
+        "Q_wk.in": 7.105427357601002e-15,
+        "P_outlet": 0.0,
+        "P_wk": 0.028528729556569488,
+        "V_wk": 0.04279309433485068,
+        "Q_wk.out": 0.014264364778283856,
+        "inlet_step_ml": 5.551115123125783e-17,
+        "inventory_ml": 3.374384105470085e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 4.440892098500626e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 3.400058012914542e-14,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "backward_euler",
+      "steps": 31,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 0.11214738115732814,
+        "Q_wk.in": 8.881784197001252e-15,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 0.1121473811573317,
+        "V_wk": 0.16822107173599932,
+        "Q_wk.out": 0.05607369057866496,
+        "inlet_step_ml": 2.7755575615628914e-16,
+        "inventory_ml": 5.773159728050814e-15
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 4.440892098500626e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 6.827871601444713e-15,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "backward_euler",
+      "steps": 67,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 0.05129600725400607,
+        "Q_wk.in": 8.881784197001252e-15,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 0.05129600725400607,
+        "V_wk": 0.07694401088100733,
+        "Q_wk.out": 0.025648003627002147,
+        "inlet_step_ml": 1.942890293094024e-16,
+        "inventory_ml": 7.865236240078843e-15
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 4.440892098500626e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 9.992007221626409e-15,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "backward_euler",
+      "steps": 127,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 0.028449264508768835,
+        "Q_wk.in": 1.0658141036401503e-14,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 0.028449264508765282,
+        "V_wk": 0.04267389676315503,
+        "Q_wk.out": 0.014224632254382641,
+        "inlet_step_ml": 1.942890293094024e-16,
+        "inventory_ml": 1.9761969838327786e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 4.440892098500626e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 1.457167719820518e-14,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "rk4",
+      "steps": 32,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 2.171795188132819e-09,
+        "Q_wk.in": 0.0,
+        "P_outlet": 0.0,
+        "P_wk": 2.171795188132819e-09,
+        "V_wk": 3.2576927821992285e-09,
+        "Q_wk.out": 1.0858967058879898e-09,
+        "inlet_step_ml": 0.0,
+        "inventory_ml": 6.494804694057166e-15
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 4.440892098500626e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 6.494804694057166e-15,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "rk4",
+      "steps": 64,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 1.3515943919628626e-10,
+        "Q_wk.in": 0.0,
+        "P_outlet": 0.0,
+        "P_wk": 1.3515943919628626e-10,
+        "V_wk": 2.0273915879442939e-10,
+        "Q_wk.out": 6.757883141972343e-11,
+        "inlet_step_ml": 0.0,
+        "inventory_ml": 1.5903944827755367e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 4.440892098500626e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 2.4480417692984702e-14,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "rk4",
+      "steps": 128,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 8.44124770082999e-12,
+        "Q_wk.in": 0.0,
+        "P_outlet": 0.0,
+        "P_wk": 8.44124770082999e-12,
+        "V_wk": 1.2658318837566185e-11,
+        "Q_wk.out": 4.219735671995295e-12,
+        "inlet_step_ml": 0.0,
+        "inventory_ml": 1.5987211554602254e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 4.440892098500626e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 2.4646951146678475e-14,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "rk4",
+      "steps": 31,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 2.083751837744785e-09,
+        "Q_wk.in": 4.551914400963142e-15,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 2.083755390458464e-09,
+        "V_wk": 3.125634862044535e-09,
+        "Q_wk.out": 1.0418768070508122e-09,
+        "inlet_step_ml": 3.885780586188048e-16,
+        "inventory_ml": 1.0658141036401503e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 4.440892098500626e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 1.4741680098850907e-14,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "rk4",
+      "steps": 67,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 1.0319922694179695e-10,
+        "Q_wk.in": 3.3861802251067274e-15,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 1.0319922694179695e-10,
+        "V_wk": 1.5479884041269543e-10,
+        "Q_wk.out": 5.1598725292478775e-11,
+        "inlet_step_ml": 1.942890293094024e-16,
+        "inventory_ml": 1.5834740119564933e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 4.440892098500626e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 1.607047828144914e-14,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "rk4",
+      "steps": 127,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 8.37019342725398e-12,
+        "Q_wk.in": 3.9968028886505635e-15,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 8.36664071357518e-12,
+        "V_wk": 1.255173742720217e-11,
+        "Q_wk.out": 4.18332035678759e-12,
+        "inlet_step_ml": 1.942890293094024e-16,
+        "inventory_ml": 1.5591639827113996e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 4.440892098500626e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 1.582067810090848e-14,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 6.0,
+      "method": "backward_euler",
+      "steps": 32,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 0.06311896041968623,
+        "Q_wk.in": 7.105427357601002e-15,
+        "P_outlet": 0.0,
+        "P_wk": 0.06311896041968623,
+        "V_wk": 0.1893568812590587,
+        "Q_wk.out": 0.031559480209843116,
+        "inlet_step_ml": 2.220446049250313e-16,
+        "inventory_ml": 7.327471962526033e-15
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 8.881784197001252e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 1.84297022087776e-14,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 6.0,
+      "method": "backward_euler",
+      "steps": 64,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 0.031610704914715626,
+        "Q_wk.in": 7.105427357601002e-15,
+        "P_outlet": 0.0,
+        "P_wk": 0.031610704914715626,
+        "V_wk": 0.09483211474414333,
+        "Q_wk.out": 0.015805352457357813,
+        "inlet_step_ml": 1.1102230246251565e-16,
+        "inventory_ml": 3.8163916471489756e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 8.881784197001252e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 3.017031069418863e-14,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 6.0,
+      "method": "backward_euler",
+      "steps": 128,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 0.015818194328751645,
+        "Q_wk.in": 1.4210854715202004e-14,
+        "P_outlet": 0.0,
+        "P_wk": 0.015818194328751645,
+        "V_wk": 0.04745458298626204,
+        "Q_wk.out": 0.007909097164375822,
+        "inlet_step_ml": 1.1102230246251565e-16,
+        "inventory_ml": 2.924049891106506e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 8.881784197001252e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 3.132216708223723e-14,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 6.0,
+      "method": "backward_euler",
+      "steps": 31,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 0.062084687944736316,
+        "Q_wk.in": 8.881784197001252e-15,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 0.062084687944732764,
+        "V_wk": 0.1862540638341983,
+        "Q_wk.out": 0.031042343972366382,
+        "inlet_step_ml": 4.440892098500626e-16,
+        "inventory_ml": 2.225997164373439e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 8.881784197001252e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 1.634803403760543e-14,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 6.0,
+      "method": "backward_euler",
+      "steps": 67,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 0.02841811416581308,
+        "Q_wk.in": 8.881784197001252e-15,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 0.02841811416581308,
+        "V_wk": 0.08525434249744279,
+        "Q_wk.out": 0.014209057082907428,
+        "inlet_step_ml": 1.942890293094024e-16,
+        "inventory_ml": 1.3926360065141807e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 8.881784197001252e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 2.0650148258027912e-14,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 6.0,
+      "method": "backward_euler",
+      "steps": 127,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 0.015759778512194345,
+        "Q_wk.in": 1.0658141036401503e-14,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 0.015759778512194345,
+        "V_wk": 0.047279335536586586,
+        "Q_wk.out": 0.007879889256096284,
+        "inlet_step_ml": 1.942890293094024e-16,
+        "inventory_ml": 1.9095836023552692e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 8.881784197001252e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 2.842170943040401e-14,
+      "exit": 2
+    },
+    {
+      "tau_over_T": 6.0,
+      "method": "rk4",
+      "steps": 32,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 1.4976464512983512e-10,
+        "Q_wk.in": 0.0,
+        "P_outlet": 0.0,
+        "P_wk": 1.4976464512983512e-10,
+        "V_wk": 4.4929748810318415e-10,
+        "Q_wk.out": 7.488232256491756e-11,
+        "inlet_step_ml": 0.0,
+        "inventory_ml": 1.3350431871117507e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 8.881784197001252e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 1.9761969838327786e-14,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 6.0,
+      "method": "rk4",
+      "steps": 64,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 9.343636975245317e-12,
+        "Q_wk.in": 0.0,
+        "P_outlet": 0.0,
+        "P_wk": 9.343636975245317e-12,
+        "V_wk": 2.8030910925735952e-11,
+        "Q_wk.out": 4.671818487622659e-12,
+        "inlet_step_ml": 0.0,
+        "inventory_ml": 1.1102230246251565e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 8.881784197001252e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 1.1102230246251565e-14,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 6.0,
+      "method": "rk4",
+      "steps": 128,
+      "errors": {
+        "phase_s": 0.0,
+        "P_inlet": 5.790923296444817e-13,
+        "Q_wk.in": 0.0,
+        "P_outlet": 0.0,
+        "P_wk": 5.790923296444817e-13,
+        "V_wk": 1.7408297026122455e-12,
+        "Q_wk.out": 2.8954616482224083e-13,
+        "inlet_step_ml": 0.0,
+        "inventory_ml": 2.3744894939170536e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 8.881784197001252e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 2.6867397195928788e-14,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 6.0,
+      "method": "rk4",
+      "steps": 31,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 1.4283330074249534e-10,
+        "Q_wk.in": 4.551914400963142e-15,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 1.4283152438565594e-10,
+        "V_wk": 4.284927968001284e-10,
+        "Q_wk.out": 7.141576219282797e-11,
+        "inlet_step_ml": 3.885780586188048e-16,
+        "inventory_ml": 2.7852473672518038e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 8.881784197001252e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 3.1530333899354446e-14,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 6.0,
+      "method": "rk4",
+      "steps": 67,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 7.119638212316204e-12,
+        "Q_wk.in": 3.3861802251067274e-15,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 7.116085498637403e-12,
+        "V_wk": 2.135180920959101e-11,
+        "Q_wk.out": 3.558930927738402e-12,
+        "inlet_step_ml": 1.942890293094024e-16,
+        "inventory_ml": 2.5757174171303632e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 8.881784197001252e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 2.1760371282653068e-14,
+      "exit": 0
+    },
+    {
+      "tau_over_T": 6.0,
+      "method": "rk4",
+      "steps": 127,
+      "errors": {
+        "phase_s": 1.1102230246251565e-16,
+        "P_inlet": 6.004086117172847e-13,
+        "Q_wk.in": 3.9968028886505635e-15,
+        "P_outlet": 8.881784197001252e-16,
+        "P_wk": 6.004086117172847e-13,
+        "V_wk": 1.7976731214730535e-12,
+        "Q_wk.out": 2.993161274389422e-13,
+        "inlet_step_ml": 1.942890293094024e-16,
+        "inventory_ml": 8.237333695949726e-14
+      },
+      "analytic": {
+        "periodic_volume_at_zero_ml": 0.0,
+        "periodic_inlet_mean_mmhg": 0.0,
+        "periodic_inlet_endpoint_mmhg": 0.0,
+        "asymptotic_to_cyclic_mean_ratio": 8.881784197001252e-16,
+        "volume_initial_ml": 0.0
+      },
+      "drift_ml": 8.527900607901984e-14,
+      "exit": 0
+    }
+  ],
+  "slow": {
+    "cold": {
+      "cycles": 41,
+      "beat_error": 0.009556579201717035,
+      "endpoint_transient_mmhg": -1.768064835656894,
+      "endpoint_numerical_error_mmhg": -5.10702591327572e-15,
+      "inlet_endpoint_error_mmhg": 1.768064835656899
+    },
+    "periodic": {
+      "cycles": 2,
+      "beat_error": 6.042837961318561e-16,
+      "endpoint_transient_mmhg": 0.0,
+      "endpoint_numerical_error_mmhg": -1.2434497875801753e-14,
+      "inlet_endpoint_error_mmhg": 1.2434497875801753e-14
+    }
+  },
+  "decomposition": [
+    {
+      "tau_over_T": 0.5,
+      "method": "backward_euler",
+      "vinit_ml": 5,
+      "max_abs_difference_mmhg": 1.1145598333150986e-15,
+      "endpoint_transient_mmhg": -8.507708178177726e-06,
+      "continuous_mean_gap_mmhg": 2.7178112411854283e-05,
+      "continuous_mean_change_mmhg": 0.00017364248486238042,
+      "endpoint_numerical_error_mmhg": -0.004116282596895666
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "rk4",
+      "vinit_ml": 5,
+      "max_abs_difference_mmhg": 1.114248125190509e-15,
+      "endpoint_transient_mmhg": -8.507708178177726e-06,
+      "continuous_mean_gap_mmhg": 2.7178112411854283e-05,
+      "continuous_mean_change_mmhg": 0.00017364248486238042,
+      "endpoint_numerical_error_mmhg": -8.596241456154804e-10
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "backward_euler",
+      "vinit_ml": 15,
+      "max_abs_difference_mmhg": 2.0209528495129803e-16,
+      "endpoint_transient_mmhg": 2.4753440585964994e-05,
+      "continuous_mean_gap_mmhg": -7.907556027263856e-05,
+      "continuous_mean_change_mmhg": -0.0005052181906362596,
+      "endpoint_numerical_error_mmhg": -0.004109606673743624
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "rk4",
+      "vinit_ml": 15,
+      "max_abs_difference_mmhg": 2.0213594253276623e-16,
+      "endpoint_transient_mmhg": 2.4753440585964994e-05,
+      "continuous_mean_gap_mmhg": -7.907556027263856e-05,
+      "continuous_mean_change_mmhg": -0.0005052181906362596,
+      "endpoint_numerical_error_mmhg": -8.57516522159295e-10
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "backward_euler",
+      "vinit_ml": 5,
+      "max_abs_difference_mmhg": 8.881784197001252e-16,
+      "endpoint_transient_mmhg": -1.354818850363677,
+      "continuous_mean_gap_mmhg": 1.6079495128341663,
+      "continuous_mean_change_mmhg": 0.6361248061883207,
+      "endpoint_numerical_error_mmhg": -0.020974500864732626
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "rk4",
+      "vinit_ml": 5,
+      "max_abs_difference_mmhg": 8.881784197001252e-16,
+      "endpoint_transient_mmhg": -1.354818850363677,
+      "continuous_mean_gap_mmhg": 1.6079495128341663,
+      "continuous_mean_change_mmhg": 0.6361248061883207,
+      "endpoint_numerical_error_mmhg": -2.828759448902929e-11
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "backward_euler",
+      "vinit_ml": 65,
+      "max_abs_difference_mmhg": 1.3322676295501878e-15,
+      "endpoint_transient_mmhg": 2.5240598642125263,
+      "continuous_mean_gap_mmhg": -2.9956483318307496,
+      "continuous_mean_change_mmhg": -1.1851157012606615,
+      "endpoint_numerical_error_mmhg": -0.0009205678867316713
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "rk4",
+      "vinit_ml": 65,
+      "max_abs_difference_mmhg": 1.3322676295501878e-15,
+      "endpoint_transient_mmhg": 2.5240598642125263,
+      "continuous_mean_gap_mmhg": -2.9956483318307496,
+      "continuous_mean_change_mmhg": -1.1851157012606615,
+      "endpoint_numerical_error_mmhg": 2.6774138461860275e-12
+    },
+    {
+      "tau_over_T": 6.0,
+      "method": "backward_euler",
+      "vinit_ml": 5,
+      "max_abs_difference_mmhg": 1.7763568394002505e-15,
+      "endpoint_transient_mmhg": -4.472471088310158,
+      "continuous_mean_gap_mmhg": 4.866775218633571,
+      "continuous_mean_change_mmhg": 0.8826403629756788,
+      "endpoint_numerical_error_mmhg": -0.011485614947959633
+    },
+    {
+      "tau_over_T": 6.0,
+      "method": "rk4",
+      "vinit_ml": 5,
+      "max_abs_difference_mmhg": 1.7763568394002505e-15,
+      "endpoint_transient_mmhg": -4.472471088310158,
+      "continuous_mean_gap_mmhg": 4.866775218633571,
+      "continuous_mean_change_mmhg": 0.8826403629756788,
+      "endpoint_numerical_error_mmhg": -1.7905676941154525e-12
+    },
+    {
+      "tau_over_T": 6.0,
+      "method": "backward_euler",
+      "vinit_ml": 125,
+      "max_abs_difference_mmhg": 2.6645352591003757e-15,
+      "endpoint_transient_mmhg": 7.983657868273752,
+      "continuous_mean_gap_mmhg": -8.687516923009143,
+      "continuous_mean_change_mmhg": -1.5755716559342245,
+      "endpoint_numerical_error_mmhg": 0.00460697258630649
+    },
+    {
+      "tau_over_T": 6.0,
+      "method": "rk4",
+      "vinit_ml": 125,
+      "max_abs_difference_mmhg": 2.6645352591003757e-15,
+      "endpoint_transient_mmhg": 7.983657868273752,
+      "continuous_mean_gap_mmhg": -8.687516923009143,
+      "continuous_mean_change_mmhg": -1.5755716559342245,
+      "endpoint_numerical_error_mmhg": 1.3224976669334865e-12
+    },
+    {
+      "tau_over_T": 20.0,
+      "method": "backward_euler",
+      "vinit_ml": 5,
+      "max_abs_difference_mmhg": 3.019806626980426e-14,
+      "endpoint_transient_mmhg": -10.31251317629548,
+      "continuous_mean_gap_mmhg": 10.574677138817268,
+      "continuous_mean_change_mmhg": 0.5421752907296382,
+      "endpoint_numerical_error_mmhg": -0.001852877040827039
+    },
+    {
+      "tau_over_T": 20.0,
+      "method": "rk4",
+      "vinit_ml": 5,
+      "max_abs_difference_mmhg": 3.019806626980426e-14,
+      "endpoint_transient_mmhg": -10.31251317629548,
+      "continuous_mean_gap_mmhg": 10.574677138817268,
+      "continuous_mean_change_mmhg": 0.5421752907296382,
+      "endpoint_numerical_error_mmhg": -1.5987211554602254e-14
+    },
+    {
+      "tau_over_T": 20.0,
+      "method": "backward_euler",
+      "vinit_ml": 405,
+      "max_abs_difference_mmhg": 3.197442310920451e-14,
+      "endpoint_transient_mmhg": 17.875010412453058,
+      "continuous_mean_gap_mmhg": -18.329427631586277,
+      "continuous_mean_change_mmhg": -0.939769850616418,
+      "endpoint_numerical_error_mmhg": 0.0014261296800341938
+    },
+    {
+      "tau_over_T": 20.0,
+      "method": "rk4",
+      "vinit_ml": 405,
+      "max_abs_difference_mmhg": 3.197442310920451e-14,
+      "endpoint_transient_mmhg": 17.875010412453058,
+      "continuous_mean_gap_mmhg": -18.329427631586277,
+      "continuous_mean_change_mmhg": -0.939769850616418,
+      "endpoint_numerical_error_mmhg": -7.105427357601002e-15
+    }
+  ],
+  "four_inputs": [
+    {
+      "tau_over_T": 0.5,
+      "method": "backward_euler",
+      "initialized": false,
+      "analytic_max_abs": 4.380176776841438e-16,
+      "drift_ml": 4.440892098500626e-14,
+      "periodic_wave_error_mmhg": null
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "backward_euler",
+      "initialized": true,
+      "analytic_max_abs": 2.7755575615628914e-17,
+      "drift_ml": 1.3683498778505054e-14,
+      "periodic_wave_error_mmhg": 0.14379125169332596
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "rk4",
+      "initialized": false,
+      "analytic_max_abs": 4.3785843549006e-16,
+      "drift_ml": 3.019806626980426e-14,
+      "periodic_wave_error_mmhg": null
+    },
+    {
+      "tau_over_T": 0.5,
+      "method": "rk4",
+      "initialized": true,
+      "analytic_max_abs": 2.7755575615628914e-17,
+      "drift_ml": 1.2434497875801753e-14,
+      "periodic_wave_error_mmhg": 9.795620314889675e-09
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "backward_euler",
+      "initialized": false,
+      "analytic_max_abs": 1.1102230246251565e-15,
+      "drift_ml": 3.907985046680551e-14,
+      "periodic_wave_error_mmhg": null
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "backward_euler",
+      "initialized": true,
+      "analytic_max_abs": 4.440892098500626e-16,
+      "drift_ml": 1.176836406102666e-13,
+      "periodic_wave_error_mmhg": 0.02618771228791772
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "rk4",
+      "initialized": false,
+      "analytic_max_abs": 1.1102230246251565e-15,
+      "drift_ml": 8.171241461241152e-14,
+      "periodic_wave_error_mmhg": null
+    },
+    {
+      "tau_over_T": 3.0,
+      "method": "rk4",
+      "initialized": true,
+      "analytic_max_abs": 4.440892098500626e-16,
+      "drift_ml": 7.460698725481052e-14,
+      "periodic_wave_error_mmhg": 7.531752999057062e-12
+    },
+    {
+      "tau_over_T": 20.0,
+      "method": "backward_euler",
+      "initialized": false,
+      "analytic_max_abs": 4.547473508864641e-13,
+      "drift_ml": 7.105427357601002e-14,
+      "periodic_wave_error_mmhg": null
+    },
+    {
+      "tau_over_T": 20.0,
+      "method": "backward_euler",
+      "initialized": true,
+      "analytic_max_abs": 4.547473508864641e-13,
+      "drift_ml": 4.144271731343352e-13,
+      "periodic_wave_error_mmhg": 0.004274979744820939
+    },
+    {
+      "tau_over_T": 20.0,
+      "method": "rk4",
+      "initialized": false,
+      "analytic_max_abs": 4.547473508864641e-13,
+      "drift_ml": 4.973799150320701e-14,
+      "periodic_wave_error_mmhg": null
+    },
+    {
+      "tau_over_T": 20.0,
+      "method": "rk4",
+      "initialized": true,
+      "analytic_max_abs": 4.547473508864641e-13,
+      "drift_ml": 1.2781442570997115e-12,
+      "periodic_wave_error_mmhg": 8.171241461241152e-14
+    }
+  ]
+}

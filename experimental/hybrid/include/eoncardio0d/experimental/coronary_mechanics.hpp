@@ -23,13 +23,14 @@ class CoronaryMechanics {
         const auto& d=l.d;
         const double va=x[l.va],vv=x[l.vv],sv=x[l.ventv]-l.v0;
         if(!(va>0&&vv>0&&sv>0))throw SolveFailure("Nonpositive coronary effective volume: "+d.name);
-        const double a=va/d.v1,b=vv/d.v2,m=std::min(a,b);
+        const double a=d.fixed_resistance?1.:va/d.v1,b=d.fixed_resistance?1.:vv/d.v2,m=std::min(a,b);
         const double aw=.75*(m/a)*(m/a),bw=.25*(m/b)*(m/b),w=aw+bw;
         if(!(w>0&&std::isfinite(w)))throw SolveFailure("Invalid coronary conductance");
         const double ga=a*a/d.r1,gm=(m*m/w)/d.rm,gv=b*b/d.r2;
         const double vp=x[l.ventp],outer=x[l.outer],k=d.alpha/sv;
         Values z{(1-d.depth)*outer+(d.depth+k)*vp,d.depth+k,1-d.depth,
             -k*vp/sv,ga,gm,gv,2*ga/va,2*gm*(aw/w)/va,2*gm*(bw/w)/vv,2*gv/vv};
+        if(d.fixed_resistance)z.dga=z.dgma=z.dgmv=z.dgv=0;
         if(!implicit_detail::finite({z.pim,z.dp_vent,z.dp_outer,z.dv_vent,z.ga,z.gm,z.gv,
             z.dga,z.dgma,z.dgmv,z.dgv}))throw SolveFailure("Nonfinite coronary law: "+d.name);
         return z;
@@ -44,6 +45,7 @@ public:
             throw std::invalid_argument("Missing coronary node: "+name);
         };
         for(const auto& d:cfg.coronary){
+            if(d.drive)throw std::invalid_argument("Single-ventricle coronary drive requires the RK4 network");
             if(d.name.empty()||!names.insert(d.name).second||d.from==d.to||
                (d.wall!="LV"&&d.wall!="RV"&&d.wall!="septum")||
                !implicit_detail::finite({d.depth,d.alpha,d.c1,d.c2,d.v1,d.v2,d.r1,d.rm,d.r2,d.ptm1,d.ptm2})||

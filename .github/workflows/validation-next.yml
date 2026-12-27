@@ -6,6 +6,16 @@ on:
       - 'include/**'
       - 'tests/**'
       - 'validation/next/**'
+      - 'validation/literature-refresh/periodic-boundaries/**'
+      - 'validation/literature-refresh/pressure-volume/**'
+      - 'validation/literature-refresh/kung2014/**'
+      - 'validation/literature-refresh/ozturk2022/**'
+      - 'validation/literature-refresh/thiel2026/**'
+      - 'tools/trace_diagnostics.cpp'
+      - 'validation/lechuga/cases/**'
+      - 'validation/literature/sharma_cases.py'
+      - 'examples/sharma.yaml'
+      - 'examples/joint_sharma.yaml'
       - 'CMakeLists.txt'
       - 'Makefile'
       - '.github/workflows/validation-next.yml'
@@ -37,17 +47,36 @@ jobs:
       - name: Configure
         run: cmake -S . -B build-next -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
       - name: Compile targeted native and diagnostics binaries
-        run: cmake --build build-next --config Release --target eon-cardio0d test_diagnostics test_transient test_model test_config --parallel 2
+        run: cmake --build build-next --config Release --target eon-cardio0d eon-trace eon-kung2014 test_diagnostics test_transient test_boundaries test_pressure_law test_tree test_model test_config --parallel 2
       - name: Run model, parser, integration and CLI tests
-        run: ctest --test-dir build-next -C Release -R '^(cardio_(diagnostics|transient|model|config)|cli_contract)$' --output-on-failure
+        run: ctest --test-dir build-next -C Release -R '^(cardio_(diagnostics|transient|boundaries|pressure_law|tree|model|config|pulsatile_rcr|kung_archive|thiel_archive|ozturk_graphs|ozturk_transfer)|cli_contract|cli_trace)$' --output-on-failure
       - name: Check default output invariance and optional diagnostics
         run: python validation/next/smoke_diagnostics.py --build build-next --out results/next-smoke
       - name: Verify archived evidence inventory (no expensive rerun)
         run: |
+          python -B validation/literature-refresh/periodic-boundaries/audit.py
           python -m unittest discover -s validation/next -p 'test_impact_profiles.py' -v
           python validation/next/check_impact.py
       - name: Install independent reference dependencies
-        run: python -m pip install numpy scipy
+        run: python -m pip install numpy scipy PyYAML
+      - name: Verify waveform-driven circuits against independent solutions
+        shell: pwsh
+        run: |
+          $exe = if ($env:RUNNER_OS -eq 'Windows') { 'build-next/Release/eon-cardio0d.exe' } else { 'build-next/eon-cardio0d' }
+          $base = 'validation/literature-refresh/periodic-boundaries'
+          foreach ($case in 'cuff', 'vessel') {
+            python -B "$base/verify_$case.py" $exe --out "results/next-smoke/$case"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          python -B validation/literature-refresh/pressure-volume/verify.py $exe --smoke --out results/next-smoke/pv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compare twelve independent closed loops with Kung Table 3 (offline)
+        shell: pwsh
+        run: |
+          $exe = if ($env:RUNNER_OS -eq 'Windows') { 'build-next/Release/eon-kung2014.exe' } else { 'build-next/eon-kung2014' }
+          python -B validation/literature-refresh/kung2014/verify.py --exe $exe --out results/kung --jobs 2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item results/kung/closed.json results/next-smoke/kung-closed.json
       - name: Verify independent mathematical components
         run: python -m unittest discover -s validation/next -p 'test_reference.py' -v
       - name: Run synthetic inverse problem with independent holdout

@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>两次压力观测与三参数反演 · EONCardio0D</title>
+<style>
+:root{color-scheme:light dark;--paper:#f3f5f5;--card:#fff;--ink:#122f39;--muted:#536b70;--edge:#d4dfdf;--sea:#00756d;--hot:#ad431f;--nav:#153f49;--soft:#e5f3ef;--tint:#f9ece1;--grid:#dbe4e5;--blue:#365fac}
+@media(prefers-color-scheme:dark){:root{--paper:#10191d;--card:#162429;--ink:#e3efef;--muted:#9fb7bf;--edge:#344c53;--sea:#5ed9bc;--hot:#ffab81;--nav:#255866;--soft:#203c39;--tint:#49362d;--grid:#35494f;--blue:#a5bcff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.62 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1240px;margin:auto;padding:26px clamp(12px,3vw,42px) 44px}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.brand{display:flex;gap:12px;align-items:center;font-weight:750;letter-spacing:.035em}
+.brand svg{width:35px;height:27px;stroke:var(--sea)}
+a{color:var(--sea);text-underline-offset:4px}
+p,h1,h2,h3{margin:0}
+h1{font-size:clamp(24px,3.1vw,38px);margin:22px 0 4px;line-height:1.25;letter-spacing:-.03em}
+h2{font-size:19px;line-height:1.45}
+h3{font-size:15px}
+.sub,small,.cap,footer,th{color:var(--muted)}
+small,.cap,footer{font-size:13px}
+button,select{font:inherit;font-size:14px;font-weight:550;color:var(--ink);border-radius:8px;border:1px solid var(--edge);background:var(--card);padding:8px 13px;min-height:40px;cursor:pointer}
+select{width:100%;min-width:0}
+input[type=range]{accent-color:var(--sea);width:100%;margin:0;cursor:pointer;min-width:0}
+button:hover,select:hover{border-color:var(--sea)}
+button[aria-pressed=true]{background:var(--nav);border-color:var(--nav);color:#fff}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+nav,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+nav{margin:24px 0 16px;border-bottom:1px solid var(--edge);padding-bottom:16px}
+nav button{font-size:15px;padding-inline:18px}
+.box{padding:clamp(14px,2.1vw,26px);border:1px solid var(--edge);background:var(--card);border-radius:15px;min-width:0}
+.toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.toolbar label{flex:1 1 172px;min-width:0;display:grid;gap:5px;color:var(--muted);font-size:13px}
+.flow{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);gap:15px;align-items:start}
+.v{display:grid;gap:15px;min-width:0}
+.between{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:10px}
+.tag{display:inline-block;font-size:13px;color:var(--sea);background:var(--soft);border-radius:8px;padding:4px 10px;font-weight:650}
+.tag.fail{background:var(--tint);color:var(--hot)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:13px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:6px}
+.mark{display:inline-block;width:10px;height:10px;background:var(--sea);border-radius:50%}
+.square{background:var(--hot);border-radius:1px}
+.line{height:3px;width:18px}
+.alt{width:18px;height:0;border-top:3px dashed var(--hot)}
+canvas{width:100%;display:block}
+#plot{height:clamp(330px,39vw,520px);cursor:crosshair;touch-action:pan-y}
+input:disabled{cursor:default}
+.turn{display:grid;grid-template-columns:auto minmax(60px,1fr) auto;align-items:center;gap:12px;font-size:13px}
+hr{border:none;border-top:1px solid var(--edge);margin:0}
+.inspector{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.inspector strong{display:block;font-size:17px;letter-spacing:-.02em}
+.reading{display:grid;gap:4px}
+.reading b{font-size:25px;letter-spacing:-.035em;line-height:1.25}
+.high{color:var(--sea)}
+.warn{color:var(--hot)}
+.track{height:8px;border-radius:8px;background:var(--grid);overflow:hidden}
+.track div{height:100%;background:var(--sea)}
+.track div.bad{background:var(--hot)}
+.caption{padding:13px 15px;background:var(--soft);border-radius:10px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{font-weight:450;border-bottom:1px solid var(--edge);padding:9px 4px;text-align:right;vertical-align:middle}
+th{font-size:13px}
+td:first-child,th:first-child{text-align:left}
+tr:last-child td{border:0}
+#transfer td:last-child,#transfer th:last-child{padding-right:0}
+#transfer .selected{background:var(--soft)}
+#curves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#curves canvas{height:228px}
+#families canvas{height:244px}
+@media(max-width:560px){
+ #familyTable table,#familyTable tbody{display:block}
+ #familyTable thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ #familyTable tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:11px 0;border-top:1px solid var(--edge)}
+ #familyTable td{border:0;padding:0;text-align:left;font-size:13px}
+ #familyTable td::before{content:attr(data-label);display:block;font-size:12px;color:var(--muted)}
+ h2{font-size:17px}
+}
+footer{border-top:1px solid var(--edge);margin-top:24px;padding-top:14px}
+@media(max-width:900px){.flow{grid-template-columns:1fr}#plot{height:484px}#curves{grid-template-columns:1fr}#curves canvas{height:232px}}
+@media(max-width:600px){body{font-size:14px}main{padding-top:15px}.toolbar{gap:9px}.toolbar label{flex-basis:140px}header{gap:6px}.brand{width:100%}nav{gap:6px}nav button,button{font-size:13px;padding:8px 10px}nav button{flex-grow:1}#plot{height:clamp(272px,91vw,460px)}.inspector{grid-template-columns:1fr 1fr}.box{padding:13px}.legend{font-size:12px}.flow,.v{gap:12px}td,th{font-size:12px}h1{margin-top:16px}.turn{gap:6px}input[type=range]{height:30px}}
+@media(pointer:coarse){button,select{min-height:44px}input[type=range]{height:44px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="brand"><svg viewBox="0 0 40 28" aria-hidden="true"><path d="M1 15H10L15 7 21 25 27 3 32 15H39" fill="none" stroke-width="3" stroke-linejoin="round"/></svg>EONCardio0D</div>
+ <div class="cap">Zenker、Rubin 与 Clermont · 2007 · 模型复核</div>
+</header>
+<h1>两次压力观测与三参数反演</h1>
+<p class="sub">在 240 秒观测到的动脉压设为 25 mmHg。随后 120 秒内增加 1500 mL，在 480 秒再次观测。两次模拟测量误差的标准差均为 5 mmHg。</p>
+<nav aria-label="复核内容">
+ <button data-pane="figure" aria-pressed="true">图 7 点云</button>
+ <button data-pane="integrate" aria-pressed="false">边际分布</button>
+ <button data-pane="families" aria-pressed="false">同压多解</button>
+</nav>
+<section id="figure">
+ <div class="toolbar">
+  <label>第二次压力<select id="panel"><option value="A">A · 30 mmHg</option><option value="B" selected>B · 50 mmHg</option><option value="C">C · 70 mmHg</option></select></label>
+  <label>阻力先验标准差<select id="prior"><option value="archive">0.25 · 论文附件</option><option value="paper">0.50 · 论文正文</option></select></label>
+  <label>首次后验的处理<select id="method"><option value="local">局部核平滑</option><option value="direct">直接更新</option></select></label>
+  <label>投影图层<select id="layer"><option value="both">原图与模拟叠加</option><option value="source">仅原图色点</option><option value="model">仅模拟点</option></select></label>
+ </div>
+ <div class="flow">
+  <div class="box v">
+   <div class="between"><h2 id="headline">95% 最高密度区</h2><span class="tag" id="status" aria-live="polite"></span></div>
+   <div class="legend"><span id="legendRef"><i class="mark square"></i>原图色点</span><span id="legendSim"><i class="mark"></i>模拟网格点</span><span id="legendPick">◎ 选中点</span></div>
+   <canvas id="plot" role="img" aria-label="原图投影和模拟网格点"></canvas>
+   <div class="turn"><label for="angle" id="rotation">视角 0°</label><input id="angle" type="range" min="-180" max="180" step="5" value="0"><button id="restore">原视角</button></div>
+   <div id="explore" class="v">
+    <hr>
+    <div class="between"><h3 id="rankLabel"></h3><button id="peak">最高密度点</button></div>
+    <input id="rank" type="range" value="1" min="1" max="1" aria-label="按概率从高到低选择可见点">
+    <div id="pointInfo" class="inspector" aria-live="polite"></div>
+   </div>
+   <p class="cap" id="hint"></p>
+  </div>
+  <div class="v">
+   <div class="box v">
+    <h2>投影吻合程度</h2>
+    <div class="reading" id="from"></div>
+    <div class="reading" id="to"></div>
+    <p class="cap">以原视角 5 像素为邻近标准。两个方向均达到 90% 才算符合。投影重合无法确定三维概率。</p>
+   </div>
+   <div class="box v">
+    <h2>相同区域能覆盖多少概率</h2>
+    <p class="caption" id="mass"></p>
+    <table id="transfer"><thead><tr><th>区域</th><th>绘图网格</th><th>独立积分</th></tr></thead><tbody></tbody></table>
+    <p id="scramble"></p>
+    <p class="cap" id="screenNote"></p>
+    <div class="row"><button id="exportCloud">导出点云 CSV</button><button id="inspect">查看边际分布</button></div>
+   </div>
+  </div>
+ </div>
+</section>
+<section id="integrate" hidden>
+ <div class="toolbar">
+  <label>观测条件<select id="stage"><option value="prior">先验</option><option value="before">仅第一次 · 25 mmHg</option><option value="30">25 → 30 mmHg</option><option value="40">25 → 40 mmHg</option><option value="50" selected>25 → 50 mmHg</option><option value="60">25 → 60 mmHg</option><option value="70">25 → 70 mmHg</option></select></label>
+  <button id="exportMargin">导出边际分布 CSV</button>
+ </div>
+ <div class="v">
+  <div class="box v">
+   <div class="between"><h2>参数的累积概率</h2><div class="legend"><span><i class="mark line"></i>附件 0.25</span><span><i class="alt"></i>正文 0.50</span></div></div>
+   <p class="sub">121.5 万个非等距网格单元按体积积分。曲线给出参数小于横轴取值的概率，虚直线标出表中的分界值。此处直接使用观测似然。</p>
+  </div>
+  <div id="curves"></div>
+  <div id="numerics" class="box v"></div>
+ </div>
+</section>
+<section id="families" hidden>
+ <div class="toolbar">
+  <label>回代的压力组合<select id="witness"><option value="30">25 → 30 mmHg</option><option value="40" selected>25 → 40 mmHg</option><option value="50">25 → 50 mmHg</option><option value="60">25 → 60 mmHg</option><option value="70">25 → 70 mmHg</option></select></label>
+  <button id="exportFits">导出独立回代 CSV</button>
+ </div>
+ <div class="box v">
+  <h2 id="fitHeading"></h2>
+  <p id="fitExplanation" class="caption"></p>
+  <div id="flowLegend" class="legend"><span><i class="mark"></i>240 秒流量</span><span><i class="mark square"></i>480 秒流量</span></div>
+  <canvas id="flows" role="img" aria-label="不同参数组合的模拟流量"></canvas>
+  <div id="familyTable"></div>
+  <p class="cap" id="fitFooter"></p>
+ </div>
+</section>
+<footer>
+ <p>初始血管总量 T 的单位为 mL，收缩倍率 c、外周阻力倍率 r 均无量纲。原图的坐标范围按刻度和点间距估算。图像取自 <a href="https://doi.org/10.1371/journal.pcbi.0030204.g007">Zenker 等，图 7（CC BY）</a>的数字化读数，输入来自 <a href="https://doi.org/10.1371/journal.pcbi.0030204.sd001">Text S1</a>。</p>
+ <p>全部压力均为论文设定的模拟条件。模型允许低容量下的非正压。仅用于方程复核和数值分析，不作个体诊疗判断。</p>
+</footer>
+</main>
+<script>
+"use strict";
+const D=__EON_DATA__, get=id=>document.getElementById(id), val=id=>get(id).value;
+const fmt=(x,k=2)=>x.toFixed(k), pct=(x,k=2)=>fmt(100*x,k)+"%", css=name=>getComputedStyle(document.body).getPropertyValue("--"+name).trim();
+const nice=x=>x<.0001?x.toExponential(2):fmt(x,4);
+let pane="figure",display=[],selected=0,scenario=null;
+
+function surface(el){
+ const w=el.clientWidth,h=el.clientHeight,dpr=Math.min(3,window.devicePixelRatio||1);
+ el.width=Math.round(dpr*w);el.height=Math.round(dpr*h);
+ const g=el.getContext("2d");g.scale(dpr,dpr);g.font='12px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+ g.textBaseline="middle";
+ const text=(s,x,y,align="center",color="muted")=>{
+  g.fillStyle=css(color);g.textAlign=align;g.fillText(s,x,y);
+ };
+ function line(x,y,a,b,color="grid",width=1){
+  g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.strokeStyle=css(color);g.lineWidth=width;g.stroke();
+ }
+ function dot(x,y,r,color){
+  g.fillStyle=css(color);g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+ }
+ return {g,w,h,text,line,dot};
+}
+function loadFigure(){
+ const code=val("panel"),prior=val("prior"),method=val("method"),post=D.levels[code];
+ const score=D.score[prior][method][code],cover=D.posterior[prior].outcomes[post].display;
+ const all=D.marks[prior][method][code].map(([i,j,k,m])=>{
+  const t=D.grid[0][i],c=D.grid[1][j],r=D.grid[2][k];
+  return {t,c,r,m,u:(t-3000)/4500,v:c/2.5,z:r/2};
+ }).sort((a,b)=>b.m-a.m);
+ display=all.filter(p=>p.u>=0&&p.u<=1&&p.v<=1&&p.z<=1);
+ selected=0;
+ scenario={all,code,score,prior,method,post};
+ get("rank").max=display.length;
+ get("rank").value=1;
+ get("headline").textContent=`图 7${code} · 95% 最高密度区`;
+ get("status").className="tag"+(score.passed?"":" fail");
+ get("status").textContent=score.passed?"双向符合":"覆盖超限";
+ for(const [id,stat,label] of [["from",score.from_image,"原图像素靠近模拟点"],["to",score.to_image,"模拟点靠近原图像素"]]){
+  const rate=stat.within5/stat.count;
+  get(id).innerHTML=`<small>${label}</small><div class="between"><b class="${rate>=.9?"high":"warn"}">${pct(rate)}</b><small>${stat.within5} / ${stat.count}</small></div>
+  <div class="track"><div class="${rate>=.9?"":"bad"}" style="width:${rate*100}%"></div></div>
+  <small>距离第 95 百分位为 ${fmt(stat.p95)} 像素</small>`;
+ }
+ const group=cover[method];
+ const check=D.sobol[prior][post][method];
+ get("scramble").textContent=`另用 8 组 Sobol 抽样检查同一区域，平均覆盖 ${pct(check.estimate)}，组间标准差为 ${fmt(check.sd*100,2)} 个百分点。`;
+ get("mass").textContent=`这些网格点在绘图分布中合计占 ${pct(score.mass)}。改用独立积分后，其周围半格内的概率为 ${pct(group.mass)}。`;
+ const tr=(s,a,b)=>`<tr><td>${s}</td><td>${pct(a,3)}</td><td>${pct(b,3)}</td></tr>`;
+ get("transfer").tBodies[0].innerHTML=group.components.map(([a,b],i)=>tr("点簇 "+(i+1),a,b)).join("")+tr("区外",1-score.mass,1-group.mass);
+ get("screenNote").textContent=`按三维相邻网格划分为 ${group.components.length} 个点簇。${score.nodes} 个入选点中有 ${all.length-display.length} 个在坐标框外。各点按三轴向两侧各扩展半格后与未平滑的积分网格相交。`;
+ drawFigure();
+}
+function drawFigure(){
+ const {g,w,h,text,line,dot}=surface(get("plot"));
+ const {code,score}=scenario,angle=Number(val("angle")),a=angle*Math.PI/180;
+ const [ox,oy,L,H,Z]=D.axes[code];
+ const showSource=angle===0&&val("layer")!=="model";
+ const showModel=val("layer")!=="source";
+ get("legendRef").hidden=!showSource;
+ for(const id of ["explore","legendSim","legendPick"])get(id).hidden=!showModel;
+ get("angle").disabled=!showModel;get("rotation").textContent=`视角 ${angle}°`;
+ get("hint").textContent=!showModel?"原图色点来自原刊 JPEG 的有色像素，图层保留位置，统一使用橙色。":angle?"三维点云已旋转。回到原视角后，可对照论文色点。":"点击模拟点或拖动序号滑杆查看参数。点的大小随网格概率增加。";
+ get("plot").setAttribute("aria-label",`图 7${code}。${get("hint").textContent} ${score.nodes} 个最高密度网格点。`);
+ const spin=(u,v)=>[.5+(u-.5)*Math.cos(a)-(v-.5)*Math.sin(a),.5+(u-.5)*Math.sin(a)+(v-.5)*Math.cos(a)];
+ const side=Math.abs(Math.cos(a))+Math.abs(Math.sin(a));
+ const pad=w<380?34:48,scale=Math.min((w-2*pad)/(2*L*side),(h-66)/(2*H*side+Z));
+ const xy=(x,y)=>[w/2+(x-ox)*scale,h/2+(y-oy-H+Z/2)*scale];
+ const at=(u,v,z)=>{const [i,j]=spin(u,v);return xy(ox+L*(i-j),oy+H*(i+j)-Z*z)};
+ const stick=(b,e,k="grid",width=1)=>line(...at(...b),...at(...e),k,width);
+ const top=[0,1].flatMap(u=>[0,1].map(v=>[u,v])).sort((b,c)=>at(...b,0)[1]-at(...c,0)[1]);
+ const [fu,fv]=top[0], [lu,lv]=top.reduce((b,c)=>at(...b,0)[0]<at(...c,0)[0]?b:c);
+ for(let i=0;i<=4;i++){
+  const q=i/4;
+  stick([q,0,0],[q,1,0]);stick([0,q,0],[1,q,0]);
+  stick([fu,q,0],[fu,q,1]);stick([q,fv,0],[q,fv,1]);
+  stick([fu,0,q],[fu,1,q]);stick([0,fv,q],[1,fv,q]);
+ }
+ stick([lu,lv,0],[lu,lv,1],"muted");
+ for(const q of [0,.5,1]){
+  const [x,y]=at(lu,lv,q);
+  text(String(q*2),x-6,y,"right");
+ }
+ const [rx,ry]=at(lu,lv,1);
+ text("r",rx,ry-14,"center","ink");
+ function axis(i){
+  const p=i?1-fu:1-fv;
+  const ref=t=>i?[p,t,0]:[t,p,0];
+  stick(ref(0),ref(1),"muted");
+  const [x,y]=at(...ref(.5));
+  const offset=Math.sign(x-w/2)*10;
+  const title=i?"c":"T (mL)";
+  text(title,x+offset,y+27,"center","ink");
+  if(!angle){
+   const ticks=i?(w<400?[.5,2]:[.5,1,1.5,2]):(w<400?[4000,7000]:[4000,5000,6000,7000]);
+   for(const value of ticks){
+    const [X,Y]=at(...ref(i?value/2.5:(value-3000)/4500));
+    text(String(value),X+offset,Y+11);
+   }
+  }
+ }
+ axis(0);axis(1);
+ if(showSource){
+  g.fillStyle=css("hot");g.globalAlpha=showModel?.75:1;
+  for(const [x,first,last] of D.source[code]){
+   const [u,v]=xy(x-.5,first-.5);
+   g.fillRect(u,v,Math.max(scale,.85),(last-first)*scale);
+  }
+  g.globalAlpha=1;
+ }
+ if(!showModel)return;
+ g.fillStyle=css("sea");
+ for(let i=display.length-1;i>=0;i--){
+  const p=display[i];
+  [p.x,p.y]=at(p.u,p.v,p.z);
+  const rad=Math.max(1.1,1.55*scale)+Math.sqrt(p.m/score.max)*Math.max(1.2,1.6*scale);
+  g.beginPath();g.arc(p.x,p.y,rad,0,Math.PI*2);g.fill();
+ }
+ const pick=display[selected];
+ g.beginPath();g.arc(pick.x,pick.y,6,0,Math.PI*2);g.strokeStyle=css("ink");g.lineWidth=1.6;g.stroke();
+ dot(pick.x,pick.y,2,"card");
+ get("rankLabel").textContent=`概率排序 · ${selected+1} / ${display.length} 个可见点`;
+ get("pointInfo").innerHTML=[["T (mL)",fmt(pick.t,2)],["收缩倍率 c",nice(pick.c)],["阻力倍率 r",nice(pick.r)],["单点概率",pct(pick.m,4)]].map(([n,v])=>`<div><small>${n}</small><strong>${v}</strong></div>`).join("");
+}
+function pickPoint(k){
+ selected=k;get("rank").value=k+1;drawFigure();
+}
+get("plot").onclick=e=>{
+ if(val("layer")==="source")return;
+ const box=e.currentTarget.getBoundingClientRect();
+ let i=0,best=20;
+ display.forEach((p,n)=>{const dist=Math.hypot(e.clientX-box.left-p.x,e.clientY-box.top-p.y);
+  if(dist<best){best=dist;i=n}});
+ if(best<20)pickPoint(i);
+};
+get("peak").onclick=()=>pickPoint(0);
+get("rank").oninput=()=>pickPoint(Number(val("rank"))-1);
+get("angle").oninput=drawFigure;
+get("restore").onclick=()=>{get("angle").value=0;get("layer").value="both";drawFigure()};
+get("layer").onchange=()=>{if(val("layer")!=="model")get("angle").value=0;drawFigure()};
+for(const id of ["prior","method","panel"])get(id).onchange=loadFigure;
+
+const labels=["初始总量 T · mL","收缩倍率 c","阻力倍率 r"], cuts=[3825,.1,.45];
+const keys=["archive","paper"],names=["附件","正文"];
+const stages=id=>D.posterior[id].outcomes[val("stage")];
+function drawMargins(){
+ get("curves").replaceChildren();
+ const index=D.obs.indexOf(val("stage"));
+ [..."Tcr"].forEach((code,i)=>{
+  const box=document.createElement("div");box.className="box v";
+  const displayValue=v=>i?fmt(v,3):fmt(v,0);
+  const entries=keys.map((k,j)=>{
+   const v=stages(k).marginal[i];
+   return `<tr><td>${names[j]}</td><td>${displayValue(v.mean)}</td><td>${v.interval.map(displayValue).join("–")}</td><td>${pct(v.event,1)}</td></tr>`;
+  });
+  box.innerHTML=`<h2>${labels[i]}</h2><canvas role="img" aria-label="${labels[i]} 的两条累积概率曲线"></canvas>
+   <table><thead><tr><th>先验</th><th>均值</th><th>90% 区间</th><th>&lt; ${cuts[i]}</th></tr></thead><tbody>${entries.join("")}</tbody></table>`;
+  get("curves").appendChild(box);
+  const {g,w,h,text,line}=surface(box.querySelector("canvas"));
+  const a=D.margins[code],left=39,right=w-15,bottom=h-27,top=15;
+  const x0=a[0][0]-a[0][1]/2,x1=a[a.length-1][0]+a[a.length-1][1]/2;
+  const xx=x=>left+(x-x0)/(x1-x0)*(right-left),yy=y=>bottom-y*(bottom-top);
+  for(const q of [0,.25,.5,.75,1]){
+   line(left,yy(q),right,yy(q));text(pct(q,0),left-6,yy(q),"right");
+  }
+  const ticks=i?[0,1,2,3]:w<330?[2000,5000,8000]:[2000,4000,6000,8000];
+  for(const t of ticks)text(t,xx(t),bottom+15);
+  g.setLineDash([2,4]);line(xx(cuts[i]),top,xx(cuts[i]),bottom,"muted");
+  keys.forEach((k,j)=>{
+   let p=0;g.beginPath();g.moveTo(left,bottom);
+   for(const row of a){p+=row[2+index+j*D.obs.length];g.lineTo(xx(row[0]+row[1]/2),yy(p))}
+   g.setLineDash(j?[6,4]:[]);g.lineWidth=2.5;g.strokeStyle=css(j?"hot":"sea");g.stroke();
+  });
+  g.setLineDash([]);
+ });
+ const stat=keys.map((k,j)=>{
+  const t=stages(k);
+  return `<tr><td>${names[j]}</td><td>${pct(t.coarse.tv,3)}</td><td>${pct(t.steady.tv,5)}</td><td>${pct(t.tail_estimate,3)}</td></tr>`;
+ });
+ const checks=keys.map((key,j)=>{
+  const q=D.sobol[key][val("stage")];
+  return `<tr><td>${names[j]}</td>${["event_T","event_c","event_r"].map(name=>`<td>${pct(q[name].estimate,2)}</td>`).join("")}</tr>`;
+ });
+ get("numerics").innerHTML=`<h2>数值敏感性</h2>
+  <table><thead><tr><th>先验</th><th>粗网格总变差</th><th>稳态总变差</th><th>域外估计上界</th></tr></thead><tbody>${stat.join("")}</tbody></table>
+  <p class="cap">粗网格每个方向的单元数均为主网格的三分之一，稳态近似用两次平衡压力。总变差以主网格的有限时长结果为基准。域外上界依赖域内数值积分。区间取边际概率的第 5 和 95 百分位。</p>
+  <h3>独立抽样的平均概率</h3>
+  <table><thead><tr><th>先验</th><th>T &lt; 3825</th><th>c &lt; 0.1</th><th>r &lt; 0.45</th></tr></thead><tbody>${checks.join("")}</tbody></table>
+  <p class="cap">将 8 组独立扰动的 Sobol 序列分别积分，每组 65,536 点。各区域可以重叠。</p>`;
+}
+function fitSet(){return D.families.filter(p=>p.post===Number(val("witness")))}
+function tableLabels(){
+ const headers=get("familyTable").querySelectorAll("th");
+ get("familyTable").querySelectorAll("tbody tr").forEach(row=>{
+  [...row.cells].forEach((td,i)=>td.dataset.label=headers[i].textContent);
+ });
+}
+function drawFits(){
+ const data=fitSet(),first=data[0],empty=first.post===30;
+ get("flows").hidden=get("flowLegend").hidden=empty;
+ if(empty){
+  get("fitHeading").textContent="两个平衡点无法同时满足 25、30 mmHg";
+  const a=first.steady_before,b=first.steady_after;
+  get("fitExplanation").textContent=`在相同反馈模型、正倍率和总量增加 1500 mL 的条件下，两个平衡压力与给定压力的欧氏距离必然大于 5.67 mmHg。下面这组参数给出 ${fmt(Math.hypot(a-25,b-30),5)} mmHg，接近下界。`;
+  get("familyTable").innerHTML=`<table><thead><tr><th>总量 mL</th><th>c</th><th>r</th><th>第一次平衡压</th><th>第二次平衡压</th></tr></thead><tbody><tr><td>${first.T}</td><td>${nice(first.c)}</td><td>${first.r}</td><td>${fmt(a,5)}</td><td>${fmt(b,5)}</td></tr></tbody></table>`;
+  get("fitFooter").textContent=`同一参数的独立时程计算给出 ${fmt(first.pa240,5)} 和 ${fmt(first.pa480,5)} mmHg。下界只针对平衡方程。极小 c 用于构造边界例子。图 7A 的压力似然允许存在误差。`;
+  tableLabels();return;
+ }
+ const span=k=>{const vals=data.map(x=>x[k]);return [Math.min(...vals),Math.max(...vals)]};
+ const [low,high]=span("co480"),[minHR,maxHR]=span("bpm480");
+ get("fitHeading").textContent="同样的两次压力，四组不同参数";
+ get("fitExplanation").textContent=`第二次观测时，四组模型流量的最大值与最小值相差 ${fmt(high/low,2)} 倍。心率只相差 ${fmt(maxHR-minHR,7)} 次/分。在平衡状态下，心率完全由动脉压经反馈曲线决定。`;
+ const {g,w,h,text,line,dot}=surface(get("flows"));
+ const top=18,left=47,right=w-17,bottom=h-31,ceiling=Math.ceil(high/10)*10;
+ const xx=x=>left+x/ceiling*(right-left);
+ const count=w<400?3:5;
+ for(let i=0;i<=count;i++){
+  const n=i*ceiling/count,x=xx(n);
+  line(x,top,x,bottom);text(fmt(n,n%1===0?0:1),x,bottom+15);
+ }
+ text("mL/s",0,bottom+15,"left");
+ data.forEach((p,i)=>{
+  const y=top+(i+.5)*(bottom-top)/4,u=xx(p.co240),v=xx(p.co480);
+  text("解 "+(i+1),0,y,"left","ink");line(u,y,v,y,"muted",1.5);dot(u,y,5,"sea");
+  g.fillStyle=css("hot");g.fillRect(v-5,y-5,10,10);
+  text(fmt(p.co240),u,y-14,"center","sea");text(fmt(p.co480),v,y+14,"center","hot");
+ });
+ const row=(d,i)=>`<tr><td>解 ${i+1}</td><td>${fmt(d.T,2)}</td><td>${fmt(d.c,5)}</td><td>${fmt(d.r,2)}</td><td>${fmt(d.co240)}</td><td>${fmt(d.co480)}</td></tr>`;
+ get("familyTable").innerHTML=`<table><thead><tr><th>编号</th><th>T (mL)</th><th>c</th><th>r</th><th>240 s 流量</th><th>480 s 流量</th></tr></thead><tbody>${data.map(row).join("")}</tbody></table>`;
+ tableLabels();
+ const err=Math.max(...data.map(x=>Math.max(Math.abs(x.pa240-25),Math.abs(x.pa480-first.post))));
+ get("fitFooter").textContent=`流量单位为 mL/s。独立 DOP853 回代时最大压力误差为 ${err.toExponential(2)} mmHg。表中只显示舍入值，导出可得到完整参数。其他观测是否能唯一确定参数仍取决于模型和输入。`;
+}
+function csvFile(name,header,rows){
+ const text=[header,...rows].map(r=>r.join(",")).join("\r\n")+"\r\n";
+ const url=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"}));
+ const link=document.createElement("a");link.href=url;link.download="zenker-"+name+".csv";link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+get("exportCloud").onclick=()=>{
+ const {all,code,prior,method}=scenario;
+ csvFile(`7${code}-${prior}-${method}`,["T_ml","c","r","probability","visible"],
+  all.map(p=>[p.t,p.c,p.r,p.m,Number(p.u>=0&&p.u<=1&&p.v<=1&&p.z<=1)]));
+};
+get("exportMargin").onclick=()=>{
+ const i=2+D.obs.indexOf(val("stage"));
+ csvFile("marginals-"+val("stage"),["axis","center","width","archive_mass","paper_mass"],
+  [..."Tcr"].flatMap(k=>D.margins[k].map(r=>[k,r[0],r[1],r[i],r[i+D.obs.length]])));
+};
+get("exportFits").onclick=()=>{
+ const fits=fitSet(),header=Object.keys(fits[0]);
+ csvFile("witness-"+val("witness"),header,fits.map(d=>header.map(k=>d[k])));
+};
+function redraw(){
+ if(pane==="figure")drawFigure();
+ if(pane==="integrate")drawMargins();
+ if(pane==="families")drawFits();
+}
+function openPane(next){
+ pane=next;
+ for(const btn of document.querySelectorAll("[data-pane]")){
+  const active=btn.dataset.pane===pane;
+  btn.setAttribute("aria-pressed",String(active));get(btn.dataset.pane).hidden=!active;
+ }
+ redraw();
+}
+for(const btn of document.querySelectorAll("[data-pane]"))btn.onclick=()=>openPane(btn.dataset.pane);
+get("inspect").onclick=()=>{get("stage").value=scenario.post;openPane("integrate")};
+get("stage").onchange=drawMargins;get("witness").onchange=drawFits;
+let pending;
+window.addEventListener("resize",()=>{cancelAnimationFrame(pending);pending=requestAnimationFrame(redraw)});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",redraw);
+loadFigure();
+</script>
+</body>
+</html>

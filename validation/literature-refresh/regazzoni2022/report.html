@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>机械能收支与循环方向 · EONCardio0D</title>
+<style>
+:root{--paper:#f7f7f3;--panel:#fff;--ink:#102e38;--dim:#50666f;--rule:#dae1e1;--line:#d0dbde;--deep:#153c46;--on:#fff;--ref:#146c61;--other:#8541ac;--cold:#e6f3ef;--warn:#9e4112;--bias:#fff0e2;--muted:#eef1f0}
+@media(prefers-color-scheme:dark){:root{--paper:#101c21;--panel:#16272d;--ink:#eff8fc;--dim:#b1c7ce;--rule:#395057;--line:#36515a;--deep:#b5e5db;--on:#062e29;--ref:#60dfbf;--other:#dfacff;--cold:#13423a;--warn:#ffaf7c;--bias:#402919;--muted:#23383e}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+main{width:min(1270px,100%);margin:auto;padding:18px clamp(12px,3vw,42px) 36px}
+header,nav,.row,.tools,.key,.readout{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header,.row{justify-content:space-between}
+header{padding-bottom:12px;border-bottom:1px solid var(--rule)}
+.brand{font-size:16px;font-weight:720;letter-spacing:.03em}
+.kicker,small,.note,summary,footer,.key{font-size:13px;color:var(--dim)}
+.kicker{font-weight:600;letter-spacing:.06em;margin:20px 0 6px;color:var(--ref)}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(27px,4vw,42px);line-height:1.3;letter-spacing:-.025em}
+h2{font-size:18px;line-height:1.45}
+h3{font-size:15px}
+#lead{color:var(--dim);margin-top:7px;max-width:64em}
+nav{gap:4px;margin:20px 0 16px}
+button,select,input{font:inherit;min-width:0;max-width:100%}
+button,select{padding:7px 12px;border:1px solid var(--rule);border-radius:8px;color:var(--ink);background:var(--panel);min-height:40px;cursor:pointer}
+button:hover,select:hover{border-color:var(--ref)}
+button[aria-pressed=true]{background:var(--deep);color:var(--on);border-color:var(--deep)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--other);outline-offset:2px}
+button#download{font-size:13px;padding:6px 12px}
+input{accent-color:var(--ref)}
+a{color:var(--ref);text-underline-offset:3px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(275px,.41fr);gap:14px;align-items:start}
+.box{border:1px solid var(--rule);border-radius:15px;padding:clamp(13px,2vw,22px);background:var(--panel);min-width:0}
+.tools{align-items:end;gap:10px;margin-bottom:14px}
+label{display:block;font-size:13px;color:var(--dim);min-width:0}
+select{display:block;font-size:14px;margin-top:4px;width:100%}
+#sourceWrap,#fieldWrap{flex:1 1 200px}
+#modeWrap{flex:1 1 154px}
+.key{margin:10px 0 0;gap:14px}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key span::before{content:"";width:22px;border-top:3px solid var(--ref)}
+.key span+span::before{border-color:var(--other);border-top-style:dashed}
+svg{width:100%;height:auto;display:block;overflow:visible;font-family:inherit;color:var(--dim);touch-action:pan-y}
+svg text{fill:currentColor;font-size:12px}
+.line{fill:none;stroke-linejoin:round;stroke-linecap:round;stroke-width:2.2}
+.grid{stroke:var(--line);stroke-width:.8}
+.zero{stroke:var(--dim);stroke-width:1;opacity:.8}
+.guide{stroke:var(--dim);stroke-width:1.1;stroke-dasharray:3 3}
+#inspect{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center}
+#sample{height:28px;width:100%;margin:0}
+#position{font-weight:650;font-size:14px;color:var(--ink)}
+.readout{background:var(--muted);border-radius:8px;padding:10px 12px;gap:8px 26px;margin:7px 0 12px;font-size:14px;justify-content:space-between}
+.readout b{font-weight:650}
+#first{color:var(--ref)}
+#second{color:var(--other)}
+.side{border-top:3px solid var(--ref)}
+.side h2{margin-bottom:13px}
+.measures{margin:0}
+.measures div{padding:10px 0;border-top:1px solid var(--rule)}
+dt{color:var(--dim);font-size:13px}
+dd{font-weight:620;margin:1px 0 0;font-size:19px;line-height:1.4}
+dd small{font-weight:450}
+.flag{background:var(--bias);color:var(--warn);padding:11px 13px;border-radius:8px;font-size:14px;margin-top:12px}
+#detail{margin-top:14px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin:10px 0 12px;font-size:14px}
+td,th{padding:8px 12px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{color:var(--dim);font-size:13px;font-weight:500}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+td:last-child,th:last-child{padding-right:0}
+td.out{color:var(--warn);font-weight:650}
+td.ok{color:var(--ref);font-weight:650}
+details{border-top:1px solid var(--rule);padding-top:12px;margin-top:16px}
+summary{cursor:pointer;color:var(--ref);font-size:14px}
+details p{margin-top:9px}
+footer{margin:22px 0 0;padding-top:14px;border-top:1px solid var(--rule)}
+footer a{margin-right:12px}
+#wall{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.pair{padding:12px;background:var(--muted);border-radius:10px}
+.pair h3{margin-bottom:12px}
+.pair .term{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
+.scale{position:relative;margin:6px 0 13px;height:14px;background:var(--panel);border-radius:2px}
+.scale::after{position:absolute;left:50%;top:-3px;width:1px;height:20px;content:"";background:var(--dim)}
+.scale b{display:block;height:100%;position:absolute;background:var(--ref)}
+.scale.force b{background:var(--other)}
+#wallNote{margin:12px 0}#wall{margin-bottom:14px}
+@media(max-width:910px){
+.layout{grid-template-columns:1fr}.measures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+}
+@media(max-width:540px){
+#wall{grid-template-columns:1fr}header{gap:5px}nav button{padding:7px 9px;font-size:14px}
+#sourceWrap,#modeWrap,#fieldWrap{flex-basis:100%}.readout{gap:4px 14px}
+.measures dd{font-size:16px}.box{padding:12px}.measures{gap:0 10px}svg text{font-size:11px}
+button,select{min-height:44px}#sample{height:44px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><span class="brand">EONCardio0D</span><small>0D 循环核验　/　Regazzoni 等 · 2022</small></header>
+<p class="kicker">MECHANICAL ENERGY　/　图 4 与表 3</p>
+<h1>心脏做的功去了哪里？</h1>
+<p id="lead">按图示时间积分可还原 182.52 kJ/日。把同一拍的积分除以表中周期，结果变成 190.05 kJ/日。下方可逐点核对功率、储能与流量方向。</p>
+<nav aria-label="核验内容">
+<button type="button" data-tab="figure" aria-pressed="true">图 4 收支</button>
+<button type="button" data-tab="model" aria-pressed="false">方程复算</button>
+<button type="button" data-tab="ks" aria-pressed="false">隔膜压力功</button>
+</nav>
+<div class="layout">
+<section class="box">
+<div class="tools">
+<label id="sourceWrap" hidden>试验条件<select id="source"></select></label>
+<label id="fieldWrap">比较量<select id="field"></select></label>
+<label id="modeWrap" hidden>比较方式<select id="mode"></select></label>
+</div>
+<div class="row"><h2 id="title"></h2><button id="download" type="button">导出 CSV</button></div>
+<figure id="plots">
+<div class="key"><span id="refLabel"></span><span id="testLabel"></span></div>
+<svg id="mainChart" role="img" aria-label="叠加曲线"></svg>
+<svg id="residual" role="img" aria-label="两条曲线逐点差值"></svg>
+<label id="inspect"><input type="range" id="sample" min="0" max="833" step="1" value="94" aria-label="选择观测点"><span id="position"></span></label>
+<div class="readout"><b id="first"></b><b id="second"></b><span id="diff"></span></div>
+</figure>
+<div id="wallPanel" hidden>
+<p class="note" id="wallNote"></p>
+<div id="wall"></div>
+</div>
+<p class="note" id="caption"></p>
+</section>
+<aside class="box side" aria-live="polite">
+<h2 id="subhead"></h2>
+<dl class="measures" id="stats"></dl>
+<p class="flag" id="flag"></p>
+</aside>
+</div>
+<section class="box" id="detail">
+<h2 id="tableTitle"></h2>
+<div class="scroll" id="table"></div>
+<p class="note" id="explain"></p>
+<details><summary id="methodLabel">方法与限制</summary><div id="method"></div></details>
+</section>
+<footer>
+<a href="https://doi.org/10.1016/j.jcp.2022.111083" target="_blank" rel="noopener noreferrer">Regazzoni 等正式论文</a>
+<a href="https://re.public.polimi.it/handle/11311/1201855" target="_blank" rel="noopener noreferrer">出版版存档</a>
+<a href="https://arxiv.org/pdf/2011.15040#page=17" target="_blank" rel="noopener noreferrer">预印本图 4</a>
+<a href="https://doi.org/10.1016/j.medengphy.2005.10.004" target="_blank" rel="noopener noreferrer">Korakianitis 与 Shi 2006</a>
+<p>图形衍生数据据 F. Regazzoni 等，J. Comput. Phys. 457 (2022) 111083，图 4。出版版遵循 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>。中心线由预印本提取、去重、校准，部分曲线按拍初归零。仅用于数值研究。</p>
+</footer>
+</main>
+<script type="application/json" id="dataset">/*DATA*/</script>
+<script>
+/*SCRIPT*/
+</script>
+</body>
+</html>

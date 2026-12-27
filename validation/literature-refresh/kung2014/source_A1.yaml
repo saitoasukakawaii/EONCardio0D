@@ -1,0 +1,273 @@
+# Ethan Kung (2018), https://doi.org/10.17632/r654xpb8n2.1, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Derived from generated inputs. Converted to EON units, states and harmonic convention.
+title: Kung 2014 / A1 / 2018 parameters
+hr: 79.875209697
+integrator: rk4
+duration_s: 12.000000788248144
+total_steps: 600000
+sample_every: 50
+first_sample: 49
+modules:
+- type: C
+  name: svc
+  C: 1.5701632499694824
+  Vinit: 26.582863821983338
+  Pext: -3.7
+  Pext_amp: -3.9
+  Pext_period_s: 3.0046869474699953
+- type: C
+  name: ub
+  C: 3.375850929
+  Vinit: 267.97504674401995
+- type: C
+  name: ao
+  C: 0.549557128
+  Vinit: 53.897265771472
+  Pext: -3.7
+  Pext_amp: -3.9
+  Pext_period_s: 3.0046869474699953
+- type: C
+  name: thao
+  C: 0.164765863
+  Vinit: 15.868600265530002
+  Pext: -3.7
+  Pext_amp: -3.9
+  Pext_period_s: 3.0046869474699953
+- type: C
+  name: abao
+  C: 0.348540907
+  Vinit: 32.27837339727
+- type: C
+  name: lega
+  C: 1.541507744
+  Vinit: 101.97073726560001
+- type: C
+  name: legv
+  C: 7.850816113
+  Vinit: 173.11049529164998
+- type: C
+  name: abivc
+  C: 7.065734386444092
+  Vinit: 93.47966593265534
+- type: C
+  name: thivc
+  C: 0.7850816249847412
+  Vinit: 13.291431910991669
+  Pext: -3.7
+  Pext_amp: -3.9
+  Pext_period_s: 3.0046869474699953
+- type: C
+  name: l
+  C: 4.751863469
+  Vinit: 46.102579376238
+- type: C
+  name: k
+  C: 1.97840566
+  Vinit: 34.8990758424
+- type: C
+  name: i
+  C: 1.182725447
+  Vinit: 11.474802286793999
+- type: C
+  name: p1
+  C: 1.570163223
+  Vinit: 18.273559589274
+  Pext: -3.7
+  Pext_amp: -3.9
+  Pext_period_s: 3.0046869474699953
+- type: C
+  name: p2
+  C: 1.570163223
+  Vinit: 18.273559589274
+  Pext: -3.7
+  Pext_amp: -3.9
+  Pext_period_s: 3.0046869474699953
+- type: Junction
+  name: pul
+- type: Chamber
+  name: sa
+  activation: additive_cosine
+  Ea: 1.3333333333333333
+  A: 0.35
+  B: 0.225
+  V0: 15.0
+  Vinit: 12.20574222
+  start: 0.6538006278580945
+  duration_s: 0.247605456
+  Pext: -3.7
+  Pext_amp: -3.9
+  Pext_period_s: 3.0046869474699953
+- type: Chamber
+  name: sv
+  activation: fourier
+  Ep: 0.199
+  Ea: 2.375219007
+  V0: -3.293829911
+  Vinit: 105.3871812
+  wave_period_s: 0.9170572466666668
+  cutoff_s: 0.9170563296094201
+  harmonics:
+  - - 0.22379165887832642
+    - -0.0
+  - - 0.041053541004657745
+    - 0.4094845950603485
+  - - -0.23140111565589905
+    - 0.026813529431819916
+  - - 0.017514608800411224
+    - -0.08519016206264496
+  - - 0.013159473426640034
+    - 0.05010986328125
+  - - -0.04729332774877548
+    - -0.00021048300550319254
+  - - -0.0013393709668889642
+    - -0.022154521197080612
+  - - -3.991699850303121e-05
+    - 0.005933290813118219
+  - - -0.012594069354236126
+    - -0.0024557351134717464
+  - - -0.0011213619727641344
+    - -0.009165310300886631
+  - - 0.0016007539816200733
+    - -0.0005593280075117946
+  - - -0.0029655189719051123
+    - -0.00161013996694237
+  - - 0.00044508700375445187
+    - -0.003430949989706278
+  - - 0.0009582649799995124
+    - -0.00040949101094156504
+  - - 4.164000074524665e-06
+    - -0.0005575640243478119
+  - - 4.150300082983449e-05
+    - -0.00021744899277109653
+  - - -1.4608000128646381e-05
+    - -0.0003308079903945327
+  - - -9.419099660590291e-05
+    - -0.00017029499576892704
+  - - -3.556099909474142e-05
+    - -0.0001982749963644892
+  - - -3.991699850303121e-05
+    - -0.0001470139977755025
+  Pext: -3.7
+  Pext_amp: -3.9
+  Pext_period_s: 3.0046869474699953
+- type: RL
+  name: uba
+  from: ao
+  to: ub
+  R: 0.686539042
+  L: 0.000548
+  Qinit: 23.63268726
+- type: RL
+  name: thao
+  from: ao
+  to: thao
+  R: 0.081770805
+  L: 0.001332
+  Qinit: 21.53462094
+- type: RL
+  name: abao
+  from: thao
+  to: abao
+  R: 0.620403007
+  L: 0.001332
+  Qinit: 8.004685374
+- type: RL
+  name: lega
+  from: abao
+  to: lega
+  R: 1.520810926
+  L: 0.001332
+  Qinit: 17.23772862
+- type: R
+  name: ubv
+  from: ub
+  to: svc
+  R: 2.397970808
+- type: R
+  name: la
+  from: thao
+  to: l
+  R: 8.578021173
+- type: R
+  name: ka
+  from: thao
+  to: k
+  R: 6.042071125
+- type: R
+  name: ia
+  from: abao
+  to: i
+  R: 13.246870336
+- type: R
+  name: legc
+  from: lega
+  to: legv
+  R: 3.596408645
+- type: R
+  name: abivc
+  from: abivc
+  to: thivc
+  R: 0.05994927
+- type: R
+  name: kv
+  from: k
+  to: thivc
+  R: 0.566064989
+- type: R
+  name: lv
+  from: l
+  to: thivc
+  R: 0.05375771
+- type: R
+  name: iv
+  from: i
+  to: l
+  R: 0.240828208
+- type: R
+  name: svc
+  from: svc
+  to: pul
+  R: 0.05994927138090134
+- type: R
+  name: ivc
+  from: thivc
+  to: pul
+  R: 0.029974635
+- type: R
+  name: pa1
+  from: pul
+  to: p1
+  R: 0.023979708
+- type: R
+  name: pa2
+  from: pul
+  to: p2
+  R: 0.023979708
+- type: R
+  name: pv1
+  from: p1
+  to: sa
+  R: 0.11989854
+- type: R
+  name: pv2
+  from: p2
+  to: sa
+  R: 0.11989854
+- type: Valve
+  name: legv
+  from: legv
+  to: abivc
+  R: 0.838260517
+- type: Valve
+  name: av
+  from: sa
+  to: sv
+  R: 0
+  L: 1.0e-05
+  K: 2.3e-05
+  Qinit: 170.6004972
+  contact: stage_only
+- type: Orifice
+  name: ao
+  from: sv
+  to: ao
+  CQ: 294.88391230979425

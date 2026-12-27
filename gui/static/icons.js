@@ -11,6 +11,7 @@ const symbols = {
   MynardHeart:heart+' M12 7v13M4 11l8 1 8-1',
   MynardValve:'M3 4v16M21 4v16M3 4l7 9v6M21 4l-7 9v6M7 3l5 4 5-4',
   CoronaryLayer:heart+' M5 6l5 5 5-1 3 3 M10 11l1 6 M14 10l2-4',
+  Stenosis:'M2 5h4c3 0 3 4 6 4s3-4 6-4h4M2 19h4c3 0 3-4 6-4s3 4 6 4h4M2 12h20',
   Bed:'M2 12h4l3-7h6l3 7h4M6 12l3 7h6l3-7M6 12h12M10 5l4 14M14 5l-4 14',
   Diaphragm:'M5 4v16M19 4v16M2 12q10-10 20 0M2 14q10-10 20 0',
   Valve:'M2 12h4m12 0h4M6 5l12 7-12 7ZM18 5v14',
@@ -22,6 +23,7 @@ const symbols = {
   RCL:'M1 8h3l2-4 3 8 3-8 2 4c0-6 4-6 4 0 0-6 4-6 4 0h1M4 8v7m-3 0h6m-6 4h6m-3 0v3',
   RCR:'M1 8h2l2-4 3 8 2-4h4l2-4 3 8 2-4h2M12 8v7m-4 0h8m-8 4h8m-4 0v3',
   Pressure:'M2 12h3m14 0h3M5 12a7 7 0 1 0 14 0 7 7 0 1 0-14 0M9 12h6',
+  FlowSource:'M1 12h3m16 0h3M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M8 12h8m-3-3 3 3-3 3',
   Junction:'M2 12h7m6 0h7M12 9V2m0 13v7M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
   Feedback:'M3 7h18v10H3ZM6 12h3l2-3 2 6 2-3h3',
   pulse:'M1 12h5l4-9 4 18 4-9h5', plus:'M5 12h14M12 5v14', minus:'M5 12h14',
@@ -40,6 +42,7 @@ const symbols = {
   grip:'M9 6v.2M9 12v.2M9 18v.2M15 6v.2M15 12v.2M15 18v.2'
 };
 symbols.RLC = symbols.RCL;
+symbols.UniformVessel = 'M5 5h14m-14 14h14M5 5a3 7 0 1 0 0 14a3 7 0 1 0 0-14M19 5a3 7 0 0 1 0 14M11 12h7m-3-3 3 3-3 3';
 
 export function icon(name, size=17) {
   return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24"
@@ -50,8 +53,8 @@ export function icon(name, size=17) {
 export const groups = [
   ['心脏', 'Heart', 'Chamber', 'Diaphragm','MynardHeart'],
   ['瓣膜', 'Valve', 'Orifice', 'Leaflet','MynardValve'],
-  ['血管', 'R','C','RL','RC','RCL','RCR','Bed','CoronaryLayer'],
-  ['连接', 'Junction', 'Pressure'],
+  ['血管', 'R','C','RL','RC','RCL','RCR','UniformVessel','Stenosis','Bed','CoronaryLayer'],
+  ['连接', 'Junction', 'Pressure', 'FlowSource'],
   ['生理反馈','Feedback']
 ];
 export const labels = {
@@ -59,14 +62,19 @@ export const labels = {
   Heart:'四腔心', Chamber:'时变弹性心腔', Diaphragm:'房室耦合',
   Valve:'单向瓣', Orifice:'孔口瓣', Leaflet:'动态瓣叶',
   C:'顺应性', R:'阻力', RL:'阻力惯性', RC:'二元血管', RCL:'三元血管',
-  RLC:'三元血管', RCR:'外周阻抗', Junction:'分叉节点', Pressure:'定压边界'
+  RLC:'三元血管', RCR:'外周阻抗', UniformVessel:'等径血管', Junction:'分叉节点', Pressure:'压力边界',
+  Stenosis:'局部狭窄', FlowSource:'规定流量源'
 };
+const wallNames = new Map([['Epi','心外膜下层'],['Middle','心肌中层'],['Endo','心内膜下层']]);
 const names = new Map(Object.entries({
   LA:'左心房',LV:'左心室',RA:'右心房',RV:'右心室',MV:'二尖瓣',AV:'主动脉瓣',
   TV:'三尖瓣',PValve:'肺动脉瓣',AO:'主动脉',SA:'体动脉',SV:'体静脉',PA:'肺动脉',
   PAT:'肺动脉床',PC:'肺毛细血管',PV:'肺静脉',Left:'左房室耦合',Right:'右房室耦合'
 }));
 export function nameOf(m) {
+  if (m.type==='CoronaryLayer') return wallNames.get(m.name) ?? labels.CoronaryLayer;
+  if (m.type==='Stenosis') return labels.Stenosis;
+  if (m.type==='FlowSource') return labels.FlowSource;
   if (m.type==='Bed' && m.name==='systemic') return '体循环床';
   if (m.type==='Bed' && m.name==='pulmonary') return '肺循环床';
   if (m.type==='Pressure') {
@@ -78,7 +86,8 @@ export function nameOf(m) {
 }
 export const color = type => ['rose','violet','blue','teal','feedback'][groups.findIndex(g => g.includes(type))] ?? 'blue';
 export const badge = type => `<span class="badge ${color(type)}">${icon(type,22)}</span>`;
-const cardTypes = new Map([['Chamber','E(t)'],['Pressure','P'],['Diaphragm','膈膜'],['MynardHeart','Mynard'],['MynardValve','A(t)']]);
+const cardTypes = new Map([['Chamber','E(t)'],['Pressure','P'],['FlowSource','Q(t)'],['Diaphragm','膈膜'],
+  ['MynardHeart','Mynard'],['MynardValve','A(t)'],['CoronaryLayer','冠脉层']]);
 export function card(m,displayName) {
   return `<div class="tile" title="${esc(m.name)} · ${esc(m.type)}">${badge(m.type)}
     <span><strong>${esc(displayName||nameOf(m))}</strong><small>${esc(m.name)} · ${esc(cardTypes.get(m.type) ?? m.type)}</small></span></div>`;

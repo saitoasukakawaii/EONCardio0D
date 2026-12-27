@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>下身负压与循环调节 · EONCardio0D</title>
+<style>
+:root{--ink:#133240;--muted:#4c6973;--paper:#f2f5f6;--surface:white;--edge:#d6e0e3;--grid:#dce5e6;--signal:#00756c;--pale:#e8f5f0;--contrast:#a54622;--caution:#fff0e5;--guide:#3566ad;--tint:#edf3fa;--nav:#163d4c}
+@media(prefers-color-scheme:dark){:root{--ink:#e2edef;--muted:#abc0c5;--paper:#101b20;--surface:#16272d;--edge:#365055;--grid:#33474e;--signal:#53dbbe;--pale:#1c403a;--contrast:#ffaf83;--caution:#473229;--guide:#a6c6ff;--tint:#233648;--nav:#2b5866}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1280px;margin:auto;padding:25px clamp(12px,3.4vw,46px) 44px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(24px,3.2vw,39px);line-height:1.3;letter-spacing:-.035em;margin:24px 0 6px}
+h2{font-size:19px;line-height:1.42}
+h3{font-size:15px}
+a{color:var(--signal);text-underline-offset:3px}
+.sub,small,footer,th,label{color:var(--muted)}
+small,.note,th,footer,label{font-size:13px}
+.note{color:var(--muted)}
+.row,.between,nav,header,.legend{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.between,header{justify-content:space-between}
+.brand{font-weight:770;display:flex;align-items:center;gap:12px;letter-spacing:.03em}
+.brand svg{width:36px;stroke:var(--signal)}
+header a{text-decoration:none}
+nav{margin:23px 0 16px;padding-bottom:15px;border-bottom:1px solid var(--edge)}
+button,select{font:inherit;font-weight:550;font-size:14px;background:var(--surface);color:var(--ink);border:1px solid var(--edge);border-radius:8px;min-height:41px;padding:8px 14px;cursor:pointer}
+button:hover,select:hover{border-color:var(--signal)}
+nav button{font-size:15px;padding-inline:20px}
+button[aria-pressed=true]{color:#fff;background:var(--nav);border-color:var(--nav)}
+:focus-visible{outline:3px solid var(--guide);outline-offset:3px}
+select{width:100%;max-width:100%;min-width:0}
+#settings{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin-bottom:16px}
+#settings label{display:grid;gap:4px;min-width:0;flex:1 1 155px}
+#settings #methodGroup{flex:1.5 1 220px}
+#parameters{font-size:13px;color:var(--muted);flex:1.6 1 280px;line-height:1.8}
+#parameters span{display:inline-block;margin:0 12px 0 0}
+#parameters b{font-weight:600;color:var(--ink)}
+.box{background:var(--surface);border:1px solid var(--edge);border-radius:15px;padding:clamp(14px,2vw,26px);min-width:0}
+.frame,.twins,.stack{display:grid;gap:16px;align-items:start;min-width:0}
+.frame{grid-template-columns:minmax(0,1.8fr) minmax(318px,1fr)}
+.twins{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stack{gap:14px}
+.full{grid-column:1/-1}
+.legend{gap:6px 18px;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.line,.dash,.shade,.dot{display:inline-block;width:19px;height:3px;background:var(--signal)}
+.dash{background:none;height:0;border-top:3px dashed var(--contrast)}
+.shade{height:12px;background:var(--tint);border-inline:1px solid var(--guide)}
+.dot{width:8px;height:8px;background:var(--contrast)}
+canvas{width:100%;display:block;touch-action:pan-y;cursor:crosshair}
+#response{height:512px}
+#circulation{height:412px}
+#plateChart{height:498px}
+#pvChart{height:450px}
+.selectors{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.selectors label{min-width:0;display:grid;gap:5px;flex:1 1 140px}
+.selectors label:first-child{flex-grow:1.3}
+.legend .square,.legend .diamond{width:9px;height:9px;background:var(--surface);border:2px solid var(--contrast)}
+.legend .diamond{border:0;background:var(--guide);transform:rotate(45deg)}
+.legend .purple,.legend .green{height:5px;opacity:.78}
+.purple{background:#9656ca}.green{background:#419a47}
+.mark-choice{display:flex;align-items:center;gap:6px;font-size:14px}
+.mark-choice input{width:17px;height:17px;accent-color:var(--signal)}
+@media(max-width:545px){#pvChart{height:334px}#plateChart{height:470px}}
+.scrub{display:grid;grid-template-columns:auto minmax(50px,1fr);align-items:center;gap:14px;font-size:14px;font-weight:550}
+input[type=range]{accent-color:var(--signal);min-width:0;width:100%;margin:0;cursor:pointer}
+hr{border:none;border-top:1px solid var(--edge);margin:0}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right}
+td,th{border-bottom:1px solid var(--edge);padding:9px 2px;line-height:1.55}
+th{font-weight:550}
+td:first-child,th:first-child{text-align:left}
+tr:last-child td{border:0}
+td:last-child{font-weight:550}
+.good{color:var(--signal)}
+.warn{color:var(--contrast)}
+.callout,.flag{border-radius:10px;background:var(--pale);padding:12px 14px;font-size:14px}
+.flag{padding:5px 10px;color:var(--signal);font-weight:580;font-size:13px}
+.alert{background:var(--caution)}
+.flag.alert{color:var(--contrast)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
+.pair strong{font-weight:620;font-size:23px;display:block;line-height:1.4;letter-spacing:-.02em}
+.pair small{display:block}
+.gridline{border-bottom:1px solid var(--edge);padding:0 0 8px}
+footer{margin-top:24px;border-top:1px solid var(--edge);padding-top:15px}
+code{font-size:.92em;overflow-wrap:anywhere}
+@media(max-width:940px){.frame{grid-template-columns:minmax(0,1fr)}.details{grid-template-columns:repeat(2,minmax(0,1fr))}#parameters{flex-basis:100%}}
+@media(max-width:725px){.twins,.details{grid-template-columns:minmax(0,1fr)}nav button{flex:1 1 42%;padding-inline:9px}#parameters{font-size:12px}.frame,.stack,.twins{gap:12px}}
+@media(max-width:545px){header{gap:5px}.brand{width:100%}body{font-size:14px}main{padding-top:15px}nav{margin-top:17px;gap:6px}h1{margin-top:15px}h2{font-size:17px}.legend{font-size:12px;gap:6px 10px}.box{padding:13px}th,td{font-size:12px}.pair strong{font-size:20px}#response{height:467px}#circulation{height:379px}.scrub{gap:8px}#settings label,#settings #methodGroup{flex:1 1 175px}button,select{font-size:14px;padding:8px 10px}input[type=range]{height:30px}}
+@media(max-width:390px){.dense thead{display:none}.dense tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 15px;border-bottom:1px solid var(--edge);padding:9px 0}.dense tr:last-child{border:0}.dense td{text-align:left;border:none;padding:0;font-size:13px}.dense td::before{content:attr(data-label);display:block;color:var(--muted);font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg viewBox="0 0 40 28" aria-hidden="true"><path d="M1 15H10L15 7 21 25 27 3 32 15H39" fill="none" stroke-width="3" stroke-linejoin="round"/></svg>EONCardio0D</div>
+<small><a href="https://doi.org/10.1371/journal.pone.0362073">Tlałka 等 · PLOS ONE 2026 ↗</a></small>
+</header>
+<h1>下身负压与循环调节</h1>
+<p class="sub">11 个分室，3 个反馈延迟，700 秒。下身静脉外压从 280 秒起平滑降至 −60 mmHg，520 秒起回升，550 秒恢复。</p>
+<nav aria-label="复核内容">
+<button data-page="wave" aria-pressed="true">负压响应</button>
+<button data-page="beat" aria-pressed="false">逐拍收支</button>
+<button data-page="plate" aria-pressed="false">原图读数</button>
+<button data-page="pv" aria-pressed="false">左室压容环</button>
+<button data-page="verify" aria-pressed="false">方程与误差</button>
+<button data-page="loss" aria-pressed="false">损失核对</button>
+</nav>
+<div id="settings">
+<label>表 4 的参数组<select id="setting"><option value="0">基线</option><option value="1">优化解 1</option><option value="2" selected>优化解 2</option></select></label>
+<label id="methodGroup">计算与取值方式<select id="method"></select></label>
+<div id="parameters"></div>
+</div>
+<section id="wave" class="frame">
+<div class="box stack">
+<div class="between"><h2>每 30 秒的相对变化</h2><button id="waveCsv">导出模拟窗 CSV</button></div>
+<div class="legend">
+<span><i class="line"></i>独立计算</span><span><i class="dash" id="refLine"></i><span id="refName"></span></span><span><i class="shade"></i>负压期</span>
+</div>
+<canvas id="response" role="img" aria-label="相对心率、平均动脉压和每搏量随时间的变化"></canvas>
+<div class="scrub"><label for="window" id="windowLabel"></label><input type="range" id="window" min="1" max="16" value="3"></div>
+<p class="note">点击曲线或拖动滑块读数。横轴按 30 秒窗的标称中心对齐。各通道从各自的首个标记开始计时，末窗受 700 秒终点截断。作者文件仅含前 15 窗。</p>
+</div>
+<div class="stack details">
+<div class="box stack">
+<div class="between"><h2 id="currentTitle"></h2><span class="flag" id="windowStatus"></span></div>
+<table id="windowData" aria-label="选定时间窗的相对值"></table>
+<p class="note" id="sampleTime"></p>
+<div class="row"><button id="worst">定位最大偏差</button><button id="jump">查看邻近心拍</button></div>
+</div>
+<div class="box stack">
+<h2>与作者模拟比较</h2>
+<div class="pair" id="passes"></div>
+<p class="callout" id="note"></p>
+<table id="scores" aria-label="三项幅值与表 5 对照"></table>
+<p class="note" id="precision"></p>
+</div>
+</div>
+</section>
+<section id="beat" class="frame" hidden>
+<div class="box stack">
+<div class="between"><h2>完整心拍的两种测量</h2><button id="beatCsv">导出心拍 CSV</button></div>
+<p class="note">使用附件静脉公式与 0.125 ms 主步。每个点对应一个完整心拍的起点，未满一拍的末段单独排除。</p>
+<div class="legend"><span><i class="line"></i>容积幅差 / 脉压近似</span><span><i class="dash"></i>主动脉瓣净输运 / 时间均压</span><span><i class="shade"></i>负压期</span></div>
+<canvas id="circulation" role="img" aria-label="每拍左室容积幅差与主动脉瓣净输运，以及两种平均动脉压"></canvas>
+<div class="scrub"><label for="pulse" id="pulseLabel"></label><input type="range" id="pulse" min="1" value="1"></div>
+<div class="row"><button id="rest">负压前 · 220 s</button><button id="hold">负压中 · 500 s</button><button id="recover">恢复期 · 620 s</button></div>
+</div>
+<div class="stack details">
+<div class="box stack">
+<div class="between"><h2 id="beatTitle"></h2><span class="flag" id="hr"></span></div>
+<div class="pair" id="volumes"></div>
+<table id="details" aria-label="心拍净输运和进出量"></table>
+</div>
+<div class="box stack">
+<h2>容积幅差与净输运之差</h2>
+<div id="explain" class="callout"></div>
+<p class="note">排空段从左室最大容积至最小容积。若谷先于峰，把本拍末段和初段相连，并单列拍末减拍初的修正量。符号按流入左室的二尖瓣流量和流出左室的主动脉瓣流量定义。</p>
+<p id="closure" class="note"></p>
+</div>
+</div>
+</section>
+<section id="plate" class="frame" hidden>
+<div class="box stack">
+<div class="between"><h2>逐窗读图与复算</h2><button id="plateCsv">导出对照 CSV</button></div>
+<div class="selectors">
+<label>原图与参数组<select id="figure">
+<option value="3">图 3 · 基线水平</option>
+<option value="6">图 6 · 解 2 水平</option>
+<option value="7" selected>图 7 · 解 2 相邻比值</option>
+<option value="6-alt">图 6 · 另对照解 1</option>
+<option value="7-alt">图 7 · 另对照解 1</option>
+</select></label>
+<label>比较序列<select id="sequence">
+<option value="source">EON · 容积积分</option>
+<option value="DOP853">DOP853 · 压力积分</option>
+<option value="archive">附件 · 模拟汇总</option>
+</select></label>
+</div>
+<div class="legend">
+<span><i class="line"></i><b id="compareLabel"></b></span>
+<span><i class="square"></i>图中模拟</span>
+<span id="pinkKey"><i class="diamond"></i>图中实验</span>
+</div>
+<canvas id="plateChart" role="img" aria-label="原图可辨标记与逐窗值的对照"></canvas>
+<div class="scrub"><label for="plateIndex" id="plateTime"></label><input type="range" min="1" max="14" value="10" id="plateIndex"></div>
+<p id="plateCaption" class="note"></p>
+</div>
+<div class="stack details">
+<div class="box stack">
+<div class="between"><h2 id="readingTitle"></h2><span id="plateStatus"></span></div>
+<table id="readings" class="dense" aria-label="相对量和可见图点"></table>
+<p id="readingError" class="note"></p>
+<div class="row"><button id="plateWorst">定位最大偏差</button><button id="plateJump">查看对应窗口</button></div>
+</div>
+<div class="box stack">
+<h2>可辨模拟点</h2>
+<div class="pair" id="plateTotals"></div>
+<p class="callout" id="plateFinding"></p>
+<p class="note" id="plateMissing"></p>
+<p class="note">图 6 的水平值和图 7 的相邻比值有 32 处可以互算，差不超过 0.0015。图 6 以图注指定的解 2 为主，解 1 仅作附加比较。</p>
+</div>
+</div>
+</section>
+<section id="pv" class="frame" hidden>
+<div class="box stack">
+<div class="between"><h2>图 3 的两条压容曲线</h2><button id="pvCsv">导出显示点 CSV</button></div>
+<div class="selectors">
+<label>基线参数组心拍<select id="pvAnchor">
+<option value="220">初始 · 220 s 起</option><option value="500">平台 · 500 s 起</option>
+</select></label>
+<label>核对曲线<select id="pvInk"><option value="purple">紫色曲线</option><option value="green">绿色曲线</option></select></label>
+</div>
+<div class="row">
+<label class="mark-choice"><input id="otherInk" type="checkbox" checked>同时显示另一条</label>
+<label class="mark-choice"><input id="pvZoom" type="checkbox">放大下缘</label>
+<label class="mark-choice"><input id="pvDash" type="checkbox" checked>复算线留间隔</label>
+</div>
+<div class="legend">
+<span><i id="modelKey" class="dash" style="border-color:var(--guide)"></i>复算轨迹</span>
+<span id="purpleKey"><i class="line purple"></i>原图紫线</span>
+<span id="greenKey"><i class="line green"></i>原图绿线</span>
+</div>
+<canvas id="pvChart" role="img" aria-label="左室压力随受压容积的轨迹和原图可见像素"></canvas>
+<div class="scrub"><label for="pvIndex" id="pvTime"></label><input type="range" min="0" value="0" id="pvIndex"></div>
+<div class="row"><button id="pvHigh">容积最大</button><button id="pvLow">容积最小</button><button id="pvJump">检查整拍收支</button></div>
+<p class="note">点击蓝线读数或按时间拖动滑块。显示点取每八个主步中的一个，另保留端点及极值。覆盖率和路径功均用全部样本计算。CSV 的心拍编号从 0 开始。</p>
+</div>
+<div class="stack details">
+<div class="box stack">
+<div class="between"><h2>两向覆盖率</h2><span id="pvFlag"></span></div>
+<div class="pair" id="pvCoverage"></div>
+<p class="note">每个方向均需达到 90%。以 1 mL、1 mmHg 为两轴单位，在半径 1 内寻找对应点。只按选定颜色计分。</p>
+<p class="callout" id="pvFinding"></p>
+<p class="note">图注只明确说明挑战初始的稳态环。绿色曲线与平台心拍的对应关系仍是假设。</p>
+</div>
+<div class="box stack">
+<div class="between"><h2 id="pvBeat"></h2><span id="pvCursor" class="flag"></span></div>
+<div id="pvReading" class="pair"></div>
+<table id="pvWork" aria-label="两种方法的心室做功"></table>
+<p class="note" id="pvComment"></p>
+</div>
+</div>
+</section>
+<section id="verify" class="twins" hidden>
+<div class="box stack">
+<h2>静脉压力公式与取值方式</h2>
+<p>每个完整分支含 3 组参数 × 3 项指标 × 15 窗。另将各指标的全程极值与表 5 对照。两项工程误差限均为 0.01。</p>
+<table id="matrix" class="dense" aria-label="各方法对照"></table>
+<p class="note">式 6 的两行分别保留初始线性受压容积和按原式重算。净流量行把 SV 换作主动脉瓣净流量积分，把 MAP 换作压力的时间平均。舍入初值仅适用于基线。</p>
+<button id="screenCsv">导出各分支核对 CSV</button>
+</div>
+<div class="stack">
+<div class="box stack">
+<h2>开瓣附近的瞬时流量</h2>
+<p>前 10 秒每 5 ms 核对 12 条支路。参照为独立压力方程 DOP853。表格列出三组参数中最差的流量绝对误差，单位 mL/s。</p>
+<table id="valves" aria-label="有无换向细分的流量误差"></table>
+<p class="callout alert" id="flowLimit"></p>
+<p class="note" id="independent"></p>
+</div>
+<div class="box stack">
+<h2>时间步、相位与总量</h2>
+<p id="stepCheck"></p>
+<p id="longCheck"></p>
+<p class="note" id="phaseCheck"></p>
+</div>
+</div>
+</section>
+<section id="loss" class="twins" hidden>
+<div class="box stack">
+<h2>表 4、表 5 与附件记录</h2>
+<p>100 个优化记录只出现两组六元参数和相应的损失，次数为 69 和 31。九个模拟幅值均与表 5 的印刷精度相符。</p>
+<table id="objective" class="dense" aria-label="三种方式的损失"></table>
+<p class="note">表 5 回代用其列出的时间和幅值代入式 14。附件幅值项只计算三个幅值的相对误差平方和。优化列取记录中的实际损失，基线只给出表值。</p>
+<p class="callout alert" id="lossBounds"></p>
+</div>
+<div class="box stack">
+<h2>峰值时间的两种起点</h2>
+<p>表 5 的时间相对测量起点，目标为 270 秒。脚本以平均标记时刻匹配绝对目标 505 秒。下表给出附件峰值窗的标称中心和独立计算的标记均值，单位秒。</p>
+<table id="timing" class="dense" aria-label="峰值时间对照"></table>
+<p id="originCheck" class="note"></p>
+<h3>舍入能解释多少</h3>
+<p id="roundCheck"></p>
+</div>
+</section>
+<footer>
+三个参数组来自
+<a href="https://doi.org/10.1371/journal.pone.0362073.t004">表 4</a>，目标和幅值来自
+<a href="https://doi.org/10.1371/journal.pone.0362073.t005">表 5</a>。
+<a href="https://github.com/ktlalka/Global_personalization_Tlalka_et_al/tree/8ba11d4b5c4f6a5285beb9347b17172922fe2480">作者附件</a>未提供连续参考波形。本实现按确切拍界更新时钟。带延迟试验单独列出，未进行个体或独立人群验证。
+原图读数和轮廓按色彩与刻度提取并重绘，来源为 Tlałka 等，2026，
+<a href="https://doi.org/10.1371/journal.pone.0362073.g003">图 3</a>、
+<a href="https://doi.org/10.1371/journal.pone.0362073.g006">图 6</a>、
+<a href="https://doi.org/10.1371/journal.pone.0362073.g007">图 7</a>，
+<a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a>。
+</footer>
+</main>
+<script id="data" type="application/json">__EON_DATA__</script>
+<script>__REPORT_SCRIPT__</script>
+</body>
+</html>

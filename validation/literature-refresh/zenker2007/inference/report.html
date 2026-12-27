@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>容量与收缩系数的反演 · EONCardio0D</title>
+<style>
+:root{--fg:#193540;--muted:#526974;--paper:#f4f6f4;--panel:#fff;--edge:#cfdbdb;--teal:#006b63;--active:#dff2ed;--warning:#ac4619;--gold:#be7926;--shade:#e6e9f6;--violet:#6e57a6}
+@media(prefers-color-scheme:dark){
+:root{--fg:#e7f1f4;--muted:#b1c1c8;--paper:#101c23;--panel:#192931;--edge:#374d56;--teal:#67d8bf;--active:#1c4443;--warning:#ffb27e;--gold:#edb153;--shade:#353953;--violet:#c3aff8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--fg);font:15px/1.65 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1140px;margin:auto;padding:28px}
+a{color:var(--teal);text-underline-offset:3px}
+header,nav,.controls,.wrap,.legend,.choice{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.wrap{justify-content:space-between}
+header{border-bottom:1px solid var(--edge);padding-bottom:12px}
+.brand{font-size:16px;font-weight:650}
+.brand b{color:var(--teal)}
+small,.sub,footer{font-size:13px;color:var(--muted)}
+h1{font-size:clamp(24px,3vw,31px);line-height:1.4;margin:22px 0 5px;letter-spacing:-.4px}
+h2{font-size:19px;margin:0}
+h3{font-size:15px;font-weight:600;margin:0 0 8px}
+p{margin:0}
+button,select,input{font:inherit;color:inherit;accent-color:var(--teal)}
+button,select{background:var(--panel);border:1px solid var(--edge);border-radius:7px;min-height:38px;padding:6px 11px;cursor:pointer}
+button:hover,select:hover{border-color:var(--teal)}
+button[aria-pressed=true]{border-color:var(--teal);color:var(--teal);background:var(--active);font-weight:600}
+.controls{margin:20px 0 15px;gap:12px 24px}
+label{display:inline-flex;align-items:center;gap:9px;font-size:14px}
+section{background:var(--panel);border:1px solid var(--edge);border-radius:15px;padding:20px 22px;margin:14px 0}
+.legend{font-size:13px;color:var(--muted);gap:9px}
+#bar{width:116px;height:9px;border-radius:3px}
+.triple{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:15px 0 5px}
+article{min-width:0}
+article h3{padding-left:44px}
+canvas{display:block;width:100%;height:auto;touch-action:pan-y;cursor:crosshair}
+.metrics{margin:5px 0;padding-left:44px;font-size:13px}
+.met{display:flex;justify-content:space-between;gap:4px;border-bottom:1px solid var(--edge);padding:4px 0;flex-wrap:wrap}
+.warn{color:var(--warning);font-weight:600}
+.ok{color:var(--teal);font-weight:600}
+#inspect{display:grid;grid-template-columns:1fr 1fr auto;gap:18px;align-items:center;border-top:1px solid var(--edge);margin:18px 0 6px;padding-top:12px}
+#inspect label{display:grid;grid-template-columns:auto 1fr;gap:12px}
+input{min-width:0;width:100%;margin:0;height:32px}
+#cell{display:block;color:var(--muted);font-size:14px}
+#note{margin-top:12px;border-left:3px solid var(--teal);padding-left:12px;font-size:14px}
+table{width:100%;border-collapse:collapse;margin:12px 0;text-align:right;font-size:14px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--edge)}
+th{color:var(--muted);font-weight:500;font-size:13px}
+td:first-child,th:first-child{text-align:left}
+tr[data-active=true]{background:var(--active)}
+tbody button{padding:1px 8px;min-height:31px;font-size:14px}
+tbody button[aria-pressed=true]{background:var(--panel)}
+.prob{position:relative;display:flex;align-items:center;justify-content:flex-end}
+.prob span{position:absolute;left:0;top:20%;height:60%;background:var(--shade);max-width:100%}
+.prob strong{position:relative;font-weight:500}
+.prob i{position:absolute;left:0;height:60%;top:20%;background:var(--active)}
+#info{margin-top:13px;font-size:14px}
+#interval{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px;margin:8px 0 0}
+#interval div{display:grid;gap:5px}
+#interval b{font-size:20px;font-weight:600}
+#interval em{font-size:13px;color:var(--muted);font-style:normal}
+details{padding:10px 0;border-top:1px solid var(--edge);margin-top:15px;font-size:14px}
+summary{cursor:pointer;font-weight:600}
+details p{margin:10px 0}
+footer{padding:14px 1px 0}
+[hidden]{display:none!important}
+@media(max-width:880px){
+ main{padding:18px 14px}
+ section{padding:16px 14px}
+ .triple{gap:10px}
+ article h3,.metrics{padding-left:12px}
+ h3{font-size:14px}
+ td,th{padding:6px 4px}
+}
+@media(max-width:700px){
+ .triple{grid-template-columns:1fr;gap:12px}
+ article{max-width:420px;width:100%;margin:auto}
+ .metrics,article h3{padding-left:42px}
+ .controls{gap:10px 16px}
+ #inspect{grid-template-columns:1fr;gap:6px}
+ #inspect label{grid-template-columns:56px 1fr}
+ #inspect button{justify-self:end}
+ select{font-size:16px}
+ button,select,input{min-height:44px}
+ .wrap{gap:8px}
+ tbody button{min-height:42px}
+ td,th{font-size:13px}
+ #interval{grid-template-columns:1fr}
+}
+@media(max-width:520px){
+ main{padding:12px 10px}
+ section{padding:14px 10px}
+ .controls{gap:8px}
+ nav{gap:6px}
+ th,td{font-size:12px;padding:5px 2px}
+ tbody button{font-size:12px;padding:2px 5px}
+ #posterior .meanC{display:none}
+ .metrics{padding-left:14px}
+}
+</style>
+<main>
+<header><div class="brand"><b>EON</b>Cardio0D　/　文献核验</div><small>Zenker 等 · 2007　图 5、6</small></header>
+<h1>两次压力观测能区分什么？</h1>
+<p class="sub">两次模拟观测相隔 240 秒。模型在中间的 120 秒内增加 1500 mL 总容量。所有结果仅用于数值研究。</p>
+<div class="controls">
+<label>先验<select id="prior"><option value="normal">正态</option><option value="uniform" selected>均匀</option></select></label>
+<label>观测标准差<select id="sigma"><option value="10">10 mmHg</option><option value="30" selected>30 mmHg</option></select></label>
+<label>模拟动脉压<select id="observation"><option value="prior">观测前</option><option value="before">仅 25 mmHg</option><option value="30" selected>25 → 30 mmHg</option><option value="40">25 → 40 mmHg</option><option value="50">25 → 50 mmHg</option><option value="60">25 → 60 mmHg</option><option value="70">25 → 70 mmHg</option></select></label>
+</div>
+<nav aria-label="查看原图中偏差较大的两组"><small>原始对照超差</small><button id="case5">图 5A3</button><button id="case6">图 6B3</button></nav>
+<section id="maps">
+<div class="wrap"><h2 id="figure"></h2><div class="legend">相对色阶　0<span id="bar"></span>63</div><button id="focus" aria-pressed="false">放大最左 8 列</button></div>
+<p class="sub">横轴为收缩系数 c，纵轴为初始总量 T（mL）。所有面板用同一套颜色重绘，每个面板各自归一化。</p>
+<div class="triple">
+<article><h3>原刊读图</h3><canvas id="target" role="img"></canvas><div id="read" class="metrics"></div></article>
+<article><h3>直接更新</h3><canvas id="direct" role="img"></canvas><div id="raw" class="metrics"></div></article>
+<article><h3>含核密度估计</h3><canvas id="local" role="img"></canvas><div id="smooth" class="metrics"></div></article>
+</div>
+<div id="inspect"><label>总量行<input id="row" type="range" min="0" max="49" step="1"></label><label>系数列<input id="col" type="range" min="0" max="49" step="1"></label><button id="locate">最大色阶差</button></div>
+<output id="cell" aria-live="polite"></output>
+<p id="note"></p>
+<details><summary>左端采样和绘图位置会改变多少？</summary>
+<p>原始随机样本未提供。最小收缩系数取 1 万个正样本最小值的中位数，再用第 5 和 95 百分位复查。按左下顶点着色，另列格心取值。表中数字为色阶归一化后的总变差。</p>
+<table id="sensitivity"><thead><tr><th>取样</th><th>最左 c</th><th>直接更新</th><th>含核估计</th></tr></thead><tbody></tbody></table>
+<button id="cells">导出 2500 格 CSV</button>
+</details>
+</section>
+<section id="summary">
+<div class="wrap"><h2>参数分布</h2><small>30.6 万个积分点 · 直接更新</small></div>
+<p class="sub" id="summaryNote"></p>
+<div id="interval" aria-live="polite"></div>
+<table id="posterior">
+<thead><tr><th>观测<br>mmHg</th><th>T 均值<br>mL</th><th class="meanC">c 均值</th><th>c &lt; 0.1</th><th>T &lt; 3825<br>mL</th><th>非正压<br>概率</th></tr></thead><tbody></tbody>
+</table>
+<p class="sub">点击首列切换观测。两个参数事件可能重叠。非正压概率指已观测时刻中至少一次模拟动脉压不大于零的参数区域占比。</p>
+<p id="info"></p>
+<details><summary>数值敏感性与不可辨识区间</summary>
+<p id="sensitivityText"></p>
+<p>收缩系数足够大时，射血量达到模型上限。每个初始总量都另选三个不同系数重算。表中每行的三个系数在两个观测时刻分别给出相同压力。</p>
+<table id="plateau"><thead><tr><th>T / mL</th><th>三组 c</th><th>240 s<br>mmHg</th><th>480 s<br>mmHg</th></tr></thead><tbody></tbody></table>
+</details>
+<button id="export">导出 28 组分布摘要 CSV</button>
+</section>
+<footer>
+<p><a href="https://journals.plos.org/ploscompbiol/article?id=10.1371/journal.pcbi.0030204">论文与图形</a>　<a href="https://doi.org/10.1371/journal.pcbi.0030204.sd001">作者 Text S1</a>　<a href="https://ics.uci.edu/~ihler/code/kde.html">核密度估计方法</a></p>
+<p>由 Zenker、Rubin 与 Clermont 原刊图 5、6（CC BY）数字化并重新着色。色阶筛查只能比较图形。模拟结果无法用于个体诊断、治疗或处置。</p>
+</footer>
+</main>
+<script type="application/json" id="data">__INFERENCE_DATA__</script>
+<script>
+"use strict";
+const D=JSON.parse(document.getElementById("data").textContent);
+const get=id=>document.getElementById(id);
+const names=["target","direct","local"];
+const shown=["prior","before","30","70"];
+const fixed=(n,d=3)=>Number(n).toFixed(d);
+const pct=n=>fixed(100*n,2)+"%";
+const levels=["#211945","#374785","#266d95","#15958e","#43b583","#a3d567","#ffe775"];
+const coords={};
+let label,axis,peak,selected,columns=50;
+get("bar").style.background="linear-gradient(to right,"+levels.join(",")+")";
+function color(value){
+ const n=value/63*(levels.length-1),i=Math.min(levels.length-2,Math.floor(n));
+ const channels=[1,3,5].map(ch=>[levels[i],levels[i+1]].map(x=>parseInt(x.slice(ch,ch+2),16)));
+ return "rgb("+channels.map(([a,b])=>Math.round(a+(b-a)*(n-i))).join(",")+")";
+}
+const palette=Array.from({length:64},(_,i)=>color(i));
+function metric(title,value,cls=""){
+ const row=document.createElement("div");
+ row.className="met";
+ const k=document.createElement("span"),v=document.createElement("span");
+ k.textContent=title;v.textContent=value;v.className=cls;row.append(k,v);
+ return row;
+}
+function metrics(node,s){
+ const ok=s.passed;
+ node.replaceChildren(metric("平均色阶差",fixed(s.mae,4),s.mae>D.criteria.color?"warn":""),
+  metric("总变差",fixed(s.tv,4),s.tv>D.criteria.tv?"warn":""),
+  metric("筛查",ok?"符合":"超限",ok?"ok":"warn"));
+}
+function draw(name){
+ const el=get(name),target=D[name][label],w=el.getBoundingClientRect().width;
+ if(!label||w<150)return;
+ const dpr=Math.max(1,window.devicePixelRatio||1);
+ const left=43,top=11,size=Math.floor((w-left-12)*dpr),height=(size/dpr)+top+31;
+ el.width=Math.round(w*dpr);el.height=Math.round(height*dpr);
+ const ctx=el.getContext("2d");
+ const X=j=>Math.round(left*dpr+size*j/columns);
+ const Y=i=>Math.round(top*dpr+size*(50-i)/50);
+ coords[name]={left,top,size:size/dpr};
+ for(let i=0;i<50;i++){
+   for(let j=0;j<columns;j++){
+     ctx.fillStyle=palette[target[i][j]];
+     ctx.fillRect(X(j),Y(i+1),X(j+1)-X(j),Y(i)-Y(i+1));
+   }
+ }
+ ctx.scale(dpr,dpr);
+ const [va,vb,ca,full]=axis,cb=ca+(full-ca)*columns/50;
+ ctx.font="12px system-ui";ctx.fillStyle=getComputedStyle(document.body).getPropertyValue("--muted");
+ ctx.textAlign="right";ctx.textBaseline="middle";
+ for(let v=Math.ceil(va/1000)*1000;v<=vb;v+=vb-va>5600?2000:1000)
+   ctx.fillText(v,left-6,top+(vb-v)/(vb-va)*size/dpr);
+ ctx.textAlign="center";ctx.textBaseline="top";
+ const tick=columns===50 ? .5 : .1;
+ for(let c=tick;c<=cb+.000001;c+=tick)
+   ctx.fillText(+c.toFixed(2),left+(c-ca)/(cb-ca)*size/dpr,top+size/dpr+8);
+ const i=+get("row").value,j=+get("col").value;
+ ctx.beginPath();ctx.arc((X(j)+X(j+1))/(2*dpr),(Y(i)+Y(i+1))/(2*dpr),Math.max(5,size/dpr/40),0,Math.PI*2);
+ ctx.lineWidth=3.7;ctx.strokeStyle="#14222d";ctx.stroke();
+ ctx.lineWidth=1.7;ctx.strokeStyle="#fff";ctx.stroke();
+ el.setAttribute("aria-label",el.previousElementSibling.textContent+"，图 "+label+"，选中色阶 "+target[i][j]);
+}
+function updateCell(){
+ if(!label)return;
+ const i=+get("row").value,j=+get("col").value;
+ const [lo,hi,a,b]=axis;
+ const v=lo+i*(hi-lo)/50,c=a+j*(b-a)/50;
+ get("row").setAttribute("aria-valuetext",fixed(v,1)+" mL");
+ get("col").setAttribute("aria-valuetext",fixed(c,5));
+ get("cell").textContent="左下顶点约为 T = "+fixed(v,1)+" mL，c = "+fixed(c,5)+"　·　读图 / 直接 / 核估计　"+names.map(n=>D[n][label][i][j]).join(" / ");
+ names.forEach(draw);
+}
+function locate(){
+ if(peak[1]>=columns)setFocus(50);
+ get("row").value=peak[0];get("col").value=peak[1];
+ updateCell();
+}
+function setFocus(n){
+ columns=n;
+ get("col").max=n-1;
+ get("focus").setAttribute("aria-pressed",n===8);
+ get("focus").textContent=n===8?"前 8 列 · 恢复全图":"放大最左 8 列";
+}
+function figures(){
+ setFocus(50);
+ const row=shown.indexOf(selected.observation);
+ get("maps").hidden=row===-1;
+ label=row<0?null:(selected.prior==="normal"?"5":"6")+(selected.sd===10?"A":"B")+(row+1);
+ for(const [id,key] of [["case5","5A3"],["case6","6B3"]])
+   get(id).setAttribute("aria-pressed",label===key);
+ if(!label)return;
+ const branch=label.slice(0,2),code=branch.startsWith("6")?"6":branch;
+ axis=D.axes[code].median;
+ const direct=D.unsmoothed[label],local=variant=>D.smoothed[branch+"-"+variant].panels[label].local;
+ get("figure").textContent="图 "+label+"　色阶对照";
+ get("read").replaceChildren(metric("取样","50 × 50 格"),metric("平均色阶差上限",D.criteria.color.toFixed(2)),metric("总变差上限",D.criteria.tv.toFixed(2)));
+ metrics(get("raw"),direct.median);metrics(get("smooth"),local("median"));
+ const compare=document.querySelector("#sensitivity tbody");
+ compare.replaceChildren();
+ for(const [key,name] of [["median","中位数"],["q05","第 5 百分位"],["q95","第 95 百分位"],["center","格心"]]){
+   const [,,a,b]=D.axes[code][key],c=key==="center"?a+(b-a)/100:a;
+   const tr=document.createElement("tr");
+   for(const [i,val] of [name,fixed(c,6),fixed(direct[key].tv,4),fixed(local(key).tv,4)].entries()){
+     const cell=tr.insertCell();cell.textContent=val;
+     if(i>1&&(i===2?direct[key]:local(key)).tv>D.criteria.tv)cell.className="warn";
+   }
+   compare.append(tr);
+ }
+ let maximum=-1;
+ for(let i=0;i<50;i++) for(let j=0;j<50;j++){
+   const d=Math.abs(D.target[label][i][j]-D.direct[label][i][j]);
+   if(d>maximum){maximum=d;peak=[i,j]}
+ }
+ if(!maximum)peak=[25,25];
+ get("note").textContent=label==="5A3"?"直接更新的总变差超过 0.20。加入核密度估计后，基准网格符合标准，但若把最小 c 取为第 5 百分位，结果仍超限。":
+ label==="6B3"?"同一批前向轨迹采用直接更新时平均色阶差超过 0.05。按论文方法在首次更新后加入核密度估计，误差降到 0.002 以下。":
+ row<2?"核密度估计只影响第二次观测后的分布。这里两种实现使用相同的先验和首次观测。":
+ "点击任一格或拖动滑块，同步查看三个面板。总变差根据相对色阶计算，无法据此还原论文的绝对概率密度。";
+ locate();
+}
+function branch(p,low){
+ const td=document.createElement("td"),box=document.createElement("div"),v=document.createElement("strong"),bar=document.createElement(low?"i":"span");
+ box.className="prob";bar.style.width=(p*100)+"%";v.textContent=pct(p);box.append(bar,v);td.append(box);return td;
+}
+function distributions(){
+ const scenario=r=>r.prior===get("prior").value&&r.sd===+get("sigma").value;
+ const obs=get("observation").value;
+ const chosen=D.fine.filter(scenario);
+ selected=chosen.find(r=>r.observation===obs);
+ const r=selected,main=D.main.find(x=>scenario(x)&&x.observation===obs);
+ const label=obs==="prior"?"观测前":obs==="before"?"仅 25 mmHg":"25 → "+obs+" mmHg";
+ get("summaryNote").textContent=(shown.includes(obs)?"":"原图没有展示这组结果。")+label+" · 每个参数显示均值与 90% 边际等尾区间。";
+ const interval=get("interval");interval.replaceChildren();
+ for(const [i,title] of ["初始总量 T","收缩系数 c"].entries()){
+  const panel=document.createElement("div"),mean=document.createElement("b"),span=document.createElement("em");
+  const digits=i===0?1:4;
+  mean.textContent=title+"　"+fixed(r.mean[i],digits)+(i?"":" mL");
+  span.textContent="90% 区间　"+r.interval90[i].map(v=>fixed(v,digits)).join(" 至 ")+(i?"":" mL");
+  panel.append(mean,span);interval.append(panel);
+ }
+ const body=document.querySelector("#posterior tbody");body.replaceChildren();
+ for(const row of chosen){
+   const tr=body.insertRow(),btn=document.createElement("button");
+   tr.dataset.active=row===r;
+   btn.setAttribute("aria-pressed",row===r);btn.dataset.obs=row.observation;
+   btn.textContent=row.observation==="prior"?"观测前":row.observation==="before"?"仅 25":"25 → "+row.observation;
+   btn.onclick=()=>{get("observation").value=row.observation;configure();document.querySelector("#posterior button[aria-pressed=true]").focus({preventScroll:true})};
+   tr.insertCell().append(btn);tr.insertCell().textContent=fixed(row.mean[0],1);
+   const mc=tr.insertCell();mc.className="meanC";mc.textContent=fixed(row.mean[1],4);
+   tr.append(branch(row.p_weak,true),branch(row.p_low,false));
+   tr.insertCell().textContent=row.positive?pct(row.positive.nonpositive):"—";
+ }
+ const info=get("info");
+ info.textContent=r.positive?`当前分布有 ${pct(r.positive.nonpositive)} 落在非正压区。如果仅保留观测时刻均为正压的参数，T 的均值为 ${fixed(r.positive.mean[0],1)} mL，c 的均值为 ${fixed(r.positive.mean[1],4)}。这是额外的适用范围检查。`:
+ "观测前没有压力约束。正态先验取独立正值并截在数值计算范围内，均匀先验的支撑为 2825–6825 mL 和 0 < c ≤ 2。";
+ const tail=D.tails.find(x=>x.sd===r.sd&&x.observation===obs);
+ get("sensitivityText").textContent=`18,400 点到 165,600 点的分布总变差为 ${fixed(main.grid_tv,6)}，继续加密到 306,000 点后为 ${fixed(r.tv,6)}。在 165,600 点上，改用稳态压力会产生 ${fixed(main.steady_tv,8)} 的总变差。`+
+   (r.prior==="normal"?` 扩大正态先验积分域后，剩余域外质量的保守估计上界为 ${fixed(tail.remaining_mass_bound*100,4)}%。`:"");
+}
+function configure(){distributions();figures()}
+function save(name,rows){
+ const link=document.createElement("a");
+ link.href=URL.createObjectURL(new Blob([rows.map(row=>row.join(",")).join("\r\n")+"\r\n"],{type:"text/csv"}));
+ link.download=name+".csv";link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+}
+get("cells").onclick=()=>{
+ const [lo,hi,a,b]=axis;
+ const rows=[["row","column","total_ml","c","reading","direct","smoothed"]];
+ for(let i=0;i<50;i++)for(let j=0;j<50;j++)
+  rows.push([i,j,lo+i*(hi-lo)/50,a+j*(b-a)/50,...names.map(k=>D[k][label][i][j])]);
+ save("zenker-"+label,rows);
+};
+get("export").onclick=()=>{
+ const rows=[["prior","sd_mmHg","stage","T_mean_ml","T_05","T_95","c_mean","c_05","c_95","P_c_lt_0.1","P_T_lt_3825","P_nonpositive","rho"]];
+ for(const r of D.fine)rows.push([r.prior,r.sd,r.observation,r.mean[0],...r.interval90[0],r.mean[1],...r.interval90[1],
+    r.p_weak,r.p_low,r.positive?.nonpositive??"",r.correlation]);
+ save("zenker-28",rows);
+};
+for(const row of D.saturation){
+ const tr=document.querySelector("#plateau tbody").insertRow();
+ for(const item of [fixed(row.volume,1),row.same_observations_for.map(x=>fixed(x,3)).join(" / "),...row.pressure.map(p=>fixed(p,5))])tr.insertCell().textContent=item;
+}
+for(const name of names)get(name).onpointerdown=e=>{
+ const {left,top,size}=coords[name];
+ const box=e.currentTarget.getBoundingClientRect();
+ const i=Math.floor(50*(e.clientY-box.top-top)/size),j=Math.floor(columns*(e.clientX-box.left-left)/size);
+ if(i>=0&&i<50&&j>=0&&j<columns){get("row").value=49-i;get("col").value=j;updateCell()}
+};
+for(const n of [5,6])get("case"+n).onclick=()=>{
+ get("prior").value=n===5?"normal":"uniform";
+ get("sigma").value=n===5?10:30;get("observation").value="30";configure();
+};
+for(const node of document.querySelectorAll("select"))node.onchange=configure;
+get("row").oninput=updateCell;get("col").oninput=updateCell;get("locate").onclick=locate;
+get("focus").onclick=()=>{setFocus(columns===50?8:50);updateCell()};
+configure();
+new ResizeObserver(()=>{if(label)names.forEach(draw)}).observe(document.querySelector(".triple"));
+</script>
+</html>

@@ -64,6 +64,31 @@ modules:
  - {type: R, name: out, from: C, to: outlet, R: 4}
 )YAML");
     compare_be(simple,1.,500);
+    auto driven=simple;
+    driven.boundaries.push_back({"J",BoundaryKind::flow,{{0,1},{.5,3},{1,1}}});
+    rejects([&]{(void)from_config(driven);});
+    auto fixed=simple;
+    fixed.time_course=TimeCourse{.5,500,5,4};
+    rejects([&]{(void)from_config(fixed);});
+    auto substeps=simple;
+    substeps.rk4=true;
+    substeps.rk4_substeps=2;
+    rejects([&]{(void)from_config(substeps);});
+    auto stage=simple;
+    stage.branches.back().stage_only_contact=true;
+    rejects([&]{(void)from_config(stage);});
+    auto forced=parse_yaml(R"YAML(hr: 60
+integrator: rk4
+modules:
+ - {type: C, name: C, C: 2, Vinit: 3, Pext_amp: -2, Pext_period_s: 1}
+ - {type: Pressure, name: sink, P: 3}
+ - {type: R, name: out, from: C, to: sink, R: 4}
+)YAML");
+    rejects([&]{(void)from_config(forced);});
+    rejects([&]{(void)from_config(load_config(examples/"cuff/cuff_wrist.yaml"));});
+    auto cuff_branch=simple;
+    cuff_branch.branches.front().cuff_resistor=true;
+    rejects([&]{(void)from_config(cuff_branch);});
     rejects([&]{(void)from_config(load_config(examples/"ks_full.yaml"));});
     rejects([&]{(void)from_config(load_config(examples/"liang_biv.yaml"));});
     rejects([&]{(void)from_config(load_config(examples/"verified/shi_hose_2009.yaml"));});

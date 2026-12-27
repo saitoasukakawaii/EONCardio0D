@@ -1,0 +1,26 @@
+# Synthetic geometry for the uniform tube equations in Drost & Drost (2025), Appendix C.
+title: Uniform vessel with a periodic pressure drive
+hr: 60
+integrator: backward_euler
+steps_per_cycle: 1024
+max_cycles: 20
+modules:
+  - {type: Pressure, name: drive, P: 90}
+  - {type: R, name: feed, from: drive, to: a, R: 1}
+  - type: UniformVessel
+    name: tube
+    from: a
+    to: b
+    length_m: 0.12
+    radius_m: 0.002
+    wall_m: 0.0002
+    young_pa: 400000
+    density_kg_m3: 1060
+    viscosity_pa_s: 0.004
+    Pref: 80
+    Pinit: 90
+    Pext: 5
+    Qinit: -2
+  - {type: Pressure, name: b, P: 85}
+boundaries:
+  - {name: drive, kind: pressure, samples: [[0, 90], [0.25, 100], [0.75, 87], [1, 90]]}

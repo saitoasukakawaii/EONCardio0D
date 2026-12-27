@@ -22,13 +22,13 @@ void replace_rcr_with_r(Config& cfg, const std::string& bed, const std::string& 
     auto out = find(next.branches, bed + ".out");
     auto plain_r = [](const Branch& b) {
         return b.r > 0 && b.l == 0 && b.k == 0 && b.qinit == 0 && !b.valve &&
-               b.cq == 0 && !b.dynamic_valve && !b.bed && !b.cuff_resistor;
+               b.cq == 0 && !b.dynamic_valve && !b.bed && !b.cuff_resistor && !b.prescribed_flow;
     };
     // A matching pair of port names alone does not make a linear RCR.
     if (removed == target || removed->activation != Activation::passive ||
         removed->beta != 0 || removed->s != 0 || removed->slope != 0 || removed->cuff_wall ||
         target->activation == Activation::junction || target->activation == Activation::pressure ||
-        target->activation == Activation::mynard || target->cuff_wall ||
+        target->activation == Activation::mynard || target->pressure_law || target->cuff_wall ||
         !plain_r(*in) || !plain_r(*out) ||
         in->to != bed || out->from != bed || in->from == bed || out->to == bed ||
         in->from == out->to)
@@ -36,6 +36,9 @@ void replace_rcr_with_r(Config& cfg, const std::string& bed, const std::string& 
     for (const auto& d : next.diaphragms)
         if (d.atrium == bed || d.ventricle == bed)
             throw std::invalid_argument("Cannot remove a diaphragm port: " + bed);
+    for (const auto& boundary : next.boundaries)
+        if (boundary.kind != BoundaryKind::transfer && boundary.name == bed)
+            throw std::invalid_argument("Cannot remove a driven storage node: " + bed);
     for (const auto& layer : next.coronary)
         if (reservoir == layer.name + ".a" || reservoir == layer.name + ".v")
             throw std::invalid_argument("Cannot transfer volume to a coronary layer: " + reservoir);

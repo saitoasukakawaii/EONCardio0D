@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>平均循环与压力反馈 · EONCardio0D</title>
+<style>
+:root{--ink:#172f3c;--muted:#566976;--paper:#f5f6f4;--surface:#fff;--line:#d4dddc;--teal:#006c63;--soft:#e4f2ee;--indigo:#7453ad;--warn:#ad471a;--tint:#fff1df}
+@media(prefers-color-scheme:dark){
+:root{--ink:#eaf1f4;--muted:#aebfca;--paper:#111b22;--surface:#17262e;--line:#344853;--teal:#65d4bc;--soft:#193f40;--indigo:#c4adfa;--warn:#ffb072;--tint:#442f22}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:32px 26px}
+a{color:var(--teal);text-underline-offset:3px}
+header,.row,.options,.legend,nav{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header,.row{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding-bottom:14px}
+.brand{font-size:16px;font-weight:650;letter-spacing:.3px}
+.brand b{color:var(--teal)}
+em,.sub,footer,.legend{font-size:13px;color:var(--muted);font-style:normal}
+h1{font-size:clamp(23px,3vw,31px);margin:20px 0 3px;letter-spacing:-.5px}
+h2{font-size:19px;margin:0}
+p{margin:0}
+nav{gap:4px;margin:18px 0 12px}
+button,select,input{font:inherit;color:inherit;accent-color:var(--teal)}
+button,select{background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:7px 11px;cursor:pointer;min-height:39px}
+button:hover,select:hover{border-color:var(--teal)}
+button[aria-pressed=true]{border-color:var(--teal);color:var(--teal);background:var(--soft);font-weight:600}
+nav button{background:transparent;border-color:transparent}
+.options{gap:12px}
+label{display:inline-flex;align-items:center;gap:7px;font-size:14px}
+label[hidden],[hidden]{display:none!important}
+section{border-radius:15px;border:1px solid var(--line);background:var(--surface);padding:20px 22px}
+.legend{margin-top:12px;gap:14px}
+.legend span:before{content:"";display:inline-block;border-top:3px solid var(--teal);width:20px;vertical-align:middle;margin:0 6px 2px 0}
+.legend .alt:before{border-top:2px dashed var(--indigo)}
+.legend .dot:before{width:8px;height:8px;border:1.7px solid var(--ink);border-radius:50%;margin-bottom:3px}
+svg{width:100%;height:auto;display:block;overflow:visible;touch-action:pan-y}
+svg text{font-size:12px;fill:var(--muted)}
+#plot{margin:5px 0;cursor:crosshair}
+#selector{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;margin-top:7px}
+input{width:100%;min-width:0;margin:0;cursor:pointer;min-height:36px}
+#peak{font-size:14px}
+#stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);margin-top:12px;padding-top:13px;gap:14px}
+#stats div{display:flex;flex-direction:column;gap:2px}
+#stats b{font-size:clamp(17px,2.2vw,22px);font-weight:600}
+.warning{color:var(--warn)}
+.note{margin-top:15px;border-left:3px solid var(--teal);padding-left:12px;font-size:14px}
+#context{margin:16px 2px;font-size:14px;max-width:86ch}
+details{border-top:1px solid var(--line);padding:14px 2px}
+summary{cursor:pointer;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px;text-align:right;margin:12px 0}
+td,th{padding:6px 8px;border-bottom:1px solid var(--line)}
+th{font-size:13px;font-weight:500;color:var(--muted)}
+tr[data-current=true]{background:var(--soft)}
+td:first-child,th:first-child{text-align:left}
+footer{margin-top:22px;padding:16px 2px 0;border-top:1px solid var(--line)}
+@media(max-width:670px){
+main{padding:15px 11px}
+section{padding:15px 12px}
+header,.options,.row{gap:8px}
+nav button{padding:6px 9px;font-size:14px}
+button,select,input{min-height:43px}
+select{font-size:16px}
+.legend{gap:6px 12px}
+#stats{grid-template-columns:repeat(2,1fr);gap:8px}
+#selector{gap:7px}
+td,th{padding:5px 2px;font-size:12px}
+#peak{font-size:13px;padding:6px 8px}
+}
+</style>
+<main>
+<header><div class="brand"><b>EON</b>Cardio0D　/　文献核验</div><em>Zenker、Rubin 与 Clermont · 2007</em></header>
+<h1>平均循环与压力反馈</h1>
+<p class="sub">五状态 0D 模型 · 论文图 3、4、8、9 的 279 个读数 · 模拟数据，仅用于方程核验</p>
+<nav aria-label="选择对照">
+<button data-view="4">图 4　减量与回补</button><button data-view="3">图 3　每搏量</button>
+<button data-view="8">图 8　起始过渡</button><button data-view="9">图 9　舒张末压</button>
+<button data-view="eq">扩展　反馈与稳态</button>
+</nav>
+<section>
+<div class="row">
+<h2 id="title"></h2>
+<div class="options">
+<label id="variable">变量<select id="channel"></select></label>
+<label id="strength">log₁₀ c<select id="log"></select></label>
+<label>参数<select id="preset"><option value="text_s1">作者附件</option><option value="table">表格舍入</option></select></label>
+</div>
+</div>
+<div class="legend"><span id="primary"></span><span id="secondary" class="alt"></span><span id="dots" class="dot">原刊读图</span><em id="coverage"></em></div>
+<svg id="plot" role="img"></svg>
+<div id="selector"><input type="range" step="1" min="0" id="cursor" aria-label="选择对照点"><button id="peak">最大偏差</button></div>
+<div id="stats" aria-live="polite"></div>
+<p id="note" class="note"></p>
+</section>
+<p id="context"></p>
+<details><summary id="details"></summary><table><thead></thead><tbody></tbody></table><button id="download">导出当前对照 CSV</button></details>
+<footer>
+<p><a href="https://doi.org/10.1371/journal.pcbi.0030204">原文与图形</a>　<a href="https://doi.org/10.1371/journal.pcbi.0030204.sd001">Text S1 参数与时程</a>　<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6590780/">2019 年充盈公式更正</a></p>
+<p>图形读数由原刊图像数字化得到，原图采用 CC BY 许可。曲线由 EON 独立计算。此模型只描述逐拍平均变化，无法给出拍内压力波形或个体处置建议。</p>
+</footer>
+</main>
+<script type="application/json" id="payload">__REVIEW_DATA__</script>
+<script>
+"use strict";
+const id=k=>document.getElementById(k);
+const data=JSON.parse(id("payload").textContent);
+const variables={Pa_mmHg:["动脉压","mmHg"],Pv_mmHg:["静脉压","mmHg"],HR_bpm:["心率","bpm"],CO_ml_s:["心输出量","mL/s"],SV_ml:["每搏量","mL"]};
+const labels={"3":"静脉压与每搏量","4":"减量与回补","8":"最初 45 秒","9":"舒张末压容关系",eq:"稳态比较"};
+for(const [k,v] of Object.entries(variables)) id("channel").add(new Option(v[0],k));
+for(const k of data.series) id("log").add(new Option(k.slice(5),k));
+id("log").value="logc=0";
+let view="4",chart,geometry,active=0;
+function pairs(xs,ys){return xs.map((x,i)=>[x,ys[i]])}
+const format=(x,d=3)=>Number(x.toFixed(d)).toFixed(d);
+const signed=x=>(x>=.0005?"+":"")+format(x);
+function configure(){
+  const eq=view==="eq",star=view==="3",fluid=view==="4";
+  id("variable").hidden=!(fluid||eq);
+  id("strength").hidden=!(star||eq);
+  id("channel").lastElementChild.hidden=!eq;
+  if(!eq&&id("channel").value==="SV_ml") id("channel").value="Pa_mmHg";
+  const preset=id("preset").value,author=preset==="text_s1",key=id("channel").value,name=id("log").value;
+  const model=data.models[preset],g=model.levels[name],alt=data.models[author?"table":"text_s1"];
+  const variable=star?name:fluid?key:view==="9"?"P_mmHg":"SV_ml";
+  const points=data.points.filter(p=>p[0]===view&&p[1]===variable).map(p=>[p[2],p[3],p[author?4:5]]);
+  const c={points,eq,limit:data.limits[view],unit:variables[key][1],xLabel:"时间",xUnit:"s",
+    yLabel:variables[key][0],primary:"EON · RK4",second:"",secondary:[],extra:[]};
+  if(fluid){
+    c.line=pairs(model.fluid.time_s,model.fluid[key]);
+    c.context="模型从 4825 mL 开始，在 600–1600 s 每秒减去 1 mL，2000–3000 s 等速回补。阴影标出两段外部流量。圆圈为能可靠分辨的 29 个读图时刻。";
+  }else if(star){
+    Object.assign(c,{xLabel:"静脉压",xUnit:"mmHg",yLabel:"每搏量",unit:"mL",line:pairs(g.Pv_mmHg,g.SV_ml),
+      primary:"600 s 终点",extra:data.series.filter(k=>k!==name).map(k=>pairs(model.levels[k].Pv_mmHg,model.levels[k].SV_ml)),
+      context:"固定 S = 0.5。浅色曲线为另外五档收缩系数。只在静脉压 11–33 mmHg 的可分辨区间读图。低容量下每搏量为零，负压点保留在横轴左段。"});
+  }else if(view==="8"){
+    Object.assign(c,{line:pairs(model.start.time_s,model.start.SV_ml),yLabel:"每搏量",unit:"mL",
+      secondary:pairs(model.start.time_s,model.start.predicted_SV_ml),primary:"当前 ED − ES",second:"离散映射预测",
+      context:"从图 4 的初态开始，连续模型按平均速率接近下一拍的离散映射。两条线在起始过渡时明显分离。读图比较采用实线，每个时间点的预测值由同一时刻的状态计算。"});
+  }else if(view==="9"){
+    const volumes=model.pressure.map((_,i)=>i/10);
+    Object.assign(c,{line:pairs(volumes,model.pressure),secondary:pairs(volumes,alt.pressure),xLabel:"舒张末容积",xUnit:"mL",yLabel:"舒张末压",unit:"mmHg",
+      primary:author?"附件拟合值":"表格舍入值",second:author?"表格舍入值":"附件拟合值",
+      context:"附件提供的 18 个已数字化点用于独立重拟合。图中圆圈来自原刊图 9 的拟合线。将三个系数换成表内舍入值，45 和 50 mL 两处的偏差超过 0.25 mmHg。"});
+  }else{
+    Object.assign(c,{line:pairs(g.closed.initial_ml,g.closed[key]),secondary:pairs(g.fixed.initial_ml,g.fixed[key]),
+      xLabel:"总容量",xUnit:"mL",points:g.fixed.initial_ml.map((x,i)=>[x,g.fixed[key][i],g.closed[key][i]]),
+      primary:"开启反馈",second:"固定 S = 0.5",
+      context:"附加平衡方程计算，六档收缩系数各取 51 个容量点。低容量下可能出现零输出和负压力。求得平衡点只说明状态变化率足够小，不能保证唯一性或动态稳定性。"});
+  }
+  c.points.forEach(p=>p.push(p[2]-p[1]));
+  c.peak=c.points.reduce((i,p,j)=>Math.abs(p[3])>Math.abs(c.points[i][3])?j:i,0);
+  chart=c;
+  id("title").textContent=labels[view];
+  id("primary").textContent=c.primary;
+  id("secondary").hidden=!c.second;
+  id("secondary").textContent=c.second;
+  id("dots").hidden=eq;
+  const passes=c.points.filter(p=>Math.abs(p[3])<=c.limit).length;
+  id("coverage").textContent=eq?"51 个平衡点":passes+" / "+c.points.length+" 个读数在限值内";
+  id("context").textContent=c.context;
+  id("peak").textContent=eq?"最大差值":"最大偏差";
+  id("cursor").max=c.points.length-1;
+  id("details").textContent=(eq?"稳态数据":"逐点对照")+" · "+c.points.length+" 行";
+  for(const button of document.querySelectorAll("nav button")) button.setAttribute("aria-pressed",button.dataset.view===view);
+  active=c.peak;
+  table();
+  render();
+}
+function ticks(low,high,count){
+  const step=(high-low)/count,base=10**Math.floor(Math.log10(step));
+  const unit=base*[1,2,2.5,5,10].find(n=>base*n>=step);
+  const vals=[];
+  for(let v=Math.ceil(low/unit)*unit;v<=high+unit*1e-8;v+=unit) vals.push(+v.toFixed(6));
+  return vals;
+}
+function render(){
+  const c=chart,plot=id("plot"),w=plot.getBoundingClientRect().width,narrow=w<560;
+  if(w<100)return;
+  const left=narrow?39:53,right=w-(narrow?14:22),top=35,bottom=narrow?236:289;
+  const half=45,mid=bottom+half+34,height=mid+half+53;
+  plot.setAttribute("viewBox",`0 0 ${w} ${height}`);
+  plot.setAttribute("aria-label",c.yLabel+"与"+c.xLabel+"，下方显示"+(c.eq?"反馈差值":"计算减读图的偏差"));
+  const all=[...c.line,...c.secondary,...c.extra.flat(),...c.points];
+  const inputs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
+  const minX=Math.min(...inputs),maxX=Math.max(...inputs);
+  const low=Math.min(...ys),high=Math.max(...ys),pad=Math.max(.01,(high-low)*.08);
+  const minY=low-pad,maxY=high+pad;
+  const spread=Math.max(c.eq ? .001 : c.limit,Math.abs(c.points[c.peak][3]))*1.08;
+  const x=v=>left+(v-minX)/(maxX-minX)*(right-left);
+  const y=v=>bottom-(v-minY)/(maxY-minY)*(bottom-top);
+  const residual=v=>mid-v/spread*half;
+  geometry={x,y,left,right,minX,maxX};
+  const t=(a,b,s,pos="start")=>`<text x="${a}" y="${b}" text-anchor="${pos}">${s}</text>`;
+  const rule=(a,b,d,e,color="line",dash="")=>`<path d="M${a} ${b}L${d} ${e}" stroke="var(--${color})" stroke-dasharray="${dash}"/>`;
+  const line=(data,key,width,dashes="")=>`<path d="${data.map(([a,b],i)=>(i?"L":"M")+x(a).toFixed(2)+" "+y(b).toFixed(2)).join("")}" fill="none" stroke="var(--${key})" stroke-width="${width}" stroke-linejoin="round" stroke-dasharray="${dashes}"/>`;
+  const rect=(a,b,width,h,key)=>`<rect x="${a}" y="${b}" width="${width}" height="${h}" fill="var(--${key})"/>`;
+  let svg=t(left,17,c.yLabel+" ("+c.unit+")");
+  if(view==="4"){
+    for(const [a,b,key,label] of [[600,1600,"tint","减量"],[2000,3000,"soft","回补"]]){
+      svg+=rect(x(a),top,x(b)-x(a),bottom-top,key)+t((x(a)+x(b))/2,top+16,label,"middle");
+    }
+  }
+  if(c.eq) svg+=rect(left,top,x(3600)-left,bottom-top,"tint");
+  for(const v of ticks(minY,maxY,5)) svg+=rule(left,y(v),right,y(v))+t(left-6,y(v)+4,v,"end");
+  if(minY<0&&maxY>0) svg+=rule(left,y(0),right,y(0),"muted","4 4");
+  for(const path of c.extra) svg+=line(path,"line",1.6);
+  svg+=line(c.line,"teal",2.5);
+  if(c.second) svg+=line(c.secondary,"indigo",2,"6 4");
+  svg+=t(left,bottom+21,(c.eq?"反馈 − 固定":"计算 − 读图")+" ("+c.unit+")");
+  if(!c.eq){
+    svg+=rect(left,residual(c.limit),right-left,2*c.limit*half/spread,"soft");
+    for(const value of [c.limit,-c.limit]) svg+=rule(left,residual(value),right,residual(value),"teal","3 4")+t(left-6,residual(value)+4,value,"end");
+  }else{
+    for(const val of ticks(-spread,spread,3)) if(val) svg+=t(left-6,residual(val)+4,val,"end");
+  }
+  svg+=rule(left,mid,right,mid,"muted")+t(left-6,mid+4,0,"end");
+  const nx=Math.min(10,Math.floor((right-left)/58));
+  const axis=view==="4"?(nx<5?[0,1200,2400,3600]:[0,600,1200,1800,2400,3000,3600]):ticks(minX,maxX,nx);
+  for(const value of axis) svg+=t(x(value),mid+half+21,value,x(value)>w-20?"end":"middle");
+  svg+=t((left+right)/2,height-4,c.xLabel+" ("+c.xUnit+")","middle");
+  for(const [a,b,,d] of c.points){
+    const color=c.eq||Math.abs(d)<=c.limit?"teal":"warn";
+    if(!c.eq) svg+=`<circle cx="${x(a)}" cy="${y(b)}" r="3" stroke="var(--ink)" stroke-width="1.4" fill="var(--surface)"/>`;
+    svg+=rule(x(a),mid,x(a),residual(d),color);
+    svg+=`<circle cx="${x(a)}" cy="${residual(d)}" r="${narrow?2.1:2.8}" fill="var(--${color})"/>`;
+  }
+  svg+=rule(left,bottom,right,bottom);
+  svg+=`<g id="mark"><path d="M0 ${top}V${mid+half}" stroke="var(--ink)" stroke-dasharray="3 3"/><circle id="selected" r="5" fill="var(--teal)" stroke="var(--surface)" stroke-width="2"/></g>`;
+  plot.innerHTML=svg;
+  select(active);
+}
+function table(){
+  const c=chart;
+  const headings=[c.xLabel,c.eq?"固定":"读图",c.eq?"反馈":"计算",c.eq?"差值":"偏差"];
+  document.querySelector("thead").innerHTML="<tr>"+headings.map(v=>"<th>"+v+"</th>").join("")+"</tr>";
+  document.querySelector("tbody").innerHTML=c.points.map(([x,base,value,d])=>
+    `<tr><td>${x}</td><td>${format(base,4)}</td><td>${format(value,4)}</td><td class="${!c.eq&&Math.abs(d)>c.limit?"warning":""}">${signed(d)}</td></tr>`).join("");
+}
+function select(i){
+  const c=chart,[x,base,value,d]=c.points[i],warn=!c.eq&&Math.abs(d)>c.limit;
+  active=i;
+  id("cursor").value=i;
+  id("cursor").setAttribute("aria-valuetext",c.xLabel+" "+x+" "+c.xUnit);
+  id("mark").setAttribute("transform","translate("+geometry.x(x)+" 0)");
+  id("selected").setAttribute("cy",geometry.y(value));
+  const stat=(label,value,warning=false)=>`<div><em>${label}</em><b class="${warning?"warning":""}">${value}</b></div>`;
+  id("stats").innerHTML=stat(c.xLabel+" · "+c.xUnit,x)+stat((c.eq?"固定":"读图")+" · "+c.unit,format(base))+
+    stat((c.eq?"反馈":"计算")+" · "+c.unit,format(value))+stat((c.eq?"差值":"偏差")+" · "+c.unit,signed(d),warn);
+  id("note").textContent=c.eq?(x<=3600?"此容量下，固定反馈水平的稳态输出为零。阴影覆盖总量不超过 3600 mL 的区间。":"当前容量高于两条支路的零输出区间。阴影标出固定 S 时的低容量区。"):
+    (warn?"此点超出读图限值。":"此点在读图限值内。")+"浅色带表示 ±"+c.limit+" "+c.unit+"，用于读图筛查。拖动滑块或点击图中位置逐点查看。";
+  id("note").classList.toggle("warning",warn);
+  for(const [j,tr] of [...document.querySelectorAll("tbody tr")].entries()) tr.dataset.current=(i===j);
+}
+id("plot").addEventListener("pointerdown",e=>{
+  if(!geometry) return;
+  const pageX=e.clientX-id("plot").getBoundingClientRect().left;
+  const dist=j=>Math.abs(geometry.x(chart.points[j][0])-pageX);
+  select(chart.points.reduce((best,_,i)=>dist(i)<dist(best)?i:best,0));
+});
+id("cursor").oninput=e=>select(Number(e.target.value));
+id("peak").onclick=()=>select(chart.peak);
+for(const button of document.querySelectorAll("nav button")) button.onclick=()=>{view=button.dataset.view;configure()};
+for(const el of document.querySelectorAll("select")) el.onchange=configure;
+id("download").onclick=()=>{
+  const c=chart,channel=view==="4"||c.eq?id("channel").value:view==="9"?"P_mmHg":"SV_ml";
+  const header=[view==="3"?"Pv_mmHg":view==="9"?"ED_ml":c.eq?"total_ml":"time_s",(c.eq?"fixed_":"reading_")+channel,(c.eq?"closed_":"computed_")+channel,"delta_"+channel];
+  const csv=[header,...c.points].map(row=>row.join(",")).join("\r\n")+"\r\n";
+  const ref=URL.createObjectURL(new Blob([csv],{type:"text/csv"})),a=document.createElement("a");
+  const suffix=view==="3"||c.eq?"-"+id("log").value:"";
+  a.href=ref;a.download="zenker-"+view+"-"+channel+"-"+id("preset").value+suffix+".csv";
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(ref),2000);
+};
+configure();
+new ResizeObserver(()=>render()).observe(id("plot").parentElement);
+</script>
+</html>

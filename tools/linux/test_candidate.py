@@ -91,6 +91,10 @@ class CandidateTest(unittest.TestCase):
         for name in REQUIRED:
             if name.startswith("gui/static/"):put(source,name)
         for name in ("examples/verified/a.yaml","validation/lechuga/cases/ph.yaml",
+                     "validation/literature-refresh/periodic-boundaries/rcr.yaml",
+                     "validation/literature-refresh/periodic-boundaries/vessel.yaml",
+                     "validation/literature-refresh/ozturk2022/transfer/loop.yaml",
+                     "validation/literature-refresh/cabg2025/compact/level_75.json",
                      "validation/mynard/a.yaml","validation/replay/arteries/native/a.yaml",
                      "validation/replay/ks2006b/a.yaml","validation/replay/sharma-sinus/fig2a.csv",
                      "validation/replay/inverse/tonini.yaml","experimental/transient-api/cases/cvsim21.json",
@@ -121,6 +125,8 @@ class CandidateTest(unittest.TestCase):
         root,package,_,manifest=reopen(self.archive,self.root/"verified")
         self.assertEqual(actual,package)
         self.assertTrue(REQUIRED<=manifest["files"].keys())
+        self.assertIn("examples/flow_transfer.yaml",manifest["files"])
+        self.assertIn("examples/cabg_75.yaml",manifest["files"])
         self.assertFalse((root/"examples/private-local.json").exists())
         self.assertFalse((root/"gui/static/untracked.js").exists())
         put(source,"gui/server.py",b"changed tracked source")

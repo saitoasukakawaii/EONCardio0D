@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fontan 运动循环对照 · EONCardio0D</title>
+<style>
+:root{color-scheme:light;--ink:#142c3f;--muted:#4a6575;--sea:#006962;--orange:#b95418;--rule:#dae4e7}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f3f6f6;font:14px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{margin:auto;max-width:1312px;padding:0 32px}
+header{background:#112f43;color:white}
+header>div,.line,.settings,.buttons,.legend,.sources{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+header>div,.line,.settings{justify-content:space-between}
+header>div{min-height:56px;font-size:13px}
+header strong{font-size:16px;letter-spacing:.3px}
+header span{color:#a8d6d1;margin-left:12px}
+a{color:var(--sea);text-underline-offset:3px}
+header a{color:#fff}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,3vw,34px);letter-spacing:-.6px;line-height:1.25;margin:24px 0 6px}
+h2{font-size:18px;line-height:1.4}
+p,small,.legend,footer,td:first-child span{color:var(--muted)}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}
+.summary div,section{border:1px solid var(--rule);border-radius:13px;background:white}
+.summary div{display:flex;gap:14px;align-items:center;padding:14px 21px}
+.summary b{font-size:25px;font-weight:650;letter-spacing:-.9px;white-space:nowrap}
+.summary div:first-child b{color:var(--sea)}
+.summary span{font-size:13px;color:var(--muted)}
+section{padding:20px;min-width:0}
+.settings{padding:12px 18px;margin-bottom:14px;gap:10px}
+.buttons{gap:5px}
+label,.buttons strong{font-size:13px;font-weight:600}
+select,button{font:inherit;border:1px solid #bccdd3;background:white;border-radius:7px;color:var(--ink);padding:6px 10px;cursor:pointer}
+select{max-width:100%;padding-right:4px}
+button{min-width:34px}
+button[aria-pressed=true]{background:var(--sea);color:white;border-color:var(--sea)}
+button:hover,select:hover{border-color:var(--sea)}
+:focus-visible{outline:3px solid #0074ab;outline-offset:3px}
+.buttons strong{padding-right:4px}
+.columns{display:grid;grid-template-columns:minmax(0,1.52fr) minmax(422px,1fr);gap:14px;align-items:start}
+.legend{font-size:12px;margin:9px 0 4px}
+.legend span:before{content:"";display:inline-block;width:21px;vertical-align:middle;border-top:3px solid var(--sea);margin-right:6px}
+.legend span:nth-child(2):before{border-color:var(--orange);border-top-style:dashed}
+.legend span:last-child:before{border-color:#5460a3}
+canvas{display:block;width:100%;height:327px;touch-action:pan-y;cursor:crosshair}
+.readout{display:flex;gap:5px 16px;flex-wrap:wrap;font-size:12px;background:#f4f7fa;border-radius:8px;padding:9px 12px;margin:2px 0 8px}
+.readout b{font-weight:650}
+.inspection{font-size:12px}
+.inspection button{padding:5px 8px}
+#note{font-size:12px;line-height:1.7;margin-top:10px}
+[hidden]{display:none!important}
+#source.active{color:var(--sea);background:#eef9f6;border-color:var(--sea);font-weight:600}
+#source{max-width:100%}
+.method{max-width:100%}
+#rounding{color:var(--sea);font-size:12px;font-weight:600}
+.tableBox{overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:10px 0 7px}
+th,td{text-align:right;white-space:nowrap;padding:9px 4px;border-bottom:1px solid #e4ebed}
+th{color:var(--muted);font-weight:500;font-size:12px}
+td:first-child,th:first-child{text-align:left}
+td:first-child span{font-size:11px;margin-left:4px}
+td:nth-child(3){font-weight:650}
+td.warn{color:#944310;background:#fff4e6;font-weight:600}
+td.fail{color:#922038;background:#ffeced;font-weight:600}
+.caption{line-height:1.65;font-size:12px;color:var(--muted)}
+aside{margin:12px 0 0;padding:11px 13px;border-left:3px solid #cf7c2c;background:#fff5e7;font-size:13px;color:#703a12}
+footer{font-size:13px;padding:18px 4px 32px}
+.sources{margin-bottom:6px;gap:10px 18px}
+@media(max-width:1040px){.columns{grid-template-columns:1fr}.summary div{flex-direction:column;align-items:flex-start;gap:2px}.summary b{font-size:21px}.summary div{padding:11px 15px}}
+@media(max-width:650px){main,header>div{padding:0 12px}header>div{gap:4px}header span{display:none}.summary{gap:6px}.summary div{padding:9px 8px}.summary b{font-size:18px}.summary span{font-size:11px}section,.settings{padding:13px}.settings{justify-content:flex-start}.buttons{gap:4px}button{padding:6px 8px;min-width:30px}table{font-size:12px}td:first-child span{display:block;margin:0}td,th{padding:7px 3px}canvas{height:300px}.legend{gap:8px}.legend span:before{width:14px}#wave-title{font-size:16px}}
+</style>
+<header><div><strong>EONCardio0D<span>文献复算</span></strong><a href="https://doi.org/10.1115/1.4027271">Kung 等 · 2014 ↗</a></div></header>
+<main>
+<h1>Fontan 运动循环对照</h1>
+<p>两个示例体型、六个运动强度。比较闭环模型和作者公布的模拟结果，仅用于软件核验。</p>
+<div class="summary">
+ <div><b id="pass"></b><span id="passTitle"></span></div>
+ <div><b id="print"></b><span>印刷精度内</span></div>
+ <div><b id="refine"></b><span id="refineTitle"></span></div>
+</div>
+<section class="settings" aria-label="比较工况">
+<div class="buttons"><label for="body">体型</label>
+<select id="body"><option value="A">A · 50 kg / 150 cm</option><option value="B" selected>B · 75 kg / 180 cm</option></select></div>
+<div class="buttons" role="group" aria-label="运动强度" id="met"><strong>MET</strong></div>
+<div class="buttons" role="group" aria-label="波形时间设置">
+<button id="main" aria-pressed="true">原公式</button><button id="clock" aria-pressed="false">时间敏感性</button>
+</div>
+<div class="buttons method" id="methods" hidden>
+<label for="source">通用 YAML</label>
+<select id="source"><option value="" disabled selected>选择追加比较</option></select>
+</div>
+</section>
+<div class="columns">
+<section>
+<div class="line"><h2 id="wave-title">末四拍波形</h2><select id="channel" aria-label="波形通道"></select></div>
+<div class="legend"><span id="native">EON 主结果</span><span>作者模拟</span><span>差值（EON − 作者）</span></div>
+<canvas tabindex="0" aria-label="末四拍波形和残差。左右方向键逐毫秒移动，Home、End 查看首尾。"></canvas>
+<div class="readout"><span>相对时间 <b id="pos"></b></span><span>EON <b id="value"></b></span><span>作者 <b id="original"></b></span><span>差 <b id="delta"></b></span></div>
+<div class="line inspection"><div><strong id="error"></strong> · <span id="peak"></span></div><div class="buttons"><button id="jump">定位峰值差</button><button id="mismatch" hidden>首个舍入差</button><button id="zoom" aria-pressed="false">局部放大</button></div></div>
+<div id="rounding" hidden></div>
+<p id="note"></p>
+</section>
+<section>
+<div class="line"><h2>表 3 · <span id="case"></span></h2><small id="tableTitle"></small></div>
+<div class="tableBox"><table>
+<thead><tr><th>指标</th><th>论文</th><th>EON</th><th>差值</th><th>阈值</th></tr></thead>
+<tbody></tbody>
+</table></div>
+<p class="caption" id="tableNote"></p>
+<aside id="signed" hidden></aside>
+</section>
+</div>
+<footer>
+<div class="sources"><strong>核对来源</strong><a href="https://cecas.clemson.edu/ekung/files/reprint_ExerciseLPN.pdf#page=6">表 3 与缩放公式 ↗</a><a href="https://cecas.clemson.edu/ekung/files/reprint_ExerciseLPN.pdf#page=11">心腔与瓣口方程 ↗</a><a href="https://cecas.clemson.edu/ekung/tools.php">Clemson 作者波形 ↗</a></div>
+<div class="sources"><a href="https://doi.org/10.17632/r654xpb8n2.1">Ethan Kung · 2018 程序 ↗</a><a href="https://www.mathworks.com/help/matlab/ref/csvwrite.html">MATLAB 文件精度 ↗</a><a href="https://www.mathworks.com/help/matlab/ref/double.mrdivide.html">向量右除 ↗</a></div>
+<p>原公式以论文参数积分，每例 12 秒，统计末四拍，另取约 1 毫秒间隔的样本显示。时间敏感性只切换波形。所有曲线按首个参考样本计时，未拟合相位。本地文件含作者模拟样本。</p>
+<p id="extra" hidden>通用 YAML 采用作者程序输入的重建值，使用原程序的房室瓣积分约定与采样时刻。选择不同文本精度将同步切换波形和表格。每个通道按最大绝对差检查，限值取 0.001 与该参考通道绝对峰值的 0.012% 中较大者。下方差值图纵轴随视窗变化。</p>
+</footer>
+</main>
+<script type="application/json" id="data">{{DATA}}</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const report=JSON.parse($("data").textContent);
+const canvas=document.querySelector("canvas"), ctx=canvas.getContext("2d");
+const channels={qao:"主动脉瓣流量",qav:"房室瓣流量",qivc:"下腔静脉流量",qsvc:"上腔静脉流量",
+    ppul:"肺动脉压",pao:"主动脉压",psa:"心房压",psv:"心室压",pith:"胸腔压",vsa:"心房容积",vsv:"心室容积"};
+const measures=[
+    ["hr_bpm","心率","bpm",0],["co_l_min","心输出量","L/min",2],["sv_ml","每搏量","mL",1],
+    ["ef","射血分数","",3],["pao_mmhg","主动脉压","mmHg",1],["psa_mmhg","心房压","mmHg",1],
+    ["ppul_mmhg","肺动脉压","mmHg",1],["svc_l_min","上腔流量","L/min",2],["ivc_l_min","下腔流量","L/min",2]];
+const experiments={
+    full:["归档输入","工作流用 Octave 写出全精度中间文件，心率在 Fortran 输入中保留九位小数。"],
+    hr5:["仅心率五位","仅心率保留五位有效数字，依此重算心房、心室与呼吸时钟。其余中间输入保持全精度。"],
+    csv5:["文件五位","按 MATLAB csvwrite 约定，中间参数和初始状态都保留五位有效数字。不确定作者生成公开数据时的软件版本。"],
+    pi:["文件五位 · π 对照","在文件五位基础上，单独把解析压力律中的 π 换成作者给定的 3.14159265。仅供误差分析。"]
+};
+let met=6, mode="main", focus=0, zoom=false, anchor=0, plot;
+const fmt=(x,n=3)=>Math.abs(x)<.5*10**(-n)&&x!==0?x.toExponential(1):x.toFixed(n);
+function show(id,s){$(id).textContent=s}
+if(report.generic){
+    $("methods").hidden=$("extra").hidden=false;
+    for(const key of Object.keys(report.generic)) $("source").add(new Option(experiments[key][0],key));
+}
+for (const [k,title] of Object.entries(channels)) $("channel").add(new Option(title,k));
+for(let i=1;i<=6;++i){
+    const b=document.createElement("button");
+    b.textContent=i;
+    b.onclick=()=>{met=i;render()};
+    $("met").append(b);
+}
+function pressed(button,state){button.setAttribute("aria-pressed",String(state))}
+function render(){
+    const id=$("body").value+met, key=$("channel").value;
+    const item=report.cases[id], summary=report.generic?.[mode];
+    const data=summary?item.generic[mode]:item.primary;
+    const problem=summary?data.errors[key]:null;
+    $("source").value=summary?mode:"";
+    $("source").classList.toggle("active",Boolean(summary));
+    show("pass",summary?summary.table_5pct+" / 120":report.passed+" / 108");
+    show("passTitle",summary?"表 3 相对差 ≤ 5%":"工程阈值内");
+    show("print",summary?summary.table_printed+" / 120":report.printed+" / 108");
+    show("refine",summary?summary.public_passed+" / 132":report.refined+" / 12");
+    show("refineTitle",summary?"公开波形通过通道":"步长与守恒检查");
+    show("tableTitle",summary?experiments[mode][0]+" · 1 ms 样本":"主结果 · 20 μs");
+    show("tableNote","橙底表示差值超过印刷末位的一半，红底表示超出工程阈值。"+
+        (summary?"按原程序用四段每搏量与最大容积做向量右除，计算射血分数。心率为输入值，氧提取量由心输出量推算。":
+        "此表始终显示原公式的结果。射血分数取每拍比值的均值。心率由式 2 给出。"));
+    const pred=item[mode][key], ref=item.reference[key];
+    const residual=pred.map((x,i)=>x-ref[i]);
+    const peak=residual.reduce((prev,x,i)=>Math.abs(x)>Math.abs(residual[prev])?i:prev,0);
+    const rmse=Math.sqrt(residual.reduce((sum,x)=>sum+x*x,0)/ref.length);
+    const unit=key[0]==="q"?"mL/s":key[0]==="v"?"mL":"mmHg";
+    plot={pred,ref,residual,peak,unit,problem};
+    focus=anchor=peak;
+    zoom=false;
+    pressed($("zoom"),false);
+    for (const b of $("met").querySelectorAll("button")) pressed(b,Number(b.textContent)===met);
+    for (const s of ["main","clock"]) pressed($(s),mode===s);
+    show("case",$("body").value+" 组 · "+met+" MET");
+    show("wave-title","末四拍 · "+unit);
+    show("native",summary?"EON "+experiments[mode][0]:mode==="main"?"EON 主结果":"EON 时间假设");
+    const decimals=rmse<.01?5:3;
+    show("error","均方根差 "+fmt(rmse,decimals));
+    show("peak","最大绝对差 "+fmt(Math.abs(residual[peak]),decimals)+" "+unit);
+    $("rounding").hidden=!summary;
+    $("mismatch").hidden=!problem?.count;
+    if(summary) show("rounding","五位有效数字相同 "+(ref.length-problem.count)+" / "+ref.length+
+        "　该通道允许的最大差 "+fmt(problem.limit,5)+" "+unit);
+    show("note",summary?experiments[mode][1]+" 末样本约 11.999980788 秒。":
+        mode==="main"?"式 2 心率 "+fmt(data.hr_bpm,5)+" bpm，末样本取 12 秒。点按图中任意位置或使用左右方向键查看数值。":
+        "事后分析假设心率保留五位有效数字（"+item.sensitivity.hr_bpm+" bpm），末样本取 11.99998 秒。仍使用论文参数，不更改右侧主结果。");
+    const tbody=document.querySelector("tbody");
+    tbody.replaceChildren();
+    const fields=summary?[...measures,["o2_l_per_l","氧提取量","L/L",3]]:measures;
+    for(const [k,title,u,n] of fields){
+        const row=tbody.insertRow(), d=data[k]-item.target[k], limit=summary?item.target[k]*.05:report.limits[k];
+        const name=row.insertCell();
+        name.textContent=title;
+        const label=document.createElement("span"); label.textContent=u; name.append(label);
+        row.insertCell().textContent=fmt(item.target[k],n);
+        row.insertCell().textContent=fmt(data[k],n+2);
+        const cell=row.insertCell();
+        cell.textContent=(d>0?"+":"")+fmt(d,n+2);
+        cell.className=Math.abs(d)>limit?"fail":Math.abs(d)>report.precision[k]?"warn":"";
+        cell.title=cell.className==="fail"?"超出工程阈值":cell.className?"超出印刷精度":"在印刷精度内";
+        row.insertCell().textContent=summary?"5%":limit;
+    }
+    $("signed").hidden=!item.primary.negative_samples;
+    if(item.primary.negative_samples)show("signed","负弹性区间　论文主分析的末四拍中，约 "+fmt(item.primary.negative_samples*.02,1)+" ms 的心室弹性为负，最低 "+fmt(item.primary.min_e_mmhg_ml,4)+" mmHg/mL。作者样本中也可见这一现象，生理意义未确定。");
+    draw();
+}
+function draw(){
+    const {pred,ref,residual,unit}=plot;
+    const dpr=window.devicePixelRatio||1,w=canvas.clientWidth,h=canvas.clientHeight;
+    canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr);
+    ctx.scale(dpr,dpr);
+    const last=ref.length-1;
+    const left=zoom?Math.max(0,Math.min(last-120,anchor-60)):0,right=zoom?left+120:last;
+    const a=60,b=w-12,top=14,bottom=h*.60,dTop=h*.69,dBottom=h-32;
+    plot.range={left,right,a,b};
+    const x=i=>a+(i-left)*(b-a)/(right-left);
+    const segment=v=>v.slice(left,right+1);
+    const lo=Math.min(...segment(pred),...segment(ref)), hi=Math.max(...segment(pred),...segment(ref));
+    const margin=hi-lo<.01?.5:0,low=lo-margin,high=hi+margin;
+    const pad=Math.max((high-low)*.07,.001), y=v=>bottom-(bottom-top)*(v-low+pad)/(high-low+2*pad);
+    const bound=Math.max(1e-8,...segment(residual).map(Math.abs));
+    const diff=v=>(dTop+dBottom)/2-.46*(dBottom-dTop)*v/bound;
+    const line=(x0,y0,x1,y1,color)=>{
+        ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);
+        ctx.strokeStyle=color;ctx.lineWidth=1;ctx.stroke();
+    };
+    ctx.fillStyle="#52697b";ctx.font="11px system-ui";
+    const label=v=>v===0?"0":Math.abs(v)>=1000?fmt(v,0):Math.abs(v)>=100?fmt(v,1):Math.abs(v)>=.1?fmt(v,2):v.toExponential(1);
+    const horizontal=(f,v,emphasis=false)=>{
+        line(a,f(v),b,f(v),emphasis?"#9eabb9":"#e2eaed");
+        ctx.textAlign="right";ctx.fillText(label(v),a-7,f(v)+3);
+    };
+    for(let j=0;j<=4;++j) horizontal(y,low+(high-low)*j/4);
+    for(const v of [-bound,0,bound]) horizontal(diff,v,v===0);
+    const ticks=w>460?6:3;
+    for(let i=0;i<=ticks;++i){
+        const n=Math.round(left+i*(right-left)/ticks);
+        line(x(n),top,x(n),dBottom,"#e2eaed");
+        ctx.textAlign=i===ticks?"right":i===0?"left":"center";
+        ctx.fillText(n+(i===ticks?" ms":""),x(n),h-12);
+    }
+    const path=(v,f,color,dash=[],width=1.7)=>{
+        ctx.setLineDash(dash);ctx.lineWidth=width;ctx.strokeStyle=color;ctx.beginPath();
+        for(let i=left;i<=right;++i)ctx.lineTo(x(i),f(v[i]));
+        ctx.stroke();ctx.setLineDash([]);
+    };
+    path(pred,y,"#006962",[],2.4);path(ref,y,"#c05a1b",[6,4],1.7);path(residual,diff,"#5460a3");
+    line(x(focus),top,x(focus),dBottom,"#23374c");
+    for(const [v,f,c] of [[pred,y,"#006962"],[ref,y,"#b95418"],[residual,diff,"#5460a3"]]){
+        ctx.beginPath();ctx.arc(x(focus),f(v[focus]),3.6,0,2*Math.PI);
+        ctx.fillStyle=c;ctx.fill();ctx.strokeStyle="white";ctx.stroke();
+    }
+    const n=plot.problem?7:unit==="mL/s"?3:5;
+    show("pos",focus+" ms");show("value",fmt(pred[focus],n));show("original",fmt(ref[focus],n));show("delta",fmt(residual[focus],n));
+}
+canvas.addEventListener("pointerdown",e=>{
+    const {left,right,a,b}=plot.range;
+    const raw=left+(e.clientX-canvas.getBoundingClientRect().left-a)*(right-left)/(b-a);
+    focus=Math.max(left,Math.min(right,Math.round(raw)));draw();
+});
+canvas.addEventListener("keydown",e=>{
+    const {left,right}=plot.range;
+    if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
+    e.preventDefault();
+    focus=e.key==="Home"?left:e.key==="End"?right:Math.max(left,Math.min(right,focus+(e.key==="ArrowLeft"?-1:1)));
+    draw();
+});
+$("jump").onclick=()=>{focus=anchor=plot.peak;draw()};
+$("mismatch").onclick=()=>{if(plot.problem?.count){focus=anchor=plot.problem.first;draw()}};
+$("zoom").onclick=()=>{zoom=!zoom;anchor=focus;pressed($("zoom"),zoom);draw()};
+$("body").onchange=$("channel").onchange=render;
+$("source").onchange=()=>{mode=$("source").value;render()};
+for(const s of ["main","clock"]) $(s).onclick=()=>{mode=s;render()};
+window.addEventListener("resize",draw);
+render();
+</script>
+</html>

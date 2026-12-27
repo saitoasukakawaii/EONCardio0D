@@ -1,5 +1,7 @@
 # 袖带加压与释放
 
+输入端可以叠加[周期压力激励](periodic-boundaries.md)。求解器分别按周期波形的折点和绝对时间的充放气转折拆分内部步，CSV 仍按请求的步长写出。命令行用 `stream_transient` 逐步核算和写入，长时程只需保留当前状态与摘要。参见 [Babbs 壁律对照与内存测量](../validation/literature-refresh/periodic-boundaries/)。
+
 从仓库根目录运行。两个例子使用合成参数，覆盖基线、升压、保压、放气和恢复。每次运行模拟一个连续过程。
 
 ```sh

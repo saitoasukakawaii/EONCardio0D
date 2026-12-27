@@ -105,6 +105,10 @@ def stage(source, coupling, cardio0d, cardio1d, legacy, transient, runner, depen
             # The server can also discover these curated examples in-source.
             tree(source/relative,dest,{".yaml"})
         for relative,dest in (
+            ("validation/literature-refresh/periodic-boundaries/rcr.yaml","examples/periodic_rcr.yaml"),
+            ("validation/literature-refresh/periodic-boundaries/vessel.yaml","examples/uniform_vessel.yaml"),
+            ("validation/literature-refresh/ozturk2022/transfer/loop.yaml","examples/flow_transfer.yaml"),
+            ("validation/literature-refresh/cabg2025/compact/level_75.json","examples/cabg_75.yaml"),
             ("validation/replay/sharma-sinus/fig2a.csv","examples/reference/fig2a.csv"),
             ("validation/replay/inverse/tonini.yaml","examples/tonini_driver/tonini.yaml"),
             ("experimental/transient-api/cases/cvsim21.json","examples/cvsim21-transient.json"),

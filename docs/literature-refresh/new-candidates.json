@@ -8,9 +8,22 @@
       "correction_doi": "10.1371/journal.pcbi.1007155",
       "paper": "https://journals.plos.org/ploscompbiol/article?id=10.1371/journal.pcbi.0030204",
       "author_code_doi": "10.1371/journal.pcbi.0030204.sd001",
-      "status": "SOURCE_SCREENED",
-      "scope": "Beat-averaged cardiovascular dynamics and baroreflex, Figures 3–4. Start with deterministic forward response; exclude Bayesian inference and clinical claims.",
-      "blocker": "Author MATLAB archive contents not yet retrieved; pin archive hash and corrected k3 sign before coding."
+      "status": "DETERMINISTIC_FORWARD_AND_DIGITIZED_FIGURES_CHECKED",
+      "scope": "Five-state beat-averaged response. Figures 3, 4, 8 and 9 have 279 reading checks. Independent DOP853, direct equilibria and a separate refit. Synthetic Bayesian studies are tracked separately. No clinical acceptance.",
+      "author_code_sha256": "ce0c0022d30ac76e258ab45bf71e8a5738f7f96e195fc23a3b5a893ce7fb660d",
+      "protocol": "validation/literature-refresh/zenker2007/protocol.md",
+      "evidence": "validation/literature-refresh/zenker2007/evidence/results.json",
+      "inverse_2d": {
+        "scope": "Figures 5 and 6, synthetic conditions with two observed pressures. On the estimated axes, 14/16 direct and 16/16 local-KDE panels passed the digitized color screen. Random sample ranges and exact posterior densities remain unavailable.",
+        "protocol": "validation/literature-refresh/zenker2007/inference/protocol.md",
+        "evidence": "validation/literature-refresh/zenker2007/inference/evidence"
+      },
+      "inverse_3d": {
+        "scope": "Figure 7 left column. Local smoothing and the Text S1 resistance prior pass all three image screens. The wider paper prior passes none. Integration without smoothing, randomized Sobol checks and multiple solutions are independent sensitivity studies.",
+        "protocol": "validation/literature-refresh/zenker2007/resistance/protocol.md",
+        "evidence": "validation/literature-refresh/zenker2007/resistance/evidence"
+      },
+      "limitation": "The arterial balance follows the supplementary code, which differs from printed Eqs. 20 and 24. The published correction addresses k3 only. No raw author output trajectory was available."
     },
     {
       "id": "TLALKA-2026",
@@ -19,26 +32,69 @@
       "publication_date": "2026-11-06",
       "author_code": "https://github.com/ktlalka/Global_personalization_Tlalka_et_al",
       "source_tree_ref": "8ba11d4b5c4f6a5285beb9347b17172922fe2480",
-      "status": "SOURCE_SCREENED",
-      "scope": "Pure 0D four-chamber mechanical model and baroreflex; baseline Table 1 and Figure 3 before cohort calibration.",
-      "blocker": "Public repository contains Codes_and_data.zip; binary contents and redistribution license not yet audited."
+      "source_archive_sha256": "6379841bdc16b74a194a154d819c0d3b177e4d8ef0a2515cd4333055bdd1470d",
+      "status": "MECHANICAL_CIRCUIT_CHECKED",
+      "scope": "Delay-free four-chamber, eleven-reservoir mechanics. Compare ten beats against EON Network under four venous assumptions. The historical pure 0D policy includes only ODE/DAE models.",
+      "protocol": "validation/literature-refresh/tlalka2026/protocol.md",
+      "mechanical_test": "tests/test_tlalka.cpp",
+      "experimental_feedback": {
+        "scope": "Fixed-delay model outside the pure 0D score. With supplement venous law, 134/135 window values and 9/9 extrema within 0.01 of reported simulations, 0/9 extrema at printed precision. Two coarse instantaneous flow misses retained.",
+        "evidence": "validation/literature-refresh/tlalka2026/evidence",
+        "objective_audit": "validation/literature-refresh/tlalka2026/loss.md",
+        "figure_audit": "validation/literature-refresh/tlalka2026/figures/README.md",
+        "figure_limits": "The graph checks retain one level and four SV ratio discrepancies. The initial PV loop misses the 90% reverse coverage criterion. The green curve's timing is a hypothesis."
+      },
+      "limitation": "No standalone redistribution terms found for the code archive. Read numerical summaries only. No continuous author waveforms. The recorded objectives cannot be derived from the saved amplitude series at the script targets."
     },
     {
       "id": "ZEN-CUR-2020",
       "doi": "10.1155/2020/7936895",
       "paper": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7781723/",
-      "status": "SOURCE_SCREENED",
-      "scope": "Beat-averaged hemorrhage and transcapillary refill. Reproduce deterministic baseline before animal fits; separate simulated from measured traces.",
-      "blocker": "Audit equations, units and initial conditions, and raw trajectories vs digitized plots."
+      "pdf_sha256": "cc7cc9a3a3bf7304ed5e5c23e8969db990319eabb5bc1d16fcf0d5899e01f4bb",
+      "xml_sha256": "fb7e32a583484c58ee155118809edf076b541f99e0b6619f4485de6c6a4b6d41",
+      "status": "DETERMINISTIC_FORWARD_AND_DIGITIZED_FIGURES_CHECKED",
+      "scope": "Four published Table 3 calibrations, direct unforced equilibria, signed refill and an independent pressure-state reference. Of the 12 solid model paths, 11 meet the graphical criterion. The fourth heart rate exceeds the analytic upper bound.",
+      "protocol": "validation/literature-refresh/curcio2020/protocol.md",
+      "evidence": "validation/literature-refresh/curcio2020/README.md",
+      "observations": "validation/literature-refresh/curcio2020/observations.md",
+      "limitation": "439 published observation markers were digitized. The raw trajectories, dashed initial conditions and exact Table 4 aggregation remain unavailable. The fourth startup transient requires refinement to meet the supplemental numerical check."
     },
     {
       "id": "ROSALIA-2021",
       "doi": "10.1002/adts.202000216",
       "paper": "https://dspace.mit.edu/entities/publication/edd86eff-cf81-4f96-93eb-0aeccf3a7cd1",
       "author_library": "https://www.mathworks.com/matlabcentral/fileexchange/87342-cardiovascular-library-for-lumped-parameter-modeling",
-      "status": "SOURCE_SCREENED",
-      "scope": "Standalone lumped Windkessel physiological baseline; no 1D or 3D coupling.",
-      "blocker": "Simscape Fluids dependency and author model parameter/reference-data availability must be checked."
+      "source_component": "https://viewer.mathworks.com/addons/87342/latest/files/Library/%2BCardiovascular/variable_c_chamber.ssc",
+      "status": "VARIABLE_COMPLIANCE_COMPONENT_CHECKED",
+      "scope": "Variable-compliance hydraulic chamber, nine SI transient tests against Radau and three small-signal equivalents in the generic network. The nonzero air-dependent path term is tested separately.",
+      "protocol": "validation/literature-refresh/rosalia2021/protocol.md",
+      "evidence": "validation/literature-refresh/rosalia2021/README.md",
+      "limitation": "Only the component and its small-signal limit were checked. The liquid bulk modulus and test loads are assumed. The public library lists Simscape Fluids and does not expose all baseline connections, signals and outputs."
+    },
+    {
+      "id": "OZTURK-2022",
+      "doi": "10.3389/fphys.2022.815787",
+      "paper": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8822361/",
+      "pdf_sha256": "d466255b5fcbb29e752572c0aab80ae85897b6334ba8b270dcec9bf326ca365b",
+      "supplement_sha256": "9b5129dde9a738d2574972c4416279636a91aaf7ce4da6053fe36c463477f6da",
+      "status": "LP_GRAPHICS_AND_TABLES_CROSS_CHECKED",
+      "scope": "LP columns only. 12 overlapping values, 23 graph-to-table checks, four input traces and 16 signed pressure-volume paths. Raster Figure 5 is checked independently.",
+      "protocol": "validation/literature-refresh/ozturk2022/protocol.md",
+      "evidence": "validation/literature-refresh/ozturk2022/README.md",
+      "observations": "validation/literature-refresh/ozturk2022/exploratory.md",
+      "limitation": "Graphical and numerical comparisons only. The volume shifts, common clock and 29-point smoothing are post hoc hypotheses. The source does not identify a complete LP system."
+    },
+    {
+      "id": "REGAZZONI-2022",
+      "doi": "10.1016/j.jcp.2022.111083",
+      "paper": "https://re.public.polimi.it/handle/11311/1201855",
+      "pdf_sha256": "a94b50abcb0913e71a15e1fb9272c475974d95aa68daa77f604dcd8b038c5206",
+      "preprint_sha256": "7222e0922a889541710f9a0fa7ac595bc2160c8f4a3bc7d65893d954dddd7f7a",
+      "status": "ENERGY_GRAPH_CHECKED_TABLE_REPRODUCTION_UNRESOLVED",
+      "scope": "Pure 0D section only. Figure 4 power and energy traces, daily work, two valve conventions, conditional parameter inference and continuous reference integrations.",
+      "protocol": "validation/literature-refresh/regazzoni2022/protocol.md",
+      "evidence": "validation/literature-refresh/regazzoni2022/README.md",
+      "limitation": "The figure duration and vascular energy ratios differ from Table 3. The inferred parameters use the same graph. No unique identification or full reproduction is claimed."
     }
   ]
 }

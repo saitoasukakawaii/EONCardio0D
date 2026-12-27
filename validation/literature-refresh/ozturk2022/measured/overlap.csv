@@ -1,0 +1,13 @@
+case,source,metric,main,supplement,difference
+Baseline,S1,LAPmean,8,8,0
+Baseline,S1,LVPpeak,122.87,122.87,0
+Baseline,S1,LVEDP,7.3,7.3,0
+Baseline,S1,SV,90.96,90.96,0
+HFpEF,S1,LAPmean,14.66,14.66,0
+HFpEF,S1,LVPpeak,141.64,141.64,0
+HFpEF,S1,LVEDP,22.49,22.49,0
+HFpEF,S1,SV,74.3,74.3,0
+HFpEF,S2,LAPmean,14.66,14.66,0
+HFpEF,S2,LVPpeak,141.64,141.64,0
+HFpEF,S2,SV,74.3,74.3,0
+HFpEF,S2,PP,37.78,37.78,0

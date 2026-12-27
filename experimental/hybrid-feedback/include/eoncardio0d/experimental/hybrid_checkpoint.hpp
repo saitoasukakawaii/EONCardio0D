@@ -20,7 +20,7 @@ inline void vector(std::istream& s,Vector& v){
 inline std::uint64_t checksum(const std::string& s){
     // FNV-1a detects accidental payload corruption, not hostile modification.
     std::uint64_t h=14695981039346656037ull;
-    for(unsigned char c:s){h^=c;h*=1099511628211ull;}return h;
+    for(char c:s){h^=static_cast<unsigned char>(c);h*=1099511628211ull;}return h;
 }
 inline constexpr std::size_t max_bytes=64u*1024u*1024u;
 }
@@ -49,8 +49,12 @@ inline std::string HybridFeedbackNetwork::configuration_identity()const{
     for(const auto& h:cfg_.hearts)write(s,std::quoted(h.name),std::quoted(h.la),std::quoted(h.lv),
         std::quoted(h.ra),std::quoted(h.rv),h.kpc,h.vpc0,h.phi,h.vextra);
     write(s,cfg_.coronary.size());
-    for(const auto& d:cfg_.coronary)write(s,std::quoted(d.name),std::quoted(d.from),std::quoted(d.to),
-        std::quoted(d.heart),std::quoted(d.wall),d.depth,d.alpha,d.c1,d.c2,d.v1,d.v2,d.ptm1,d.ptm2,d.r1,d.rm,d.r2);
+    for(const auto& d:cfg_.coronary){
+        write(s,std::quoted(d.name),std::quoted(d.from),std::quoted(d.to),
+            std::quoted(d.heart),std::quoted(d.wall),d.depth,d.alpha,d.c1,d.c2,d.v1,d.v2,d.ptm1,d.ptm2,d.r1,d.rm,d.r2);
+        // Preserve the original identity for volume-dependent layers.
+        if(d.fixed_resistance)write(s,"fixed-resistance");
+    }
     write(s,c_.control_dt,c_.max_dt,c_.root_tol,c_.attempt_budget,c_.newton.scaled_residual_tolerance,
         c_.newton.difference_relative_step,c_.newton.max_iterations,c_.newton.max_backtracks,
         c_.adaptive,c_.min_dt,c_.relative,c_.absolute_factor);

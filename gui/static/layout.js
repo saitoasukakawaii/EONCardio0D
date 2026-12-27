@@ -14,6 +14,15 @@ const rightHeart = [[1,'RA TV RV']];
 const systemic = [[1,'SV SA AO']];
 const pulmonary = [[0,'PV PAT PA PValve']];
 const templates = [
+  // Coronary layers share penetrating vessels. Keep the coronary branch
+  // inside the systemic and pulmonary loop in transmural order.
+  [
+    [[0,'LV AV AO S1 SA S2 SV']],
+    [[3,'Epi']],
+    [[-.5,'MV'],[1,'Zpa PenA Middle PenV Zpv'],[6.5,'TV']],
+    [[3,'Endo']],
+    [[0,'PV P2 PD P1 PA RVOT RV']]
+  ],
   // Pair left/right chambers across the central mechanical (non-flow) node.
   [
     [[0,'pulmonary PV pulmonary_return']],

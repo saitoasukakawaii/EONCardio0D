@@ -78,12 +78,19 @@ inline TimeFunction activation_function(const Node& n,double hr) {
 
 inline ResidualNetwork from_config(const Config& cfg) {
     if(!std::isfinite(cfg.hr)||cfg.hr<=0)throw std::invalid_argument("Invalid HR");
+    // This adapter maps scalar sources to constant functors. Never discard
+    // a time-dependent drive or substitute a linear law for a cuff wall.
+    if(cfg.rk4_substeps!=1)
+        throw std::invalid_argument("DAE adapter does not support RK4 substeps");
+    if(!cfg.boundaries.empty()||cfg.cuff_protocol||cfg.time_course)
+        throw std::invalid_argument("DAE adapter does not support periodic boundaries, time courses or cuff protocols");
     if(!cfg.hearts.empty()||!cfg.diaphragms.empty()||!cfg.coronary.empty())
         throw std::invalid_argument("DAE adapter does not support coupled Mynard heart, diaphragm or coronary layers");
     std::vector<ResidualNode> nodes;
     std::vector<ResidualBranch> branches;
     for(const auto& n:cfg.nodes) {
-        if(!implicit_detail::finite({n.ep,n.ea,n.vinit,n.v0,n.pext,n.s,n.slope,n.beta,n.pactive,
+        if(n.cuff_wall||n.pressure_law||n.allow_negative_tangent||
+           !implicit_detail::finite({n.ep,n.ea,n.vinit,n.v0,n.pext,n.s,n.slope,n.beta,n.pactive,
                                      n.qsource,n.ks,n.kappa,n.mu_av})||
            n.ep<0||n.ea<0||n.s<0||n.slope<0||n.beta<0||n.pactive<0||
            n.ks!=0||n.kappa!=0||n.mu_av!=0)
@@ -111,7 +118,7 @@ inline ResidualNetwork from_config(const Config& cfg) {
         nodes.push_back(std::move(z));
     }
     for(const auto& b:cfg.branches) {
-        if(b.dynamic_valve||b.bed||b.cq!=0||b.kp!=0||b.kf!=0||b.kb!=0||b.kv!=0||
+        if(b.stage_only_contact||b.cuff_resistor||b.dynamic_valve||b.bed||b.cq!=0||b.kp!=0||b.kf!=0||b.kb!=0||b.kv!=0||
            b.min_angle!=0||b.stop!=0||b.reference!=0|| (b.valve&&b.l>0))
             throw std::invalid_argument("Unsupported DAE branch (orifice, dynamic valve, bed, or inertial diode): "+b.name);
         ResidualBranch z;z.name=canonical_branch(b.name);z.from=b.from;z.to=b.to;

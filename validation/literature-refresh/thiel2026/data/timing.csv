@@ -1,0 +1,5 @@
+e,r,dv,hr,stressed,step_us,status,stop_s,node,invalid_ml,dose_ml,max_residual_ml,min_RA,min_RV,min_LA,min_LV,pre_map,pre_co,pre_pp,pre_sart_map,pre_sart_co,pre_map_change,pre_co_change,map,co,pp,sart_map,sart_co,map_change,co_change,onset
+1.7,0.55,-150,70,550,100,volume_domain,49.7717,RA,-0.012669,,,,,,,,,,,,,,,,,,,,,49.7142857143
+1.7,0.55,-150,70,550,100,volume_domain,50.0417,RA,-0.002742,,,,,,,,,,,,,,,,,,,,,49.9285714286
+1.7,0.55,-150,70,550,100,volume_domain,50.2285,RA,-0.006873,,,,,,,,,,,,,,,,,,,,,50.1428571429
+1.7,0.55,-150,70,550,100,volume_domain,50.4235,RA,-0.016143,,,,,,,,,,,,,,,,,,,,,50.3571428571

@@ -22,8 +22,9 @@ export function classifyDocument(d){
         return {kind:"computation-report",target:"evidence",label:"原生计算报告",direct:false,guide:"在证据复核页选择报告及对应全部原始文件。"};
     if(d.version===2&&Array.isArray(d.nodes)&&Array.isArray(d.edges))
         return {kind:"mixed-graph",target:"mixed",label:"0D–1D 原生 v2 工程",direct:true};
-    if(d.version===1&&object(d.graph)&&Array.isArray(d.graph.nodes)&&Array.isArray(d.graph.edges))
-        return {kind:"zero-project",target:"zero",label:"0D 模块化 v1 工程",direct:true};
+    if((d.version===1 || (d.version===2 && Array.isArray(d.graph?.boundaries) && d.graph.boundaries.length)) &&
+        object(d.graph)&&Array.isArray(d.graph.nodes)&&Array.isArray(d.graph.edges))
+        return {kind:"zero-project",target:"zero",label:d.version===2?"0D 周期边界 v2 工程":"0D 模块化 v1 工程",direct:true};
     if(Array.isArray(d.modules)&&d.modules.every(object))
         return {kind:"zero-config",target:"zero",label:"0D 原生模块配置",direct:false,guide:"在 0D 工作台点击“打开”，选择原始 JSON 或 YAML，由求解器配置解析器校验。"};
     if(d.schema_version===1&&typeof d.inventory_ml==="number"&&

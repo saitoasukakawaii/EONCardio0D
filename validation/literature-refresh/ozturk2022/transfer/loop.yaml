@@ -1,0 +1,16 @@
+# Synthetic closed loop with a prescribed signed transfer and resistive return.
+title: Reversing flow between two compliant stores
+hr: 60
+integrator: rk4
+steps_per_cycle: 64
+max_cycles: 30
+tol: 1.0e-10
+modules:
+  - {type: C, name: one, C: 1.8, V0: 500, Vinit: 500, Pext: 50}
+  - {type: C, name: two, C: 2.5, V0: 500, Vinit: 500, Pext: 50}
+  - {type: FlowSource, name: drive, from: one, to: two}
+  - {type: R, name: back, from: two, to: one, R: 0.4}
+boundaries:
+  - name: drive
+    kind: transfer
+    samples: [[0, -2], [0.25, 6], [1, -2]]

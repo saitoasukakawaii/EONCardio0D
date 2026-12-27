@@ -1,0 +1,160 @@
+{
+  "title": "Regazzoni 0D energy comparison",
+  "hr": 75.0,
+  "integrator": "rk4",
+  "modules": [
+    {
+      "type": "Chamber",
+      "name": "LA",
+      "activation": "cosine",
+      "Ep": 0.09,
+      "Ea": 0.07,
+      "V0": 4.0,
+      "Vinit": 94.83114993230603,
+      "start": 0.6,
+      "rise": 0.104,
+      "fall": 0.68
+    },
+    {
+      "type": "Valve",
+      "name": "MV_open",
+      "from": "LA",
+      "to": "LV",
+      "R": 0.007500000750000074
+    },
+    {
+      "type": "R",
+      "name": "MV_leak",
+      "from": "LA",
+      "to": "LV",
+      "R": 75000.0
+    },
+    {
+      "type": "Chamber",
+      "name": "LV",
+      "activation": "cosine",
+      "Ep": 0.08,
+      "Ea": 2.75,
+      "V0": 10.0,
+      "Vinit": 168.95451238153555,
+      "start": 0.0,
+      "rise": 0.272,
+      "fall": 0.12
+    },
+    {
+      "type": "Valve",
+      "name": "AV_open",
+      "from": "LV",
+      "to": "SA",
+      "R": 0.007500000750000074
+    },
+    {
+      "type": "R",
+      "name": "AV_leak",
+      "from": "LV",
+      "to": "SA",
+      "R": 75000.0
+    },
+    {
+      "type": "RCL",
+      "name": "SA",
+      "from": "SA",
+      "to": "SV",
+      "C": 1.2,
+      "R": 0.8,
+      "L": 0.005,
+      "Vinit": 113.53893741538255,
+      "Qinit": 113.53893741538255
+    },
+    {
+      "type": "RCL",
+      "name": "SV",
+      "from": "SV",
+      "to": "RA",
+      "C": 60.0,
+      "R": 0.26,
+      "L": 0.0005,
+      "Vinit": 2384.3176857230333,
+      "Qinit": 113.53893741538255
+    },
+    {
+      "type": "Chamber",
+      "name": "RA",
+      "activation": "cosine",
+      "Ep": 0.07,
+      "Ea": 0.06,
+      "V0": 4.0,
+      "Vinit": 72.12336244922953,
+      "start": 0.56,
+      "rise": 0.064,
+      "fall": 0.64
+    },
+    {
+      "type": "Valve",
+      "name": "TV_open",
+      "from": "RA",
+      "to": "RV",
+      "R": 0.007500000750000074
+    },
+    {
+      "type": "R",
+      "name": "TV_leak",
+      "from": "RA",
+      "to": "RV",
+      "R": 75000.0
+    },
+    {
+      "type": "Chamber",
+      "name": "RV",
+      "activation": "cosine",
+      "Ep": 0.05,
+      "Ea": 0.55,
+      "V0": 10.0,
+      "Vinit": 157.60061863999732,
+      "start": 0.0,
+      "rise": 0.272,
+      "fall": 0.12
+    },
+    {
+      "type": "Valve",
+      "name": "PValve_open",
+      "from": "RV",
+      "to": "PA",
+      "R": 0.007500000750000074
+    },
+    {
+      "type": "R",
+      "name": "PValve_leak",
+      "from": "RV",
+      "to": "PA",
+      "R": 75000.0
+    },
+    {
+      "type": "RCL",
+      "name": "PA",
+      "from": "PA",
+      "to": "PV",
+      "C": 10.0,
+      "R": 0.1625,
+      "L": 0.0005,
+      "Vinit": 175.98535299384295,
+      "Qinit": 113.53893741538255
+    },
+    {
+      "type": "RCL",
+      "name": "PV",
+      "from": "PV",
+      "to": "LA",
+      "C": 16.0,
+      "R": 0.1625,
+      "L": 0.0005,
+      "Vinit": 266.816502926149,
+      "Qinit": 113.53893741538255
+    }
+  ],
+  "steps_per_cycle": 8192,
+  "min_cycles": 3,
+  "max_cycles": 300,
+  "stable_cycles": 2,
+  "tol": 1e-08
+}
