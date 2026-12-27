@@ -12,7 +12,7 @@ inline Config mechanical_circuit(Law mode) {
     Config cfg;
     cfg.title="Tlalka 2026 fixed-clock mechanical comparison";
     cfg.rk4=true;
-    constexpr double period=.83;
+    static constexpr double period=.83;
     cfg.hr=60/period;
     cfg.steps_per_cycle=1660;
     const auto chamber=[](const char* name,double e0,double e1,bool atrial) {
