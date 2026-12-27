@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>冠脉旁路与相位指标对照 · EONCardio0D</title>
+<style>
+:root{
+ color-scheme:light dark;
+ --bg:#f3f5f4;--paper:#fff;--ink:#14262f;--muted:#50636f;--thin:#d6e0e2;--soft:#eef3f3;
+ --teal:#00786b;--red:#a94422;--blue:#365daa;--purple:#775191;--focus:#a64310;
+ --hint:#e5f3f0;--warning:#faece2;--sel:#153844;--inverse:#fbfdfd;--grid:#dfE6e6;
+}
+@media(prefers-color-scheme:dark){
+ :root{
+  --bg:#111b21;--paper:#19272f;--ink:#ebf2f4;--muted:#b0c4cf;--thin:#39505a;--soft:#233640;
+  --teal:#70dbc3;--red:#ffad89;--blue:#9fc0ff;--purple:#e4b7ff;--focus:#f9cc7e;
+  --hint:#1b383a;--warning:#3a2d25;--sel:#b5eddf;--inverse:#102b30;--grid:#30444e;
+ }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.62 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+ font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+main{max-width:1256px;margin:auto;padding:28px 28px 44px}
+h1,h2,h3,p,dl,dd,figure{margin:0}
+h1{font-size:clamp(24px,3.4vw,34px);line-height:1.35;font-weight:650;letter-spacing:.01em}
+h2{font-size:19px;line-height:1.45;font-weight:630}
+h3{font-size:16px;font-weight:630}
+a{color:var(--teal);text-underline-offset:3px}
+button,select,input{font:inherit;color:inherit;accent-color:var(--teal)}
+button,select{border-radius:7px;border:1px solid var(--thin);padding:6px 12px;background:var(--paper);min-height:39px;
+ max-width:100%;cursor:pointer}
+button:hover,select:hover{border-color:var(--teal)}
+button[aria-pressed=true]{background:var(--sel);color:var(--inverse);border-color:var(--sel);font-weight:600}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+[hidden]{display:none!important}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:0 0 18px}
+.eyebrow{font-size:12px;letter-spacing:.12em;font-weight:650;color:var(--teal);margin-bottom:7px}
+.scope,footer,.quiet,dt,.note{color:var(--muted);font-size:13px}
+.row,nav,.options,.controls,.legend,.downloads,.head{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+nav{border-bottom:1px solid var(--thin);gap:8px 24px;padding-bottom:1px}
+nav button{border:none;border-radius:0;padding:9px 0 11px;background:transparent;color:var(--muted);
+ border-bottom:3px solid transparent}
+nav button[aria-pressed=true]{background:transparent;color:var(--ink);border-color:var(--teal)}
+nav button:hover{color:var(--teal)}
+.controls{margin:16px 0;gap:14px 26px;font-size:14px;min-height:40px}
+#levels{display:flex;gap:5px}
+#levels button{min-width:57px}
+.options label{color:var(--muted);font-size:13px}
+.area,.sub{background:var(--paper);border:1px solid var(--thin);border-radius:13px;overflow:hidden}
+.area{display:grid;grid-template-columns:minmax(0,1fr) minmax(292px,30%)}
+figure,aside,.sub{padding:22px;min-width:0}
+.head{justify-content:space-between;align-items:baseline}
+.legend{font-size:13px;min-height:24px;gap:5px 18px;margin-top:10px}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.legend i{display:inline-block;width:22px;border-top:3px solid}
+#chart{width:100%;height:308px;display:block;touch-action:pan-y;cursor:crosshair}
+#chart text{font-size:12px;fill:var(--muted)}
+#chart .tick{stroke:var(--grid)}
+#chart .zero{stroke:var(--muted);stroke-opacity:.62}
+#chart .split{stroke:var(--muted);stroke-dasharray:4 4}
+#chart .cursor{stroke:var(--ink);stroke-opacity:.6}
+#probe{display:grid;gap:6px 14px;grid-template-columns:auto minmax(80px,1fr);align-items:center;border-top:1px solid var(--thin);
+ padding:9px 0 0;font-size:13px}
+#probe input{width:100%;margin:0;height:30px;cursor:ew-resize}
+#readout{min-height:24px;font-size:13px;gap:5px 17px}
+#readout strong{font-weight:630}
+.note{line-height:1.75;margin-top:10px}
+aside{border-left:1px solid var(--thin);display:flex;flex-direction:column;gap:14px}
+aside h3{font-size:14px;color:var(--muted)}
+#facts{display:grid;grid-template-columns:1fr 1fr;gap:12px 12px}
+dd{font-size:clamp(18px,1.7vw,23px);line-height:1.35;font-weight:600;margin-top:4px}
+.meter{display:flex;height:9px;background:var(--soft);gap:0;border-radius:3px;overflow:hidden;margin:11px 0}
+.key{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:4px 0;font-size:13px}
+.key i{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:7px}
+#finding{margin-top:auto;border-radius:8px;background:var(--hint);padding:12px 14px;line-height:1.7;font-size:14px}
+#finding.alert{background:var(--warning)}
+.excess{color:var(--red);font-weight:650}
+.sub{margin-top:15px}
+.scroller{max-width:100%;overflow-x:auto}
+#pan{display:block;margin:-4px 0 6px}
+table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}
+th,td{border-bottom:1px solid var(--thin);text-align:right;padding:8px}
+tr:last-child td,tr:last-child th[scope=row]{border:0}
+th{font-weight:540;color:var(--muted)}
+th:first-child{position:sticky;left:0;text-align:left;padding-left:9px;background:var(--paper)}
+tr.current{background:var(--hint)}
+tr.current th{font-weight:650;color:var(--ink);background:var(--hint)}
+thead tr{font-size:13px}
+.caption{margin-bottom:10px}
+.downloads{border-top:1px solid var(--thin);padding-top:14px;margin-top:15px}
+.downloads button{font-size:13px;min-height:34px}
+footer{line-height:1.8;margin-top:18px}
+footer p+p{margin-top:6px}
+summary{font-weight:580;color:var(--ink);cursor:pointer;margin:6px 0}
+@media(max-width:950px){
+ .area{grid-template-columns:1fr}
+ aside{border-left:none;border-top:1px solid var(--thin)}
+ #facts{grid-template-columns:repeat(4,1fr)}
+ .meter{margin-top:7px}
+}
+@media(max-width:640px){
+ body{font-size:14px}main{padding:18px 12px 30px}
+ nav{justify-content:space-between;gap:0}nav button{font-size:14px;padding:7px 0 6px;min-width:44px}
+ nav span{display:none}
+ figure,aside,.sub{padding:15px 12px}
+ #chart{height:266px}
+ #facts{grid-template-columns:1fr 1fr}
+ .controls{gap:8px 15px}
+ .options{gap:6px}
+ select{font-size:16px;min-width:0}
+ .options label{min-width:52px}
+ #levels button{min-width:46px;padding:5px 8px}
+ #readout{gap:5px 12px}
+ .legend{gap:4px 10px}
+ .legend i{width:17px}
+ h2{font-size:17px}table{font-size:13px}
+}
+@media(pointer:coarse){button,select,.downloads button,#probe input{min-height:44px}}
+@media print{
+ :root{color-scheme:light}
+ main{padding:0}body{background:white}nav,.downloads,#probe{display:none}
+ .area{display:block}aside{border:0}#facts{grid-template-columns:repeat(4,1fr)}
+ .sub,figure,aside{break-inside:avoid}.scroller{overflow:visible}table{font-size:10px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><div class="eyebrow">EONCARDIO0D　/　文献复算</div><h1>冠脉旁路与相位指标对照</h1></div>
+<p class="scope">条件重建　·　研究用途　·　不用于临床决策</p>
+</header>
+<nav id="views" aria-label="核对项目">
+<button data-view="loop" aria-pressed="true" aria-label="冠脉波形"><span>冠脉</span>波形</button>
+<button data-view="phases" aria-pressed="false" aria-label="相位指标">相位<span>指标</span></button>
+<button data-view="clamp" aria-pressed="false" aria-label="主动脉换压"><span>主动脉</span>换压</button>
+<button data-view="sensitivity" aria-pressed="false" aria-label="参数敏感性"><span>参数</span>敏感性</button>
+<button data-view="base" aria-pressed="false" aria-label="基础循环">基础<span>循环</span></button>
+</nav>
+<div class="controls">
+<div class="options" id="levelControl"><span>直径减少</span>
+<div id="levels" role="group" aria-label="直径减少">
+<button data-level="0" aria-pressed="false">0%</button><button data-level="50" aria-pressed="false">50%</button>
+<button data-level="75" aria-pressed="false">75%</button><button data-level="90" aria-pressed="true">90%</button>
+</div></div>
+<div id="optionA" class="options"><label for="choice"></label><select id="choice"></select></div>
+<div id="optionB" class="options"><label for="mode"></label><select id="mode"></select></div>
+</div>
+<div class="area">
+<figure>
+<div class="head"><h2 id="title"></h2><span class="quiet" id="unit"></span></div>
+<div id="legend" class="legend"></div>
+<svg id="chart" role="img" aria-labelledby="title" aria-describedby="caption"></svg>
+<div id="probe"><label for="position" id="point"></label><input id="position" type="range" aria-label="采样位置"></div>
+<div id="readout" class="row"></div>
+<figcaption class="note" id="caption"></figcaption>
+</figure>
+<aside aria-live="polite">
+<h3 id="context"></h3>
+<dl id="facts"></dl>
+<div id="breakdown"></div>
+<p id="finding"></p>
+</aside>
+</div>
+<section class="sub">
+<h2 class="caption" id="tableTitle"></h2>
+<span class="quiet" id="pan" hidden>横向滚动可查看其余各列 →</span>
+<div class="scroller" id="scroll" role="region" aria-labelledby="tableTitle"><table aria-labelledby="tableTitle" id="results"></table></div>
+<p id="tableNote" class="note"></p>
+<div id="download" class="downloads"></div>
+</section>
+<footer>
+<details>
+<summary>假设与误差计算</summary>
+<p>主试验取直径 4.5 mm、有效长度 12.1 mm、波速 7.49 m/s，沿用 LM-1 的尺度。参考跨壁压按初始分压估算，外中内三层的阻力以无狭窄时心输出量的 2.54% 和内外层流量比 1.24 标定。不同缩径共用这些参数。几何及初压含假设，作者模型与原始仿真未取得。</p>
+<p>图示曲线保留原始时间域。模型曲线每 1 ms 显示一点，完整周期为 890 ms。均流差按整拍模型输运均流和图示支持区间均流计算。波形差为共同时间域内流量差的均方根除以图示极差。10% 为本项目的比较线。相位颜色交界取末个红点和首个蓝点的中点。</p>
+<p>误差分解在共同时间区间对线性插值精确积分。均方差等于均值差的平方、标准差之差的平方及两条标准化曲线之差的均方乘以原标准差的乘积三项之和。这些占比描述偏差的形式，无法识别其生理原因。</p>
+</details>
+<p>图 10、13 据 <a href="https://doi.org/10.1007/s13239-024-00765-8">Sita Drost 与 Cornelis J. Drost，2025</a> 的公开图形重新标定、分相及重绘，沿用 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。基础模型取自 <a href="https://pubmed.ncbi.nlm.nih.gov/3346090/">Avanzolini 等，1988</a>。冠脉支路分配参照 <a href="https://doi.org/10.1152/ajpheart.00603.2013">Mynard 等，2014</a>。</p>
+</footer>
+<noscript>请允许此页运行 JavaScript 以查看存档。</noscript>
+</main>
+<script id="evidence" type="application/json">/*DATA*/</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

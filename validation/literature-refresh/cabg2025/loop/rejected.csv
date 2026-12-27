@@ -1,0 +1,3 @@
+scenario,reduction,n,exit_code,reason
+fixed,90,35600,1,eon-cardio0d: Nonpositive effective volume in Endo
+fixed,90,71200,1,eon-cardio0d: Nonpositive effective volume in Endo

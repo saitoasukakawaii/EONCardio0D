@@ -1,0 +1,457 @@
+{
+  "sha256": "1e7b1a3e973cc0d8adf70ef86bcb7b664c567a098f4371ec687291d431e4bca3",
+  "scope": "Prescribed caval flow, Psa and Pith. Predict Ppul only.",
+  "limits": {
+    "rmse_mmhg": 0.2,
+    "max_mmhg": 0.5
+  },
+  "numerical_limit": 1e-07,
+  "rows": [
+    {
+      "body": "A",
+      "met": 1,
+      "samples": 3006,
+      "cycles": 2,
+      "scaling": {
+        "bsa": 1.4433756729740645,
+        "reference_svr": 1.0840094163456477,
+        "body_scale": 1.199102227651668,
+        "pvr_scale": 1.0,
+        "sys_scale": 1.0,
+        "leg_scale": 0.9999999999999761,
+        "target_tvr": 1.3717842395945508,
+        "rp": 0.011991022276516682,
+        "rd": 0.05995511138258341,
+        "c": 3.139918519014089
+      },
+      "peak_sample": 0,
+      "initial_error_mmhg": 0.044558909143930236,
+      "after_initial_mode_max_mmhg": 0.0010184755138747587,
+      "numerical": {
+        "pressure_mmhg": 4.021671884402167e-11,
+        "volume_ml": 1.262705495719274e-10,
+        "initial_ml": 1.7053025658242404e-13,
+        "inlet_mean_mmhg": 7.105427357601002e-14,
+        "drift_ml": 1.438849039914203e-13
+      },
+      "pressure_mmhg": {
+        "bias": 0.003116380482953135,
+        "rmse": 0.007913645346258056,
+        "max_abs": 0.044558909143930236,
+        "span": 4.354551273716046,
+        "target_span": 4.355
+      },
+      "valid": true,
+      "passed": true
+    },
+    {
+      "body": "A",
+      "met": 2,
+      "samples": 2439,
+      "cycles": 2,
+      "scaling": {
+        "bsa": 1.4433756729740645,
+        "reference_svr": 1.0840094163456477,
+        "body_scale": 1.199102227651668,
+        "pvr_scale": 0.9106126026211926,
+        "sys_scale": 0.8080597861820961,
+        "leg_scale": 0.3713392804362984,
+        "target_tvr": 1.1158619579733864,
+        "rp": 0.010919176003307553,
+        "rd": 0.054595880016537764,
+        "c": 3.3683571651794866
+      },
+      "peak_sample": 3,
+      "initial_error_mmhg": -0.012007131467134613,
+      "after_initial_mode_max_mmhg": 0.0013388647321794028,
+      "numerical": {
+        "pressure_mmhg": 5.594458230007149e-11,
+        "volume_ml": 1.8843593352357857e-10,
+        "initial_ml": 6.323830348264892e-13,
+        "inlet_mean_mmhg": 1.9539925233402755e-13,
+        "drift_ml": 1.4477308241112041e-13
+      },
+      "pressure_mmhg": {
+        "bias": -0.0004480436924281167,
+        "rmse": 0.0024084017900409573,
+        "max_abs": 0.012673808933449493,
+        "span": 7.062781152190098,
+        "target_span": 7.0631
+      },
+      "valid": true,
+      "passed": true
+    },
+    {
+      "body": "A",
+      "met": 3,
+      "samples": 2158,
+      "cycles": 2,
+      "scaling": {
+        "bsa": 1.4433756729740645,
+        "reference_svr": 1.0840094163456477,
+        "body_scale": 1.199102227651668,
+        "pvr_scale": 0.848250728186239,
+        "sys_scale": 0.6963395331513987,
+        "leg_scale": 0.23097952337133318,
+        "target_tvr": 0.9661570201260062,
+        "rp": 0.01017139337775269,
+        "rd": 0.05085696688876344,
+        "c": 3.552427287753452
+      },
+      "peak_sample": 0,
+      "initial_error_mmhg": 0.04568041787865518,
+      "after_initial_mode_max_mmhg": 0.001629335496216115,
+      "numerical": {
+        "pressure_mmhg": 7.191580664311914e-11,
+        "volume_ml": 2.554685352151864e-10,
+        "initial_ml": 6.536993168992922e-13,
+        "inlet_mean_mmhg": 2.0605739337042905e-13,
+        "drift_ml": 4.263256414560601e-13
+      },
+      "pressure_mmhg": {
+        "bias": 0.0043253998214107,
+        "rmse": 0.009437715719226426,
+        "max_abs": 0.04568041787865518,
+        "span": 10.067273196977823,
+        "target_span": 10.0677
+      },
+      "valid": true,
+      "passed": true
+    },
+    {
+      "body": "A",
+      "met": 4,
+      "samples": 1979,
+      "cycles": 2,
+      "scaling": {
+        "bsa": 1.4433756729740645,
+        "reference_svr": 1.0840094163456477,
+        "body_scale": 1.199102227651668,
+        "pvr_scale": 0.7978334086007317,
+        "sys_scale": 0.6174143100088436,
+        "leg_scale": 0.16635731950824392,
+        "target_tvr": 0.8599396763522221,
+        "rp": 0.00956683817548061,
+        "rd": 0.04783419087740305,
+        "c": 3.71949701671706
+      },
+      "peak_sample": 0,
+      "initial_error_mmhg": 0.04663228110393902,
+      "after_initial_mode_max_mmhg": 0.0019364521934566391,
+      "numerical": {
+        "pressure_mmhg": 8.755307590035954e-11,
+        "volume_ml": 3.256417357988539e-10,
+        "initial_ml": 1.4210854715202004e-13,
+        "inlet_mean_mmhg": 4.618527782440651e-14,
+        "drift_ml": 1.5631940186722204e-13
+      },
+      "pressure_mmhg": {
+        "bias": 0.004866020212577662,
+        "rmse": 0.010178772363588683,
+        "max_abs": 0.04663228110393902,
+        "span": 13.126311777186737,
+        "target_span": 13.127200000000002
+      },
+      "valid": true,
+      "passed": true
+    },
+    {
+      "body": "A",
+      "met": 5,
+      "samples": 1850,
+      "cycles": 2,
+      "scaling": {
+        "bsa": 1.4433756729740645,
+        "reference_svr": 1.0840094163456477,
+        "body_scale": 1.199102227651668,
+        "pvr_scale": 0.7542348059788833,
+        "sys_scale": 0.556443777364771,
+        "leg_scale": 0.12838728786419848,
+        "target_tvr": 0.7775511037906938,
+        "rp": 0.009044046360217026,
+        "rd": 0.045220231801085135,
+        "c": 3.8796133999825555
+      },
+      "peak_sample": 28,
+      "initial_error_mmhg": 0.002979793575121903,
+      "after_initial_mode_max_mmhg": 0.002089535297050799,
+      "numerical": {
+        "pressure_mmhg": 1.0318146337340295e-10,
+        "volume_ml": 4.0031977732724044e-10,
+        "initial_ml": 8.526512829121202e-13,
+        "inlet_mean_mmhg": 2.327027459614328e-13,
+        "drift_ml": 1.3500311979441904e-13
+      },
+      "pressure_mmhg": {
+        "bias": 0.0009672989487088095,
+        "rmse": 0.0011599903043034362,
+        "max_abs": 0.003207745662197503,
+        "span": 16.162380230376925,
+        "target_span": 16.1645
+      },
+      "valid": true,
+      "passed": true
+    },
+    {
+      "body": "A",
+      "met": 6,
+      "samples": 1751,
+      "cycles": 2,
+      "scaling": {
+        "bsa": 1.4433756729740645,
+        "reference_svr": 1.0840094163456477,
+        "body_scale": 1.199102227651668,
+        "pvr_scale": 0.7150340498395573,
+        "sys_scale": 0.5068252732213658,
+        "leg_scale": 0.10308296155760643,
+        "target_tvr": 0.710234738504842,
+        "rp": 0.00857398922009407,
+        "rd": 0.04286994610047035,
+        "c": 4.0380652820089855
+      },
+      "peak_sample": 1,
+      "initial_error_mmhg": 0.02333536375099854,
+      "after_initial_mode_max_mmhg": 0.0022692819300712576,
+      "numerical": {
+        "pressure_mmhg": 1.184723430469603e-10,
+        "volume_ml": 4.784084239872755e-10,
+        "initial_ml": 7.105427357601002e-14,
+        "inlet_mean_mmhg": 7.105427357601002e-15,
+        "drift_ml": 5.073025333146575e-13
+      },
+      "pressure_mmhg": {
+        "bias": 0.00320090261624321,
+        "rmse": 0.005439460610745819,
+        "max_abs": 0.023828803030806256,
+        "span": 19.276936656139437,
+        "target_span": 19.2667
+      },
+      "valid": true,
+      "passed": true
+    },
+    {
+      "body": "B",
+      "met": 1,
+      "samples": 3326,
+      "cycles": 2,
+      "scaling": {
+        "bsa": 1.9364916731037085,
+        "reference_svr": 1.0840094163456477,
+        "body_scale": 0.8937580310001859,
+        "pvr_scale": 1.0,
+        "sys_scale": 1.0000000000000002,
+        "leg_scale": 0.9999999999999761,
+        "target_tvr": 1.022467603398758,
+        "rp": 0.00893758031000186,
+        "rd": 0.0446879015500093,
+        "c": 4.646222978403836
+      },
+      "peak_sample": 1,
+      "initial_error_mmhg": 0.08231019553523566,
+      "after_initial_mode_max_mmhg": 0.0011042078690067772,
+      "numerical": {
+        "pressure_mmhg": 2.899724904636969e-11,
+        "volume_ml": 1.34718902700115e-10,
+        "initial_ml": 3.552713678800501e-13,
+        "inlet_mean_mmhg": 6.217248937900877e-14,
+        "drift_ml": 2.1316282072803006e-13
+      },
+      "pressure_mmhg": {
+        "bias": 0.005564111772766486,
+        "rmse": 0.014695308161339496,
+        "max_abs": 0.08233448167583113,
+        "span": 4.503368538251486,
+        "target_span": 4.501999999999999
+      },
+      "valid": true,
+      "passed": true
+    },
+    {
+      "body": "B",
+      "met": 2,
+      "samples": 2699,
+      "cycles": 2,
+      "scaling": {
+        "bsa": 1.9364916731037085,
+        "reference_svr": 1.0840094163456477,
+        "body_scale": 0.8937580310001859,
+        "pvr_scale": 0.9106126026211926,
+        "sys_scale": 0.8080597861820963,
+        "leg_scale": 0.3713392804362984,
+        "target_tvr": 0.8317143971781686,
+        "rp": 0.008138673267226719,
+        "rd": 0.040693366336133595,
+        "c": 4.984249866853922
+      },
+      "peak_sample": 0,
+      "initial_error_mmhg": 0.01744702034464396,
+      "after_initial_mode_max_mmhg": 0.001265742495855365,
+      "numerical": {
+        "pressure_mmhg": 3.7479352954505885e-11,
+        "volume_ml": 1.8680168523133034e-10,
+        "initial_ml": 8.526512829121202e-13,
+        "inlet_mean_mmhg": 1.438849039914203e-13,
+        "drift_ml": 2.469136006766348e-13
+      },
+      "pressure_mmhg": {
+        "bias": 0.0018269724977404574,
+        "rmse": 0.003576168117276484,
+        "max_abs": 0.01744702034464396,
+        "span": 7.153252912632798,
+        "target_span": 7.162500000000001
+      },
+      "valid": true,
+      "passed": true
+    },
+    {
+      "body": "B",
+      "met": 3,
+      "samples": 2388,
+      "cycles": 2,
+      "scaling": {
+        "bsa": 1.9364916731037085,
+        "reference_svr": 1.0840094163456477,
+        "body_scale": 0.8937580310001859,
+        "pvr_scale": 0.848250728186239,
+        "sys_scale": 0.6963395331513988,
+        "leg_scale": 0.23097952337133318,
+        "target_tvr": 0.7201309246467942,
+        "rp": 0.007581309006182069,
+        "rd": 0.037906545030910344,
+        "c": 5.256623442143163
+      },
+      "peak_sample": 3,
+      "initial_error_mmhg": 0.027177792721815308,
+      "after_initial_mode_max_mmhg": 0.001882275282919647,
+      "numerical": {
+        "pressure_mmhg": 4.6769699224569194e-11,
+        "volume_ml": 2.4584778657299466e-10,
+        "initial_ml": 3.410605131648481e-13,
+        "inlet_mean_mmhg": 8.526512829121202e-14,
+        "drift_ml": 5.042632977847461e-13
+      },
+      "pressure_mmhg": {
+        "bias": 0.0029032855525551,
+        "rmse": 0.005765710826681096,
+        "max_abs": 0.027202165131113176,
+        "span": 10.123567963959022,
+        "target_span": 10.124400000000001
+      },
+      "valid": true,
+      "passed": true
+    },
+    {
+      "body": "B",
+      "met": 4,
+      "samples": 2190,
+      "cycles": 2,
+      "scaling": {
+        "bsa": 1.9364916731037085,
+        "reference_svr": 1.0840094163456477,
+        "body_scale": 0.8937580310001859,
+        "pvr_scale": 0.7978334086007317,
+        "sys_scale": 0.6174143100088437,
+        "leg_scale": 0.16635731950824392,
+        "target_tvr": 0.6409611909575791,
+        "rp": 0.007130700163371568,
+        "rd": 0.035653500816857836,
+        "c": 5.503841071838265
+      },
+      "peak_sample": 3,
+      "initial_error_mmhg": 0.016190271361648634,
+      "after_initial_mode_max_mmhg": 0.0018335894842392674,
+      "numerical": {
+        "pressure_mmhg": 5.5701221413073654e-11,
+        "volume_ml": 3.0658497962576803e-10,
+        "initial_ml": 2.5579538487363607e-13,
+        "inlet_mean_mmhg": 4.440892098500626e-14,
+        "drift_ml": 3.8613556796462944e-13
+      },
+      "pressure_mmhg": {
+        "bias": 0.002062913120628117,
+        "rmse": 0.0037076264750042797,
+        "max_abs": 0.016266510260751765,
+        "span": 13.148820354344704,
+        "target_span": 13.161299999999999
+      },
+      "valid": true,
+      "passed": true
+    },
+    {
+      "body": "B",
+      "met": 5,
+      "samples": 2048,
+      "cycles": 2,
+      "scaling": {
+        "bsa": 1.9364916731037085,
+        "reference_svr": 1.0840094163456477,
+        "body_scale": 0.8937580310001859,
+        "pvr_scale": 0.7542348059788833,
+        "sys_scale": 0.5564437773647711,
+        "leg_scale": 0.12838728786419848,
+        "target_tvr": 0.5795523746853286,
+        "rp": 0.00674103415103494,
+        "rd": 0.0337051707551747,
+        "c": 5.740769646462759
+      },
+      "peak_sample": 0,
+      "initial_error_mmhg": 0.040968905315803994,
+      "after_initial_mode_max_mmhg": 0.0022835608079521366,
+      "numerical": {
+        "pressure_mmhg": 6.458833468059311e-11,
+        "volume_ml": 3.707611995196203e-10,
+        "initial_ml": 4.263256414560601e-14,
+        "inlet_mean_mmhg": 2.3092638912203256e-14,
+        "drift_ml": 5.240252676230739e-13
+      },
+      "pressure_mmhg": {
+        "bias": 0.0046486170222122805,
+        "rmse": 0.008948322897529259,
+        "max_abs": 0.040968905315803994,
+        "span": 16.211974465791872,
+        "target_span": 16.1908
+      },
+      "valid": true,
+      "passed": true
+    },
+    {
+      "body": "B",
+      "met": 6,
+      "samples": 1938,
+      "cycles": 2,
+      "scaling": {
+        "bsa": 1.9364916731037085,
+        "reference_svr": 1.0840094163456477,
+        "body_scale": 0.8937580310001859,
+        "pvr_scale": 0.7150340498395573,
+        "sys_scale": 0.506825273221366,
+        "leg_scale": 0.10308296155760643,
+        "target_tvr": 0.5293777184262046,
+        "rp": 0.0063906742448269155,
+        "rd": 0.03195337122413458,
+        "c": 5.975235213255141
+      },
+      "peak_sample": 0,
+      "initial_error_mmhg": 0.011093179540782927,
+      "after_initial_mode_max_mmhg": 0.0022955666733687255,
+      "numerical": {
+        "pressure_mmhg": 7.368328169832239e-11,
+        "volume_ml": 4.402807007863885e-10,
+        "initial_ml": 2.842170943040401e-14,
+        "inlet_mean_mmhg": 7.105427357601002e-15,
+        "drift_ml": 2.2737367544323206e-13
+      },
+      "pressure_mmhg": {
+        "bias": 0.0018594749233278316,
+        "rmse": 0.002837113433564901,
+        "max_abs": 0.011093179540782927,
+        "span": 19.325331087954773,
+        "target_span": 19.327399999999997
+      },
+      "valid": true,
+      "passed": true
+    }
+  ],
+  "passed": 12,
+  "valid": 12
+}

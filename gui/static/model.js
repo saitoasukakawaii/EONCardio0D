@@ -1,10 +1,10 @@
 import {mechanical,slotName,slots} from './channels.js';
+import {combined,pressureName as label,validateBindings,importBindings,exportBindings} from './periodic_boundaries.js';
 
 // Graph edges use stable IDs. The solver addresses pressure nodes by label.
 // Keep the original module order, optional fields and RC/RCL inlet labels.
-const combined = new Set(['RC', 'RCL', 'RLC']);
-const branches = new Set(['R', 'RL', 'RCR', 'Valve', 'Orifice', 'Leaflet', 'MynardValve', 'Bed', 'CoronaryLayer']);
-const label = m => combined.has(m.type) ? m.from : m.name;
+const branches = new Set(['R', 'RL', 'RCR', 'Valve', 'Orifice', 'Leaflet', 'MynardValve', 'Bed',
+  'CoronaryLayer', 'FlowSource', 'Stenosis']);
 export const isStorage = type => combined.has(type) || ['Chamber','C','Junction','Pressure'].includes(type);
 export const portCount = type => slots(type).length || 1;
 const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -16,7 +16,12 @@ const rcl = {R:0.05, C:1.6, L:0.0017, Vinit:130};
 const defaults = new Map(Object.entries({
   Chamber:{Ep:0.07, Ea:2.43, Vinit:120},
   C:{C:1, Vinit:80}, Junction:{}, Pressure:{P:5}, R:{R:1}, RL:{R:0.1, L:0.001},
+  FlowSource:{},
+  Stenosis:{length_m:.0121, diameter_m:.0045, diameter_reduction:.5,
+    density_kg_m3:1060, viscosity_pa_s:.0035},
   RC:{R:0.075, C:20.5, Vinit:205}, RCL:rcl, RLC:rcl,
+  UniformVessel:{length_m:.12, radius_m:.002, wall_m:.0002, young_pa:400000,
+    density_kg_m3:1060, viscosity_pa_s:.004, Pinit:90},
   RCR:{Rp:0.08, Rd:0.8, C:1, Vinit:80},
   MynardHeart:{Kpc:0.5, Vpc0:641, Phi:40, Vextra:222},
   MynardValve:{Amax:4.9, Amin:0, length:1, Kvo:0.02, Kvc:0.02, rho:1.06},
@@ -28,6 +33,23 @@ const defaults = new Map(Object.entries({
   Diaphragm:{mass:0.0004, area:0.00047, Ke:9000, Kf:0.0004, Ksta:2.5, Kstv:20}
 }));
 
+// Named pressure drives do not create additional flow ports. Expose only
+// valves leaving this chamber for a pressure boundary or passive vessel.
+export function ventricles({nodes}) {
+  return nodes.filter(n=>n.data.type==='Chamber' &&
+    ['liang_ventricle','cosine','two_hill'].includes(n.data.activation));
+}
+
+export function outlets({nodes,edges}, ventricle) {
+  const source = nodes.find(n=>n.data.type==='Chamber' && n.data.name===ventricle);
+  if (!source) return [];
+  const targets = new Set(nodes.filter(n=>['Pressure','C'].includes(n.data.type) ||
+    combined.has(n.data.type)).map(n=>n.id));
+  return nodes.filter(n=>n.data.type==='Valve' && n.data.R>0 &&
+    edges.some(e=>e.from===source.id && e.to===n.id) &&
+    edges.some(e=>e.from===n.id && targets.has(e.to)));
+}
+
 export function makeModule(type, graph = {nodes:[]}) {
   if (!defaults.has(type)) throw new Error('未知模块类型 ' + type);
   const taken = new Set(graph.nodes.flatMap(({data}) => [data.name, label(data),
@@ -37,8 +59,10 @@ export function makeModule(type, graph = {nodes:[]}) {
   const data = {type, name:type + i, ...defaults.get(type)};
   if (combined.has(type)) data.from = data.name;
   if (type==='CoronaryLayer') {
-    data.heart = graph.nodes.find(n=>n.data.type==='MynardHeart')?.data.name ?? 'Heart';
-    data.wall = 'LV';
+    const heart = graph.nodes.find(n=>n.data.type==='MynardHeart');
+    const chamber = ventricles(graph)[0];
+    if (heart || !chamber) Object.assign(data,{heart:heart?.data.name ?? 'Heart', wall:'LV'});
+    else data.ventricle = chamber.data.name;
   }
   if (type === 'Chamber') Object.assign(data, {V0:5, activation:'liang_ventricle'});
   return data;
@@ -47,9 +71,10 @@ export function makeModule(type, graph = {nodes:[]}) {
 // Coronary compression is a named mechanical dependency, not a flow edge.
 export function updateNode(graph, node, next) {
   const old = node.data;
-  if (old.type==='MynardHeart' && next.name!==old.name)
+  const reference = {MynardHeart:'heart', Chamber:'ventricle', Valve:'outlet'}[old.type];
+  if (reference && next.name!==old.name)
     for (const {data} of graph.nodes)
-      if (data.type==='CoronaryLayer' && data.heart===old.name) data.heart = next.name;
+      if (data.type==='CoronaryLayer' && data[reference]===old.name) data[reference] = next.name;
   node.data = next;
 }
 
@@ -95,7 +120,7 @@ export function connectionError({nodes, edges}, from, to, port = 1) {
 }
 
 function checkSettings(s, errors) {
-  const keys = ['hr','title','integrator','tol','steps_per_cycle','min_cycles','max_cycles','stable_cycles','cycle_norm','leaflet_contact'];
+  const keys = ['hr','title','integrator','tol','steps_per_cycle','min_cycles','max_cycles','stable_cycles','cycle_norm','leaflet_contact','rk4_substeps'];
   for (const k of Object.keys(s)) if (!keys.includes(k)) errors.push('未知设置 ' + k);
   if ('title' in s && !text(s.title)) errors.push('标题应为非空文本');
   if (!Number.isFinite(s.hr) || !(s.hr > 0) || !Number.isFinite(60/s.hr)) errors.push('心率 hr 应为有效正数');
@@ -108,6 +133,9 @@ function checkSettings(s, errors) {
   if ((s.min_cycles ?? 2) > (s.max_cycles ?? 80)) errors.push('min_cycles 不能超过 max_cycles');
   if ('tol' in s && !(Number.isFinite(s.tol) && s.tol > 0 && s.tol < 1)) errors.push('tol 应在 0 和 1 之间');
   if ('integrator' in s && !['backward_euler','rk4'].includes(s.integrator)) errors.push('请选择 backward_euler 或 rk4');
+  if ('rk4_substeps' in s && (s.integrator!=='rk4' || !Number.isInteger(s.rk4_substeps) ||
+      s.rk4_substeps<1 || s.rk4_substeps>2147483647))
+    errors.push('rk4_substeps 仅适用于 rk4，应为 32 位正整数');
   if ('cycle_norm' in s && !['peak','relative_l2'].includes(s.cycle_norm)) errors.push('未知周期误差定义 cycle_norm');
   if ('leaflet_contact' in s && (s.integrator !== 'rk4' || !['bounded','end_step'].includes(s.leaflet_contact)))
     errors.push('leaflet_contact 仅适用于 rk4，请选 bounded 或 end_step');
@@ -122,10 +150,27 @@ function checkModule(m, s, fail) {
     if (!nameOK(m.from)) fail('请填写有效的入口压力节点名称 from');
   }
   if ('C' in defaults.get(t)) optional.push('V0','Pext');
+  if (t === 'UniformVessel') optional.push('Pref','Pext','Qinit');
+  if (t === 'Stenosis') {
+    optional.push('R_series','Qinit');
+    if (m.diameter_reduction>=1) fail('直径减少比例 diameter_reduction 应小于 1，例如 75% 填 0.75');
+  }
   if (t === 'CoronaryLayer') {
-    fields.push('heart','wall');
-    if (!nameOK(m.heart)) fail('请选择心脏模型 heart');
-    if (!['LV','RV','septum'].includes(m.wall)) fail('请选择左室、右室或室间隔');
+    fields.push('resistance');
+    if ('resistance' in m && !['volume','fixed'].includes(m.resistance)) fail('请选择阻力模型 resistance');
+    if ('ventricle' in m) {
+      fields.push('ventricle');
+      if (!nameOK(m.ventricle)) fail('请选择心室 ventricle');
+      if ('outlet' in m || 'R_source' in m) {
+        fields.push('outlet');
+        required.push('R_source');
+        if (!nameOK(m.outlet)) fail('源内阻需要指定出口瓣 outlet');
+      }
+    } else {
+      fields.push('heart','wall');
+      if (!nameOK(m.heart)) fail('请选择心脏模型 heart');
+      if (!['LV','RV','septum'].includes(m.wall)) fail('请选择左室、右室或室间隔');
+    }
     if (m.depth>1) fail('深度 depth 应在 0 到 1 之间');
   }
   if (t === 'Bed') {
@@ -138,7 +183,7 @@ function checkModule(m, s, fail) {
     if (m.zeta0 > 1) fail('开度 zeta0 应在 0 到 1 之间');
     if (!m.zeta0 && !m.Amin && m.Qinit) fail('瓣口全闭时 Qinit 须为零');
   }
-  if (combined.has(t) || ['R','RL','Valve'].includes(t)) optional.push('K');
+  if (['RC','RCL','RLC','R','RL','Valve'].includes(t)) optional.push('K');
   if (['RL','RCL','RLC','Valve'].includes(t)) optional.push('Qinit');
   if (t === 'Valve') {
     optional.push('L');
@@ -185,8 +230,10 @@ function checkModule(m, s, fail) {
     if (!(k in m) && optional.includes(k)) continue;
     const positive = ['C','Ep','rise','fall','Rp','Rd','CQ','Kp','max_deg','ref_deg','mass','area'].includes(k)
       || ['tau1','tau2','m1','m2','kappa','Phi','Vpc0','length','rho','Kvo','Kvc','R0','C1','C2','V1','V2','R1','Rm','R2'].includes(k)
+      || (t==='UniformVessel' && !['Pref','Pinit','Pext','Qinit'].includes(k))
+      || (t==='Stenosis' && required.includes(k)) || k==='R_source'
       || (k === 'R' && ['R','RC'].includes(t)) || (k === 'L' && t !== 'Valve');
-    const signed = ['Qsource','P','Pext','Pzf','Ptm0','Ptm1','Ptm2'].includes(k) || (k === 'Qinit' && t !== 'Valve');
+    const signed = ['Qsource','P','Pref','Pinit','Pext','Pzf','Ptm0','Ptm1','Ptm2'].includes(k) || (k === 'Qinit' && t !== 'Valve');
     if (!Number.isFinite(m[k])) fail(k + ' 应为有限数值');
     else if (positive && !(m[k] > 0)) fail(k + ' 应大于零');
     else if (!signed && m[k] < 0) fail(k + ' 不能为负');
@@ -226,6 +273,7 @@ export function issues(graph) {
       }
     }
   }
+  try { validateBindings(graph); } catch (e) { errors.push(e.message); }
   if (!nodes.some(({data:m}) => m.type!=='Junction' && (isStorage(m.type) || m.type === 'RCR')))
     errors.push('至少需要一个定压边界、心腔或含顺应性的储血模块');
   const valid = [], adjacent = new Map(nodes.map(n => [n.id,[]]));
@@ -255,8 +303,18 @@ export function issues(graph) {
     if (m.type==='Chamber' && m.activation==='mynard' &&
         !valid.some(e=>e.from===id && ids.get(e.to).type==='MynardHeart'))
       errors.push(m.name+' 需要连接到四腔耦合模块');
-    if (m.type==='CoronaryLayer' && !nodes.some(n=>n.data.type==='MynardHeart' && n.data.name===m.heart))
-      errors.push(m.name+' 找不到四腔耦合模块 '+m.heart);
+    if (m.type==='CoronaryLayer') {
+      if ('ventricle' in m) {
+        if (!ventricles(graph).some(n=>n.data.name===m.ventricle))
+          errors.push(m.name+' 找不到独立时变弹性心室 '+m.ventricle);
+        if ('outlet' in m) {
+          const valve = outlets({nodes,edges:valid},m.ventricle).find(n=>n.data.name===m.outlet);
+          if (!valve) errors.push(m.name+' 需要从所选心室通向储腔或定压边界的出口瓣 '+m.outlet);
+          else if (m.R_source>valve.data.R) errors.push(m.name+' 的 R_source 不能大于出口瓣总阻力');
+        }
+      } else if (!nodes.some(n=>n.data.type==='MynardHeart' && n.data.name===m.heart))
+        errors.push(m.name+' 找不到四腔耦合模块 '+m.heart);
+    }
     if (branches.has(m.type) && !valid.some(e => e.to === id)) errors.push(m.name + ' 缺少入口连接');
     if ((branches.has(m.type) || combined.has(m.type)) && !valid.some(e => e.from === id && ids.get(e.to).type!=='CoronaryLayer'))
       errors.push(m.name + ' 缺少出口连接');
@@ -289,12 +347,14 @@ export function toConfig(graph) {
     if (branches.has(m.type) || combined.has(m.type)) m.to = labels.get(edges.find(e => e.from === id && labels.has(e.to)).to);
     return m;
   });
-  return {...settings, modules};
+  const cfg = {...settings, modules};
+  if (graph.boundaries) cfg.boundaries=exportBindings(graph);
+  return cfg;
 }
 
 export function fromConfig(config) {
   if (!object(config) || !Array.isArray(config.modules)) throw new Error('配置必须包含 modules 数组');
-  const {modules, ...settings} = config;
+  const {modules,boundaries, ...settings} = config;
   const refs = new Map(), internal = new Set(), edges = [];
   const nodes = modules.map((m, i) => {
     if (!object(m) || !defaults.has(m.type)) throw new Error('不支持第 ' + (i+1) + ' 个模块的类型');
@@ -322,6 +382,7 @@ export function fromConfig(config) {
     slots(m.type).forEach((key,j)=>edges.push({from:ref(key),to:id,port:j+1}));
   });
   const graph = {settings, nodes, edges};
+  if (boundaries!==undefined) importBindings(graph,boundaries);
   assertValid(graph);
   return graph;
 }

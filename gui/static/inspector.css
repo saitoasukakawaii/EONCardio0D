@@ -14,6 +14,7 @@
   align-items: center; gap: 5px; color: #49596e; font-weight: 400; cursor: text; }
 .in-row + .in-row { margin-top: 8px; }
 .in-row small { margin-left: 5px; color: #64748b; font-size: 10.5px; }
+.in-vessel .in-row small { display:block; margin:0; overflow-wrap:anywhere; }
 .in-control,.in-select {
   width: 100%; min-width: 0; height: 31px; padding: 0 8px;
   border: 1px solid #dce3ed; border-radius: 6px; background: #fff; color: #182433;
@@ -45,6 +46,27 @@
 .in-legend strong { font-size: 11.5px; font-weight: 540; color: #475569; }
 .in-preview svg { display: block; width: 100%; height: auto; overflow: visible; }
 .in-preview text { font-size: 10.5px; fill: #64748b; }
+.in-control:has(:disabled) { background:#f4f7fa; color:#60728a; }
+.wave-section .in-preview { margin-top:6px; }
+.wave-button { width:100%; justify-content:space-between; border:1px solid #c9dfe2; color:#146c75; background:#f3faf9; }
+.wave-button strong { font-weight:560; }
+.wave-section .wave-button:not(:first-of-type) { margin-top:10px; }
+.wave-button span { font-size:11.5px; }
+dialog.boundary-dialog { width:min(438px,94vw); max-height:92vh; overflow:auto; padding:20px 22px; }
+.boundary-dialog h2 { margin:0; font-size:16px; overflow-wrap:anywhere; }
+.boundary-dialog p { margin:5px 0 12px; line-height:1.55; font-size:12px; }
+.boundary-dialog label { font-size:13px; font-weight:600; }
+.boundary-dialog textarea { width:100%; min-height:74px; max-height:35vh; box-sizing:border-box; padding:8px 10px;
+  color:#153544; background:#f8fbfd; border:1px solid #cad8e5; border-radius:6px; resize:vertical;
+  font:13px/1.5 ui-monospace,monospace; tab-size:3; }
+.boundary-dialog textarea:focus { outline:2px solid #95baff; }
+.boundary-dialog .in-preview { margin:0; padding:8px 12px; }
+.boundary-dialog button { float:none; }
+.boundary-dialog .wave-tools { display:flex; justify-content:flex-end; margin-bottom:4px; }
+#wave-scale { color:#205eb4; font-size:12px; }
+#wave-error { color:#b32545; font-size:12px; }
+.boundary-dialog footer { display:flex; gap:8px; justify-content:flex-end; align-items:center; margin-top:14px; flex-wrap:wrap; }
+#wave-remove { margin-right:auto; color:#ac2a48; }
 .in-pair { color: #b32557; background: #fff2f7; overflow-wrap: anywhere; }
 .in-pair b { color: #981547; }
 

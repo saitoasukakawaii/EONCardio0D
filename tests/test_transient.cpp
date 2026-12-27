@@ -7,6 +7,50 @@ using namespace eon::cardio;
 void close(double a, double b, double tol) {
     if (!std::isfinite(a) || std::abs(a-b)>tol) throw std::runtime_error("Transient comparison failed");
 }
+void same_state(const State& a, const State& b) {
+    for (auto member : {&State::p, &State::v, &State::q, &State::motion, &State::ppc,
+                        &State::qmean, &State::qforward})
+        if (a.*member != b.*member) throw std::runtime_error("Streaming changed state");
+}
+
+void streaming(const Config& cfg, const std::vector<TransientSegment>& segments,
+               const TransientResult& history) {
+    std::size_t calls = 0;
+    auto summary = stream_transient(cfg, segments, [&](const TransientSample& sample) {
+        const auto& expected = history.samples.at(calls++);
+        same_state(sample.state, expected.state);
+        close(sample.time_s, expected.time_s, 0);
+        close(sample.external_net_ml, expected.external_net_ml, 0);
+        close(sample.volume_residual_ml, expected.volume_residual_ml, 0);
+    });
+    if (calls != history.samples.size() || summary.sample_count != calls)
+        throw std::runtime_error("Wrong streaming sample count");
+    same_state(summary.initial, history.initial);
+    same_state(summary.last.state, history.samples.back().state);
+    close(summary.volume_initial_ml, history.volume_initial_ml, 0);
+    close(summary.volume_max_residual_ml, history.volume_max_residual_ml, 0);
+
+    // A failed observer must stop immediately, even for a very long protocol.
+    struct Stop {};
+    calls = 0;
+    try {
+        stream_transient(cfg, {{100000, 100000000, {}}}, [&](const TransientSample&) {
+            if (++calls == 3) throw Stop{};
+        });
+        throw std::runtime_error("Ignored observer failure");
+    } catch (const Stop&) {}
+    calls = 0;
+    try {
+        stream_transient(cfg, {{1, 2, {}}, {1, 2, {{"missing", 0}}}},
+                         [&](const TransientSample&) { ++calls; });
+        throw std::runtime_error("Ignored invalid later segment");
+    } catch (const std::invalid_argument&) {}
+    if (calls) throw std::runtime_error("Invalid protocol notified observer");
+    try {
+        stream_transient(cfg, segments, {});
+        throw std::runtime_error("Accepted missing observer");
+    } catch (const std::invalid_argument&) {}
+}
 void mixed_boundaries(bool rk4) {
     Config cfg;
     cfg.hr = 60;
@@ -31,8 +75,10 @@ void mixed_boundaries(bool rk4) {
 
     // First overrides apply before initialization and persist across segments.
     // Compare the reused network with fresh single-step solves at every phase.
-    auto run = simulate_transient(cfg, {{.25, 4, {{"up", 9}, {"source", -1}}},
-                                        {.25, 4, {}}, {.5, 8, {{"down", 2}}}});
+    const std::vector<TransientSegment> segments{{.25, 4, {{"up", 9}, {"source", -1}}},
+                                                {.25, 4, {}}, {.5, 8, {{"down", 2}}}};
+    auto run = simulate_transient(cfg, segments);
+    streaming(cfg, segments, run);
     close(cfg.nodes[2].pext, 7, 0);
     close(run.initial.p[2], 9, 1e-12);
     cfg.nodes[2].pext = 9;
@@ -56,7 +102,30 @@ void mixed_boundaries(bool rk4) {
         throw std::runtime_error("Invalid transient protocol was accepted");
     }
 }
+void interval_averages(bool rk4) {
+    Config c;
+    c.hr=60; c.rk4=rk4;
+    c.nodes={{"source",Activation::junction},{"sink",Activation::passive,1,0,10}};
+    c.branches={{"in","source","sink",2}};
+    c.boundaries={{"source",BoundaryKind::flow,{{0,0},{.25,4},{.5,0},{.75,-4},{1,0}}}};
+    c.time_course=TimeCourse{2.25,18,8};
+    const auto summary=stream_time_course(c,[](const auto& x) {
+        close(x.state.qmean[0],0,1e-10);
+        close(x.state.qforward[0],1,1e-10);
+        close(x.state.q[0],0,1e-10);
+        close(x.state.v[1],10,1e-10);
+    });
+    close(summary.output_samples,2,0);
+    close(summary.last_sample_s,2,0);
+    close(summary.integration.sample_count,18,0);
+    close(summary.integration.last.time_s,2.25,0);
+    close(summary.integration.last.external_net_ml,rk4?.5:.75,1e-10);
+    try { (void)simulate(c); } catch (const std::invalid_argument&) { return; }
+    throw std::runtime_error("Fixed duration silently treated as periodic");
+}
 int main() {
+    interval_averages(false);
+    interval_averages(true);
     mixed_boundaries(false);
     mixed_boundaries(true);
     // Reservoir -> R -> C; exact two-stage analytic pressure response.

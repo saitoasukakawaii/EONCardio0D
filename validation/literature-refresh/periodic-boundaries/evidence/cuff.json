@@ -1,0 +1,56 @@
+{
+  "source": "https://doi.org/10.1186/1475-925X-11-56",
+  "limits": {
+    "pressure_mmhg": 0.02,
+    "volume_ml": 0.0002,
+    "flow_ml_s": 0.01,
+    "residual_ml": 1e-08
+  },
+  "scope": "Wall and sampled forcing only. Synthetic cuff schedule and resistance.",
+  "cases": [
+    {
+      "air_ml": 0,
+      "steps": 4096,
+      "metrics": {
+        "pressure_mmhg": 1.3936684695181611e-08,
+        "volume_ml": 8.549638774724144e-11,
+        "flow_ml_s": 3.027843975544897e-09,
+        "residual_ml": 1.865174681370263e-14
+      },
+      "passed": true
+    },
+    {
+      "air_ml": 0,
+      "steps": 8192,
+      "metrics": {
+        "pressure_mmhg": 4.7070649600300385e-09,
+        "volume_ml": 8.533151962808461e-11,
+        "flow_ml_s": 9.93895632461772e-10,
+        "residual_ml": 1.579986141919676e-14
+      },
+      "passed": true
+    },
+    {
+      "air_ml": 180,
+      "steps": 4096,
+      "metrics": {
+        "pressure_mmhg": 5.390521479853305e-06,
+        "volume_ml": 1.0399024308327398e-08,
+        "flow_ml_s": 1.3622631462872903e-06,
+        "residual_ml": 9.103828801926284e-15
+      },
+      "passed": true
+    },
+    {
+      "air_ml": 180,
+      "steps": 8192,
+      "metrics": {
+        "pressure_mmhg": 4.2360353802450845e-06,
+        "volume_ml": 8.175560228806944e-09,
+        "flow_ml_s": 1.0703920017007817e-06,
+        "residual_ml": 3.181482854941464e-14
+      },
+      "passed": true
+    }
+  ]
+}

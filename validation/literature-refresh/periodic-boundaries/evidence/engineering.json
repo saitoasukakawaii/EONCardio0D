@@ -1,0 +1,358 @@
+{
+  "baseline": "fe97d8bea9857b1b222fe0b861efb96c65e772b5",
+  "platform": "macOS 26.3 arm64",
+  "compiler": "Apple clang 21.0.0 (clang-2100.1.1.101), CMake 4.5.2, Ninja Release",
+  "reference": "Python 3.12.16, NumPy 2.5.5, SciPy 1.18.1, PyYAML 6.0.5",
+  "regression": {
+    "shared_report_sha256": "ea7ee1f67bf7a41ce3335697ec095bd2e227389bbec5aedbb0b7d032bca5502e",
+    "inputs": 38,
+    "matched_output_files": 76,
+    "reached_cycle_limit": [
+      "examples/ks_full.json",
+      "examples/ks_full.yaml",
+      "examples/ks_simple.json",
+      "examples/ks_simple.yaml"
+    ]
+  },
+  "val": {
+    "shared_acceptance_csv_sha256": "08654b4ade0b62ac8e6c39654a63675ed203ee0b93e3f2524ede8c8e6722c1e0",
+    "checks": {
+      "numerical": {
+        "PASS": 68,
+        "FAIL": 0
+      },
+      "paper": {
+        "PASS": 8,
+        "FAIL": 20
+      },
+      "exploratory": {
+        "PASS": 10,
+        "FAIL": 5
+      }
+    }
+  },
+  "studio_base": "070aa52a40ed3d6d2ba2bc1df7eb9aa89f7cfbf4",
+  "studio_aligned": [
+    {
+      "case": "pressure",
+      "integrator": "backward_euler",
+      "max_abs_common": 0.0,
+      "samples": 100,
+      "new_columns": [
+        "Mean_Q_res"
+      ]
+    },
+    {
+      "case": "pressure",
+      "integrator": "rk4",
+      "max_abs_common": 0.0,
+      "samples": 100,
+      "new_columns": []
+    },
+    {
+      "case": "flow",
+      "integrator": "backward_euler",
+      "max_abs_common": 0.0,
+      "samples": 100,
+      "new_columns": [
+        "Mean_Q_res"
+      ]
+    },
+    {
+      "case": "flow",
+      "integrator": "rk4",
+      "max_abs_common": 0.0,
+      "samples": 100,
+      "new_columns": []
+    },
+    {
+      "case": "reference_and_injection",
+      "integrator": "backward_euler",
+      "max_abs_common": 0.0,
+      "samples": 100,
+      "new_columns": [
+        "Mean_Q_R1"
+      ]
+    },
+    {
+      "case": "reference_and_injection",
+      "integrator": "rk4",
+      "max_abs_common": 0.0,
+      "samples": 100,
+      "new_columns": []
+    },
+    {
+      "case": "balanced_injection",
+      "integrator": "backward_euler",
+      "max_abs_common": 0.0,
+      "samples": 100,
+      "new_columns": []
+    },
+    {
+      "case": "balanced_injection",
+      "integrator": "rk4",
+      "max_abs_common": 0.0,
+      "samples": 100,
+      "new_columns": []
+    }
+  ],
+  "tree": {
+    "dense_max_absolute": 3.05311e-14,
+    "volume_max_residual_ml": 7.59961e-11,
+    "random_forests": 12,
+    "analytic_nodes": 127,
+    "chain_nodes": 12000
+  },
+  "wrist_peak_memory": [
+    {
+      "cycles": 8,
+      "version": "baseline",
+      "rss_bytes": [
+        30113792,
+        30064640,
+        30048256
+      ],
+      "median_bytes": 30064640,
+      "sha256": {
+        ".csv": "73d8e18c6396e4600d9f7f2a3364ec5fcca4b59ffd23dc36fe937321f57f987a",
+        ".json": "17cce7ee68a44229ec6281e364c6b60f784396f4ab480ece3432f69bce21733f"
+      }
+    },
+    {
+      "cycles": 8,
+      "version": "candidate",
+      "rss_bytes": [
+        2293760,
+        2326528,
+        2326528
+      ],
+      "median_bytes": 2326528,
+      "sha256": {
+        ".csv": "73d8e18c6396e4600d9f7f2a3364ec5fcca4b59ffd23dc36fe937321f57f987a",
+        ".json": "17cce7ee68a44229ec6281e364c6b60f784396f4ab480ece3432f69bce21733f"
+      }
+    },
+    {
+      "cycles": 32,
+      "version": "baseline",
+      "rss_bytes": [
+        113262592,
+        113262592,
+        113262592
+      ],
+      "median_bytes": 113262592,
+      "sha256": {
+        ".csv": "4dce319c24d47a7dd982f383050fd61165b325e02643045f82443ce46285c710",
+        ".json": "48f2a6326a7a6a5dc50c575ac47b59f2582b58e1fb9aec9962fe064364fe48e3"
+      }
+    },
+    {
+      "cycles": 32,
+      "version": "candidate",
+      "rss_bytes": [
+        2310144,
+        2293760,
+        2342912
+      ],
+      "median_bytes": 2310144,
+      "sha256": {
+        ".csv": "4dce319c24d47a7dd982f383050fd61165b325e02643045f82443ce46285c710",
+        ".json": "48f2a6326a7a6a5dc50c575ac47b59f2582b58e1fb9aec9962fe064364fe48e3"
+      }
+    }
+  ],
+  "networks": [
+    {
+      "shape": "chain",
+      "nodes": 16,
+      "baseline": {
+        "min_ms": 0.01875,
+        "median_ms": 0.02025,
+        "max_ms": 0.027708,
+        "exchange_ml": 1.3307836031278415
+      },
+      "candidate": {
+        "min_ms": 0.018,
+        "median_ms": 0.018875,
+        "max_ms": 0.024916,
+        "exchange_ml": 1.3307836031278415
+      }
+    },
+    {
+      "shape": "chain",
+      "nodes": 32,
+      "baseline": {
+        "min_ms": 0.057584,
+        "median_ms": 0.058542,
+        "max_ms": 0.061458,
+        "exchange_ml": 1.3307836031278415
+      },
+      "candidate": {
+        "min_ms": 0.056334,
+        "median_ms": 0.057542,
+        "max_ms": 0.060083,
+        "exchange_ml": 1.3307836031278415
+      }
+    },
+    {
+      "shape": "chain",
+      "nodes": 64,
+      "baseline": {
+        "min_ms": 0.343042,
+        "median_ms": 0.345625,
+        "max_ms": 0.367041,
+        "exchange_ml": 1.3307836031278415
+      },
+      "candidate": {
+        "min_ms": 0.035291,
+        "median_ms": 0.035625,
+        "max_ms": 0.040833,
+        "exchange_ml": 1.3307836031278415
+      }
+    },
+    {
+      "shape": "chain",
+      "nodes": 128,
+      "baseline": {
+        "min_ms": 1.389458,
+        "median_ms": 1.402417,
+        "max_ms": 1.437167,
+        "exchange_ml": 1.3307836031278415
+      },
+      "candidate": {
+        "min_ms": 0.069625,
+        "median_ms": 0.070708,
+        "max_ms": 0.077292,
+        "exchange_ml": 1.3307836031278415
+      }
+    },
+    {
+      "shape": "chain",
+      "nodes": 256,
+      "baseline": {
+        "min_ms": 5.400417,
+        "median_ms": 5.50125,
+        "max_ms": 5.584333,
+        "exchange_ml": 1.3307836031278415
+      },
+      "candidate": {
+        "min_ms": 0.143792,
+        "median_ms": 0.163,
+        "max_ms": 0.187625,
+        "exchange_ml": 1.3307836031278415
+      }
+    },
+    {
+      "shape": "chain",
+      "nodes": 512,
+      "baseline": {
+        "min_ms": 22.29167,
+        "median_ms": 22.51938,
+        "max_ms": 22.79304,
+        "exchange_ml": 1.3307836031278415
+      },
+      "candidate": {
+        "min_ms": 0.317,
+        "median_ms": 0.323333,
+        "max_ms": 0.327917,
+        "exchange_ml": 1.3307836031278415
+      }
+    },
+    {
+      "shape": "binary",
+      "nodes": 16,
+      "baseline": {
+        "min_ms": 0.018125,
+        "median_ms": 0.018584,
+        "max_ms": 0.030292,
+        "exchange_ml": 2.7206072330789737
+      },
+      "candidate": {
+        "min_ms": 0.018667,
+        "median_ms": 0.018833,
+        "max_ms": 0.019917,
+        "exchange_ml": 2.7206072330789737
+      }
+    },
+    {
+      "shape": "binary",
+      "nodes": 32,
+      "baseline": {
+        "min_ms": 0.064042,
+        "median_ms": 0.064125,
+        "max_ms": 0.065583,
+        "exchange_ml": 2.7206107741018606
+      },
+      "candidate": {
+        "min_ms": 0.064791,
+        "median_ms": 0.065583,
+        "max_ms": 0.066833,
+        "exchange_ml": 2.7206107741018606
+      }
+    },
+    {
+      "shape": "binary",
+      "nodes": 64,
+      "baseline": {
+        "min_ms": 0.34375,
+        "median_ms": 0.344167,
+        "max_ms": 0.345041,
+        "exchange_ml": 2.720610781654201
+      },
+      "candidate": {
+        "min_ms": 0.031625,
+        "median_ms": 0.032542,
+        "max_ms": 0.034208,
+        "exchange_ml": 2.720610781654201
+      }
+    },
+    {
+      "shape": "binary",
+      "nodes": 128,
+      "baseline": {
+        "min_ms": 1.513584,
+        "median_ms": 1.516916,
+        "max_ms": 1.565292,
+        "exchange_ml": 2.720610781664974
+      },
+      "candidate": {
+        "min_ms": 0.062541,
+        "median_ms": 0.064,
+        "max_ms": 0.066083,
+        "exchange_ml": 2.720610781664974
+      }
+    },
+    {
+      "shape": "binary",
+      "nodes": 256,
+      "baseline": {
+        "min_ms": 7.125417,
+        "median_ms": 7.282083,
+        "max_ms": 7.392542,
+        "exchange_ml": 2.720610781664985
+      },
+      "candidate": {
+        "min_ms": 0.127541,
+        "median_ms": 0.129083,
+        "max_ms": 0.130875,
+        "exchange_ml": 2.720610781664985
+      }
+    },
+    {
+      "shape": "binary",
+      "nodes": 512,
+      "baseline": {
+        "min_ms": 43.94442,
+        "median_ms": 44.03308,
+        "max_ms": 44.91275,
+        "exchange_ml": 2.720610781664985
+      },
+      "candidate": {
+        "min_ms": 0.278959,
+        "median_ms": 0.282167,
+        "max_ms": 0.283208,
+        "exchange_ml": 2.720610781664985
+      }
+    }
+  ]
+}

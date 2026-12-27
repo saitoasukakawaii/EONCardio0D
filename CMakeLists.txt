@@ -21,7 +21,7 @@ endif()
 # link libeoncardio0d.a directly, so the full archive must stay self-contained.
 add_library(eoncardio0d_objects OBJECT
   src/model.cpp src/replacement.cpp src/network.cpp src/mynard.cpp
-  src/coronary.cpp src/rk4.cpp src/simulation.cpp)
+  src/coronary.cpp src/rk4.cpp src/simulation.cpp src/rcr.cpp src/energy.cpp)
 target_compile_features(eoncardio0d_objects PRIVATE cxx_std_17)
 target_include_directories(eoncardio0d_objects PRIVATE include)
 add_library(eoncardio0d_core STATIC $<TARGET_OBJECTS:eoncardio0d_objects>)
@@ -31,9 +31,40 @@ target_include_directories(eoncardio0d_core PUBLIC include)
 
 add_executable(compose_cardio examples/compose.cpp)
 target_link_libraries(compose_cardio PRIVATE EON::Core)
+add_executable(eon-trace tools/trace_diagnostics.cpp)
+target_link_libraries(eon-trace PRIVATE EON::Core)
+add_executable(benchmark_networks EXCLUDE_FROM_ALL tools/benchmark_networks.cpp)
+target_link_libraries(benchmark_networks PRIVATE EON::Core)
+add_executable(eon-kung2014 EXCLUDE_FROM_ALL validation/literature-refresh/kung2014/closed.cpp)
+target_link_libraries(eon-kung2014 PRIVATE EON::Core)
+add_executable(eon-zenker2007 EXCLUDE_FROM_ALL validation/literature-refresh/zenker2007/forward.cpp)
+target_compile_features(eon-zenker2007 PRIVATE cxx_std_17)
+target_include_directories(eon-zenker2007 PRIVATE experimental/zencur-meanloop)
+set(CURCIO_STUDY validation/literature-refresh/curcio2020)
+add_executable(eon-curcio2020 EXCLUDE_FROM_ALL ${CURCIO_STUDY}/forward.cpp)
+target_compile_features(eon-curcio2020 PRIVATE cxx_std_17)
+target_include_directories(eon-curcio2020 PRIVATE experimental/zencur-meanloop)
+add_executable(eon-tlalka2026 EXCLUDE_FROM_ALL validation/literature-refresh/tlalka2026/forward.cpp)
+target_compile_features(eon-tlalka2026 PRIVATE cxx_std_17)
+target_include_directories(eon-tlalka2026 PRIVATE experimental/tlalka-baroreflex)
+set(ROSALIA_STUDY validation/literature-refresh/rosalia2021)
+add_executable(eon-rosalia2021 EXCLUDE_FROM_ALL ${ROSALIA_STUDY}/forward.cpp)
+target_link_libraries(eon-rosalia2021 PRIVATE EON::Core)
 if(BUILD_TESTING)
+  add_executable(test_tlalka tests/test_tlalka.cpp)
+  target_link_libraries(test_tlalka PRIVATE EON::Core)
+  target_include_directories(test_tlalka PRIVATE experimental/tlalka-baroreflex)
+  add_test(NAME cardio_tlalka COMMAND test_tlalka)
+  add_executable(test_meanloop tests/test_meanloop.cpp)
+  target_compile_features(test_meanloop PRIVATE cxx_std_17)
+  target_include_directories(test_meanloop PRIVATE experimental/zencur-meanloop)
+  add_test(NAME cardio_meanloop COMMAND test_meanloop)
+  add_executable(test_curcio tests/test_curcio.cpp)
+  target_compile_features(test_curcio PRIVATE cxx_std_17)
+  target_include_directories(test_curcio PRIVATE experimental/zencur-meanloop ${CURCIO_STUDY})
+  add_test(NAME cardio_curcio COMMAND test_curcio)
   add_test(NAME cardio_composition COMMAND compose_cardio)
-  foreach(test IN ITEMS model diagnostics transient)
+  foreach(test IN ITEMS model diagnostics transient boundaries tree pressure_law hydraulic energy)
     add_executable(test_${test} tests/test_${test}.cpp)
     target_link_libraries(test_${test} PRIVATE EON::Core)
     add_test(NAME cardio_${test} COMMAND test_${test})
@@ -118,7 +149,7 @@ endif()
 
 if(MINGW)
   if(EON_FETCH_DEPS)
-    foreach(target IN ITEMS eon-cardio0d compose_cardio test_cardio eon-smith2004 eon-tonini2025 eon-mynard2012 eon-valves2012 eon-bjordalsbakke)
+    foreach(target IN ITEMS eon-cardio0d eon-trace compose_cardio test_cardio eon-smith2004 eon-tonini2025 eon-mynard2012 eon-valves2012 eon-bjordalsbakke)
       if(TARGET ${target})
         target_link_options(${target} PRIVATE -static)
       endif()
@@ -131,6 +162,14 @@ if(MINGW)
   endif()
 endif()
 
+# The transient study uses the production JSON loader as well as the solver.
+set(THIEL_STUDY validation/literature-refresh/thiel2026)
+add_executable(eon-thiel2026 EXCLUDE_FROM_ALL ${THIEL_STUDY}/forward.cpp)
+target_link_libraries(eon-thiel2026 PRIVATE EON::Cardio0D)
+if(MINGW AND EON_FETCH_DEPS)
+  target_link_options(eon-thiel2026 PRIVATE -static)
+endif()
+
 # Multi-configuration builds put the executable in Debug/ or Release/.
 # Pass the actual target path instead of guessing the active configuration.
 if(EON_GUI_TESTS)
@@ -139,8 +178,62 @@ else()
   find_package(Python3 QUIET COMPONENTS Interpreter)
 endif()
 if(BUILD_TESTING AND Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
+  add_dependencies(test_config eon-thiel2026)
+  add_test(NAME cardio_thiel_archive COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/${THIEL_STUDY}/audit_thiel.py"
+    --exe "$<TARGET_FILE:eon-cardio0d>" --study "$<TARGET_FILE:eon-thiel2026>")
+  add_test(NAME cli_trace COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_trace.py" "$<TARGET_FILE:eon-trace>")
+  add_test(NAME cli_energy_sources COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_energy_sources.py" "$<TARGET_FILE:eon-cardio0d>")
+  add_test(NAME cli_stenosis COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_stenosis.py" "$<TARGET_FILE:eon-cardio0d>")
+  add_test(NAME cardio_cabg COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/validation/literature-refresh/cabg2025/audit_cabg.py"
+    --trace "$<TARGET_FILE:eon-trace>" --exe "$<TARGET_FILE:eon-cardio0d>")
+  add_test(NAME cardio_regazzoni_energy COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/validation/literature-refresh/regazzoni2022/audit_regazzoni.py"
+    --trace "$<TARGET_FILE:eon-trace>" --exe "$<TARGET_FILE:eon-cardio0d>")
+  add_test(NAME cardio_ozturk_graphs COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/validation/literature-refresh/ozturk2022/audit_ozturk.py"
+    --trace "$<TARGET_FILE:eon-trace>")
+  add_test(NAME cardio_ozturk_transfer COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/validation/literature-refresh/ozturk2022/replay_transfer.py"
+    --exe "$<TARGET_FILE:eon-cardio0d>" --quick)
   add_test(NAME cli_contract COMMAND "${Python3_EXECUTABLE}" -B
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cli.py" "$<TARGET_FILE:eon-cardio0d>")
+  add_test(NAME cardio_pulsatile_rcr COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/validation/literature-refresh/periodic-boundaries/verify_rcr.py"
+    "$<TARGET_FILE:eon-cardio0d>")
+  add_test(NAME cardio_kung_archive COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/validation/literature-refresh/kung2014/audit.py")
+  add_test(NAME cardio_kung_generic_archive COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/validation/literature-refresh/kung2014/source_audit.py")
+  add_dependencies(test_meanloop eon-zenker2007)
+  add_test(NAME cardio_zenker_archive COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/validation/literature-refresh/zenker2007/audit.py"
+    --exe "$<TARGET_FILE:eon-zenker2007>")
+  add_test(NAME cardio_zenker_inverse COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/validation/literature-refresh/zenker2007/inference/audit_inference.py"
+    --exe "$<TARGET_FILE:eon-zenker2007>")
+  add_test(NAME cardio_zenker_resistance COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/validation/literature-refresh/zenker2007/resistance/audit_resistance.py"
+    --exe "$<TARGET_FILE:eon-zenker2007>")
+  add_dependencies(test_curcio eon-curcio2020)
+  add_test(NAME cardio_curcio_archive COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/${CURCIO_STUDY}/audit_curcio.py"
+    --exe "$<TARGET_FILE:eon-curcio2020>")
+  add_dependencies(test_tlalka eon-tlalka2026)
+  add_dependencies(test_hydraulic eon-rosalia2021)
+  add_test(NAME cardio_hydraulic_archive COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/${ROSALIA_STUDY}/audit_hydraulic.py"
+    --exe "$<TARGET_FILE:eon-rosalia2021>")
+  add_test(NAME cardio_tlalka_archive COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/validation/literature-refresh/tlalka2026/audit_tlalka.py"
+    --exe "$<TARGET_FILE:eon-tlalka2026>")
+  add_test(NAME cardio_tlalka_figures COMMAND "${Python3_EXECUTABLE}" -B
+    "${CMAKE_CURRENT_SOURCE_DIR}/validation/literature-refresh/tlalka2026/figures/audit_plates.py"
+    --exe "$<TARGET_FILE:eon-tlalka2026>")
 endif()
 if(EON_WINDOWS_APP)
   include(cmake/WindowsApp.cmake)

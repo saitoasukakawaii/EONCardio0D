@@ -3,7 +3,7 @@
   "records": [
     {
       "id": "ZENKER-2007-ARTERIAL-SIGN",
-      "status": "BLOCKED_SOURCE_DISCREPANCY",
+      "status": "AUTHOR_IMPLEMENTATION_CONFIRMED",
       "source": "https://doi.org/10.1371/journal.pcbi.0030204",
       "scope": "literal printed equations 20 and 24 versus signed flows in equations 18 and 19",
       "printed": "dVa/dt=Ic-Ico",
@@ -11,9 +11,12 @@
       "alternate": "Eq.46: dVa/dt=Ico-Ic",
       "erratum": "https://doi.org/10.1371/journal.pcbi.1007155",
       "erratum_scope": "k3 only",
-      "reopen": "Retrieve author supplement and inspect actual flux sign and simulation protocol. No repetitive runs with unchanged evidence.",
-      "evidence": "local-receipt.json",
-      "disposition": "Original paper reproduction is not accepted. Existing independently verified filling subcase retained."
+      "supplement": "https://doi.org/10.1371/journal.pcbi.0030204.sd001",
+      "sha256": "ce0c0022d30ac76e258ab45bf71e8a5738f7f96e195fc23a3b5a893ce7fb660d",
+      "implementation": "cardiovascular_almost_simple_ode_forced_aviter.m lines 76 and 87 use dVa/dt=Ico-Ic and dVv/dt=-dVa/dt+external. vlved.m line 12 uses positive k3.",
+      "evidence": "../../validation/literature-refresh/zenker2007/evidence/results.json",
+      "historical_synthetic_evidence": "local-receipt.json",
+      "disposition": "Verified the Text S1 convention in the deterministic forward protocol. The printed discrepancy is documented separately from the formal correction. No blanket paper acceptance."
     },
     {
       "id": "ZENCUR-2020-REFILL-SIGNED",
@@ -21,7 +24,17 @@
       "scope": "Equation 49 with synthetic coefficient and initial values; no animal-data acceptance",
       "source": "https://doi.org/10.1155/2020/7936895",
       "evidence": "local-receipt.json",
-      "blocker": "Subject-specific inputs and raw observations not audited."
+      "blocker": "The historical synthetic fixtures do not include the published calibrations. See the separate Table 3 study."
+    },
+    {
+      "id": "CURCIO-2020-TABLE3-FIGURES",
+      "status": "PARTIAL_AGREEMENT",
+      "source": "https://doi.org/10.1155/2020/7936895",
+      "scope": "Table 3, signed refill, feedback envelope, Figures 2-4 and sensitivity in Table 4",
+      "convention": "Equations 11 and 46 give dVa/dt=Ico-Ic. Equations 19 and 56 have the opposite sign. Equation 37 agrees with Table 3 for initial diastole.",
+      "evidence": "../../validation/literature-refresh/curcio2020/README.md",
+      "observations": "../../validation/literature-refresh/curcio2020/observations.md",
+      "disposition": "11/12 solid paths and 6/12 same-input no-refill comparisons meet the graphical criterion. Group 4 heart rate exceeds the feedback envelope. Original sample values, dashed initialization and exact sensitivity aggregation remain unresolved."
     }
   ]
 }

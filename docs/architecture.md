@@ -15,6 +15,25 @@
 | 中 | YAML 标量类型由字段名和模型定义分别维护，显式浮点标签可被计数器接受 | [文档适配器](../src/config_document.cpp) 保留标量的合法解释，由[模型展开](../src/config.cpp) 选择类型。[配置测试](../tests/test_config.cpp) 覆盖 `007` 标识符、别名、重复键、类型和回滚 |
 | 中 | 每个 RK4 子阶段反复分配矩阵和向量，每个瞬态分段都重新构造网络 | [步进工作区](../src/stepper.hpp) 归本次调用所有。[模拟驱动](../src/simulation.cpp) 只更新分段允许改变的边界值。周期、瞬态及重新逐步求解的结果见[混合边界测试](../tests/test_transient.cpp) |
 
+## C++ 自定义压力函数
+
+[`Node::pressure_law`](../include/eoncardio0d/core.hpp) 接受秒和当前容积 mL，返回**含外压的管内压** mmHg 与固定时间下的导数 $\partial P/\partial V$（mmHg/mL）。只用于 RK4。例子中的被动非线性节点可直接加入 `Config::nodes`。
+
+```cpp
+using namespace eon::cardio;
+Node chamber;
+chamber.name = "S";
+chamber.activation = Activation::pressure_law;
+chamber.vinit = 5;
+chamber.pressure_law = [](double t, double v) {
+    return WallResponse{v*v + t, 2*v};
+};
+```
+
+- 初始状态、各试算阶段和接受步末均使用该函数。函数可能在同一时刻以不同容积反复执行，须避免依赖调用顺序或改变外部状态。按值捕获运行参数，借用对象须在网络副本存续期间有效。`stream_transient` 传入连续累计时间，`simulate` 每拍重新从零计时，后者只适用同周期函数。函数内部的跳变不会自动切步。
+- 沿用原模型的非负初始容积要求。`ep`、`ea`、`v0`、`pext`、黏性和内置激活参数需保持零。自定义节点不能另带边界波形、袖带或膈肌。该接口仅存在于本地编译的 C++，YAML、JSON、编辑器与实验 DAE 不载入回调。
+- 非有限响应一律拒绝，默认拒绝负斜率。[Kung 例](../validation/literature-refresh/kung2014/closed.cpp)只有 B 组 6 MET 的心室显式设置 `allow_negative_tangent`。求解保留实际压力，显式线性支路步长检查使用斜率的绝对值。该检查不能保证全网稳定。详见[解析解、异常传播和时间轴测试](../tests/test_pressure_law.cpp)。
+
 ## 依赖方向与状态所有权
 
 ```mermaid
@@ -36,6 +55,8 @@ flowchart TD
 ```
 
 - **构造期**　[model.cpp](../src/model.cpp) 验证激活律、节点、连接、浮置 Junction、机械端口与初态条件，生成整数索引。冠脉内部端口归对应的层管理，修改其电阻、顺应性或参考量时需同步重新展开。
+- **冠脉外压**　[coronary.cpp](../src/coronary.cpp) 在每个 RK4 阶段和每次压力约束试算时读取心室压力。独立弹性心室可以指定出口阀和串联的源内阻。代数阀直接用当前压差求流量，惯性阀用当前投影后的流量。该校正只参与组织压计算，阀阻已包含源内阻，能量统计不再重复扣除。
+- **输出间隔与子步**　`rk4_substeps` 和驱动折点共同决定内部步的终点。每个子步均接受一次完整积分，阶段能量按子步累计。`qmean`、`qforward` 和边界净量按实际时间加权，`p`、`q`、`v` 保留输出时刻的状态。见[冠脉四档试验](../validation/literature-refresh/cabg2025/)。
 - **积分期**　公开的 `Network::step` 仍以旧状态为只读输入。批量模拟单独持有工作区，RK4 的四组斜率、约束 Newton 系统和内嵌的心腔 Newton 系统相互独立。每次试算都重新计算代数状态。周期驱动先比较相位，再交换当前与已消费的上一拍样本，避免覆盖尚未使用的数据。
 - **边界与守恒**　分段驱动只在自己的网络副本上修改指定压力和 Junction 注入量。首段覆盖在初始化前生效，以后按绝对时间推进，未覆盖的值持续有效。外部净流量等于注入量加流入系统的边界流量、减流出系统的边界流量。两个定压端之间的支路不计入储量变化。RK4 用阶段加权流量，后向欧拉用步末流量。保留两种驱动原来的求和次序。
 - **输出期**　[main.cpp](../src/main.cpp) 负责选项、模式和退出码，[cli_output.cpp](../src/cli_output.cpp) 负责文件名、表头、波形及 JSON。袖带输出直接遍历瞬态样本。GUI 继续调用同一个 CLI。
@@ -100,7 +121,17 @@ python3 -B validation/next/check_impact.py
 
 用 `cmake --build build --config Release --target benchmark_solver` 构建，随后在仓库根目录执行生成的程序。计时受编译器、CPU 和系统负载影响。上述改进适用于 `simulate` 和 `simulate_transient` 的连续调用路径，手动反复调用单步接口不会跨调用保存工作区。
 
-## 后续优先级
+## 周期边界与大型网络的后续审查
+
+[本轮实现和升级注意事项](periodic-boundaries.md)覆盖下列三项工作。0D 核心已支持分段线性周期激励、符合条件的大型无环网络消元和逐步观察瞬态。EONStudio 的源码替换脚本仍由下游维护，升级时需单独切换。以下保留原审查时的基线与优先级。
+
+### 双端口规定流量源
+
+`Branch::prescribed_flow` 选择一个无压差导数的代数支路。节点波形和支路波形分别解析目标。两端流量与其他支路共用同一份关联关系。额外的规定支路即便闭合了物理回路，也不会单独引入压力矩阵的环路。下游 C++ 程序需要重新编译。
+
+在后向欧拉中，令 $w$ 为某节点通过所有指定输运支路的有符号净流入，$f$ 为其他净流入。步长 $h$ 内用 $V^*=V_n+h(\bar w-w_{n+1})$ 替代旧容积，压力和黏性方程继续用末端物理速率 $r=f_{n+1}+w_{n+1}$。这样 $V_{n+1}=V^*+hr=V_n+h(f_{n+1}+\bar w)$，已知支路逐段线性积分精确。另见[求解路径](../src/network.cpp)、[波形测试](../tests/test_boundaries.cpp)、[四腔约束测试](../tests/test_model.cpp)与[密集矩阵对照](../tests/test_tree.cpp)。
+
+## 原审查的后续优先级
 
 1. **统一下游扩展入口。** 为 EONStudio 的时变边界设计明确的时间采样接口，补充跨仓升级测试，再移除源码字串替换。当前分段常量接口无法表达其全部插值行为。
 2. **针对大网络测量线性求解开销。** 后向欧拉仍构造稠密矩阵，RK4 压力约束仍使用有限差分。先测量节点数、约束数与分解耗时，再决定稀疏求解或解析导数的适用范围。

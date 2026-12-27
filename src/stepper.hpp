@@ -2,11 +2,14 @@
 
 #include <eoncardio0d/core.hpp>
 
+#include <functional>
+
 namespace eon::cardio::detail {
 
 using Vector = std::vector<double>;
 
 void linear_solve(Vector& jac, Vector& rhs, Vector& scale);
+double interpolate(const PeriodicBoundary& wave, double time, double lag = 0);
 
 struct PressureSystem {
     Vector jac, rhs, scale;
@@ -24,7 +27,18 @@ struct Stepper {
     State next;  // write here, then swap with the previous beat's consumed sample
     Vector elastance;
     PressureSystem pressure;  // BE or RK4 junction / viscous solve
+    Vector conductance, shunt; // BE forest, one entry per edge and node
     Vector out, denom;
+    // Values are sampled once per stage, outside pressure Newton iterations.
+    Vector exterior, supply, mean_supply; // BE mean for absolute injections
+    // End of this internal step on the periodic drive clock. Keep the
+    // actual time for callbacks and one-shot protocols. Both start at zero.
+    double cycle_end = 0;
+    // A sample is absolute_end - (remaining + stage_lag). Keep small
+    // offsets separate so a narrow ramp still has a midpoint late in a run.
+    double absolute_end = 0, remaining = 0;
+    double source_rate = 0, source_mean = 0;
+    void sample_boundaries(const Network& net, double t, double stage_lag, State& stage);
     State slopes[4];
     Vector base, plus, minus, origin;
     // The chamber solve can run inside every pressure residual evaluation.
@@ -33,11 +47,14 @@ struct Stepper {
         Vector out, deriv, base, correction;
     } heart;
 
-    void step(const Network& net, double t, double h, const State& old) {
-        net.check_step(t, h, old);
-        if (net.config().rk4) net.rk_step(t, h, old, *this);
-        else net.solve(t, h, old, false, *this);
-    }
+    State intermediate;
+    Vector mean, forward;
+    // Optional, run-local observers. Newton trials and the extra endpoint
+    // reconstruction in RK4 are not quadrature samples.
+    using Observer = std::function<void(const State&, const State&, double)>;
+    Observer rk_sample; // stage, rates, weight in seconds
+    Observer accepted;  // previous, accepted, substep in seconds
+    void step(const Network& net, double t, double h, const State& old);
 };
 
 } // namespace eon::cardio::detail

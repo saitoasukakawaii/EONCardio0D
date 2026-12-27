@@ -1,21 +1,28 @@
 import {modelReference} from "./model_reference.js";
 import {slots,slotName} from './channels.js';
 import {badge, nameOf, esc, icon} from './icons.js';
+import {ventricles, outlets} from './model.js';
 
 // Optional values use the same defaults as Config, Node and Branch in cardio.hpp.
 const solverDefaults = {
-  title:'', integrator:'backward_euler', steps_per_cycle:800, min_cycles:2,
+  title:'', integrator:'backward_euler', steps_per_cycle:800, rk4_substeps:1, min_cycles:2,
   max_cycles:80, stable_cycles:1, tol:1e-5, cycle_norm:'peak', leaflet_contact:'end_step'
 };
 const resistance = 'mmHg·s/mL';
 const fields = {
   name:['模块名称'], from:['入口名称'], title:['模型标题'],
   hr:['心率','bpm'], steps_per_cycle:['每拍步数','步'], min_cycles:['最少心搏','拍'],
+  rk4_substeps:['每步细分','次'],
   max_cycles:['最多心搏','拍'], stable_cycles:['连续达标','拍'], tol:['收敛容差'],
   R:['阻力',resistance], Rp:['近端阻力',resistance], Rd:['远端阻力',resistance],
   K:['二次损失','mmHg·s²/mL²'], C:['顺应性','mL/mmHg'], L:['惯性','mmHg·s²/mL'],
   V0:['零压容积','mL'], Vinit:['初始容积','mL'], P:['规定压力','mmHg'], Pext:['外压','mmHg'], Qinit:['初始流量','mL/s'], Qsource:['外部供流','mL/s'],
   Pactive:['主动压幅值','mmHg'], beta:['顺应性衰减系数','1/mmHg'],
+  length_m:['长度','m'], radius_m:['半径','m'], wall_m:['壁厚','m'], young_pa:['弹性模量','Pa'],
+  diameter_m:['上游直径','m'], diameter_reduction:['直径减少比例'],
+  R_series:['串联阻力',resistance], R_source:['源内阻',resistance],
+  viscosity_pa_s:['血液黏度','Pa·s'], density_kg_m3:['血液密度','kg/m³'],
+  Pref:['参考跨壁压','mmHg'], Pinit:['初始内压','mmHg'],
   Ep:['基础弹性','mmHg/mL'], Ea:['主动幅值','mmHg/mL'], S:['黏性阻力',resistance],
   Slope:['黏性斜率','s/mL'], start:['起始时刻','s'], rise:['上升时间','s'], fall:['回落时间','s'],
   tau1:['收缩时标','s'], tau2:['舒张时标','s'], m1:['上升指数'], m2:['下降指数'],
@@ -36,6 +43,8 @@ const fields = {
   Ksta:['心房耦合','N·mL/mmHg'], Kstv:['心室耦合','N·mL/mmHg']
 };
 const choices = {
+  compression:['外压来源',{heart:'四腔耦合',ventricle:'独立心室'}],
+  resistance:['阻力模型',{volume:'随容积变化',fixed:'固定阻力'}],
   wall:['灌注区域', {LV:'左室游离壁', RV:'右室游离壁', septum:'室间隔'}],
   activation:['激活函数', {liang_atrium:'Liang 心房', liang_ventricle:'Liang 心室', cosine:'余弦脉冲', two_hill:'独立双 Hill', mynard:'Mynard 双 Hill'}],
   integrator:['积分器', {backward_euler:'后向欧拉', rk4:'四阶 Runge–Kutta'}],
@@ -125,6 +134,11 @@ export function renderInspector(el, graph, id, onChange) {
   if (t === 'Valve') defaults.L = 0;
   if (t === 'Leaflet') defaults.min_deg = 0;
   if (t === 'MynardValve') defaults.zeta0 = 0;
+  if (t === 'UniformVessel') defaults.Pref = 0;
+  if (t === 'Stenosis') defaults.R_series = 0;
+  if (t === 'CoronaryLayer') Object.assign(defaults,{
+    compression:'ventricle' in data ? 'ventricle' : 'heart', resistance:'volume', outlet:''
+  });
   const current = key => data[key] ?? defaults[key];
   const parts = [];
   function section(title, keys, suffix = '') {
@@ -133,12 +147,16 @@ export function renderInspector(el, graph, id, onChange) {
   }
   function field(key) {
     const raw = current(key);
-    if (key==='heart') {
-      const hearts = graph.nodes.filter(n=>n.data.type==='MynardHeart').map(n=>n.data.name);
-      const options = [...new Set([raw,...hearts])].map(name=>
-        `<option value="${esc(name)}" ${name===raw?'selected':''}>${esc(name)}${hearts.includes(name)?'':'（未连接）'}</option>`).join('');
-      return `<label class="in-row"><span>${icon('pulse',13)} 关联心脏</span>
-        <select class="in-select" name="heart">${options}</select></label>`;
+    if (['heart','ventricle','outlet'].includes(key)) {
+      const candidates = key==='outlet' ? outlets(graph,data.ventricle) :
+        key==='ventricle' ? ventricles(graph) : graph.nodes.filter(n=>n.data.type==='MynardHeart');
+      const names = candidates.map(n=>n.data.name);
+      const label = {heart:'关联心脏',ventricle:'驱动心室',outlet:'出口瓣'}[key];
+      const options = [...new Set([raw,...names])].filter(Boolean).map(name=>
+        `<option value="${esc(name)}" ${name===raw?'selected':''}>${esc(name)}${names.includes(name)?'':'（未连接）'}</option>`).join('');
+      const none = key==='outlet' ? '<option value="">不扣源内阻</option>' : '';
+      return `<label class="in-row"><span>${icon('pulse',13)} ${label}</span>
+        <select class="in-select" name="${key}">${none}${options}</select></label>`;
     }
     if (choices[key]) {
       const [label, list] = choices[key];
@@ -149,9 +167,9 @@ export function renderInspector(el, graph, id, onChange) {
     }
     const [label, unit] = key === 'Kf' && t === 'Diaphragm' ? ['阻尼系数','N·s/m'] : fields[key];
     const text = ['name','from','title'].includes(key);
-    const symbol = !settings && !text ? `<small>${key}</small>` : '';
+    const symbol = !settings && !text ? `<small>${key.replaceAll('_','_<wbr>')}</small>` : '';
     const hint = key in defaults ? ' · 可选，清空后恢复默认值 '+defaults[key] : '';
-    const type = text ? 'type="text"' : key === 'stable_cycles' ?
+    const type = text ? 'type="text"' : ['stable_cycles','rk4_substeps'].includes(key) ?
       'type="number" min="1" step="1"' : 'type="number" step="any"';
     return `<label class="in-row" title="${key}${esc(hint)}">
       <span>${label}${symbol}</span>
@@ -164,19 +182,28 @@ export function renderInspector(el, graph, id, onChange) {
 
   function derived() {
     const T = 60/data.hr, dt = T/current('steps_per_cycle');
+    const n = current('integrator')==='rk4' ? current('rk4_substeps') : 1;
+    const cut = n>1 ? `<span>子步 <b>${short(dt*1000/n)} ms</b></span>` : '';
     return Number.isFinite(dt) && dt > 0 ?
-      `<div class="in-derived"><span>周期 <b>${short(T)} s</b></span><span>步长 <b>${short(dt*1000)} ms</b></span></div>` : '';
+      `<div class="in-derived"><span>周期 <b>${short(T)} s</b></span><span>输出间隔 <b>${short(dt*1000)} ms</b></span>${cut}</div>` : '';
+  }
+  function throat() {
+    const ratio=1-data.diameter_reduction;
+    if (!(ratio>0 && ratio<1 && data.diameter_m>0)) return note('请填写正直径和大于 0、小于 1 的缩径比例。');
+    return `<div class="in-derived"><span>喉部直径 <b>${short(1000*data.diameter_m*ratio)} mm</b></span>
+      <span>剩余截面积 <b>${short(100*ratio*ratio)}%</b></span></div>`;
   }
   if (settings) {
     section('时间离散', ['title','hr','steps_per_cycle'],
       '<div class="in-timing">'+derived()+'</div>');
     const methods = ['integrator'];
-    if (current('integrator') === 'rk4') methods.push('leaflet_contact');
-    section('数值方法', methods);
+    if (current('integrator') === 'rk4') methods.push('rk4_substeps','leaflet_contact');
+    section('数值方法', methods, current('integrator')==='rk4' ?
+      note('细分增加每个输出间隔内的 RK4 积分次数。周期判据和压容环沿用输出网格，支路输运量按内部阶段累计。') : '');
     section('周期收敛', ['min_cycles','max_cycles','stable_cycles','cycle_norm','tol'],
       note('从第 2 拍开始比较。误差低于容差时累计，未达标时清零。连续达标且达到最少心搏数后停止。'));
   } else {
-    const combined = ['RC','RCL','RLC'].includes(t);
+    const combined = ['RC','RCL','RLC','UniformVessel'].includes(t);
     const header = `<div class="in-heading-row">${badge(t)}
         <strong>${esc(graph.nodes.find(n=>n.id===id)?.displayName||nameOf(data))}</strong><span class="in-kind">${esc(t)}</span></div>`;
     parts.push(header);
@@ -209,18 +236,33 @@ export function renderInspector(el, graph, id, onChange) {
       section('开启与关闭', ['Kvo','Kvc','zeta0','Qinit'],
         note('系数使用 CGS 单位。初始开度为 0 至 1，初始有效面积为零时流量应为零。'));
     } else if (t === 'CoronaryLayer') {
-      section('心肌外压', ['heart','wall','depth','alpha'],
+      const single='ventricle' in data;
+      const source=single ? ['ventricle','outlet',...(data.outlet?['R_source']:[])] : ['heart','wall'];
+      section('心肌外压', ['compression',...source,'depth','alpha'], single ?
+        note('以心室压力和时变弹性驱动。指定出口瓣后，源内阻须大于零，且不超过该瓣的总阻力。') :
         note('按名称关联四腔耦合模块，无需额外力学连线。相对深度取 0 至 1。'));
-      section('血流阻力', ['R1','Rm','R2']);
+      section('血流阻力', ['resistance','R1','Rm','R2']);
       section('动脉侧', ['C1','V1','Ptm1']);
       section('静脉侧', ['C2','V2','Ptm2']);
     } else if (t === 'Bed') {
       section('微循环', ['R0','Ptm0','Pzf','Pext'],
         note('参考跨壁压须大于零流量压。微血管床由入口、出口压力共同驱动。'));
+    } else if (t === 'Stenosis') {
+      section('局部狭窄', ['diameter_m','diameter_reduction','length_m'],
+        '<div class="in-throat">'+throat()+'</div>'+
+        note('75% 缩径填 0.75。长度取狭窄段有效长度。几何假设会影响流量，改变缩径后请用更细的步长复核。'));
+      section('流体与初值', ['density_kg_m3','viscosity_pa_s','R_series','Qinit'],
+        note('串联阻力另计，例如近端特性阻抗。强狭窄下可在数值方法中增大每步细分。'));
+    } else if (t === 'UniformVessel') {
+      section('几何与管壁', ['length_m','radius_m','wall_m','young_pa','Pref'],
+        note('几何长度用米表示。请填写参考跨壁压下的半径。'));
+      section('流体与初值', ['density_kg_m3','viscosity_pa_s','Pinit','Pext','Qinit']);
     } else if (t === 'Pressure') {
-      section('边界条件', ['P'], note('定压边界可供血或排血，不储血。容积平衡计算将扣除边界净流入量。'));
+      section('边界条件', ['P'], note('压力边界可供血或排血，不储血。容积平衡计算将扣除边界净流入量。'));
     } else if (t === 'Junction') {
       section('流量边界', ['Qsource'], note('正值为流入，负值为流出。取零时为普通分叉。节点不储血，各端压力相等。'));
+    } else if (t === 'FlowSource') {
+      parts.push(note('在下方设置一拍流量。两端可接储腔、心腔或定压边界。运行后选择这条支路的流量，可核对正向量、反向量和净量。'));
     } else if (t === 'Diaphragm') {
       const endpoint = port => {
         const edge = graph.edges.find(e=>e.to===id && e.port===port);
@@ -256,6 +298,7 @@ export function renderInspector(el, graph, id, onChange) {
   }
   const panel = document.createElement('div');
   panel.className = 'in-panel';
+  if (['UniformVessel','Stenosis','CoronaryLayer'].includes(t)) panel.classList.add('in-vessel');
   panel.innerHTML = parts.join('');
   if(!settings) panel.querySelector('.in-heading-row').after(modelReference(t));
   el.replaceChildren(panel);
@@ -299,7 +342,18 @@ export function renderInspector(el, graph, id, onChange) {
         delete next.fall;
       }
     }
-    if (key === 'integrator' && raw !== 'rk4') delete next.leaflet_contact;
+    if (key === 'integrator' && raw !== 'rk4') {
+      delete next.leaflet_contact;
+      delete next.rk4_substeps;
+    }
+    if (key === 'compression') {
+      for (const k of ['compression','heart','wall','ventricle','outlet','R_source']) delete next[k];
+      if (raw==='ventricle') next.ventricle=ventricles(graph)[0]?.data.name ?? 'LV';
+      else Object.assign(next,{heart:graph.nodes.find(n=>n.data.type==='MynardHeart')?.data.name ?? 'Heart',wall:'LV'});
+    } else if (key==='ventricle' && raw!==data.ventricle) {
+      delete next.outlet;
+      delete next.R_source;
+    } else if (key==='outlet' && !raw) delete next.R_source;
     // Commit before the next change event. A delayed redraw can otherwise
     // overwrite an edit made by rapid Enter/Tab navigation on Windows.
     data = next;
@@ -308,7 +362,8 @@ export function renderInspector(el, graph, id, onChange) {
     else {
       panel.querySelector('.in-heading-row strong').textContent = graph.nodes.find(n=>n.id===id)?.displayName||nameOf(data);
       if (t === 'Chamber') panel.querySelector('.in-pulse').innerHTML = preview(data,hr);
+      if (t === 'Stenosis') panel.querySelector('.in-throat').innerHTML = throat();
     }
-    onChange(next, key === 'activation' || key === 'integrator');
+    onChange(next, ['activation','integrator','compression','ventricle','outlet'].includes(key) ? key : null);
   });
 }

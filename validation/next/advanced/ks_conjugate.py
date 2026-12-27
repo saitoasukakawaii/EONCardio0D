@@ -13,7 +13,11 @@ ROOT=HERE.parents[2]
 SOURCE=ROOT/"src/rk4.cpp"
 ORIGINAL="(y.p[b]-y.p[a])*pa_per_mmhg*d.area"
 VARIANT="(y.p[a]-y.p[b])*pa_per_mmhg*d.area"
-EXPECTED_BLOB="fc936e9c638b5ea4d080bf04847c07f6e1f9bd84"
+# Rechecked the pressure and sweep directions after adding prescribed
+# boundary stages, two-terminal transfers, optional valve coordinates,
+# coronary stage elastance, absolute inputs and mixed chamber offsets.
+# The diaphragm retains its original pressure direction and +/- sweep.
+EXPECTED_BLOB="2ac80472130f80dbcadbbb78279fb6d41215f892"
 def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest()
 def csv_rows(path):
     with path.open(newline="",encoding="utf-8") as f: return list(csv.DictReader(f))

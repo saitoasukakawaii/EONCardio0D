@@ -1,0 +1,179 @@
+{
+  "title": "Thiel 2026 conditional reconstruction - synthetic transient",
+  "hr": 70,
+  "integrator": "rk4",
+  "duration_s": 100,
+  "total_steps": 1000000,
+  "sample_every": 100,
+  "modules": [
+    {
+      "type": "Chamber",
+      "name": "RA",
+      "Vinit": 25,
+      "activation": "cosine",
+      "start": 0.7885714285714286,
+      "rise": 0.03857142857142857,
+      "fall": 0.03857142857142857,
+      "Ep": 0.1575,
+      "Ea": 0.0675
+    },
+    {
+      "type": "Chamber",
+      "name": "RV",
+      "Vinit": 90,
+      "activation": "mixed_cosine",
+      "start": 0,
+      "rise": 0.2571428571428571,
+      "fall": 0.12857142857142856,
+      "Ees": 0.45,
+      "A": 0.047,
+      "B": 0.028,
+      "Pdiastolic": 2.547
+    },
+    {
+      "type": "Chamber",
+      "name": "LA",
+      "Vinit": 28,
+      "activation": "cosine",
+      "start": 0.7885714285714286,
+      "rise": 0.03857142857142857,
+      "fall": 0.03857142857142857,
+      "Ep": 0.2125,
+      "Ea": 0.23750000000000002
+    },
+    {
+      "type": "Chamber",
+      "name": "LV",
+      "Vinit": 96,
+      "activation": "mixed_cosine",
+      "start": 0,
+      "rise": 0.2571428571428571,
+      "fall": 0.12857142857142856,
+      "Ees": 1.7,
+      "A": 0.064,
+      "B": 0.033,
+      "Pdiastolic": 2.564
+    },
+    {
+      "type": "Orifice",
+      "name": "TV",
+      "from": "RA",
+      "to": "RV",
+      "CQ": 400
+    },
+    {
+      "type": "Orifice",
+      "name": "PV",
+      "from": "RV",
+      "to": "PAS",
+      "CQ": 350
+    },
+    {
+      "type": "Orifice",
+      "name": "MV",
+      "from": "LA",
+      "to": "LV",
+      "CQ": 400
+    },
+    {
+      "type": "Orifice",
+      "name": "AV",
+      "from": "LV",
+      "to": "AO",
+      "CQ": 350
+    },
+    {
+      "type": "RCL",
+      "name": "AO",
+      "from": "AO",
+      "to": "SART",
+      "C": 0.08,
+      "V0": 50,
+      "Vinit": 56.4,
+      "R": 0.003,
+      "L": 6.2e-05,
+      "Qinit": 0
+    },
+    {
+      "type": "RCL",
+      "name": "SART",
+      "from": "SART",
+      "to": "SVN",
+      "C": 0.9,
+      "V0": 450,
+      "Vinit": 522.0,
+      "R": 0.6000000000000001,
+      "L": 0.0017,
+      "Qinit": 0
+    },
+    {
+      "type": "RC",
+      "name": "SVN",
+      "from": "SVN",
+      "to": "RA",
+      "C": 20.5,
+      "V0": 2000,
+      "Vinit": 2074.38,
+      "R": 0.01
+    },
+    {
+      "type": "RCL",
+      "name": "PAS",
+      "from": "PAS",
+      "to": "PART",
+      "C": 0.18,
+      "V0": 50,
+      "Vinit": 52.52,
+      "R": 0.002,
+      "L": 5.2e-05,
+      "Qinit": 0
+    },
+    {
+      "type": "RCL",
+      "name": "PART",
+      "from": "PART",
+      "to": "PVN",
+      "C": 3.8,
+      "V0": 200,
+      "Vinit": 253.2,
+      "R": 0.060000000000000005,
+      "L": 0.0017,
+      "Qinit": 0
+    },
+    {
+      "type": "RC",
+      "name": "PVN",
+      "from": "PVN",
+      "to": "LA",
+      "C": 20.5,
+      "V0": 600,
+      "Vinit": 702.5,
+      "R": 0.006
+    }
+  ],
+  "boundaries": [
+    {
+      "name": "SVN",
+      "kind": "injection",
+      "clock": "absolute",
+      "samples": [
+        [
+          50,
+          0
+        ],
+        [
+          50.001,
+          16666.666666666664
+        ],
+        [
+          50.009,
+          16666.666666666664
+        ],
+        [
+          50.01,
+          0
+        ]
+      ]
+    }
+  ]
+}

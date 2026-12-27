@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fromConfig, toConfig, issues, connectionError, makeModule, isStorage, portCount, updateNode} from './static/model.js';
+import {checkSamples,parseSamples,editBinding} from './static/periodic_boundaries.js';
+import {serialize,restore} from './static/project.js';
+import {classifyDocument} from './static/home_router.js';
 
 const example = name => JSON.parse(readFileSync(new URL('../examples/'+name+'.json', import.meta.url), 'utf8'));
 for (const name of ['mixed','mixed_r','ks_simple','ks_full','sharma','liang_biv','liang_fontan']) {
@@ -19,6 +22,107 @@ const openCircuit = {hr:60, modules:[
   {type:'Pressure', name:'sink', P:-1}
 ]};
 assert.deepEqual(toConfig(fromConfig(openCircuit)), openCircuit);
+{
+  const fixture=level=>JSON.parse(readFileSync(new URL(
+    '../validation/literature-refresh/cabg2025/compact/level_'+level+'.json',import.meta.url),'utf8'));
+  for (const level of [0,50,75,90]) {
+    const cfg=fixture(level);
+    const model=fromConfig(cfg);
+    model.edges.reverse();
+    assert.deepEqual(toConfig(restore(serialize(model))),cfg);
+    assert.equal(makeModule('CoronaryLayer',model).ventricle,'LV');
+  }
+  const model=fromConfig(fixture(75));
+  for (const name of ['LV','AV']) {
+    const n=model.nodes.find(n=>n.data.name===name);
+    updateNode(model,n,{...n.data,name:name+'_2'});
+  }
+  const cfg=toConfig(model);
+  for (const m of cfg.modules.filter(m=>m.type==='CoronaryLayer')) {
+    assert.equal(m.ventricle,'LV_2');
+    assert.equal(m.outlet,'AV_2');
+    m.resistance='fixed';
+  }
+  assert.deepEqual(toConfig(fromConfig(cfg)),cfg);
+  for (const rk4_substeps of [0,-1,.3,false,undefined,2147483648])
+    assert.throws(()=>fromConfig({...cfg,rk4_substeps}),/rk4_substeps/);
+  assert.throws(()=>fromConfig({...openCircuit,rk4_substeps:1}),/rk4_substeps/);
+  for (const edit of [{ventricle:'RV'},{R_source:.09},{R_source:0},{outlet:'MV'},
+                       {ventricle:'AO'},{wall:'LV'},{heart:'LV_2'},{resistance:'static'}]) {
+    const bad=structuredClone(cfg);
+    Object.assign(bad.modules.at(-1),edit);
+    assert.throws(()=>fromConfig(bad),/Endo/);
+  }
+  delete cfg.modules.at(-1).outlet;
+  assert.throws(()=>fromConfig(cfg),/outlet/);
+  delete cfg.modules.at(-1).R_source;
+  assert.deepEqual(toConfig(fromConfig(cfg)),cfg);
+  for (const edit of [{diameter_reduction:75},{diameter_reduction:0},{diameter_m:-1},
+                       {length_m:0},{density_kg_m3:0},{R_series:-.1},{K:1}]) {
+    const bad=structuredClone(cfg);
+    Object.assign(bad.modules.find(m=>m.type==='Stenosis'),edit);
+    assert.throws(()=>fromConfig(bad),/Zpa/);
+  }
+  const standalone=structuredClone(openCircuit);
+  standalone.modules[1]={...makeModule('Stenosis'),from:'source',to:'PA',Qinit:-1};
+  assert.deepEqual(toConfig(fromConfig(standalone)),standalone);
+}
+{
+  const cfg=structuredClone(openCircuit);
+  const samples=[[0,-2],[.25,6],[1,-2]];
+  // Inlet label PA is also a source name. Keep their namespaces distinct.
+  cfg.modules.push({type:'FlowSource',name:'PA',from:'source',to:'PA'});
+  cfg.boundaries=[{name:'PA',kind:'transfer',samples},{name:'PA',kind:'reference',samples}];
+  const task=fromConfig(cfg);
+  assert.deepEqual(toConfig(restore(serialize(task))),cfg);
+  const branch=task.nodes.at(-1);
+  updateNode(task,branch,{...branch.data,name:'Q_drive'});
+  assert.deepEqual(toConfig(task).boundaries.map(w=>w.name),['Q_drive','PA']);
+  editBinding(task,branch.id,'transfer',null);
+  assert.match(issues(task).join(' '),/支路流量/);
+  const draft=restore(serialize(task));
+  editBinding(draft,branch.id,'transfer',samples);
+  assert.deepEqual(issues(draft),[]);
+  assert.throws(()=>fromConfig({...cfg,boundaries:[]}),/支路流量/);
+  cfg.modules.at(-1).R=1;
+  assert.throws(()=>fromConfig(cfg),/未知参数/);
+}
+{
+  const vessel = {...makeModule('UniformVessel'), from:'PA', to:'sink', Pref:80, Pext:5, Qinit:-2};
+  const cfg = structuredClone(openCircuit);
+  cfg.modules[2]=vessel;
+  const samples=parseSamples('0, -2\n.4  1e1\n.5，2\n1\t-2',1);
+  assert.deepEqual(samples,[[0,-2],[.4,10],[.5,2],[1,-2]]);
+  cfg.boundaries=[{name:'PA',kind:'reference',samples},{name:'source',kind:'pressure',samples}];
+  const task=fromConfig(cfg);
+  assert.deepEqual(toConfig(task),cfg);
+  const saved=serialize(task);
+  assert.equal(JSON.parse(saved).version,2);
+  assert.equal(classifyDocument(JSON.parse(saved)).target,'zero');
+  assert.deepEqual(restore(saved),task);
+  const node=task.nodes[2];
+  updateNode(task,node,{...node.data,from:'elastic'});
+  editBinding(task,node.id,'injection',samples);
+  const after=toConfig(task);
+  assert.equal(after.modules[1].to,'elastic');
+  assert.deepEqual(after.boundaries.map(w=>w.name),['elastic','source','elastic']);
+  after.boundaries[0].samples[1][1]=79;
+  assert.equal(task.boundaries[0].samples[1][1],10);
+  assert.equal(cfg.boundaries[0].name,'PA');
+  assert.throws(()=>editBinding(task,node.id,'flow',samples));
+  task.settings.hr=75;
+  assert.throws(()=>toConfig(task),/周期/);
+  assert.deepEqual(restore(serialize(task)),task); // editable after HR changes
+  for (const w of [...task.boundaries]) editBinding(task,w.id,w.kind,null);
+  assert.equal(JSON.parse(serialize(task)).version,1);
+  assert.ok(!Object.hasOwn(toConfig(task),'boundaries'));
+  for (const input of ['0,1\n1,2', '0,1\n1,1\n1,1', '0,,1\n1,1','0,0x10\n1,16','0,1\n1,Infinity'])
+    assert.throws(()=>parseSamples(input,1));
+  assert.throws(()=>checkSamples([[0,2],[1,2]],.9));
+  assert.throws(()=>fromConfig({...cfg,boundaries:[...cfg.boundaries,cfg.boundaries[0]]}));
+  assert.throws(()=>restore(saved.replace('"id":3,"kind"','"id":92,"kind"')));
+  assert.throws(()=>restore(saved.replace('"version":2','"version":1')));
+}
 for (const options of [{stable_cycles:1,max_cycles:2}, {stable_cycles:79},
                        {stable_cycles:5,min_cycles:4,max_cycles:6}]) {
   const model = {...openCircuit, ...options};

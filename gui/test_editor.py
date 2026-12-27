@@ -407,6 +407,24 @@ class EditorTest(unittest.TestCase):
         p.wait_for_selector('.res-ok')
         self.assertEqual(p.locator('.res-trace').count(),2)
         self.assertIn('心输出量',p.inner_text('.res-metrics'))
+        p.click(".res-mode:nth-child(2)")
+        self.assertIn('压容环功',p.inner_text('.res-metrics'))
+        self.assertIn('容积跨度',p.inner_text('.res-metrics'))
+        self.assertIn('LV',p.locator('.res-metric').nth(1).get_attribute('title'))
+        p.click(".res-balance-open")
+        self.assertIn("MV 入口项", p.inner_text("dialog.res-chamber"))
+        exported=json.loads(self.download(".res-balance-save"))
+        self.assertTrue(exported["converged"])
+        self.assertEqual(exported["chamber"]["node"], "LV")
+        self.assertLess(abs(exported["chamber"]["two_port"]["residual_ml"]),1e-7)
+        p.keyboard.press("Escape")
+        p.locator("dialog.res-chamber").wait_for(state="detached")
+        p.select_option('[aria-label="压力容积环节点"]',"P_RV")
+        self.assertIn('RV',p.locator('.res-metric').nth(1).get_attribute('title'))
+        p.select_option('[aria-label="压力容积环节点"]',"P_AO")
+        self.assertNotIn('压容环功',p.inner_text('.res-metrics'))
+        p.click(".res-mode:first-child")
+        self.assertIn('心输出量',p.inner_text('.res-metrics'))
         p.click('#expand')
         self.assertTrue(p.is_visible('#results.full'))
         p.locator('.research-open').click()
@@ -471,6 +489,170 @@ class EditorTest(unittest.TestCase):
         self.assertEqual(p.evaluate('document.activeElement.name'),'steps_per_cycle')
         self.assertIn('0.8 s',p.locator('.in-derived').text_content())
         self.assertIn('0.8 s',p.inner_text('#show-period'))
+
+    def test_coronary_stenosis(self):
+        p = self.page
+        p.click("#examples")
+        p.click('[data-example="cabg_75"]')
+        field = p.locator('.in-panel [name="diameter_reduction"]')
+        field.wait_for()
+        self.assertEqual(self.counts(), (23, 26))
+        self.assertEqual(field.input_value(), "0.75")
+        self.assertIn("1.125 mm", p.inner_text(".in-throat"))
+        self.assertIn("6.25%", p.inner_text(".in-throat"))
+        cfg = parse_model(self.download("#save"))
+        self.assertEqual(cfg, parse_model(EXAMPLES["cabg_75"].read_text(encoding="utf-8")))
+        field.fill("0.90")
+        field.blur()
+        self.assertIn("1%", p.inner_text(".in-throat"))
+        p.click("#undo")
+        p.click("#settings")
+        self.assertEqual(p.input_value('[name="rk4_substeps"]'), "8")
+        self.assertIn("0.125 ms", p.inner_text(".in-timing"))
+        p.click("#node-23")
+        self.assertEqual(p.input_value('[name="ventricle"]'), "LV")
+        self.assertEqual(p.input_value('[name="outlet"]'), "AV")
+        p.select_option('[name="outlet"]', "")
+        self.assertEqual(p.locator('[name="R_source"]').count(), 0)
+        p.select_option('[name="resistance"]', "fixed")
+        altered = parse_model(self.download("#save"))["modules"][-1]
+        self.assertEqual(altered["resistance"], "fixed")
+        self.assertNotIn("outlet", altered)
+        self.assertNotIn("R_source", altered)
+        p.click("#undo")
+        p.click("#undo")
+        self.assertEqual(parse_model(self.download("#save")), cfg)
+        with p.expect_response("**/api/run", timeout=95000) as response:
+            p.click("#run")
+        result = response.value.json()
+        self.assertTrue(result.get("summary", {}).get("converged"), str(result)[:200])
+        p.wait_for_selector(".res-trace", state="attached")
+        key = '[aria-label="主变量"]'
+        self.assertEqual(p.input_value(key), "Q_Zpa")
+        for name in ("Q_Zpa", "Mean_Q_Zpa", "Q_Endo.mid"):
+            p.select_option(key, name)
+            self.assertIn("支路均流", p.inner_text(".res-metrics"))
+            self.assertIn("支路耗散", p.inner_text(".res-metrics"))
+            if name.endswith("Zpa"):
+                self.assertIn("1.22691", p.inner_text(".res-metrics"))
+        p.select_option(key, "P_PenA")
+        self.assertNotIn("支路耗散", p.inner_text(".res-metrics"))
+
+    def test_coronary_layout(self):
+        p = self.page
+        p.click("#examples")
+        p.click('[data-example="cabg_75"]')
+        p.wait_for_selector('[name="diameter_reduction"]')
+        for width in (1440, 1200, 1024, 850, 720, 620, 520, 425, 390, 360, 320):
+            p.set_viewport_size({"width": width, "height": 844})
+            visible = p.evaluate("""() => {
+              const box = id => document.getElementById(id).getBoundingClientRect();
+              const a = box('guide'), b = box('zoom');
+              return [document.body.scrollWidth<=innerWidth, box('run').right<=innerWidth,
+                a.right<=b.left||a.bottom<=b.top, a.left>=box('stage').left,
+                b.right<=box('stage').right, box('inspector').bottom<=innerHeight+1];
+            }""")
+            self.assertTrue(all(visible), (width, visible))
+        p.click("#examples")
+        self.assertLessEqual(p.locator("#presets").bounding_box()["width"], 320)
+        p.keyboard.press("Escape")
+        p.click("#run")
+        p.wait_for_selector("#results.full .res-trace", state="attached", timeout=95000)
+        self.assertTrue(p.evaluate("""() => ['.res-metrics','.res-plot'].every(k=>{
+            const el=document.querySelector(k);
+            return el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().bottom<=innerHeight;
+        })"""))
+
+    def test_bidirectional_transfer(self):
+        p = self.page
+        p.click("#examples")
+        p.click('[data-example="flow_transfer"]')
+        edit = '[data-boundary="transfer"]'
+        p.wait_for_selector(edit)
+        self.assertEqual(self.counts(), (4, 4))
+        self.assertEqual(p.locator('.in-panel input[name="R"]').count(), 0)
+        p.locator('.in-panel input[name="name"]').fill('Q_drive2')
+        p.locator('.in-panel input[name="name"]').blur()
+        p.click(edit)
+        p.click("#wave-remove")
+        self.assertIn("支路流量", p.text_content("#warnings"))
+        p.click("#undo")
+        p.click(edit)
+        p.fill("#wave-data", "0,-4\n0.25,12\n1,-4")
+        p.click("#wave-apply")
+        cfg = parse_model(self.download("#save"))
+        self.assertEqual(cfg["boundaries"], [dict(name="Q_drive2", kind="transfer",
+                                                  samples=[[0,-4], [.25,12], [1,-4]])])
+        p.click("#more")
+        project = self.download("#project")
+        p.click("#new")
+        p.set_input_files("#file", {"name":"transfer.eon", "mimeType":"application/json",
+                                    "buffer":project.encode("utf-8")})
+        p.wait_for_selector(edit)
+        self.assertEqual(parse_model(self.download("#save")), cfg)
+        p.click("#run")
+        p.wait_for_selector(".res-trace", state="attached")
+        key = '[aria-label="主变量"]'
+        self.assertEqual(p.input_value(key), "Q_drive2")
+        for name in ("Q_drive2", "Mean_Q_drive2"):
+            p.select_option(key, name)
+            metrics = p.locator(".res-number").all_text_contents()
+            self.assertEqual(metrics[1:4], ["4.5mL", "0.5mL", "4mL"])
+            self.assertIn('净量误差', p.inner_text('.res-metrics'))
+        p.select_option(key, "Q_back")
+        self.assertNotIn("净量误差", p.inner_text(".res-metrics"))
+        p.select_option(key, "Q_drive2")
+        self.assertIn("净量误差", p.inner_text(".res-metrics"))
+
+    def test_periodic_waveform(self):
+        p = self.page
+        p.click("#examples")
+        p.click('[data-example="periodic_rcr"]')
+        p.wait_for_selector('[data-boundary="flow"]')
+        self.assertTrue(p.is_disabled('[name="Qsource"]'))
+        self.assertEqual(p.locator(".wave-section polyline").count(), 1)
+        p.click('[data-boundary="flow"]')
+        p.fill("#wave-data", "0,2\n0.5,14\n1,3")
+        self.assertTrue(p.is_disabled("#wave-apply"))
+        self.assertIn("首尾", p.inner_text("#wave-error"))
+        p.fill("#wave-data", "0,2\n0.25,14\n0.5,2")
+        self.assertTrue(p.is_disabled("#wave-apply"))
+        p.click("#wave-scale")
+        p.click("#wave-apply")
+        expected = [[0,2],[.5,14],[1,2]]
+        self.assertEqual(parse_model(self.download("#save"))["boundaries"][0]["samples"], expected)
+        p.click("#more")
+        project = self.download("#project")
+        self.assertEqual(json.loads(project)["version"], 2)
+        p.click('[data-boundary="flow"]')
+        p.click("#wave-remove")
+        self.assertFalse(p.is_disabled('[name="Qsource"]'))
+        p.click("#undo")
+        self.assertTrue(p.is_disabled('[name="Qsource"]'))
+        p.click("#new")
+        p.set_input_files("#file", {"name":"wave.eon", "mimeType":"application/json",
+                                    "buffer":project.encode("utf-8")})
+        p.wait_for_selector('[data-boundary="flow"]')
+        self.assertEqual(parse_model(self.download("#save"))["boundaries"][0]["samples"], expected)
+        with p.expect_response("**/api/run") as response:
+            p.click("#run")
+        result = response.value.json()
+        self.assertTrue(result["summary"]["converged"])
+        self.assertAlmostEqual(max(result["series"]["Q_wk.in"]), 14)
+        self.assertAlmostEqual(min(result["series"]["Q_wk.in"]), 2)
+        p.wait_for_selector(".res-trace", state="attached")
+        wk = result["summary"]["diagnostics"]["rcr_periodicity"]
+        self.assertEqual(wk["tau_over_period"], 6)
+        with p.expect_response("**/api/run") as response:
+            p.click(".res-initialize")
+        updated = response.value.json()["summary"]
+        self.assertEqual(updated["cycles"], 2)
+        self.assertAlmostEqual(updated["volume_initial_ml"], wk["periodic_volume_at_zero_ml"])
+        self.assertLess(updated["diagnostics"]["rcr_periodicity"]["inlet_endpoint_abs_error_mmhg"], 1e-8)
+        p.wait_for_selector(".res-initialize:disabled")
+        p.click("#undo")
+        restored = parse_model(self.download("#save"))
+        self.assertEqual(restored["modules"][1]["Vinit"], 14)
 
     def test_examples(self):
         p = self.page

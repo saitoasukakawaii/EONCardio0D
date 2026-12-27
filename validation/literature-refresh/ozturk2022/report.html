@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>压容环与采样偏差 · Ozturk 2022 · EONCardio0D</title>
+<style>
+:root{--page:#f5f6f8;--paper:#fff;--ink:#162735;--muted:#526372;--rule:#dce4ea;--axis:#cfdae2;--teal:#006d62;--wash:#e7f5f2;--blue:#2c59a8;--red:#b03925;--warm:#fff0e6;--nav:#17384c;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--page:#111a22;--paper:#182530;--ink:#edf5fd;--muted:#b8cbd8;--rule:#394b58;--axis:#374c5b;--teal:#67dfc6;--wash:#133831;--blue:#94baff;--red:#ff9c76;--warm:#40271f;--nav:#add9ec;--on:#152733}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.64 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+main{max-width:1310px;margin:auto;padding:22px clamp(12px,3.5vw,46px) 42px}
+header,.identity,.line,nav,#controls,#legend,.caption{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.line,.caption{justify-content:space-between}
+.identity{font-weight:720;letter-spacing:.03em;color:var(--teal)}
+.identity svg{width:32px;height:27px}
+.pub{font-size:13px;color:var(--muted);letter-spacing:.012em}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(24px,3.4vw,40px);line-height:1.26;letter-spacing:-.02em;margin:24px 0 8px}
+h2{font-size:19px;line-height:1.4}h3{font-size:15px}
+a{color:var(--teal);text-underline-offset:3px}
+p.lead{color:var(--muted);max-width:64em}
+button,select,input{font:inherit}
+button,select{color:var(--ink);border-radius:8px;border:1px solid var(--rule);background:var(--paper);min-height:41px;padding:7px 13px;max-width:100%;cursor:pointer}
+button[aria-pressed=true]{background:var(--nav);color:var(--on);border-color:var(--nav);font-weight:650}
+button:hover,select:hover{border-color:var(--teal)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+input{accent-color:var(--teal);margin:0;min-width:60px;max-width:100%}
+nav{margin:24px 0 18px;gap:7px}
+.panel{border:1px solid var(--rule);border-radius:15px;background:var(--paper);min-width:0}
+#controls{padding:15px 20px;gap:10px 22px;border-bottom:1px solid var(--rule)}
+#controls label{display:flex;gap:8px;align-items:center;max-width:100%;flex-wrap:wrap;color:var(--muted);font-size:14px}
+#controls select{padding-right:18px;font-weight:550;color:var(--ink)}
+#controls input[type=range]{width:128px}
+#export{margin-left:auto;color:var(--teal);font-weight:600}
+.content{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(302px,1fr)}
+figure,aside,.lower{padding:22px;min-width:0}
+#source{color:var(--muted);font-size:13px}
+#legend{margin:14px 0 8px;gap:7px 18px;color:var(--muted);font-size:13px}
+#legend span{display:inline-flex;align-items:center;gap:7px}
+.swatch{display:inline-block;width:24px;height:0;border-top:2.5px solid}
+.swatch.dash{border-top-style:dashed}.swatch.dot{border-top-style:dotted;border-top-width:4px}
+canvas{display:block;width:100%;height:clamp(275px,30vw,405px)}
+.caption{margin-top:6px;font-size:13px;color:var(--muted);gap:5px}
+#point{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:13px}
+#point input{flex:1}
+#readout{display:block;margin-top:6px;font-size:13px;min-height:22px;color:var(--muted)}
+aside{border-left:1px solid var(--rule);display:flex;flex-direction:column;gap:14px}
+#finding{font-size:19px;line-height:1.5;font-weight:650}
+#note{font-size:14px;color:var(--muted);line-height:1.7}
+#status{align-self:flex-start;padding:4px 9px;color:var(--teal);background:var(--wash);border-radius:6px;font-size:13px;font-weight:620}
+#status.caution{color:var(--red);background:var(--warm)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:right;padding:9px 6px;line-height:1.5;border-bottom:1px solid var(--rule);font-weight:440}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th:last-child,td:last-child{padding-right:0}
+th{color:var(--muted);font-weight:560}
+aside th{font-weight:440;max-width:59%}
+aside td{font-weight:610}
+tr:last-child td,aside tr:last-child th{border:0}
+.active{background:var(--wash);color:var(--teal)}
+.warn{color:var(--red);font-weight:600}
+.lower{margin-top:15px}
+.lower h2{margin-bottom:8px}
+#explain{margin-top:14px;color:var(--muted);font-size:14px}
+footer{margin:22px 1px 0;font-size:13px;color:var(--muted)}
+footer p+p{margin-top:6px}
+@media(max-width:880px){.content{display:block}aside{border-left:0;border-top:1px solid var(--rule)}aside table{max-width:620px}#export{margin-left:0}canvas{height:330px}}
+@media(max-width:560px){figure,aside,.lower,#controls{padding:14px}button,select{font-size:14px;min-height:44px}nav button{flex:1 0 40%;padding:7px}#controls{gap:8px}#controls label{flex:1 1 100%;justify-content:space-between}#controls select{width:62%;font-size:16px;padding:6px}#controls input[type=range]{flex:1}#export{width:100%}canvas{height:272px}table{font-size:13px}h2,#finding{font-size:17px}.lower thead{display:none}.lower table,.lower tbody{display:block}.lower tr{margin-top:8px;border-radius:8px;display:block;border:1px solid var(--rule);padding:3px 10px}.lower td,.lower td:first-child{display:flex;text-align:right;justify-content:space-between;gap:10px;padding:5px 0;border:0}.lower td::before{content:attr(data-label);text-align:left;color:var(--muted);white-space:normal}.lower tr.active{border-color:var(--teal)}}
+@media print{body{background:white;color:black}nav,button,#point{display:none}figure,aside,.lower{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="identity"><svg viewBox="0 0 36 28" aria-hidden="true"><path d="M2 15H9L13 5L19 24L23 12L26 15H34" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>EONCardio0D</div><span class="pub">Ozturk · Rosalia · Roche &nbsp; / &nbsp; 2022</span></header>
+<h1>压容环与采样偏差</h1>
+<p class="lead">对照同一篇论文的正文图 5 与补充图 S2、S3。检查容积坐标、路径功、压力平滑与流量积分。原始描迹取自已发表的集总模型图形。</p>
+<nav aria-label="对照内容"></nav>
+<section class="panel">
+<div id="controls">
+<label><span id="label"></span><select id="group"></select></label>
+<label id="alternative"><span id="altLabel"></span><select id="choice"></select></label>
+<label id="filter">对称窗口 <input id="width" type="range" min="1" max="119" step="2" value="29"><output id="widthOut" for="width"></output></label>
+<button id="export">导出当前数据 CSV</button>
+</div>
+<div class="content">
+<figure>
+<div class="line"><h2 id="heading"></h2><span id="source"></span></div>
+<div id="legend"></div>
+<canvas id="chart" role="img" aria-labelledby="heading" aria-describedby="legend explain"></canvas>
+<div class="caption"><span id="axis"></span><span id="count"></span></div>
+<label id="point">原始点序号 <input type="range" min="1" id="cursor"><output id="index" for="cursor"></output></label>
+<output id="readout" for="cursor"></output>
+</figure>
+<aside aria-live="polite">
+<span id="status"></span>
+<p id="finding"></p>
+<table id="stats" aria-label="当前组指标"></table>
+<p id="note"></p>
+</aside>
+</div>
+</section>
+<section class="panel lower">
+<h2 id="subtitle"></h2>
+<table id="summary" aria-labelledby="subtitle"></table>
+<p id="explain"></p>
+</section>
+<footer>
+<p>数据源为 Ozturk、Rosalia 与 Roche 在 <a href="https://doi.org/10.3389/fphys.2022.815787" target="_blank" rel="noopener noreferrer">Frontiers in Physiology 发表的论文</a>及<a href="https://pmc-oa-opendata.s3.amazonaws.com/PMC8822361.1/Data_Sheet_1.docx">补充文件</a>，采用 CC BY 许可。坐标提取、重绘、平移试验与计算由 EONCardio0D 完成。</p>
+<p>对照范围限于公开的 LP 图表。图形匹配无法证明原作者的绘图方法或完整循环的预测准确性。此页仅供数值研究。</p>
+</footer>
+</main>
+<script id="data" type="application/json"><!--DATA--></script>
+<script>
+<!--SCRIPT-->
+</script>
+</body>
+</html>

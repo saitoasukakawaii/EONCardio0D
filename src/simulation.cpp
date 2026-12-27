@@ -1,9 +1,11 @@
 #include <eoncardio0d/transient.hpp>
+#include <eoncardio0d/sampled_signal.hpp>
 
 #include "stepper.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numeric>
 #include <stdexcept>
 #include <unordered_map>
@@ -74,6 +76,10 @@ public:
                 ports_.emplace(node.name, i);
             supplied_ += node.qsource;
         }
+        // A waveform owns its port for the full protocol. A segment cannot
+        // silently override its scalar fallback.
+        for (const auto& wave : net_.config().boundaries)
+            if (wave.kind != BoundaryKind::transfer) ports_.erase(wave.name);
         // Orient each crossing into storage. Reservoir-to-reservoir and
         // internal links transfer no blood across the system boundary.
         for (std::size_t j = 0; j < net_.links_.size(); ++j) {
@@ -86,7 +92,46 @@ public:
 
     const Network& network() const { return net_; }
 
-    void apply(const std::vector<BoundaryOverride>& overrides) {
+    // The requested integral is evaluated from the waveform alone. The
+    // applied integral uses actual stage fluxes or accepted BE substeps.
+    // This distinguishes a junction's endpoint rule from an injection's
+    // exact linear integral, even when several sources share one network.
+    void track_inputs(double duration, Stepper& work, std::vector<PrescribedVolume>& result) const {
+        const auto& waves = net_.config().boundaries;
+        for (std::size_t k = 0; k < waves.size(); ++k) {
+            const auto& wave = waves[k];
+            if (wave.clock != BoundaryClock::absolute || wave.kind == BoundaryKind::pressure ||
+                wave.kind == BoundaryKind::reference) continue;
+            diagnostic::SampledSignal signal;
+            signal.append(0, wave.samples.front().value);
+            for (const auto& p : wave.samples)
+                if (p.time_s > 0 && p.time_s < duration) signal.append(p.time_s,p.value);
+            signal.append(duration,interpolate(wave,duration));
+            const auto s = signal.summary();
+            result.push_back({k,s.positive_integral,s.negative_integral,s.integral,0});
+        }
+        if (result.empty()) return;
+        const bool rk = net_.config().rk4;
+        auto& observe = rk ? work.rk_sample : work.accepted;
+        observe = [this,&result,&work,rk,carry=Vector(result.size())](
+            const State& first, const State& second, double h) mutable {
+            const auto& flows = rk ? first.q : second.qmean;
+            const auto& supply = work.mean_supply.empty() ? work.supply : work.mean_supply;
+            for (std::size_t i = 0; i < result.size(); ++i) {
+                auto& entry = result[i];
+                const auto k = entry.boundary, target = net_.boundary_targets_[k];
+                const double rate = net_.cfg_.boundaries[k].kind == BoundaryKind::transfer ?
+                    flows[target] : supply[target];
+                const double term = h*rate-carry[i];
+                const double next = entry.applied_ml+term;
+                carry[i] = (next-entry.applied_ml)-term;
+                if (!std::isfinite(next)) throw std::overflow_error("Prescribed volume overflow");
+                entry.applied_ml = next;
+            }
+        };
+    }
+
+    void validate(const std::vector<BoundaryOverride>& overrides) const {
         if (overrides.empty()) return;
         std::unordered_set<std::size_t> changed;
         for (const auto& entry : overrides) {
@@ -94,7 +139,13 @@ public:
             if (port == ports_.end() || !std::isfinite(entry.value) ||
                 !changed.insert(port->second).second)
                 throw std::invalid_argument("Invalid or duplicate boundary override: " + entry.node);
-            auto& node = net_.cfg_.nodes[port->second];
+        }
+    }
+
+    void apply(const std::vector<BoundaryOverride>& overrides) {
+        if (overrides.empty()) return;
+        for (const auto& entry : overrides) {
+            auto& node = net_.cfg_.nodes[ports_.at(entry.node)];
             if (node.activation == Activation::pressure) node.pext = entry.value;
             else node.qsource = entry.value;
         }
@@ -104,9 +155,9 @@ public:
 
     // Preserve the two historical summation orders. Fixed-step runs add
     // each crossing's volume directly. Transients sum rates before scaling.
-    double accumulate(const State& y, double weight = 1, double total = 0) const {
+    double accumulate(const State& y, const Stepper& work, double weight = 1, double total = 0) const {
         const auto& flows = y.qmean.empty() ? y.q : y.qmean;
-        total += weight * supplied_;
+        total += weight * (net_.cfg_.boundaries.empty() ? supplied_ : work.source_mean);
         for (const auto& [j, sign] : crossings_) total += weight * sign * flows[j];
         if (!std::isfinite(total)) throw std::runtime_error("Nonfinite boundary exchange");
         return total;
@@ -122,6 +173,11 @@ private:
 } // namespace detail
 
 Result simulate(const Config& cfg) {
+    for (const auto& wave : cfg.boundaries)
+        if (wave.clock == BoundaryClock::absolute)
+            throw std::invalid_argument("Absolute boundary requires a transient or fixed duration: " + wave.name);
+    if (cfg.time_course)
+        throw std::invalid_argument("Fixed duration requires stream_time_course");
     if (cfg.cuff_protocol)
         throw std::invalid_argument("Cuff requires absolute time. Use simulate_transient or Network::step.");
     if (cfg.steps_per_cycle < 2 || cfg.min_cycles < 2 || cfg.max_cycles < cfg.min_cycles || !(cfg.tol > 0 && cfg.tol < 1))
@@ -147,7 +203,7 @@ Result simulate(const Config& cfg) {
         for (std::size_t i = 0; i < result.beat.size(); ++i) {
             stepper.step(net, static_cast<double>(i + 1) * result.dt, result.dt, *previous);
             if (cycle != 0) error.update(next, result.beat[i]);
-            result.boundary_net_ml = boundaries.accumulate(next, result.dt, result.boundary_net_ml);
+            result.boundary_net_ml = boundaries.accumulate(next, stepper, result.dt, result.boundary_net_ml);
             const double drift = std::abs(volume(next) - result.volume_initial - result.boundary_net_ml);
             if (!std::isfinite(drift)) throw std::runtime_error("Nonfinite volume drift");
             result.volume_max_drift = std::max(result.volume_max_drift, drift);
@@ -164,49 +220,130 @@ Result simulate(const Config& cfg) {
             break;
         }
     }
+    // At least two beats were computed. The last swap displaced the previous
+    // beat's endpoint, which is the initial state of the reported beat.
+    result.beat_start = std::move(next);
     return result;
 }
 
-TransientResult simulate_transient(Config cfg, const std::vector<TransientSegment>& segments) {
+namespace {
+
+// Keep a single integration path for stored and streaming histories. The
+// destination of each accepted step determines which buffers can be reused.
+TransientSummary integrate(Config cfg, const std::vector<TransientSegment>& segments,
+                           std::vector<TransientSample>* history, const TransientObserver& observe) {
     if (segments.empty()) throw std::invalid_argument("Empty transient protocol");
-    TransientResult result;
+    if (cfg.time_course)
+        throw std::invalid_argument("Choose either a fixed time course or explicit transient segments");
+    detail::Boundaries boundaries(std::move(cfg));
+    const auto capacity = history ? history->max_size() : std::numeric_limits<std::size_t>::max();
     std::size_t count = 0;
+    double duration = 0;
     for (const auto& seg : segments) {
         if (!(std::isfinite(seg.duration_s) && seg.duration_s > 0 && seg.steps > 0) ||
-            seg.steps > result.samples.max_size() - count)
+            seg.steps > capacity - count)
             throw std::invalid_argument("Invalid transient duration or step count");
+        const double end = duration + seg.duration_s;
+        if (!std::isfinite(end) || end <= duration ||
+            duration + seg.duration_s / static_cast<double>(seg.steps) <= duration)
+            throw std::invalid_argument("Unrepresentable transient time");
+        boundaries.validate(seg.boundary);
+        duration = end;
         count += seg.steps;
     }
-    detail::Boundaries boundaries(std::move(cfg));
+    TransientSummary result;
+    boundaries.apply(segments.front().boundary);
     const Network& net = boundaries.network();
+    result.initial = net.initial();
+    result.volume_initial_ml = volume(result.initial);
+    if (history) history->reserve(count); // pointers to previous states remain stable
+    const State* previous = &result.initial;
     detail::Stepper stepper;
+    boundaries.track_inputs(duration, stepper, result.prescribed);
     double time = 0, external = 0;
     for (const auto& seg : segments) {
-        boundaries.apply(seg.boundary);
-        if (result.samples.empty()) {
-            result.initial = net.initial();
-            result.volume_initial_ml = volume(result.initial);
-            result.samples.reserve(count);
-        }
+        if (result.sample_count) boundaries.apply(seg.boundary);
         const double start = time;
         const double end = start + seg.duration_s;
-        if (!std::isfinite(end) || end <= start) throw std::invalid_argument("Unrepresentable transient time");
         for (std::size_t i = 0; i < seg.steps; ++i) {
             const double next = (i == seg.steps - 1) ? end :
                 start + seg.duration_s * (static_cast<double>(i + 1) / static_cast<double>(seg.steps));
             const double h = next - time;
             if (!(h > 0)) throw std::invalid_argument("Unrepresentable transient step");
-            const State& previous = result.samples.empty() ? result.initial : result.samples.back().state;
-            stepper.step(net, next, h, previous);
+            stepper.step(net, next, h, *previous);
             auto& state = stepper.next;
-            external += h * boundaries.accumulate(state);
+            external += h * boundaries.accumulate(state, stepper);
             const double residual = volume(state) - result.volume_initial_ml - external;
             if (!std::isfinite(residual)) throw std::runtime_error("Nonfinite transient inventory");
             result.volume_max_residual_ml = std::max(result.volume_max_residual_ml, std::abs(residual));
-            result.samples.push_back({next, std::move(state), external, residual});
+            auto& sample = history ? history->emplace_back() : result.last;
+            std::swap(sample.state, state);
+            sample.time_s = next;
+            sample.external_net_ml = external;
+            sample.volume_residual_ml = residual;
+            ++result.sample_count;
+            if (observe) observe(sample);
+            previous = &sample.state;
             time = next;
         }
     }
+    return result;
+}
+
+} // namespace
+
+TransientResult simulate_transient(Config cfg, const std::vector<TransientSegment>& segments) {
+    TransientResult result;
+    auto summary = integrate(std::move(cfg), segments, &result.samples, {});
+    result.initial = std::move(summary.initial);
+    result.volume_initial_ml = summary.volume_initial_ml;
+    result.volume_max_residual_ml = summary.volume_max_residual_ml;
+    result.prescribed = std::move(summary.prescribed);
+    return result;
+}
+
+TransientSummary stream_transient(Config cfg, const std::vector<TransientSegment>& segments,
+                                  const TransientObserver& observe) {
+    if (!observe) throw std::invalid_argument("Missing transient observer");
+    return integrate(std::move(cfg), segments, nullptr, observe);
+}
+
+TimeCourseSummary stream_time_course(Config cfg, const TransientObserver& observe) {
+    if (!cfg.time_course || !observe || cfg.cuff_protocol)
+        throw std::invalid_argument("Time course requires a fixed duration, an observer and no cuff");
+    const auto plan = *cfg.time_course;
+    plan.validate();
+    cfg.time_course.reset();
+    TimeCourseSummary result;
+    TransientSample selected;
+    std::vector<double> net(cfg.branches.size()), forward(cfg.branches.size());
+    double previous = 0;
+    int index = 0;
+    result.integration = stream_transient(std::move(cfg),
+        {{plan.duration_s,static_cast<std::size_t>(plan.total_steps),{}}}, [&](const auto& sample) {
+        const auto& y = sample.state;
+        const double h = sample.time_s-previous;
+        previous = sample.time_s;
+        for (std::size_t j = 0; j < net.size(); ++j) {
+            net[j] += h*(y.qmean.empty() ? y.q[j] : y.qmean[j]);
+            forward[j] += h*(y.qforward.empty() ? std::max(0.,y.q[j]) : y.qforward[j]);
+        }
+        if (++index < plan.first_sample || (index-plan.first_sample)%plan.sample_every) return;
+        selected = sample;
+        selected.state.qmean.resize(net.size());
+        selected.state.qforward.resize(net.size());
+        const double interval = sample.time_s-result.last_sample_s;
+        for (std::size_t j = 0; j < net.size(); ++j) {
+            selected.state.qmean[j] = net[j]/interval;
+            selected.state.qforward[j] = forward[j]/interval;
+            if (!std::isfinite(selected.state.qmean[j]) || !std::isfinite(selected.state.qforward[j]))
+                throw std::domain_error("Nonfinite time course mean flow");
+            net[j] = forward[j] = 0;
+        }
+        result.last_sample_s = sample.time_s;
+        ++result.output_samples;
+        observe(selected);
+    });
     return result;
 }
 

@@ -290,6 +290,10 @@ export function createCanvas(el, actions) {
 function direction(a,b) {
   if (!b) return null;
   const x = b.x-a.x, y = b.y-a.y;
+  // Direct the shared vessel port into the fan of parallel myocardial
+  // layers rather than routing all layers via the first one's upper port.
+  if ((a.data.type==='CoronaryLayer' || b.data.type==='CoronaryLayer') &&
+      Math.abs(x)>W && Math.abs(x)>=Math.abs(y)) return [Math.sign(x),0];
   return Math.abs(x)/W > Math.abs(y)/H ? [Math.sign(x),0] : [0,Math.sign(y)||1];
 }
 function dock(a,selector,[dx,dy],offset=0) {

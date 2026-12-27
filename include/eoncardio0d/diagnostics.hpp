@@ -86,8 +86,8 @@ inline Transport transport(const Result& result, std::size_t branch) {
     Transport out;
     for (const auto& y:result.beat) {
         require(branch<y.q.size(), "missing branch flow");
-        // Native RK4 stores both signed and positive stage means. For
-        // backward Euler the endpoint value is the discrete step flux.
+        // RK4 and waveform-driven BE store both signed and positive step
+        // means. Ordinary BE uses the endpoint as the discrete step flux.
         require(y.qmean.empty()==y.qforward.empty(), "incomplete stage flux evidence");
         const double net=y.qmean.empty()?y.q[branch]:y.qmean.at(branch);
         const double pos=y.qforward.empty()?std::max(0.0,net):y.qforward.at(branch);

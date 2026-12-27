@@ -18,7 +18,7 @@ void Network::rk_rates(State& y, State& dy, double h, detail::Stepper& work) con
     cardiac_pressure(y, work);
     std::fill(dy.v.begin(),dy.v.end(),0.);
     std::fill(dy.motion.begin(),dy.motion.end(),0.);
-    if (!layers_.empty()) coronary_flow(y);
+    if (!layers_.empty()) coronary_flow(y, E);
     std::size_t k = 0, z = zeta_offset_;
     for (std::size_t j = 0; j < links_.size(); ++j) {
         const auto& e = cfg_.branches[j];
@@ -27,6 +27,14 @@ void Network::rk_rates(State& y, State& dy, double h, detail::Stepper& work) con
         double& q = y.q[j];
         if (!layers_.empty() && coronary_leg_[j]) {
             // T17-T19 already evaluated with this stage’s tissue pressure.
+        } else if (!flow_terminal_.empty() && (flow_terminal_[a] || flow_terminal_[b])) {
+            // The pressure adjusts to the imposed flow. This resistor does
+            // not create a storage relaxation mode, even for very small R.
+            const bool upstream = flow_terminal_[a];
+            const auto i = upstream ? a : b;
+            const double imposed = work.supply.empty() ? cfg_.nodes[i].qsource : work.supply[i];
+            q = upstream ? imposed : -imposed;
+            y.p[i] = y.p[upstream ? b : a] + imposed*(e.r + e.k*std::abs(imposed));
         } else if (e.dynamic_valve) {
             // T12-T15, in CGS. Evolve q, not q/A. The Bernoulli loss
             // permits signed closing flow and has a closed-contact limit.
@@ -101,13 +109,18 @@ void Network::rk_rates(State& y, State& dy, double h, detail::Stepper& work) con
         k += 2;
     }
     for (std::size_t i = 0; i < y.v.size(); ++i)
-        if (cfg_.nodes[i].activation == Activation::pressure) dy.v[i] = 0;
+        if (cfg_.nodes[i].activation == Activation::pressure ||
+            (!flow_terminal_.empty() && flow_terminal_[i])) dy.v[i] = 0;
+        else if (!work.supply.empty() && cfg_.nodes[i].activation == Activation::passive)
+            dy.v[i] += work.supply[i];
 }
 
 // Algebraic constraints are solved at the trial time, including at initialization.
-void Network::rk_stage(double t, double h, State& y, State& dy, detail::Stepper& work) const {
+void Network::rk_stage(double t, double cycle_time, double lag, double h, State& y, State& dy,
+                       detail::Stepper& work) const {
     auto& E = work.elastance;
-    elastance(t, E);
+    elastance(cycle_time, E);
+    work.sample_boundaries(*this, cycle_time, lag, y);
     const double cuff_p = cfg_.cuff_protocol ?
         cfg_.cuff_protocol->pressure(t, cuff_displacement(cfg_, y.v)) : 0.;
     dy.v.resize(y.v.size());
@@ -116,6 +129,18 @@ void Network::rk_stage(double t, double h, State& y, State& dy, detail::Stepper&
     for (std::size_t i = 0; i < y.v.size(); ++i) {
         const auto& u = cfg_.nodes[i];
         const double v=y.v[i]-u.v0;
+        if (u.activation == Activation::pressure_law) {
+            const auto wall = u.pressure_law(t, y.v[i]);
+            if (!std::isfinite(wall.pressure_mmhg) ||
+                !std::isfinite(wall.tangent_mmhg_per_ml) ||
+                (wall.tangent_mmhg_per_ml < 0 && !u.allow_negative_tangent))
+                throw std::domain_error("Invalid RK4 pressure law response at " + u.name);
+            y.p[i] = wall.pressure_mmhg;
+            // For the explicit branch time-scale screen only. Never clip
+            // the pressure, or cancel one port's scale against another.
+            E[i] = std::abs(wall.tangent_mmhg_per_ml);
+            continue;
+        }
         if (u.cuff_wall) {
             const auto& wall = *u.cuff_wall;
             const double r = y.v[i]/u.v0;
@@ -125,25 +150,31 @@ void Network::rk_stage(double t, double h, State& y, State& dy, detail::Stepper&
             E[i] = wall.derivative(r)/u.v0;
             continue;
         }
-        y.p[i] = u.pext + E[i]*v;
+        const double pext = work.exterior.empty() ? u.pext : work.exterior[i];
+        y.p[i] = pext + E[i]*v;
         if (u.activation == Activation::cosine_exp || u.activation == Activation::mixed_cosine) {
             // Mixed pressure law, not a linear time-varying elastance.
             const double a = std::clamp((E[i]-u.ep)/u.ea,0.0,1.0);
             const double z = u.passive_exponent*v;
             y.p[i] = u.pext + a*u.ea*v + (1-a)*u.passive_amplitude*std::expm1(z);
+            if (u.passive_offset != 0) y.p[i] += (1-a)*u.passive_offset;
             E[i] = a*u.ea + (1-a)*u.ep*std::exp(z);
         }
         if (u.beta>0) {
             // Invert the integrated exponential compliance at every stage.
             const double z = u.beta*u.ep*v;
             if (!(z<1.)) throw std::runtime_error("Exponential C overfilled: "+u.name);
-            y.p[i] = u.pext - std::log1p(-z)/u.beta;
+            y.p[i] = pext - std::log1p(-z)/u.beta;
             E[i] = u.ep/(1.-z);  // tangent for the local stability check
         }
         if (u.pactive>0)
             y.p[i] += u.pactive*((E[i]-u.ep)/u.ea);
     }
     // Project before any pressure law reads an inertial flow.
+    // A stage-only contact retains its signed RK coordinate in motion.
+    // No negative coordinate may enter a flux, including at the endpoint.
+    auto raw = n_motion_ - stage_only_.size();
+    for (auto j : stage_only_) y.q[j] = y.motion[raw++];
     std::size_t z = zeta_offset_;
     for (std::size_t j=0; j<links_.size(); ++j) {
         const auto& e = cfg_.branches[j];
@@ -154,6 +185,8 @@ void Network::rk_stage(double t, double h, State& y, State& dy, detail::Stepper&
 
     if (constrained_.empty()) rk_rates(y, dy, h, work);
     else rk_constraints(y, dy, h, work);
+    raw = n_motion_ - stage_only_.size();
+    for (auto j : stage_only_) dy.motion[raw++] = dy.q[j];
     dy.qmean = y.q;
 }
 
@@ -179,7 +212,8 @@ void Network::rk_constraints(State& y, State& dy, double h, detail::Stepper& wor
         for (std::size_t k=0; k<n; ++k) {
             const auto i = constrained[k];
             const auto& u = cfg_.nodes[i];
-            r[k] = u.activation == Activation::junction ? -u.qsource-dy.v[i] :
+            const double source = work.supply.empty() ? u.qsource : work.supply[i];
+            r[k] = u.activation == Activation::junction ? -source-dy.v[i] :
                 y.p[i]-base[i]-(u.s+u.slope*y.p[i])*dy.v[i];
             if (!std::isfinite(r[k])) throw std::runtime_error("Invalid RK4 residual at "+u.name);
             norm = std::max(norm,std::abs(r[k]));
@@ -226,7 +260,7 @@ void Network::rk_step(double time, double h, const State& old, detail::Stepper& 
     y.qmean.resize(links_.size());
     y.qforward.resize(links_.size());
     if (h == 0) {
-        rk_stage(time, h, y, work.slopes[0], work);
+        rk_stage(time, work.cycle_end, 0, h, y, work.slopes[0], work);
         y.qmean = y.q;
         for (std::size_t j = 0; j < links_.size(); ++j)
             y.qforward[j] = std::max(0.0, y.q[j]);
@@ -237,13 +271,23 @@ void Network::rk_step(double time, double h, const State& old, detail::Stepper& 
                 for (std::size_t i = 0; i < z.size(); ++i)
                     z[i] = (old.*member)[i] + dt*(slope.*member)[i];
             }
-            rk_stage(time-h+dt, h, y, next, work);
+            const double phase = work.cycle_end == time ? time-h+dt : work.cycle_end-(h-dt);
+            rk_stage(time-h+dt, phase, h-dt, h, y, next, work);
         };
         auto& [k1, k2, k3, k4] = work.slopes;
-        rk_stage(time-h, h, y, k1, work);
+        rk_stage(time-h, work.cycle_end-h, h, h, y, k1, work);
+        if (work.rk_sample) work.rk_sample(y, k1, h/6);
+        const double start_rate = work.source_rate;
         stage(k1, h/2, k2);
+        if (work.rk_sample) work.rk_sample(y, k2, h/3);
+        const double mid_rate = work.source_rate;
         stage(k2, h/2, k3);
+        if (work.rk_sample) work.rk_sample(y, k3, h/3);
         stage(k3, h, k4);
+        if (work.rk_sample) work.rk_sample(y, k4, h/6);
+        // Both midpoint stages have identical prescribed sources. Save the
+        // quadrature before the final algebraic reconstruction at time.
+        work.source_mean = (start_rate + 4*mid_rate + work.source_rate)/6;
         for (auto member : {&State::v, &State::q, &State::motion, &State::qmean}) {
             auto& z = y.*member;
             for (std::size_t i = 0; i < z.size(); ++i) {
@@ -279,11 +323,17 @@ void Network::rk_step(double time, double h, const State& old, detail::Stepper& 
                 y.q[j] = 0;
             }
         }
-        rk_stage(time, h, y, work.slopes[0], work);
+        rk_stage(time, work.cycle_end, 0, h, y, work.slopes[0], work);
     }
-    for (auto member : {&State::v, &State::q, &State::p, &State::motion, &State::qmean, &State::qforward})
+    for (std::size_t i = 0; i < y.v.size(); ++i) {
+        if (!std::isfinite(y.v[i]) || y.v[i] < -1e-9)
+            throw std::runtime_error("Invalid RK4 state at t=" + std::to_string(time) +
+                ". Volume at " + cfg_.nodes[i].name + " is " + std::to_string(y.v[i]) +
+                " mL. Check parameters and decrease dt.");
+    }
+    for (auto member : {&State::q, &State::p, &State::motion, &State::qmean, &State::qforward})
         for (double x : y.*member)
-            if (!std::isfinite(x) || (member == &State::v && x < -1e-9))
+            if (!std::isfinite(x))
                 throw std::runtime_error("Invalid RK4 state at t=" + std::to_string(time) +
                                          ". Check parameters and decrease dt.");
 }

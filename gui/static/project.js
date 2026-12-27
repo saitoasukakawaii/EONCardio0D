@@ -2,13 +2,17 @@ import {makeModule, portCount} from './model.js';
 import {mechanical} from './channels.js';
 import {W,H} from './canvas.js';
 import {visualNodes,validateFeedbackDraft} from './feedback.js';
+import {validateBindings} from './periodic_boundaries.js';
 
 export const empty = () => ({
   settings:{title:'未命名模型',hr:75,steps_per_cycle:800,max_cycles:80,tol:1e-5},
   nodes:[],edges:[]
 });
 export const clone = obj => JSON.parse(JSON.stringify(obj));
-export const serialize = graph => JSON.stringify({version:1,graph},null,2);
+// Older editors ignore a graph-level extension. Require a version-aware
+// reader for waveform projects so the drive cannot silently disappear.
+export const serialize = graph => graph.boundaries?.length ?
+  JSON.stringify({version:2,graph}) : JSON.stringify({version:1,graph},null,2);
 export const byId = (graph,id) => graph.nodes.find(n => n.id === id);
 const map = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 function flat(x) {
@@ -21,8 +25,9 @@ function flat(x) {
 export function restore(text) {
   const {version,graph:g} = JSON.parse(text);
   const fail = () => {throw new Error('工程文件损坏、版本不兼容或超过 256 个模块');};
-  if (version !== 1 || !map(g) || !flat(g.settings) || !Array.isArray(g.nodes)
+  if (![1,2].includes(version) || !map(g) || !flat(g.settings) || !Array.isArray(g.nodes)
       || g.nodes.length > 256 || !Array.isArray(g.edges) || g.edges.length > 1024) fail();
+  if ((version===2) !== !!g.boundaries?.length) fail();
   const ids = new Set(), edges = new Set();
   for (const n of g.nodes) {
     if (!map(n) || !Number.isInteger(n.id) || n.id < 1 || n.id > 1e8 || ids.has(n.id)
@@ -41,6 +46,7 @@ export function restore(text) {
     edges.add(key);
   }
   validateFeedbackDraft(g);
+  validateBindings(g,true);
   return g;
 }
 

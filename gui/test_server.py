@@ -54,7 +54,8 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(index["solver"], self.server.available)
         self.assertCountEqual(index["examples"], [
             "mixed", "mixed_r", "liang_biv", "liang_fontan", "ks_full", "ks_simple", "sharma", "sharma_sinus_fit",
-            "ph4", "ph11", "ph20", "ph23", "mynard", "shi_hose_2009", "regazzoni", "cvsim6", "joint_sharma"])
+            "ph4", "ph11", "ph20", "ph23", "mynard", "shi_hose_2009", "regazzoni", "cvsim6", "joint_sharma",
+            "periodic_rcr", "uniform_vessel", "flow_transfer", "cabg_75"])
         for name in index["examples"]:
             with self.subTest(name=name):
                 model = self.request("/api/examples/" + name)
@@ -172,6 +173,69 @@ modules:
         cfg["hr"] += 1
         self.assertEqual(bridge.sinus_landmarks(cfg),[])
 
+    def test_periodic_boundaries(self):
+        model = self.request("/api/examples/periodic_rcr")
+        cfg = model["config"]
+        wave = cfg["boundaries"][0]
+        for waves in ([wave, wave], [dict(wave, kind="pressure")],
+                      [dict(wave, samples=[[0, 1], [1, 2]])],
+                      [dict(wave, samples=[[0, 1], [0, 2], [1, 1]])],
+                      [dict(wave, samples=[[0, False], [1, 0]])], None):
+            self.request("/api/yaml", {"config": dict(cfg, boundaries=waves)}, 400)
+        if self.server.available:
+            for name, channel in (("periodic_rcr","Q_wk.in"), ("uniform_vessel","P_drive")):
+                payload = self.request("/api/examples/"+name)
+                result = self.request("/api/run", payload)
+                self.assertTrue(result["summary"]["converged"])
+                self.assertLess(result["summary"]["volume_max_drift_ml"], 1e-7)
+                values = result["series"][channel]
+                self.assertGreater(max(values)-min(values), 10)
+
+    def test_flow_transfer(self):
+        payload = self.request("/api/examples/flow_transfer")
+        cfg = payload["config"]
+        wave, = cfg["boundaries"]
+        for waves in ([], [wave, wave], [dict(wave, name="back")], [dict(wave, kind="injection")],
+                      [dict(wave, kind=[])], [dict(wave, samples=[[0,2],[1,-2]])]):
+            self.request("/api/yaml", {"config": dict(cfg, boundaries=waves)}, 400)
+        if self.server.available:
+            result = self.request("/api/run", payload)
+            self.assertTrue(result["summary"]["converged"])
+            z, back = result["summary"]["diagnostics"]["branch_transport"]
+            self.assertAlmostEqual(z["prescribed"]["net_ml"], 2)
+            self.assertAlmostEqual(z["reverse_ml"], .25)
+            self.assertAlmostEqual(z["net_error_ml"], 0)
+            self.assertAlmostEqual(back["net_ml"], 2)
+            self.assertEqual(result["series"]["Q_drive"][-1], -2)
+
+    def test_coronary_loop(self):
+        payload = self.request("/api/examples/cabg_75")
+        cfg = payload["config"]
+        for invalid in (0, -1, 4.5, True, "8", 2**31):
+            self.request("/api/yaml", {"config":dict(cfg, rk4_substeps=invalid)}, 400)
+        self.request("/api/yaml", {"config":dict(cfg, integrator="backward_euler")}, 400)
+        layer = cfg["modules"][-1]
+        for edit in (dict(heart="h"), dict(wall="LV"), dict(R_source=0), dict(resistance="constant")):
+            bad = dict(cfg, modules=cfg["modules"][:-1]+[dict(layer, **edit)])
+            self.request("/api/yaml", {"config":bad}, 400)
+        no_outlet = dict(layer)
+        del no_outlet["outlet"]
+        self.request("/api/yaml", {"config":dict(cfg, modules=cfg["modules"][:-1]+[no_outlet])}, 400)
+        for edit in (dict(R_series=-1), dict(diameter_reduction=75), dict(diameter_m=0)):
+            modules = [dict(m,**edit) if m["type"]=="Stenosis" else m for m in cfg["modules"]]
+            self.request("/api/yaml", {"config":dict(cfg, modules=modules)}, 400)
+        if self.server.available:
+            self.request("/api/run", {"config":dict(cfg, rk4_substeps=200)}, 400)
+            result = self.request("/api/run", payload)
+            s = result["summary"]
+            self.assertTrue(s["converged"])
+            self.assertEqual((s["rk4_substeps"], s["energy"]["substeps"]), (8, 7120))
+            self.assertLess(s["energy"]["max_stage_error_w"], 1e-9)
+            branches = {r["branch"]:r for r in s["diagnostics"]["branch_transport"]}
+            self.assertAlmostEqual(branches["Zpa"]["net_ml"]/.89, 1.2269073, places=6)
+            self.assertAlmostEqual(branches["Zpa"]["net_ml"], branches["Zpv"]["net_ml"], places=6)
+            self.assertEqual(len(result["series"]["Q_Zpa"]), 890)
+
     def test_native_solver(self):
         if not self.server.available:
             self.skipTest("Build the C++ CLI or set EON_EXE to exercise /api/run")
@@ -179,6 +243,9 @@ modules:
         result = self.request("/api/run", model)
         self.assertTrue(result["summary"]["converged"])
         self.assertGreater(result["summary"]["CO_L_min"], 0)
+        pv = {c["node"]: c for c in result["summary"]["pressure_volume"]["chambers"]}
+        self.assertEqual(set(pv), {"LA", "LV", "RA", "RV"})
+        self.assertGreater(pv["LV"]["loop_work_j"], 0)
         self.assertEqual(len(result["series"]["P_LV"]), model["config"]["steps_per_cycle"])
 
         self.assertEqual(result["summary"]["required_stable_cycles"], 1)
@@ -195,8 +262,14 @@ modules:
         model["config"].update(max_cycles=2, steps_per_cycle=3600, tol=1e-12)
         result = self.request("/api/run", model)
         self.assertFalse(result["summary"]["converged"])
+        lv = next(c for c in result["summary"]["pressure_volume"]["chambers"] if c["node"] == "LV")
+        self.assertNotIn("loop_work_j", lv)
         rows = self.request(result["csv"])
         self.assertEqual(len(rows), 3600)
+        v = [lv["start_volume_ml"], *(float(r["V_LV"]) for r in rows)]
+        p = [lv["start_pressure_mmhg"], *(float(r["P_LV"]) for r in rows)]
+        work = sum((a+b)*(c-d)/2 for a,b,c,d in zip(p,p[1:],v,v[1:]))*133.322e-6
+        self.assertAlmostEqual(lv["path_work_j"], work, places=10)
         self.assertEqual(set(rows[0]), set(result["series"]))
         for name, values in result["series"].items():
             self.assertEqual(len(values), MAX_POINTS)

@@ -34,6 +34,8 @@ export function portsFor(n,catalog){
 // Preserve native default values and reject unrepresented nonzero physics.
 function v1(doc,catalog){
     const g=doc.graph;require(object(g)&&Array.isArray(g.nodes)&&Array.isArray(g.edges),"无效 v1 工程");
+    require(g.settings?.rk4_substeps===undefined || (g.settings.rk4_substeps===1 && g.settings.integrator==="rk4"),
+        "混合工作台不支持指定 RK4 子步数，请在 0D 画布运行");
     require(g.nodes.length<=256&&g.edges.length<=1024,"工程过大");
     require(g.feedback===undefined||(Array.isArray(g.feedback)&&g.feedback.length===0),"旧模型含生理反馈，不能静默删除");
     require(Object.keys(g).every(k=>["nodes","edges","settings","feedback"].includes(k)),"未知旧工程字段");

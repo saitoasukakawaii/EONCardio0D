@@ -1,0 +1,4 @@
+case,unit,value,target,limit,within_limit
+frame_duration,s,0.83329992972591,0.8,0.002,0
+sample_span,s,0.83300002969703,0.8,0.002,0
+forward_volume_spread,mL,51.451025983455,0,1,0

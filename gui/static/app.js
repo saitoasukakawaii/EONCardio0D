@@ -7,11 +7,16 @@ import {addModule,byId,clone,empty,restore,serialize} from './project.js';
 import {createCanvas} from './canvas.js';
 import {layerInfo,mechanical,slotName} from './channels.js';
 import {renderInspector} from './inspector.js';
+import {renderBoundaries} from './boundary_editor.js';
+import {editBinding} from './periodic_boundaries.js';
 import {renderResults} from './results.js';
 import {feedbackNodes,visualNodes,visualById,isController,addFeedback,removeFeedbackRefs,feedbackIssues,bindingsFor,connectControl,setFeedbackData,inspectFeedback,placeFeedbackBelow} from './feedback.js';
 
 const $ = id => document.getElementById(id);
 const exampleNames = {
+  periodic_rcr:'脉动边界 · 三元 Windkessel', uniform_vessel:'几何参数 · 等径血管',
+  flow_transfer:'流量源 · 双储腔回路',
+  cabg_75:'冠脉三层 · 75% 缩径（条件重建）',
   sharma:'Sharma · 四腔心闭环', sharma_sinus_fit:'Sharma · 窦压校准对照', mixed:'混合血管闭环', mixed_r:'混合血管闭环 · R',
   mynard:'Mynard · 四腔耦合',
   shi_hose_2009:'Shi & Hose · Physiome',
@@ -114,6 +119,17 @@ function status() {
   $('examples').title = graph.settings.title || '切换内置算例';
   const {blood,links,pairs,groups,mechanisms,chambers} = layerInfo(graph);
   const feedback=feedbackNodes(graph);
+  document.querySelector('#guide .control-legend').hidden=!feedback.length;
+  const driven=new Map();
+  for (const wave of graph.boundaries??[]) {
+    const title={flow:'供流',pressure:'压力',injection:'注入',reference:'参考压',transfer:'输运'}[wave.kind];
+    driven.set(wave.id,[...(driven.get(wave.id)??[]),title]);
+  }
+  for (const n of graph.nodes) {
+    const item=$('node-'+n.id);
+    if (item && driven.has(n.id)) item.dataset.drive=driven.get(n.id).join(' + ')+'波形';
+    else if (item) delete item.dataset.drive;
+  }
   $('counts').textContent = `${graph.nodes.length} 个模块　${blood} 条血流线`+(links?` · ${links} 条力学线`:'')+(feedback.length?` · ${feedback.length} 个反馈`:'');
   $('show-mechanical').disabled = !mechanisms;
   $('show-mechanical').title = mechanisms ? '点击显隐力学线和菱形端口。双向虚线不输送血液。' :
@@ -127,6 +143,7 @@ function status() {
     ` · ${Number((60/hr).toPrecision(4))} s` : '';
   $('empty').hidden = !!visualNodes(graph).length;
   problems = [...issues(graph),...feedbackIssues(graph)];
+  if (graph.boundaries?.length && feedback.length) problems.push('反馈瞬态求解器尚不支持周期边界。请移除反馈或波形。');
   $('status').classList.toggle('warning',!!problems.length);
   $('status').innerHTML = problems.length ?
     icon('warn',14)+problems.length+' 项待检查' : icon('check',14)+'模型检查通过';
@@ -166,14 +183,21 @@ function inspect(reset=true) {
         canvas.syncControlPorts(active.id);
       }
       // Keep input elements stable across ordinary scalar changes, even on
-      // blur. Only these two selectors change the set of visible controls.
+      // blur. Restore focus to the selector that changed the control set.
       if (structureChanged) {
-        const name = editSettings ? 'integrator' : 'activation';
         inspect(false);
-        fields.querySelector('[name="'+name+'"]')?.focus({preventScroll:true});
+        fields.querySelector('[name="'+structureChanged+'"]')?.focus({preventScroll:true});
       }
     });
     if(!editSettings){
+      renderBoundaries(fields,graph,active,(kind,samples)=>{
+        checkpoint();
+        editBinding(graph,active.id,kind,samples);
+        invalidate();
+        status();
+        inspect(false);
+        fields.querySelector('[data-boundary="'+kind+'"]')?.focus({preventScroll:true});
+      });
       const label=document.createElement('label'), input=document.createElement('input');
       label.className='display-alias';
       label.textContent='显示名称';
@@ -235,7 +259,9 @@ function replace(g,remember=true) {
   if (remember) checkpoint();
   graph = g;
   const chambers = g.nodes.filter(n=>n.data.type==='Chamber');
-  const focus = chambers.find(n=>n.data.name==='LV') || chambers.find(n=>n.data.name==='RV');
+  const focus = g.nodes.find(n=>n.data.type==='Stenosis') ||
+    chambers.find(n=>n.data.name==='LV') || chambers.find(n=>n.data.name==='RV') ||
+    g.nodes.find(n=>n.data.type==='FlowSource');
   refresh((focus || visualNodes(g)[0])?.id ?? null,true);
 }
 function add(type,point,original=null) {
@@ -244,6 +270,8 @@ function add(type,point,original=null) {
   try {
     const pos = point || canvas.point();
     const id = type==='Feedback'?addFeedback(copy,pos,original):addModule(copy,type,pos,original);
+    if (original) for (const w of graph.boundaries??[])
+      if (w.id===selected) editBinding(copy,id,w.kind,w.samples);
     checkpoint();
     graph = copy;
     if (mechanical(type)) setLayer('mechanical',true);
@@ -257,6 +285,10 @@ function remove() {
   } else if (selected) {
     checkpoint();
     removeFeedbackRefs(graph,selected);
+    if (graph.boundaries) {
+      graph.boundaries=graph.boundaries.filter(w=>w.id!==selected);
+      if (!graph.boundaries.length) delete graph.boundaries;
+    }
     graph.nodes = graph.nodes.filter(n=>n.id!==selected);
     graph.edges = graph.edges.filter(e=>e.from!==selected && e.to!==selected);
   } else return;
@@ -283,10 +315,16 @@ document.querySelector('#manual button').onclick = () => $('manual').close();
 window.addEventListener('resize',canvas.fit);
 
 function menu(id,target) {
+  function position() {
+    if (!$(target).hidden)
+      $(target).style.setProperty('--menu-top',Math.ceil($(id).getBoundingClientRect().bottom+8)+'px');
+  }
   const toggle = open => {
     $(target).hidden = !open;
+    if (open) position();
     $(id).setAttribute('aria-expanded',String(open));
   };
+  window.addEventListener('resize',position);
   $(id).onclick = () => toggle($(target).hidden);
   document.addEventListener('click',e => {if (!$(id).contains(e.target)) toggle(false);});
   window.addEventListener('keydown',e => {if (e.key==='Escape') toggle(false);});
@@ -335,6 +373,10 @@ function ready() {
 $('project').onclick = () => download(serialize(graph),'eon');
 $('multiscale-transfer').onclick = () => {
   try {
+    if (graph.boundaries?.length || graph.nodes.some(n=>['UniformVessel','FlowSource'].includes(n.data.type)))
+      throw new Error('混合工作台尚不支持此周期波形、流量源或等径血管，请在 0D 画布运行');
+    if (graph.settings.rk4_substeps>1 || graph.nodes.some(n=>['Stenosis','CoronaryLayer'].includes(n.data.type)))
+      throw new Error('混合工作台尚不支持 RK4 细分、局部狭窄或冠脉层，请在 0D 画布运行');
     if (feedbackNodes(graph).length) throw new Error('当前画布含生理反馈模块，混合工作台尚不支持该反馈协议');
     sessionStorage.setItem('eon-multiscale-handoff-v1',serialize(graph));
     location.assign('/multiscale.html');
@@ -342,6 +384,9 @@ $('multiscale-transfer').onclick = () => {
 };
 $('transient').onclick = () => {
   try {
+    if (graph.boundaries?.length) throw new Error('实验瞬态工作台尚不支持周期波形，请在 0D 画布运行');
+    if (graph.settings.rk4_substeps>1 || graph.nodes.some(n=>n.data.type==='CoronaryLayer' && 'ventricle' in n.data))
+      throw new Error('实验瞬态工作台尚不支持 RK4 细分或由独立心室驱动的冠脉层，请在 0D 画布运行');
     // Store a snapshot, not an editable pointer to the live graph.
     sessionStorage.removeItem('eon-transient-draft-v1');
     sessionStorage.removeItem('eon-transient-draft-warning');
@@ -416,7 +461,13 @@ $('run').onclick = async () => {
     $('result-info').textContent = `第 ${s.cycles} 拍 · ${s.converged?'已收敛':'未收敛'}` + streak;
     trace.finish($('result-info').textContent+' · 容积漂移 '+s.volume_max_drift_ml+' mL',!s.converged);
     showResults(true,innerWidth<680);
-    cleanup = renderResults($('plot'),result,graph);
+    cleanup = renderResults($('plot'),result,graph,(storage,volume)=>{
+      if (stamp!==version || running) return;
+      checkpoint();
+      storage.data.Vinit=volume;
+      refresh(storage.id);
+      $('run').click();
+    });
     if (!s.converged) toast('达到最大心搏数，尚未收敛。显示最后一拍结果。');
   } catch(error) {
     trace.error(error);

@@ -6,8 +6,11 @@ const series="入口先储血，再通过下游支路。C 决定单位压差的�
 // Frozen 1D dependency df4f7c76: Artery.cpp, include/Artery.h and include/VeinLaw.h.
 const arteryLaw="P − Pext − Pd = β (√(A/A₀) − 1)";
 const models={
-    Pressure:["P(t) = P","给定压力边界，流量由相连支路决定。P 用 mmHg 表示。"],
+    Pressure:["P(t) = P 或给定波形","指定节点压力，流量由相连支路决定。P 用 mmHg 表示。"],
+    UniformVessel:["R ∝ r⁻⁴，L ∝ r⁻²，C ∝ r³","等半径管段，入口储血，出口为串联的阻力和惯性。采用抛物线速度分布与线性管壁近似。半径对应所填参考跨壁压。"],
     Junction:["ΣQin + Qsource = ΣQout","无储量的节点。正 Qsource 表示从外部注入。"],
+    FlowSource:["Q = q(t)","理想流量源按给定波形在两端之间输送血液。流量与压差无关，正值从入口流向出口，负值反向。"],
+    Stenosis:["ΔP = (R + R_series) Q + K |Q| Q + L dQ/dt","依据 Drost 与 Drost（2025）式 3，由几何与流体参数换算 R、K、L。反流时二次压降随流向变号，无狭窄时请单独建模。"],
     C:["P − Pext = (V − V0)/C","线性储血。Vinit 给定初始储量，V0 为零跨壁压容积。若启用 β > 0，弹性压改为 −ln(1 − β(V − V0)/C)/β。"],
     Chamber:["E(t) = Ep + Ea · a(t)","自由壁弹性压为 E(t)(V − V0)。Ep 是基础弹性，Ea 调节激活幅度，a(t) 由激活函数决定。外压、黏性及心腔耦合可改变实际压力。"],
     R:["ΔP = RQ + K|Q|Q","ΔP 为入口减出口压力。R 决定线性压降，未设二次损失时 K = 0。"],
@@ -22,7 +25,7 @@ const models={
     MynardValve:["A = Amin + ζ(Amax − Amin)","ζ 是开度。Kvo、Kvc 决定开闭速度，Amin 控制关闭后的残余面积。length 与 rho 参与流体惯性。"],
     MynardHeart:["Ppc = Kpc exp((V − Vpc0)/Phi)","心包压随总容积 V 指数变化。V 包含附加容积 Vextra。Kpc 定标，Phi 决定压力对容积的敏感性。"],
     Bed:["Q = ΔP max(Pin − Pext − Pzf, 0) / [R0 (Ptm0 − Pzf)]","微循环床。R0 是参考跨壁压 Ptm0 下的阻力。入口跨壁压降至 Pzf 时导通能力降为零。"],
-    CoronaryLayer:["dVa/dt = Qin − Qm，dVv/dt = Qm − Qout","R1、Rm、R2 连接动静脉两室。C1、C2 为顺应性，Ptm1、Ptm2 为参考跨壁压。wall、depth 和 alpha 用于心肌压迫。"],
+    CoronaryLayer:["dVa/dt = Qin − Qm，dVv/dt = Qm − Qout","动静脉两室以参考跨壁压和参考容积为基准。独立心室驱动时，组织压等于相对深度乘室压，加上挤压系数乘时变弹性。"],
     Diaphragm:["m x″ + Kf x′ + Ke x = A(Pv − Pa) + Ksta Ea − Kstv Ev","房室间机械运动。质量 m、面积 A、阻尼 Kf、刚度 Ke 采用 SI 制，压差换算为 Pa。Ea、Ev 分别表示房、室弹性。"],
     Vessel1D:[continuity+"，"+arteryLaw,"等径动脉。A₀ = πR₀²，Q 为体积流量。弹性壁刚度 β = E h₀ / [(1 − ν²) R₀]，ν 为泊松比。Pd 是参考压力。"],
     TaperedVessel1D:[continuity+"，"+arteryLaw,"渐缩动脉。A₀(x) = πR(x)²，β 随局部参考半径变化。近端 Rp 和远端 Rd 按端口方向填写。"],

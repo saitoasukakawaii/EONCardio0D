@@ -1,0 +1,950 @@
+{
+  "toolbox_sha256": "4551fff32ff6a9fbd90f781e2baf9c765d58d6f42befe42de39d96396a34e262",
+  "scenarios": {
+    "5A-median": {
+      "neighbor_relative": 0.0,
+      "direct_relative": 2.220446049250313e-16,
+      "bandwidth": 0.054987470009042916,
+      "minimum": 0.054987470009042916,
+      "loss": 0.8132694017396873,
+      "upper_boundary_loss": 19.81123154195606,
+      "weights": 2601,
+      "panels": {
+        "5A1": {
+          "local": {
+            "mae": 0.0014222222222222223,
+            "tv": 0.006449713875109309,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0014222222222222223,
+            "tv": 0.006449713875109309,
+            "passed": true
+          }
+        },
+        "5A2": {
+          "local": {
+            "mae": 0.0015111111111111113,
+            "tv": 0.04353361063080434,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0015111111111111113,
+            "tv": 0.04353361063080434,
+            "passed": true
+          }
+        },
+        "5A3": {
+          "local": {
+            "mae": 0.001453968253968254,
+            "tv": 0.13741203504236682,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0014476190476190476,
+            "tv": 0.1367965367965368,
+            "passed": true
+          }
+        },
+        "5A4": {
+          "local": {
+            "mae": 0.001161904761904762,
+            "tv": 0.043414719648305004,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.001161904761904762,
+            "tv": 0.043414719648305004,
+            "passed": true
+          }
+        }
+      }
+    },
+    "5A-q05": {
+      "neighbor_relative": 0.0,
+      "direct_relative": 2.220446049250313e-16,
+      "bandwidth": 0.054999071667230844,
+      "minimum": 0.05499907166723084,
+      "loss": 0.7955210580754646,
+      "upper_boundary_loss": 19.811239399264267,
+      "weights": 2601,
+      "panels": {
+        "5A1": {
+          "local": {
+            "mae": 0.0014031746031746032,
+            "tv": 0.006457620170880857,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0014031746031746032,
+            "tv": 0.006457620170880857,
+            "passed": true
+          }
+        },
+        "5A2": {
+          "local": {
+            "mae": 0.0017523809523809523,
+            "tv": 0.049746301541711724,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0017523809523809523,
+            "tv": 0.049746301541711724,
+            "passed": true
+          }
+        },
+        "5A3": {
+          "local": {
+            "mae": 0.0024063492063492067,
+            "tv": 0.22674242424242425,
+            "passed": false
+          },
+          "plus_one_percent": {
+            "mae": 0.0024000000000000002,
+            "tv": 0.22602978941961993,
+            "passed": false
+          }
+        },
+        "5A4": {
+          "local": {
+            "mae": 0.0011936507936507936,
+            "tv": 0.04425331585148025,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0012000000000000001,
+            "tv": 0.04449700701980034,
+            "passed": true
+          }
+        }
+      }
+    },
+    "5A-q95": {
+      "neighbor_relative": 0.0,
+      "direct_relative": 2.220446049250313e-16,
+      "bandwidth": 0.054946076187366806,
+      "minimum": 0.0549460761873668,
+      "loss": 0.8141200429617376,
+      "upper_boundary_loss": 19.81089841188524,
+      "weights": 2601,
+      "panels": {
+        "5A1": {
+          "local": {
+            "mae": 0.001473015873015873,
+            "tv": 0.006502464709136473,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.001473015873015873,
+            "tv": 0.006502464709136473,
+            "passed": true
+          }
+        },
+        "5A2": {
+          "local": {
+            "mae": 0.001377777777777778,
+            "tv": 0.03845196111354249,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.001377777777777778,
+            "tv": 0.03845196111354249,
+            "passed": true
+          }
+        },
+        "5A3": {
+          "local": {
+            "mae": 0.0005777777777777779,
+            "tv": 0.06926073070031938,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0006031746031746032,
+            "tv": 0.06926073070031936,
+            "passed": true
+          }
+        },
+        "5A4": {
+          "local": {
+            "mae": 0.0011809523809523808,
+            "tv": 0.0430813111582997,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0011809523809523808,
+            "tv": 0.0430813111582997,
+            "passed": true
+          }
+        }
+      }
+    },
+    "5A-center": {
+      "neighbor_relative": 0.0,
+      "direct_relative": 2.220446049250313e-16,
+      "bandwidth": 0.054987470009042916,
+      "minimum": 0.054987470009042916,
+      "loss": 0.3269157019873208,
+      "upper_boundary_loss": 19.76747894469863,
+      "weights": 2500,
+      "panels": {
+        "5A1": {
+          "local": {
+            "mae": 0.01175873015873016,
+            "tv": 0.04327767296704159,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.01175873015873016,
+            "tv": 0.04327767296704159,
+            "passed": true
+          }
+        },
+        "5A2": {
+          "local": {
+            "mae": 0.014088888888888889,
+            "tv": 0.5024894502363842,
+            "passed": false
+          },
+          "plus_one_percent": {
+            "mae": 0.014088888888888889,
+            "tv": 0.5024894502363842,
+            "passed": false
+          }
+        },
+        "5A3": {
+          "local": {
+            "mae": 0.004323809523809523,
+            "tv": 0.5468398268398268,
+            "passed": false
+          },
+          "plus_one_percent": {
+            "mae": 0.004342857142857143,
+            "tv": 0.5491134153203119,
+            "passed": false
+          }
+        },
+        "5A4": {
+          "local": {
+            "mae": 0.012228571428571429,
+            "tv": 0.513109071379748,
+            "passed": false
+          },
+          "plus_one_percent": {
+            "mae": 0.012222222222222223,
+            "tv": 0.5125949961574588,
+            "passed": false
+          }
+        }
+      }
+    },
+    "5B-median": {
+      "neighbor_relative": 6.8833827526759706e-15,
+      "direct_relative": 4.440892098500626e-16,
+      "bandwidth": 0.052187470009042794,
+      "minimum": 0.05218747000904278,
+      "loss": 2.3593446246072753,
+      "upper_boundary_loss": 19.89798166551555,
+      "weights": 2601,
+      "panels": {
+        "5B1": {
+          "local": {
+            "mae": 0.0024444444444444444,
+            "tv": 0.010375306628004132,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0024444444444444444,
+            "tv": 0.010375306628004132,
+            "passed": true
+          }
+        },
+        "5B2": {
+          "local": {
+            "mae": 0.0028317460317460316,
+            "tv": 0.012927730268615352,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0028317460317460316,
+            "tv": 0.012927730268615352,
+            "passed": true
+          }
+        },
+        "5B3": {
+          "local": {
+            "mae": 0.002907936507936508,
+            "tv": 0.014034875339235548,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.002946031746031746,
+            "tv": 0.014136382088128698,
+            "passed": true
+          }
+        },
+        "5B4": {
+          "local": {
+            "mae": 0.00293968253968254,
+            "tv": 0.01370684709152624,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0029333333333333334,
+            "tv": 0.01370670732083069,
+            "passed": true
+          }
+        }
+      }
+    },
+    "5B-q05": {
+      "neighbor_relative": 6.8833827526759706e-15,
+      "direct_relative": 2.220446049250313e-16,
+      "bandwidth": 0.05219907166723026,
+      "minimum": 0.05219907166723026,
+      "loss": 2.359476293224354,
+      "upper_boundary_loss": 19.89798543782844,
+      "weights": 2601,
+      "panels": {
+        "5B1": {
+          "local": {
+            "mae": 0.002438095238095238,
+            "tv": 0.010385172600676494,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.002438095238095238,
+            "tv": 0.010385172600676494,
+            "passed": true
+          }
+        },
+        "5B2": {
+          "local": {
+            "mae": 0.0028444444444444446,
+            "tv": 0.012987361956689031,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0028444444444444446,
+            "tv": 0.012987361956689031,
+            "passed": true
+          }
+        },
+        "5B3": {
+          "local": {
+            "mae": 0.002984126984126984,
+            "tv": 0.014184487235485616,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0029904761904761905,
+            "tv": 0.014196411339897632,
+            "passed": true
+          }
+        },
+        "5B4": {
+          "local": {
+            "mae": 0.002946031746031746,
+            "tv": 0.013788182833521718,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.002965079365079365,
+            "tv": 0.013890592540732213,
+            "passed": true
+          }
+        }
+      }
+    },
+    "5B-q95": {
+      "neighbor_relative": 6.8833827526759706e-15,
+      "direct_relative": 2.220446049250313e-16,
+      "bandwidth": 0.05214607618736712,
+      "minimum": 0.05214607618736711,
+      "loss": 2.358054483163053,
+      "upper_boundary_loss": 19.897976276266764,
+      "weights": 2601,
+      "panels": {
+        "5B1": {
+          "local": {
+            "mae": 0.0025142857142857146,
+            "tv": 0.010362504990944349,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0025142857142857146,
+            "tv": 0.010362504990944349,
+            "passed": true
+          }
+        },
+        "5B2": {
+          "local": {
+            "mae": 0.0029333333333333334,
+            "tv": 0.013323299668330508,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0029333333333333334,
+            "tv": 0.013323299668330508,
+            "passed": true
+          }
+        },
+        "5B3": {
+          "local": {
+            "mae": 0.003104761904761905,
+            "tv": 0.014730672901829299,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.003104761904761905,
+            "tv": 0.01472427791047151,
+            "passed": true
+          }
+        },
+        "5B4": {
+          "local": {
+            "mae": 0.0030666666666666668,
+            "tv": 0.014104550386388425,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0030603174603174603,
+            "tv": 0.014082334536443804,
+            "passed": true
+          }
+        }
+      }
+    },
+    "5B-center": {
+      "neighbor_relative": 4.107825191113079e-15,
+      "direct_relative": 4.440892098500626e-16,
+      "bandwidth": 0.05218747000904233,
+      "minimum": 0.052187470009042336,
+      "loss": 2.347888044282484,
+      "upper_boundary_loss": 19.858151007837012,
+      "weights": 2500,
+      "panels": {
+        "5B1": {
+          "local": {
+            "mae": 0.013041269841269841,
+            "tv": 0.047430977232924755,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.013041269841269841,
+            "tv": 0.047430977232924755,
+            "passed": true
+          }
+        },
+        "5B2": {
+          "local": {
+            "mae": 0.013917460317460318,
+            "tv": 0.05427988387868345,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.013917460317460318,
+            "tv": 0.05427988387868345,
+            "passed": true
+          }
+        },
+        "5B3": {
+          "local": {
+            "mae": 0.01452063492063492,
+            "tv": 0.05695993815935711,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.01452063492063492,
+            "tv": 0.05695993815935711,
+            "passed": true
+          }
+        },
+        "5B4": {
+          "local": {
+            "mae": 0.014317460317460317,
+            "tv": 0.056877757009964454,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.014304761904761905,
+            "tv": 0.056826700132603075,
+            "passed": true
+          }
+        }
+      }
+    },
+    "6A-median": {
+      "neighbor_relative": 0.0,
+      "direct_relative": 3.3306690738754696e-16,
+      "bandwidth": 0.039997227507366014,
+      "minimum": 0.03999722750736601,
+      "loss": 1.4086443883129836,
+      "upper_boundary_loss": 18.467678333792595,
+      "weights": 2601,
+      "panels": {
+        "6A1": {
+          "local": {
+            "mae": 0.0,
+            "tv": 0.0,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0,
+            "tv": 0.0,
+            "passed": true
+          }
+        },
+        "6A2": {
+          "local": {
+            "mae": 0.0010349206349206349,
+            "tv": 0.00976719687546979,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0010349206349206349,
+            "tv": 0.00976719687546979,
+            "passed": true
+          }
+        },
+        "6A3": {
+          "local": {
+            "mae": 0.0015174603174603176,
+            "tv": 0.05001876309984715,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0015809523809523808,
+            "tv": 0.05199998540489556,
+            "passed": true
+          }
+        },
+        "6A4": {
+          "local": {
+            "mae": 0.0007682539682539682,
+            "tv": 0.008593570823740267,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0007619047619047619,
+            "tv": 0.008529297771869865,
+            "passed": true
+          }
+        }
+      }
+    },
+    "6A-q05": {
+      "neighbor_relative": 0.0,
+      "direct_relative": 4.440892098500626e-16,
+      "bandwidth": 0.03999979482734851,
+      "minimum": 0.0399997948273485,
+      "loss": 1.4076515368816067,
+      "upper_boundary_loss": 18.468123607560646,
+      "weights": 2601,
+      "panels": {
+        "6A1": {
+          "local": {
+            "mae": 0.0,
+            "tv": 0.0,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0,
+            "tv": 0.0,
+            "passed": true
+          }
+        },
+        "6A2": {
+          "local": {
+            "mae": 0.0003746031746031746,
+            "tv": 0.0035398823536051394,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0003746031746031746,
+            "tv": 0.0035398823536051394,
+            "passed": true
+          }
+        },
+        "6A3": {
+          "local": {
+            "mae": 0.00033015873015873013,
+            "tv": 0.013339122818599121,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0003619047619047619,
+            "tv": 0.01348848065413064,
+            "passed": true
+          }
+        },
+        "6A4": {
+          "local": {
+            "mae": 0.0006666666666666668,
+            "tv": 0.00729356081906349,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0006603174603174603,
+            "tv": 0.0072768046452804346,
+            "passed": true
+          }
+        }
+      }
+    },
+    "6A-q95": {
+      "neighbor_relative": 0.0,
+      "direct_relative": 6.661338147750939e-16,
+      "bandwidth": 0.039988018865608765,
+      "minimum": 0.039988018865608765,
+      "loss": 1.400430557426548,
+      "upper_boundary_loss": 18.466339741565946,
+      "weights": 2601,
+      "panels": {
+        "6A1": {
+          "local": {
+            "mae": 0.0,
+            "tv": 0.0,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0,
+            "tv": 0.0,
+            "passed": true
+          }
+        },
+        "6A2": {
+          "local": {
+            "mae": 0.002158730158730159,
+            "tv": 0.02109970844761705,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.002158730158730159,
+            "tv": 0.02109970844761705,
+            "passed": true
+          }
+        },
+        "6A3": {
+          "local": {
+            "mae": 0.003466666666666667,
+            "tv": 0.1174071407433903,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0035047619047619046,
+            "tv": 0.11850977887439179,
+            "passed": true
+          }
+        },
+        "6A4": {
+          "local": {
+            "mae": 0.0009587301587301588,
+            "tv": 0.010620888904691605,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.000946031746031746,
+            "tv": 0.01069602665702558,
+            "passed": true
+          }
+        }
+      }
+    },
+    "6A-center": {
+      "neighbor_relative": 0.0,
+      "direct_relative": 2.220446049250313e-16,
+      "bandwidth": 0.0399972275073659,
+      "minimum": 0.039997227507365896,
+      "loss": 1.0527817867494822,
+      "upper_boundary_loss": 18.40072028032606,
+      "weights": 2500,
+      "panels": {
+        "6A1": {
+          "local": {
+            "mae": 0.0,
+            "tv": 0.0,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0,
+            "tv": 0.0,
+            "passed": true
+          }
+        },
+        "6A2": {
+          "local": {
+            "mae": 0.03095238095238095,
+            "tv": 0.24798692201805225,
+            "passed": false
+          },
+          "plus_one_percent": {
+            "mae": 0.03095238095238095,
+            "tv": 0.24798692201805225,
+            "passed": false
+          }
+        },
+        "6A3": {
+          "local": {
+            "mae": 0.012742857142857143,
+            "tv": 0.5767336856288283,
+            "passed": false
+          },
+          "plus_one_percent": {
+            "mae": 0.01274920634920635,
+            "tv": 0.5765406204335046,
+            "passed": false
+          }
+        },
+        "6A4": {
+          "local": {
+            "mae": 0.019904761904761904,
+            "tv": 0.20640051314784127,
+            "passed": false
+          },
+          "plus_one_percent": {
+            "mae": 0.01987936507936508,
+            "tv": 0.20607117451098347,
+            "passed": false
+          }
+        }
+      }
+    },
+    "6B-median": {
+      "neighbor_relative": 0.0,
+      "direct_relative": 4.440892098500626e-16,
+      "bandwidth": 0.039997227507366014,
+      "minimum": 0.03999722750736601,
+      "loss": 2.8048888615814214,
+      "upper_boundary_loss": 18.50432184689147,
+      "weights": 2601,
+      "panels": {
+        "6B1": {
+          "local": {
+            "mae": 0.0,
+            "tv": 0.0,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0,
+            "tv": 0.0,
+            "passed": true
+          }
+        },
+        "6B2": {
+          "local": {
+            "mae": 0.0012444444444444445,
+            "tv": 0.0023099716958090376,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0012444444444444445,
+            "tv": 0.0023099716958090376,
+            "passed": true
+          }
+        },
+        "6B3": {
+          "local": {
+            "mae": 0.0017841269841269841,
+            "tv": 0.0065805426767988565,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.001561904761904762,
+            "tv": 0.005558500079722442,
+            "passed": true
+          }
+        },
+        "6B4": {
+          "local": {
+            "mae": 0.0018984126984126985,
+            "tv": 0.002431875119304635,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.001853968253968254,
+            "tv": 0.002372444087964054,
+            "passed": true
+          }
+        }
+      }
+    },
+    "6B-q05": {
+      "neighbor_relative": 0.0,
+      "direct_relative": 3.3306690738754696e-16,
+      "bandwidth": 0.03999979482734851,
+      "minimum": 0.0399997948273485,
+      "loss": 2.804872966158808,
+      "upper_boundary_loss": 18.504345134370446,
+      "weights": 2601,
+      "panels": {
+        "6B1": {
+          "local": {
+            "mae": 0.0,
+            "tv": 0.0,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0,
+            "tv": 0.0,
+            "passed": true
+          }
+        },
+        "6B2": {
+          "local": {
+            "mae": 0.001365079365079365,
+            "tv": 0.0023211738517852102,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.001365079365079365,
+            "tv": 0.0023211738517852102,
+            "passed": true
+          }
+        },
+        "6B3": {
+          "local": {
+            "mae": 0.0016063492063492064,
+            "tv": 0.005384315210141221,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0015238095238095239,
+            "tv": 0.004153896074502071,
+            "passed": true
+          }
+        },
+        "6B4": {
+          "local": {
+            "mae": 0.003238095238095238,
+            "tv": 0.0051139355054682575,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.003288888888888889,
+            "tv": 0.005123198683394161,
+            "passed": true
+          }
+        }
+      }
+    },
+    "6B-q95": {
+      "neighbor_relative": 0.0,
+      "direct_relative": 2.220446049250313e-16,
+      "bandwidth": 0.039988018865608765,
+      "minimum": 0.039988018865608765,
+      "loss": 2.804619039551919,
+      "upper_boundary_loss": 18.504283431396342,
+      "weights": 2601,
+      "panels": {
+        "6B1": {
+          "local": {
+            "mae": 0.0,
+            "tv": 0.0,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0,
+            "tv": 0.0,
+            "passed": true
+          }
+        },
+        "6B2": {
+          "local": {
+            "mae": 0.0016,
+            "tv": 0.0030441348178511267,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0016,
+            "tv": 0.0030441348178511267,
+            "passed": true
+          }
+        },
+        "6B3": {
+          "local": {
+            "mae": 0.0027936507936507935,
+            "tv": 0.009798023433561462,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0023047619047619045,
+            "tv": 0.007934074820533578,
+            "passed": true
+          }
+        },
+        "6B4": {
+          "local": {
+            "mae": 0.0054031746031746025,
+            "tv": 0.008844167781025035,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.005358730158730159,
+            "tv": 0.008788798381823528,
+            "passed": true
+          }
+        }
+      }
+    },
+    "6B-center": {
+      "neighbor_relative": 0.0,
+      "direct_relative": 2.220446049250313e-16,
+      "bandwidth": 0.0399972275073659,
+      "minimum": 0.039997227507365896,
+      "loss": 2.7662736983722698,
+      "upper_boundary_loss": 18.463859951713435,
+      "weights": 2500,
+      "panels": {
+        "6B1": {
+          "local": {
+            "mae": 0.0,
+            "tv": 0.0,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.0,
+            "tv": 0.0,
+            "passed": true
+          }
+        },
+        "6B2": {
+          "local": {
+            "mae": 0.02366984126984127,
+            "tv": 0.041617522938640385,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.02366984126984127,
+            "tv": 0.041617522938640385,
+            "passed": true
+          }
+        },
+        "6B3": {
+          "local": {
+            "mae": 0.015911111111111112,
+            "tv": 0.041546171496537984,
+            "passed": true
+          },
+          "plus_one_percent": {
+            "mae": 0.015828571428571428,
+            "tv": 0.04129296854151103,
+            "passed": true
+          }
+        },
+        "6B4": {
+          "local": {
+            "mae": 0.07795555555555556,
+            "tv": 0.07601380850757031,
+            "passed": false
+          },
+          "plus_one_percent": {
+            "mae": 0.07782222222222222,
+            "tv": 0.07579276692256809,
+            "passed": false
+          }
+        }
+      }
+    }
+  },
+  "computed_sha256": "229360e6783621268f03dcb9581373d6ebe39126205e074e8ef01b73b2dc168b"
+}

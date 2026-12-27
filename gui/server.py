@@ -78,6 +78,13 @@ for stem in VERIFIED:
         EXAMPLES[stem] = path
 # Portable builds stage these configurations directly under examples.
 EXAMPLES.update({p.stem: p for p in sorted((ROOT / "validation/lechuga/cases").glob("ph*.yaml"))})
+for stem, fixture in (("periodic_rcr", "periodic-boundaries/rcr.yaml"),
+                      ("uniform_vessel", "periodic-boundaries/vessel.yaml"),
+                      ("flow_transfer", "ozturk2022/transfer/loop.yaml"),
+                      ("cabg_75", "cabg2025/compact/level_75.json")):
+    path = ROOT / "validation/literature-refresh" / fixture
+    if path.is_file():
+        EXAMPLES[stem] = path
 DEFAULT_EON = locate_solver(ROOT, LAUNCHER, os.name == "nt")
 DEFAULT_PORT = 8765
 # Windows registry mappings may give .js and .css types rejected by nosniff.
@@ -86,23 +93,27 @@ MAX_REQUEST = 1024 * 1024
 MAX_CSV = 64 * 1024 * 1024
 MAX_POINTS = 3000
 
-# The editor accepts the same flat scalar fields as src/config.cpp. Actual
-# constitutive laws and topology checks remain the responsibility of the CLI.
-SETTINGS = set("title hr integrator steps_per_cycle min_cycles max_cycles stable_cycles tol cycle_norm leaflet_contact".split())
-TEXT = set("title type name activation from to atrium ventricle la lv ra rv heart wall integrator cycle_norm leaflet_contact".split())
-COUNTS = {"steps_per_cycle", "min_cycles", "max_cycles", "stable_cycles"}
+# Modules contain flat scalar fields. Periodic boundary samples live beside
+# the modules. The CLI checks the constitutive laws and hydraulic topology.
+COUNTS = {"steps_per_cycle", "min_cycles", "max_cycles", "stable_cycles", "rk4_substeps"}
+SETTINGS = COUNTS | {"title", "hr", "integrator", "tol", "cycle_norm", "leaflet_contact"}
+TEXT = set("title type name activation from to atrium ventricle la lv ra rv heart wall outlet resistance "
+           "integrator cycle_norm leaflet_contact".split())
 STORAGE = "Vinit V0 Pext"
 FIELD_SPEC = {
     "Chamber": STORAGE + " Ep Ea activation S Slope start rise fall",
     "C": STORAGE + " C beta", "Junction": "Qsource", "Pressure": "P",
+    "FlowSource": "from to",
+    "Stenosis": "from to length_m diameter_m diameter_reduction density_kg_m3 viscosity_pa_s R_series Qinit",
     "RC": STORAGE + " from to R K C", "RCL": STORAGE + " from to R K C L Qinit",
+    "UniformVessel": "from to length_m radius_m wall_m young_pa density_kg_m3 viscosity_pa_s Pref Pinit Pext Qinit",
     "RCR": STORAGE + " from to Rp Rd C", "R": "from to R K",
     "RL": "from to R K L Qinit", "Valve": "from to R K L Qinit",
     "Orifice": "from to CQ", "Leaflet": "from to CQ Kp Kf Kb Kv min_deg max_deg ref_deg",
     "MynardHeart": "la lv ra rv Kpc Vpc0 Phi Vextra",
     "MynardValve": "from to Amax Amin length Kvo Kvc rho zeta0 Qinit",
     "Bed": "from to R0 Ptm0 Pzf Pext",
-    "CoronaryLayer": "from to heart wall depth alpha C1 C2 V1 V2 R1 Rm R2 Ptm1 Ptm2",
+    "CoronaryLayer": "from to resistance depth alpha C1 C2 V1 V2 R1 Rm R2 Ptm1 Ptm2",
     "Diaphragm": "atrium ventricle mass area Ke Kf Ksta Kstv"
 }
 FIELD_SPEC["RLC"] = FIELD_SPEC["RCL"]
@@ -182,18 +193,62 @@ def check_fields(obj, allowed, context):
             if not isinstance(value, str) or not value.strip() or "\0" in value:
                 raise ValueError(f"{context}.{key} 需要非空文本")
         elif key in COUNTS:
-            minimum = 1 if key == "stable_cycles" else 2
+            minimum = 1 if key in ("stable_cycles", "rk4_substeps") else 2
             if type(value) is not int or not minimum <= value <= 2147483647:
                 raise ValueError(f"{context}.{key} 需要不小于 {minimum} 的 32 位整数")
         elif type(value) not in (int, float) or not math.isfinite(value):
             raise ValueError(f"{context}.{key} 需要有限数值")
 
 
+def check_boundaries(waves, modules, period):
+    if not isinstance(waves, list) or len(waves) > 2 * len(modules):
+        raise ValueError("周期边界需要列表，每个节点最多两个通道")
+    ports, required = set(), set()
+    for m in modules:
+        kind = m["type"]
+        if kind in ("Pressure", "Junction"):
+            ports.add((m["name"], "pressure" if kind == "Pressure" else "flow"))
+        elif kind == "FlowSource":
+            target = (m["name"], "transfer")
+            if target in required:
+                raise ValueError("流量源名称重复")
+            required.add(target)
+            ports.add(target)
+        elif kind in ("C", "RCR", "RC", "RCL", "RLC", "UniformVessel"):
+            name = m["name"] if kind in ("C", "RCR") else m["from"]
+            ports.update(((name, "injection"), (name, "reference")))
+    seen = set()
+    for wave in waves:
+        if not isinstance(wave, dict) or set(wave) != {"name", "kind", "samples"}:
+            raise ValueError("周期边界需要 name、kind 和 samples")
+        name, kind, points = wave["name"], wave["kind"], wave["samples"]
+        if not isinstance(name, str) or not isinstance(kind, str) or (name, kind) not in ports:
+            raise ValueError("周期边界与模块不匹配")
+        if (name, kind) in seen:
+            raise ValueError(f"{name} 的 {kind} 边界重复")
+        seen.add((name, kind))
+        if not isinstance(points, list) or not 2 <= len(points) <= 20001:
+            raise ValueError(f"{name} 需要 2 至 20001 个采样点")
+        last = -1
+        for pair in points:
+            if (not isinstance(pair, list) or len(pair) != 2 or
+                    not all(type(x) in (float, int) and math.isfinite(x) for x in pair) or pair[0] <= last):
+                raise ValueError(f"{name} 的每行需要两个有限数，时间必须严格递增")
+            last = pair[0]
+        initial = points[0][1]
+        if (points[0][0] != 0 or abs(last-period) > 1e-8*period or points[-2][0] >= period or
+                abs(points[-1][1]-initial) > 1e-8*max(1., abs(initial))):
+            raise ValueError(f"{name} 需要覆盖一个心动周期，且首尾数值一致")
+    if required - seen:
+        name, _ = min(required - seen)
+        raise ValueError(f"流量源 {name} 需要一条 transfer 波形")
+
+
 def checked(cfg):
     if not isinstance(cfg, dict) or "hr" not in cfg:
         raise ValueError("模型需要包含 hr 和 modules 的配置对象")
-    check_fields({k: v for k, v in cfg.items() if k != "modules"}, SETTINGS, "模型")
-    if cfg["hr"] <= 0 or not 0 < cfg.get("tol", 1e-5) < 1:
+    check_fields({k: v for k, v in cfg.items() if k not in ("modules", "boundaries")}, SETTINGS, "模型")
+    if cfg["hr"] <= 0 or not math.isfinite(60./cfg["hr"]) or not 0 < cfg.get("tol", 1e-5) < 1:
         raise ValueError("心率须为正，收敛阈值须在 0 与 1 之间")
     if cfg.get("integrator", "backward_euler") not in ("backward_euler", "rk4"):
         raise ValueError("未知积分器")
@@ -203,6 +258,8 @@ def checked(cfg):
         raise ValueError("未知瓣叶接触处理方式")
     if "leaflet_contact" in cfg and cfg.get("integrator") != "rk4":
         raise ValueError("leaflet_contact 仅适用于 rk4")
+    if "rk4_substeps" in cfg and cfg.get("integrator") != "rk4":
+        raise ValueError("rk4_substeps 仅适用于 rk4")
     if cfg.get("min_cycles", 2) > cfg.get("max_cycles", 80):
         raise ValueError("最小周期数不能大于最大周期数")
     if cfg.get("stable_cycles", 1) >= cfg.get("max_cycles", 80):
@@ -217,6 +274,20 @@ def checked(cfg):
         optional = {"V0", "Pext", "K", "Qinit", "S", "Slope", "Qsource", "beta", "Pactive", "min_deg"}
         if m["type"] == "Valve":
             optional.add("L")
+        if m["type"] == "UniformVessel":
+            optional.add("Pref")
+        if m["type"] == "Stenosis":
+            optional.add("R_series")
+        if m["type"] == "CoronaryLayer":
+            optional.add("resistance")
+            if "ventricle" in m:
+                allowed.add("ventricle")
+                if "outlet" in m or "R_source" in m:
+                    allowed.update(("outlet", "R_source"))
+            else:
+                allowed.update(("heart", "wall"))
+            if m.get("resistance", "volume") not in ("volume", "fixed"):
+                raise ValueError(f"模块 {i+1} 的 resistance 须为 volume 或 fixed")
         if m["type"] == "MynardValve":
             optional.add("zeta0")
         if m["type"] == "Chamber" and m.get("activation") == "cosine":
@@ -235,6 +306,13 @@ def checked(cfg):
         missing = allowed - optional - m.keys()
         if missing:
             raise ValueError(f"模块 {i+1} 缺少 {', '.join(sorted(missing))}")
+        if m["type"] == "Stenosis" and not (
+                0 < m["diameter_reduction"] < 1 and m.get("R_series", 0) >= 0 and
+                min(m[k] for k in ("diameter_m", "length_m", "density_kg_m3", "viscosity_pa_s")) > 0):
+            raise ValueError(f"模块 {i+1} 请检查狭窄几何及流体参数，直径减少比例须在 0 和 1 之间")
+        if m["type"] == "CoronaryLayer" and "R_source" in m and m["R_source"] <= 0:
+            raise ValueError(f"模块 {i+1} 的 R_source 须为正数")
+    check_boundaries(cfg.get("boundaries", []), modules, 60./cfg["hr"])
     return cfg
 
 
@@ -525,12 +603,30 @@ class ModelServer(ThreadingHTTPServer):
         steps = cfg.get("steps_per_cycle", 800)
         if steps > 100000 or steps * len(cfg["modules"]) > 1000000:
             raise ValueError("图形界面的单拍数据量过大，请减少每拍步数或导出 YAML 运行命令行")
+        if steps * cfg.get("rk4_substeps", 1) > 100000:
+            raise ValueError("每拍步数乘以 RK4 子步数超过 100000，请导出 YAML 运行命令行")
         with TemporaryDirectory(prefix="eon-cardio-") as folder:
             path = Path(folder) / "model.yaml"
             path.write_text(as_yaml(cfg), encoding="utf-8")
-            proc = transient_bridge.native_process.run_bounded(
-                [str(self.exe), str(path), "--out", folder], cwd=folder,
-                timeout=90, output_limit=MAX_CSV+MAX_REQUEST, gui_log=True)
+            cmd = [str(self.exe), str(path), "--out", folder]
+            types = [m["type"] for m in cfg["modules"]]
+            if (sorted(types) == ["Junction", "Pressure", "RCR"] or
+                    set(types).intersection({"FlowSource", "Stenosis", "CoronaryLayer"})):
+                cmd.append("--diagnostics")
+            if ("Stenosis" in types and not set(types).intersection({"MynardHeart", "MynardValve"})):
+                cmd.append("--energy")
+            if "Chamber" in types:
+                cmd.append("--pv-work")
+
+            def execute(args):
+                return transient_bridge.native_process.run_bounded(
+                    args, cwd=folder, timeout=90, output_limit=MAX_CSV+MAX_REQUEST, gui_log=True)
+
+            proc = execute(cmd)
+            # A user-selected older CLI can still supply the original chart.
+            if (cmd[-1] == "--pv-work" and proc.returncode == 1 and
+                    proc.stderr.strip() == b"eon-cardio0d: Unknown option --pv-work"):
+                proc = execute(cmd[:-1])
             lines = proc.stderr.decode("utf-8", errors="replace").splitlines()
             native_log = [s[8:][:512] for s in lines if s.startswith("EON_RUN ")][:16]
             other = "\n".join(s for s in lines if not s.startswith("EON_RUN ")).strip()

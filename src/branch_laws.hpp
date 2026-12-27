@@ -24,6 +24,7 @@ struct Flux { double q, da, db; };
 inline Flux algebraic_flux(const Config& cfg, const State& y, std::size_t j,
                            std::size_t a, std::size_t b, double theta = 0) {
     const auto& e = cfg.branches[j];
+    if (e.prescribed_flow) return {y.q[j], 0, 0};
     const double dp = y.p[a] - y.p[b];
     if (e.cuff_resistor) {
         const auto i = cfg.nodes[a].cuff_wall ? a : b;

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>失血模型与回填对照 · EONCardio0D</title>
+<style>
+:root{--bg:#f3f6f6;--card:#fff;--ink:#142f3e;--muted:#506875;--accent:#007469;--green:#e3f4ed;--orange:#a94120;--peach:#fcece2;--blue:#355ead;--grid:#dce4e6;--nav:#153d4b;--highlight:#e8eff7}
+@media(prefers-color-scheme:dark){:root{--bg:#101c23;--card:#172932;--ink:#e2eef1;--muted:#afc0c9;--accent:#56dac3;--green:#15433b;--orange:#ffab82;--peach:#482f26;--blue:#a3bbff;--grid:#354952;--nav:#225868;--highlight:#243c50}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1290px;margin:auto;padding:25px clamp(12px,3.6vw,46px) 38px}
+h1,h2,h3,p{margin:0} h1{font-size:clamp(24px,3vw,38px);line-height:1.3;letter-spacing:-.025em;margin:22px 0 8px}
+h2{font-size:19px;line-height:1.45} h3{font-size:15px}
+a{color:var(--accent);text-underline-offset:3px}
+button,select{font:inherit;font-weight:550;color:var(--ink);padding:8px 13px;min-height:42px;border:1px solid var(--grid);background:var(--card);border-radius:8px;cursor:pointer;max-width:100%}
+button:hover,select:hover{border-color:var(--accent)}
+button[aria-pressed=true]{color:white;background:var(--nav);border-color:var(--nav)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+header,nav,.brand,.row,.between,.key,#pickers,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.between{justify-content:space-between}
+.brand{font-weight:730;letter-spacing:.03em}
+.brand svg{width:38px;stroke:var(--accent)}
+header a{text-decoration:none}
+nav{margin:24px 0 15px;padding-bottom:14px;border-bottom:1px solid var(--grid)}
+nav button{padding-inline:20px}
+#pickers{align-items:end;margin:0 0 16px;gap:14px}
+label{display:grid;gap:5px;min-width:0;font-size:13px;font-weight:500;color:var(--muted)}
+#pickers label{flex:1 1 160px}
+#pickers label.wide{flex:1.7 1 220px}
+select{font-size:14px;width:100%;min-width:0}
+#save{font-size:14px}
+small,.sub,footer,th,.legend{color:var(--muted)}
+small,footer,.legend,th{font-size:13px}
+.panels,.block,.grid,#summary{display:grid;gap:16px;min-width:0;align-items:start}
+.panels{grid-template-columns:minmax(0,1.75fr) minmax(328px,1fr)}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.box{min-width:0;border:1px solid var(--grid);border-radius:15px;padding:clamp(14px,1.8vw,24px);background:var(--card)}
+.block{gap:12px}
+#summary{grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 16px}
+#summary section{min-width:0;align-self:stretch}
+#summary b{display:block;font-size:clamp(19px,2.3vw,28px);font-weight:680;line-height:1.38;overflow-wrap:anywhere;margin:3px 0}
+.good{color:var(--accent)}.warn{color:var(--orange)}
+.note,.tip{background:var(--green);color:var(--ink);border-radius:9px;padding:12px 15px;font-size:14px}
+.tip{background:var(--peach)}
+.legend{gap:4px 14px}
+.key{gap:6px}
+.key i{display:inline-block;width:18px;border-top:3px solid var(--accent)}
+.key .printed{border-top:2px dashed var(--ink)}
+.key .solid{border-top:2px solid var(--ink)}
+.key .limit{border-top:2px dashed var(--orange)}
+.key .mark{border:1.6px solid var(--blue);border-radius:50%;width:9px;height:9px}
+.key .bar{border:0;background:var(--highlight);height:12px}
+.graph{position:relative;min-width:0}
+canvas{display:block;width:100%;height:285px;touch-action:pan-y;cursor:crosshair}
+canvas.short{height:174px}
+input[type=range]{width:100%;margin:6px 0;accent-color:var(--accent)}
+input[type=checkbox]{accent-color:var(--accent)}
+.reading{font-size:14px;min-height:26px}
+.reading b{color:var(--accent)}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.45}
+th,td{border-bottom:1px solid var(--grid);text-align:right;padding:9px 4px;overflow-wrap:anywhere}
+th{font-weight:550}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th:last-child,td:last-child{padding-right:0}
+tbody tr:last-child td{border-bottom:0}
+tr.selected{background:var(--highlight)}
+button.link{padding:0 2px;min-height:30px;font-size:inherit;font-weight:600;border:0;border-radius:4px;color:var(--accent);background:transparent;text-decoration:underline;text-underline-offset:3px}
+#bottom{margin-top:16px}
+#bottom button.cell{width:100%;border-color:transparent;background:var(--green);color:var(--accent);border-radius:6px;min-height:40px;padding:6px 3px}
+#bottom button.miss{background:var(--peach);color:var(--orange)}
+#bottom button.cell.active{outline:2px solid currentColor;outline-offset:-2px}
+.meter{display:flex;justify-content:space-between;gap:6px;align-items:center}
+.meter span{background:var(--accent);border-radius:2px;height:6px}
+.meter span.negative{background:var(--orange)}
+td,.meter,.link,.reading b{white-space:nowrap}
+td{overflow-wrap:normal}
+@media(max-width:560px){
+.dense,.dense tbody{display:block}
+.dense thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.dense tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;border-bottom:1px solid var(--grid);padding:8px 4px;gap:6px 14px}
+.dense td{border:0;text-align:left;padding:0;font-size:13px}
+.dense td:first-child{grid-column:1/-1;font-weight:650}
+.dense td:not(:first-child)::before{content:attr(data-name);display:block;font-size:12px;color:var(--muted)}
+.dense tr:last-child{border-bottom:0}
+.dense .meter span{display:none}
+}
+footer{margin-top:24px;display:grid;gap:4px}
+@media(max-width:940px){.panels{grid-template-columns:minmax(0,1fr)}#aside{gap:10px}}
+@media(max-width:700px){main{padding-top:16px}nav{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:18px}nav button{padding-inline:3px;font-size:14px}
+#summary{grid-template-columns:1fr;gap:8px}#summary section{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:10px 14px;gap:0 6px}
+#summary small:last-child{grid-column:1/-1}#summary b{font-size:20px}.grid{grid-template-columns:minmax(0,1fr)}
+#pickers{gap:8px}#pickers label{flex:1 1 120px}#pickers label.wide{flex:1 1 200px}
+canvas{height:248px}h2{font-size:17px}table,th,#bottom button{font-size:12px}th,td{padding:8px 3px}
+.box{padding:13px}header,footer{font-size:13px}.row,.between{gap:6px}.note,.tip{font-size:13px}
+}
+@media(max-width:400px){th,td{padding:7px 2px}#pickers label.wide{flex-basis:100%}#save{width:100%}.hide-small{display:none}#bottom .cell{font-size:12px}canvas{height:225px}}
+@media print{body{background:white}.box{break-inside:avoid}#save,nav,input{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><svg viewBox="0 0 46 30" aria-hidden="true" fill="none" stroke-width="3" stroke-linejoin="round"><path d="M1 16H11L16 6L23 27L30 2L34 16H45"/></svg>EONCardio0D</div>
+<a href="https://doi.org/10.1155/2020/7936895" target="_blank" rel="noopener">Curcio 等 · 2020 ↗</a></header>
+<h1>失血模型与回填对照</h1>
+<p class="sub">按表 3 的四组参数复算 500 分钟。对照图 2–4 的模型曲线与 439 个观测标记，另用独立方程检查时间步误差。</p>
+<nav aria-label="审查内容">
+<button data-tab="curves">曲线与观测</button><button data-tab="startup">起始与事件</button>
+<button data-tab="cost">拟合误差</button><button data-tab="sensitivity">参数灵敏度</button>
+</nav>
+<div id="pickers"></div>
+<div id="summary"></div>
+<div class="panels">
+<section id="primary" class="box block"></section>
+<aside id="aside" class="box block"></aside>
+</div>
+<section class="box block" id="bottom"></section>
+<footer>
+<p>仅用于 0D 模型开发和数值复核。图中观测用于原研究的参数标定，不能据此判断独立预测能力。所有读数可在本机查看。</p>
+<p>数据据 <a href="https://doi.org/10.1155/2020/7936895" target="_blank" rel="noopener">Curcio 等，2020</a> 表 3–4 与
+<a href="https://pmc-oa-opendata.s3.amazonaws.com/PMC7781723.1/PMC7781723.1.pdf" target="_blank" rel="noopener">原版 PDF 第 11–13 页</a>提取和换算，依照 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> 标注。模型重算和误差分析由本项目完成。</p>
+</footer>
+</main>
+<script type="application/json" id="evidence">__STUDY__</script>
+<script>__SCRIPT__</script>
+</body>
+</html>

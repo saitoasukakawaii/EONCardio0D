@@ -89,6 +89,15 @@ void coronary(){
     near(va-.834,n.transport_ml()[0]-n.transport_ml()[1],1e-7,"Arterial incidence");
     near(vv-2.667,n.transport_ml()[1]-n.transport_ml()[2],1e-7,"Venous incidence");
     near(n.stats().remap_error,0,0,"Coronary conserved reset");
+    cfg.coronary[0].fixed_resistance=true;
+    HybridFeedbackNetwork fixed(cfg,{r},c);
+    bool bad=false;
+    try{fixed.restore_checkpoint(n.checkpoint());}catch(const std::invalid_argument&){bad=true;}
+    check(bad,"Restored a volume-dependent checkpoint with a different bed law");
+    fixed.advance(1.);
+    const auto& y=fixed.state().value.x;
+    const double qfix=(y[fixed.dof("P_CLV.a")]-y[fixed.dof("P_CLV.v")])/(22*scale);
+    near(y[fixed.dof("Q_CLV.mid")],qfix,1e-7,"Fixed coronary resistance with feedback");
     std::cout<<"Coronary scale "<<scale<<" mid flow "<<expected<<" balance "<<n.stats().mass_error<<'\n';
 }
 void effectors(){
