@@ -22,14 +22,21 @@ def check(condition, message):
         raise RuntimeError(message)
 
 
-def test_cli(exe, work):
+def test_cli(exe, work, *, pv_work=False):
     src = work / "四腔心 case.yaml"
     out = work / "计算结果 output"
     shutil.copyfile(ROOT / "examples/mixed.yaml", src)
-    proc = subprocess.run([str(exe), str(src), "--out", str(out)], cwd=work,
+    cmd = [str(exe), str(src), "--out", str(out)]
+    if pv_work:
+        cmd.append("--pv-work")
+    proc = subprocess.run(cmd, cwd=work,
                           stdout=subprocess.PIPE, check=True, timeout=90)
     summary = json.loads(proc.stdout)
     check(summary["converged"] and summary["CO_L_min"] > 0, "Mixed case failed")
+    if pv_work:
+        chambers = summary["pressure_volume"]["chambers"]
+        check(sorted(row["node"] for row in chambers) == ["LA", "LV", "RA", "RV"],
+              "Mixed case must report pressure-volume work for all four chambers")
     check(json.loads((out / (src.stem + ".json")).read_bytes()) == summary,
           "CLI stdout and JSON disagree")
     data = (out / (src.stem + ".csv")).read_bytes()
@@ -42,7 +49,8 @@ def test_bundle(folder, work, editor=False):
     check(os.name == "nt", "Run the portable application test on Windows")
     app = work / "便携版 EON"
     shutil.copytree(folder, app)
-    expected, raw = test_cli(app / "eon-cardio0d.exe", work)
+    # ModelServer.solve requests --pv-work for models containing chambers.
+    expected, raw = test_cli(app / "eon-cardio0d.exe", work, pv_work=True)
     # No developer tools, PYTHONPATH or project directory on the DLL/module path.
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("PYTHON")}
     env.update(PATH=os.path.join(os.environ["SystemRoot"], "System32"), TEMP=str(work), TMP=str(work))

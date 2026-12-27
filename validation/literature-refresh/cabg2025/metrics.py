@@ -53,12 +53,13 @@ def reference(t, p, q, split):
 def phases(exe, t, p, q, split):
     check(len(t) == len(p) == len(q) and all(b > a for a, b in zip(t, t[1:])), "alignment")
     text = io.StringIO()
-    writer = csv.writer(text)
+    # Send LF bytes directly. Windows text pipes can translate CSV CRLF twice.
+    writer = csv.writer(text, lineterminator="\n")
     writer.writerow(("t", "p", "q"))
     writer.writerows(zip(t, p, q))
     proc = subprocess.run([exe, "phases", "t", "p", "q", "--split", str(split)],
-                          input=text.getvalue(), text=True, capture_output=True, timeout=30)
-    check(proc.returncode == 0, proc.stderr)
+                          input=text.getvalue().encode("ascii"), capture_output=True, timeout=30)
+    check(proc.returncode == 0, proc.stderr.decode(errors="replace"))
     out = json.loads(proc.stdout)
     check(out["points"] == len(t) and not out["repeated_intervals"], "trace coverage")
     expected = reference(t, p, q, split)

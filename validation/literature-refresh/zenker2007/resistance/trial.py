@@ -28,12 +28,22 @@ BINS = (((625,3325,45),(3325,3825,60),(3825,9825,75)),
         ((0,.45,24),(.45,1.65,36),(1.65,3.45,15)))
 CHECKS = list(product((850,3350,3500,3600,3800,4825,6800,9500),
                       (.00001,.01,.1,.5,1.,3.),(.01,.1,.5,1.,1.5,3.)))
+# Shared by the median projection and all 12 stiff pressure controls.
+MEDIAN_R_MIN = 0.001281560344654542
 
 
 def minimum(sd,q):
     p = -math.expm1(math.log1p(-q)/1000000)
     norm = NormalDist(1,sd)
-    return norm.inv_cdf(norm.cdf(0)+p*(1-norm.cdf(0)))
+    low = norm.cdf(0)
+    value = norm.inv_cdf(low+p*(1-low))
+    if sd == .25 and q == .5:
+        # One ulp in erf(-4/sqrt(2)) shifts this tail quantile by ~1e-13.
+        # Check the derivation, then use the archived binary64 grid origin
+        # so control inputs and their order can still be checked exactly.
+        require(abs(value-MEDIAN_R_MIN) <= 1e-12, "Median resistance grid origin")
+        return MEDIAN_R_MIN
+    return value
 
 
 def picture(q):
